@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+
+/** Something to do today. */
+data class Pending(
+    val action: Action,
+    /** Null for one-off actions. */
+    val occasion: Occasion?,
+    val doneTimes: Int = 0,
+    val variant: String? = null,
+    val late: Boolean = false,
+    /** Leaving it for tomorrow means missing it. */
+    val lastChance: Boolean = false,
+    val isTaskOfTheDay: Boolean = false,
+)
+
+data class Avoided(val action: Action, val happenedToday: Boolean)
+
+data class Today(
+    val day: LocalDate,
+    val pending: List<Pending>,
+    val done: List<Action>,
+    val avoid: List<Avoided>,
+) {
+    val minutesLeft: Int get() = pending.sumOf { it.action.minutes ?: 0 }
+}
+
+/** What happened to the occasions of a routine. Misses are plain counts, never a streak. */
+data class Consistency(val fulfilled: Int, val missed: Int, val neutral: Int)
+
+/**
+ * Answers questions about the records. Nothing it returns is stored: it always comes from what
+ * was decided and what happened, so two phones with the same records always agree.
+ */
+class Agenda(
+    private val actions: List<Action>,
+    records: Collection<Record>,
+    private val settings: DaySettings = DaySettings(),
+) {
+    private val byAction: Map<String, List<Record>>
+
+    init {
+        val unique = records.distinctBy { it.id }
+        val cancelled = unique.filter { it.type == RecordType.UNDONE }.flatMapTo(HashSet()) { it.cancels }
+        byAction = unique
+            .filter { it.type != RecordType.UNDONE && it.id !in cancelled }
+            .sortedWith(compareBy({ it.sequence }, { it.id }))
+            .groupBy { it.actionId }
+    }
+
+    fun today(day: LocalDate): Today {
+        val taskOfTheDay = settings.taskOfTheDay[day]
+        val active = actions.filter { it.created <= day && it.statusAt(day) == Status.ACTIVE }
+        val (avoid, toDo) = active.partition { it.routineFor(day)?.direction == Direction.AVOID }
+        val pending = toDo
+            .mapNotNull { pendingOn(it, day, it.id == taskOfTheDay) }
+            .filter {
+                day !in settings.minimumDays || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
+            }
+            .sortedWith(
+                compareBy({ !it.isTaskOfTheDay }, { it.action.importance }, { !it.late }, { !it.lastChance }),
+            )
+        return Today(
+            day = day,
+            pending = pending,
+            done = actions.filter { a -> of(a).any { it.type == RecordType.DONE && it.day == day } },
+            avoid = avoid.map { a ->
+                Avoided(a, of(a).any { it.type == RecordType.HAPPENED && it.day == day })
+            },
+        )
+    }
+
+    /** One-off actions that can be done now but are not asked for today. */
+    fun next(day: LocalDate): List<Action> {
+        val today = today(day).pending.mapTo(HashSet()) { it.action.id }
+        return actions.filter {
+            !it.isRoutine && it.created <= day && it.id !in today && it.statusAt(day) == Status.ACTIVE &&
+                isOpen(it) && (hiddenUntil(it) ?: day) <= day
+        }.sortedBy { it.importance }
+    }
+
+    /** Occasions that had already ended by [today], between [from] and [to]. */
+    fun consistency(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): Consistency {
+        var fulfilled = 0
+        var missed = 0
+        var neutral = 0
+        val avoiding = action.routineFor(to)?.direction == Direction.AVOID
+        for (o in action.occasions(from, to)) {
+            if (o.end >= today || o.start < from || o.end > to) continue
+            val failed = if (avoiding) {
+                of(action).any { it.type == RecordType.HAPPENED && it.day in o }
+            } else {
+                doneDays(action, o).size < o.times
+            }
+            when {
+                !failed -> fulfilled++
+                !avoiding && isNeutral(action, o) -> neutral++
+                else -> missed++
+            }
+        }
+        return Consistency(fulfilled, missed, neutral)
+    }
+
+    /** The quantity noted that day. If two phones noted different ones, the last wins. */
+    fun quantity(action: Action, day: LocalDate): Double? =
+        of(action).lastOrNull { it.type == RecordType.DONE && it.day == day && it.quantity != null }?.quantity
+
+    private fun of(action: Action) = byAction[action.id].orEmpty()
+
+    private fun isOpen(action: Action) =
+        of(action).none { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }
+
+    private fun postponedTo(action: Action, occasion: Occasion?) =
+        of(action).lastOrNull { it.type == RecordType.POSTPONED && it.occasion == occasion?.start }?.postponedTo
+
+    private fun hiddenUntil(action: Action) = postponedTo(action, null) ?: action.visibleFrom
+
+    /** Marking it twice on the same day, or on both phones, counts once. */
+    private fun doneDays(action: Action, o: Occasion): Set<LocalDate> =
+        of(action).filter { it.type == RecordType.DONE && it.occasion == o.start }.mapTo(HashSet()) { it.day }
+
+    private fun isSkipped(action: Action, o: Occasion) =
+        of(action).any { it.type == RecordType.SKIPPED && it.occasion == o.start }
+
+    private fun isResolved(action: Action, o: Occasion) =
+        doneDays(action, o).size >= o.times || isSkipped(action, o)
+
+    private fun isNeutral(action: Action, o: Occasion) = o.excused || isSkipped(action, o) ||
+        (o.start == o.end && o.start in settings.minimumDays && action.importance != Importance.ESSENTIAL)
+
+    private fun pendingOn(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
+        if (!action.isRoutine) return oneOff(action, day, isTaskOfTheDay)
+        val o = currentOccasion(action, day) ?: return null
+        val done = doneDays(action, o)
+        if (day in done) return null
+        val left = o.times - done.size
+        return Pending(
+            action = action,
+            occasion = o,
+            doneTimes = done.size,
+            variant = variantFor(action, day),
+            late = day > o.end,
+            lastChance = o.end > o.start && day <= o.end && left >= day.daysUntil(o.end) + 1,
+            isTaskOfTheDay = isTaskOfTheDay,
+        )
+    }
+
+    private fun oneOff(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
+        if (!isOpen(action)) return null
+        if (!isTaskOfTheDay) {
+            if ((hiddenUntil(action) ?: day) > day) return null
+            val asked = postponedTo(action, null) != null || (action.due ?: return null) <= day
+            if (!asked) return null
+        }
+        return Pending(
+            action = action,
+            occasion = null,
+            variant = null,
+            late = action.due?.let { it < day } ?: false,
+            isTaskOfTheDay = isTaskOfTheDay,
+        )
+    }
+
+    /** The occasion that asks for attention on [day]. There is never more than one per routine. */
+    private fun currentOccasion(action: Action, day: LocalDate): Occasion? {
+        val rule = action.routineFor(day) ?: return null
+        val cadence = rule.cadence
+        if (cadence is Cadence.AfterLast) {
+            return afterLast(action, cadence, rule.window).takeIf { it.start <= day && !isAway(action, it, day) }
+        }
+        val started = action.occasions(day.minusDays(LOOK_BACK_DAYS), day)
+        val latest = started.lastOrNull() ?: return null
+        val open = latest.takeIf { (rule.ifMissed == IfMissed.WAITS || day in it) && !isResolved(action, it) }
+        if (open != null && !isAway(action, open, day)) return open
+        // Something that expires can still be moved to a later day, and then it shows only that day.
+        return started.lastOrNull { postponedTo(action, it) == day && !isResolved(action, it) }
+    }
+
+    private fun isAway(action: Action, o: Occasion, day: LocalDate) =
+        postponedTo(action, o)?.let { it > day } ?: false
+
+    private fun afterLast(action: Action, cadence: Cadence.AfterLast, window: Period): Occasion {
+        val last = of(action)
+            .filter { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }
+            .maxOfOrNull { it.day }
+        val due = last?.plusPeriods(cadence.n, cadence.unit) ?: cadence.first
+        val start = startOf(window, due)
+        return Occasion(if (last != null) maxOf(start, last.plusDays(1)) else start, endOf(window, due))
+    }
+
+    private fun variantFor(action: Action, day: LocalDate): String? {
+        val variants = action.variants ?: return null
+        val names = variants.names
+        return when (val rule = variants.rule) {
+            VariantRule.ByHand -> names.first()
+            VariantRule.InOrder -> {
+                val last = of(action).filter { it.type == RecordType.DONE && it.day < day }.maxByOrNull { it.day }
+                // indexOf is -1 when there is no earlier one, which gives the first.
+                names[(names.indexOf(last?.variant) + 1) % names.size]
+            }
+            is VariantRule.EveryWeeks -> {
+                val weeks = startOf(Period.WEEK, rule.anchor).daysUntil(startOf(Period.WEEK, day)) / 7
+                if (weeks.mod(rule.weeks) == rule.weeks - 1) names.last() else names.first()
+            }
+        }
+    }
+
+    private companion object {
+        /** Something waiting for longer than this belongs in the review, not in today. */
+        const val LOOK_BACK_DAYS = 400
+    }
+}

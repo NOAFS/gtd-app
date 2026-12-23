@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core
+
+import kotlinx.datetime.DayOfWeek.FRIDAY
+import kotlinx.datetime.DayOfWeek.MONDAY
+import kotlinx.datetime.DayOfWeek.WEDNESDAY
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** March 2026 starts on a Sunday, so the 2nd is a Monday. */
+private fun march(day: Int) = LocalDate(2026, 3, day)
+private val MON = march(2)
+
+private var sequence = 0L
+
+private fun routine(
+    cadence: Cadence,
+    window: Period = Period.DAY,
+    ifMissed: IfMissed = IfMissed.WAITS,
+    from: LocalDate = MON,
+    variants: Variants? = null,
+    direction: Direction = Direction.DO,
+    importance: Importance = Importance.IMPORTANT,
+    status: List<Since<Status>> = emptyList(),
+) = Action(
+    id = "a", name = "a", created = from, importance = importance, variants = variants, status = status,
+    routine = listOf(Since(from, Routine(cadence, window, ifMissed, direction))),
+)
+
+private fun record(
+    type: RecordType,
+    day: LocalDate,
+    occasion: LocalDate? = day,
+    to: LocalDate? = null,
+    variant: String? = null,
+    quantity: Double? = null,
+    cancels: Set<String> = emptySet(),
+): Record {
+    sequence++
+    return Record("r$sequence", "a", type, day, sequence, occasion, to, variant, quantity, cancels)
+}
+
+private fun done(day: LocalDate, occasion: LocalDate? = day, variant: String? = null) =
+    record(RecordType.DONE, day, occasion, variant = variant)
+
+private fun Action.on(day: LocalDate, vararg records: Record) =
+    Agenda(listOf(this), records.toList()).today(day).pending.singleOrNull()
+
+private fun Action.dueDays(days: IntRange, vararg records: Record) =
+    days.filter { on(march(it), *records) != null }
+
+private val daily = Cadence.Every(1, Period.DAY, MON)
+
+class AgendaTest {
+    @Test fun theDayChangesAtFour() {
+        assertEquals(march(1), effectiveDay(LocalDateTime(2026, 3, 2, 3, 59)))
+        assertEquals(march(2), effectiveDay(LocalDateTime(2026, 3, 2, 4, 0)))
+    }
+
+    @Test fun aHabitExpiresAndATaskWaits() {
+        val days = Cadence.Weekdays(setOf(MONDAY, WEDNESDAY, FRIDAY))
+        assertEquals(listOf(2, 4, 6), routine(days, ifMissed = IfMissed.EXPIRES).dueDays(2..8))
+        val waiting = routine(days)
+        assertEquals((2..8).toList(), waiting.dueDays(2..8))
+        assertTrue(waiting.on(march(3))!!.late)
+        assertFalse(waiting.on(march(4))!!.late)
+    }
+
+    @Test fun twoMissesNeverPileUp() {
+        val a = routine(daily)
+        assertNull(a.on(march(9), done(march(9))))
+    }
+
+    @Test fun everyThreeDays() {
+        val a = routine(Cadence.Every(3, Period.DAY, MON), ifMissed = IfMissed.EXPIRES)
+        assertEquals(listOf(2, 5, 8, 11), a.dueDays(2..12))
+    }
+
+    @Test fun everyTwoWeeksWithinTheWeek() {
+        val a = routine(Cadence.Every(2, Period.WEEK, march(4)), Period.WEEK, IfMissed.EXPIRES)
+        assertEquals((2..8) + (16..22), a.dueDays(2..29))
+        assertTrue(a.on(march(8))!!.lastChance)
+        assertFalse(a.on(march(7))!!.lastChance)
+        assertEquals(emptyList(), a.dueDays(6..15, done(march(5), MON)))
+    }
+
+    @Test fun monthlyOnThe31stFallsOnTheLastDayOfShortMonths() {
+        val start = LocalDate(2026, 1, 31)
+        val a = routine(Cadence.Every(1, Period.MONTH, start), from = start)
+        assertEquals(
+            listOf(start, LocalDate(2026, 2, 28), march(31), LocalDate(2026, 4, 30)),
+            a.occasions(start, LocalDate(2026, 5, 1)).map { it.start },
+        )
+    }
+
+    @Test fun afterLastCountsFromTheDayItWasDone() {
+        val a = routine(Cadence.AfterLast(5, Period.DAY, march(3)))
+        assertEquals((3..6).toList(), a.dueDays(2..6))
+        assertEquals((11..14).toList(), a.dueDays(6..14, done(march(6), march(3))))
+        assertFailsWith<IllegalArgumentException> {
+            Routine(Cadence.AfterLast(1, Period.DAY, MON), ifMissed = IfMissed.EXPIRES)
+        }
+    }
+
+    @Test fun threeTimesAWeek() {
+        val a = routine(Cadence.Quota(3, Period.WEEK), ifMissed = IfMissed.EXPIRES)
+        val two = arrayOf(done(march(2), MON), done(march(4), MON))
+        assertNull(a.on(march(4), *two))
+        assertEquals(2, a.on(march(5), *two)!!.doneTimes)
+        assertTrue(a.on(march(8), *two)!!.lastChance)
+        assertNull(a.on(march(8), *two, done(march(6), MON)))
+        assertEquals(0, a.on(march(9), *two)!!.doneTimes)
+    }
+
+    @Test fun markingTwiceOnTheSameDayCountsOnce() {
+        val a = routine(Cadence.Quota(2, Period.WEEK), ifMissed = IfMissed.EXPIRES)
+        assertEquals(1, a.on(march(5), done(march(3), MON), done(march(3), MON))!!.doneTimes)
+    }
+
+    @Test fun undoingOnlyCancelsTheMarksItSaw() {
+        val a = routine(daily)
+        val seen = done(MON)
+        val undo = record(RecordType.UNDONE, MON, cancels = setOf(seen.id))
+        assertTrue(a.on(MON, seen, undo) != null)
+        assertNull(a.on(MON, seen, undo, done(MON)))
+    }
+
+    @Test fun postponing() {
+        val habit = routine(Cadence.Every(7, Period.DAY, MON), ifMissed = IfMissed.EXPIRES)
+        assertEquals(listOf(5, 9), habit.dueDays(2..9, record(RecordType.POSTPONED, MON, MON, march(5))))
+        val waits = routine(Cadence.Every(7, Period.DAY, MON))
+        assertEquals((5..9).toList(), waits.dueDays(2..9, record(RecordType.POSTPONED, MON, MON, march(5))))
+    }
+
+    @Test fun aPauseHidesTheRoutineAndIsNotAMiss() {
+        val a = routine(
+            daily, ifMissed = IfMissed.EXPIRES,
+            status = listOf(Since(march(4), Status.PAUSED), Since(march(7), Status.ACTIVE)),
+        )
+        assertEquals(listOf(2, 3, 7, 8), a.dueDays(2..8))
+        val c = Agenda(listOf(a), listOf(done(MON))).consistency(a, MON, march(8), march(9))
+        assertEquals(Consistency(fulfilled = 1, missed = 3, neutral = 0), c)
+
+        val weekly = routine(
+            Cadence.Quota(1, Period.WEEK), ifMissed = IfMissed.EXPIRES,
+            status = listOf(Since(march(4), Status.PAUSED), Since(march(7), Status.ACTIVE)),
+        )
+        assertEquals(listOf(2, 3, 7, 8), weekly.dueDays(2..8))
+        assertEquals(Consistency(0, 0, 1), Agenda(listOf(weekly), emptyList()).consistency(weekly, MON, march(8), march(9)))
+    }
+
+    @Test fun changingTheRoutineDoesNotRewriteThePast() {
+        val a = routine(daily, ifMissed = IfMissed.EXPIRES).let {
+            it.copy(
+                routine = it.routine +
+                    Since(march(9), Routine(Cadence.Weekdays(setOf(FRIDAY)), ifMissed = IfMissed.EXPIRES)),
+            )
+        }
+        assertEquals((2..8) + 13, a.dueDays(2..15))
+        assertEquals(8, a.occasions(MON, march(15)).size)
+    }
+
+    @Test fun avoidingCountsAsOvercomeUnlessMarked() {
+        val a = routine(daily, ifMissed = IfMissed.EXPIRES, direction = Direction.AVOID)
+        val agenda = Agenda(listOf(a), listOf(record(RecordType.HAPPENED, march(3))))
+        assertEquals(emptyList(), agenda.today(march(3)).pending)
+        assertTrue(agenda.today(march(3)).avoid.single().happenedToday)
+        assertEquals(Consistency(6, 1, 0), agenda.consistency(a, MON, march(8), march(9)))
+    }
+
+    @Test fun variantsInOrderDoNotSkipAMissedOne() {
+        val a = routine(daily, variants = Variants(listOf("A", "B", "C"), VariantRule.InOrder))
+        assertEquals("A", a.on(MON)!!.variant)
+        assertEquals("B", a.on(march(3), done(MON, variant = "A"))!!.variant)
+        assertEquals("B", a.on(march(6), done(MON, variant = "A"))!!.variant)
+        assertEquals("A", a.on(march(4), done(march(3), variant = "C"))!!.variant)
+    }
+
+    @Test fun oneWeekInSixIsLighter() {
+        val a = routine(daily, variants = Variants(listOf("normal", "light"), VariantRule.EveryWeeks(6, MON)))
+        val light = (0 until 84).filter { a.on(MON.plusDays(it))!!.variant == "light" }
+        assertEquals((35..41) + (77..83), light)
+    }
+
+    @Test fun aMinimumDayAsksOnlyForTheEssential() {
+        val essential = routine(daily, importance = Importance.ESSENTIAL)
+        val other = routine(daily, ifMissed = IfMissed.EXPIRES).copy(id = "b")
+        val chosen = Action("c", "c", MON)
+        val agenda = Agenda(listOf(other, essential, chosen), emptyList(), DaySettings(mapOf(MON to "c"), setOf(MON)))
+        assertEquals(listOf("c", "a"), agenda.today(MON).pending.map { it.action.id })
+        assertEquals(Consistency(0, 0, 1), agenda.consistency(other, MON, MON, march(3)))
+        assertEquals(Consistency(0, 1, 0), agenda.consistency(essential, MON, MON, march(3)))
+    }
+
+    @Test fun oneOffActions() {
+        val a = Action("a", "a", MON, due = march(5))
+        assertEquals(listOf(5, 6), a.dueDays(2..6))
+        assertTrue(a.on(march(6))!!.late)
+        assertEquals(listOf(a), Agenda(listOf(a), emptyList()).next(MON))
+        assertEquals(emptyList(), Agenda(listOf(a), listOf(done(MON, null))).next(march(3)))
+        val hidden = a.copy(due = null, visibleFrom = march(4))
+        assertEquals(emptyList(), Agenda(listOf(hidden), emptyList()).next(march(3)))
+        assertEquals(listOf(hidden), Agenda(listOf(hidden), emptyList()).next(march(4)))
+    }
+
+    /** Two phones receive the same records in different order, some of them twice. */
+    @Test fun theOrderInWhichRecordsArriveDoesNotMatter() {
+        val random = Random(7)
+        repeat(300) {
+            val a = routine(
+                listOf(daily, Cadence.Quota(3, Period.WEEK), Cadence.AfterLast(2, Period.DAY, MON)).random(random),
+                variants = Variants(listOf("A", "B"), VariantRule.InOrder),
+            )
+            val records = mutableListOf<Record>()
+            repeat(20) {
+                val day = MON.plusDays(random.nextInt(14))
+                val occasion = if (a.routine[0].value.cadence is Cadence.Quota) startOf(Period.WEEK, day) else day
+                val type = RecordType.entries.random(random)
+                records += record(
+                    type, day, occasion, to = day.plusDays(2).takeIf { type == RecordType.POSTPONED },
+                    variant = listOf("A", "B").random(random), quantity = random.nextDouble(),
+                    cancels = if (type == RecordType.UNDONE) records.take(2).map { it.id }.toSet() else emptySet(),
+                )
+            }
+            val one = Agenda(listOf(a), records)
+            val other = Agenda(listOf(a), (records + records.take(5)).shuffled(random))
+            for (n in 0..15) {
+                val day = MON.plusDays(n)
+                assertEquals(one.today(day), other.today(day))
+                assertEquals(one.quantity(a, day), other.quantity(a, day))
+            }
+        }
+    }
+}
