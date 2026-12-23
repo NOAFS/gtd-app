@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
@@ -91,6 +92,19 @@ class PhoneTest {
         compose.onNodeWithText("Shared").assertExists()
         compose.onNodeWithText("Save").performClick()
         compose.runOnIdle { assertEquals("Shared", store.data.captures.values.single().text) }
+    }
+
+    @Test fun linksOpenThings() {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://action/meditate"), context, MainActivity::class.java)).use {
+            compose.onNodeWithText("Repetition", substring = true).assertExists()
+        }
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://capture?text=Two%20words"), context, MainActivity::class.java)).use {
+            compose.onNodeWithText("Two words").assertExists()
+            compose.onNodeWithText("Save").performClick()
+        }
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://goal/none"), context, MainActivity::class.java)).use {
+            compose.onNodeWithText("Meditate").assertExists()
+        }
     }
 
     @Test fun backGoesOneStepUp() = open().use {

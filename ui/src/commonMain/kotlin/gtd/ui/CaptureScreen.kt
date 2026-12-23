@@ -33,7 +33,7 @@ import gtd.core.Origin
 @Composable
 fun CaptureScreen(ui: Ui) {
     val store = ui.store
-    var text by remember { store.draft.let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
+    var text by remember(store.arrivals) { store.draft.let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val origin = if ((ui.nav.route as? Route.Capture)?.fromOutside == true) Origin.WIDGET else Origin.APP

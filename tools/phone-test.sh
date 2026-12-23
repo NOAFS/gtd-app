@@ -56,24 +56,34 @@ look() {
 # Waits for a text, because these phones are slow.
 shows() {
   local n
+  set -- "$1" "$2" "${3:-}" "${4:-}"
   for n in 1 2 3 4 5 6; do
     look "$1"
     if grep -q "$2" "build/phone/$1.xml"; then echo "$1: ok"; return; fi
     # A touch can get lost while a slow phone is still drawing.
-    if [ "$n" = 3 ] && [ $# = 4 ]; then echo "$1: touching again"; touch_text "$3" "$4"; fi
+    if [ "$n" = 3 ] && [ -n "$4" ]; then echo "$1: touching again"; touch_text "$3" "$4"; fi
     sleep 2
   done
   status=1
   echo "$1: \"$2\" is not on screen. What there is:" >&2
   { grep -oP '(text|content-desc|package)="\K[^"]+' "build/phone/$1.xml" || true; } | sort -u | head -30 >&2
+  # Where things are, and what is above that could take the touches.
+  { grep -oP "<node[^>]*package=\"$app\"[^>]*>" "build/phone/$1.xml" || true; } | cut -c1-400 >&2
+  "$adb" shell dumpsys window windows | grep -E 'Window #|mFrame|touchable region|mCurrentFocus' | head -60 >&2 || true
+  "$adb" shell dumpsys input | grep -E "name='|touchableRegion" | head -60 >&2 || true
 }
-# Touches what the last screen shown has with that text.
+# Touches what has that text. Something just drawn may not have a place yet, so it looks until it does.
 touch_text() {
-  local b
-  b=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | head -1 | tr '[],' '   ')
+  local place n
+  for n in 1 2 3 4 5; do
+    look "$1"
+    place=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | sed '/^\[0,0\]\[0,0\]$/d;q' | tr '[],' '   ')
+    [ -z "$place" ] || break
+    sleep 1
+  done
   # shellcheck disable=SC2086
-  set -- $b
-  [ $# = 4 ] || { status=1; return; }
+  set -- $place
+  [ $# = 4 ] || { status=1; echo "There is nowhere to touch" >&2; return; }
   "$adb" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
   sleep 2
 }

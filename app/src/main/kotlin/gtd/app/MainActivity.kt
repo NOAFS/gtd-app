@@ -26,10 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import gtd.ui.App
 import gtd.ui.AppTheme
+import gtd.ui.LINK_SCHEME
 import gtd.ui.Look
 import gtd.ui.Navigator
 import gtd.ui.Notice
 import gtd.ui.Route
+import gtd.ui.follow
 import gtd.ui.isDark
 import gtd.ui.t
 
@@ -65,8 +67,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Ready(opened: GtdApplication.Opened) {
         shared?.let {
-            // What was being written stays, and the shared text goes below it.
-            opened.store.draft = listOf(opened.store.draft, it).filter { text -> text.isNotBlank() }.joinToString("\n")
+            opened.store.addToDraft(it)
             shared = null
         }
         App(opened.store, nav, opened.platform)
@@ -125,6 +126,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent) {
+        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.isHierarchical && it.scheme == LINK_SCHEME }
+        if (link != null) {
+            shared = link.takeIf { it.host == "capture" }?.getQueryParameter("text")?.take(MAX_SHARED)
+            return nav.follow(link.host, link.lastPathSegment)
+        }
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
         if (text != null) shared = text.take(MAX_SHARED)
         if (text != null || intent.action == CAPTURE) nav.open(Route.Capture(fromOutside = true))

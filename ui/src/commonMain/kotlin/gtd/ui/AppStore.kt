@@ -251,6 +251,16 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             setLocal(DRAFT, value.ifEmpty { null })
         }
 
+    /** Changes when a text comes from outside, so that a box that is already open shows it. */
+    var arrivals by mutableStateOf(0)
+        private set
+
+    /** What was being written stays, and [text] goes below it. */
+    fun addToDraft(text: String) {
+        draft = listOf(draft, text).filter { it.isNotBlank() }.joinToString("\n")
+        arrivals++
+    }
+
     /** Returns false if it could not be saved. Then it is still in [draft]. */
     fun capture(text: String, origin: Origin = Origin.APP): Boolean {
         val clean = text.trim()

@@ -11,6 +11,13 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import gtd.core.log.Kinds
+import kotlin.test.assertFalse
+import kotlin.random.Random
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
@@ -263,6 +270,12 @@ class AppTest {
         phone {
             touchIcon("Capturar")
             onNodeWithText("A medias").assertExists()
+            // Another app shares something with the box open.
+            runOnIdle { store.addToDraft("Compartido") }
+            onNodeWithText("A medias\nCompartido").assertExists()
+            touch("Guardar")
+            touchIcon("Capturar")
+            onNodeWithText("Compartido", substring = true).assertDoesNotExist()
         }
     }
 
@@ -494,6 +507,25 @@ class AppTest {
         }
     }
 
+    @Test fun linksLeadToWhatTheyName() {
+        sample()
+        val copied = ArrayList<String>()
+        phone(platform = object : Platform.Bare() { override fun copy(text: String) { copied += text } }) {
+            touch("Áreas")
+            touch("Reformar el baño")
+            touchIcon("Más opciones")
+            touch("Copiar enlace")
+            runOnIdle { assertEquals(listOf("gtd://place/bano"), copied) }
+        }
+        val nav = Navigator()
+        nav.follow("place", "bano")
+        assertEquals(Route.ShowPlace("bano"), nav.route)
+        nav.follow("review", null)
+        assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
+        nav.follow("delete", "bano")
+        assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
+    }
+
     @Test fun saysWhenItCannotSave() {
         sample()
         phone {
@@ -685,5 +717,43 @@ class AppTest {
         val text = exportText(db.snapshot)
         for (word in listOf("Meditar", "Jardín", "Fontanería", "Dejar el baño decidido")) assertTrue(word in text, word)
         assertNull(Regex("\"value\"").find(text))
+    }
+
+    /** Touches anything anywhere, as a small child would. Nothing may break, and everything has to be saved. */
+    @Test fun touchingAtRandomBreaksNothing() {
+        sample()
+        val seed = System.getProperty("seed")?.toLong() ?: 1L
+        val random = Random(seed)
+        val trail = ArrayDeque<String>()
+        phone {
+            runOnIdle { store.save(store.data.settings.copy(attributes = true, coins = true, penalties = true)) }
+            repeat(System.getProperty("touches")?.toInt() ?: 150) {
+                val all = onAllNodes(hasClickAction() and isEnabled())
+                val fields = onAllNodes(hasSetTextAction())
+                val nodes = all.fetchSemanticsNodes()
+                val written = fields.fetchSemanticsNodes()
+                try {
+                    if (written.isNotEmpty() && random.nextInt(4) == 0) {
+                        val text = listOf("Algo", "12", "", "Una línea\nOtra", "0", "-3", "99999999999", "ñ/\\\"'😀").random(random)
+                        trail += "write $text"
+                        fields[random.nextInt(written.size)].performTextReplacement(text)
+                    } else if (nodes.isNotEmpty()) {
+                        val n = random.nextInt(nodes.size)
+                        trail += "touch ${nodes[n].config.joinToString { (key, value) -> if (key.name in setOf("Text", "ContentDescription")) "$value" else "" }.replace(", ", "")}"
+                        all[n].performSemanticsAction(SemanticsActions.OnClick)
+                    }
+                    waitForIdle()
+                } catch (e: Throwable) {
+                    throw AssertionError("Seed $seed, after:\n${trail.takeLast(15).joinToString("\n")}", e)
+                }
+            }
+            println("Touched at random: ${trail.toSet().size} different things")
+            assertFalse(store.hasFailed, "Something could not be saved after:\n${trail.takeLast(15).joinToString("\n")}")
+        }
+        if (System.getProperty("touches") != null) println(trail.toSet().joinToString("\n"))
+        val before = db.snapshot
+        reopen()
+        for (kind in Kinds.all) assertEquals(before.all(kind), db.snapshot.all(kind))
+        assertEquals(before.records.all.toSet(), db.snapshot.records.all.toSet())
     }
 }

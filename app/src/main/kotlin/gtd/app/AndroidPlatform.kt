@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -60,6 +62,9 @@ class AndroidPlatform(private val context: Context, override val sync: SyncContr
             launcher.launch(name)
         }
     }
+
+    override fun copy(text: String) =
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
 
     override suspend fun fetch(url: String, token: String): String = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpURLConnection

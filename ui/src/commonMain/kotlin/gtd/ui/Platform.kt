@@ -19,6 +19,9 @@ interface Platform {
     /** Lets the person choose where to save, and calls [content] only then. */
     @Composable fun rememberFileSaver(onSaved: (Boolean) -> Unit): (name: String, content: () -> ByteArray) -> Unit
 
+    /** Leaves [text] ready to be pasted. */
+    fun copy(text: String)
+
     /** What the web address answers, using [token] to identify oneself. Throws [FetchException]. */
     suspend fun fetch(url: String, token: String): String
 
@@ -33,6 +36,7 @@ interface Platform {
         override val calendar: PhoneCalendar? = null
         @Composable override fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = {}
         @Composable override fun rememberFileSaver(onSaved: (Boolean) -> Unit): (String, () -> ByteArray) -> Unit = { _, _ -> }
+        override fun copy(text: String) = Unit
         override suspend fun fetch(url: String, token: String): String = throw FetchException(null)
     }
 }

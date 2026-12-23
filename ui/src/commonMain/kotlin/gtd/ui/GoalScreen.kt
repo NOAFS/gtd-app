@@ -71,6 +71,7 @@ fun GoalScreen(ui: Ui, id: String) {
                 }
                 Item(t("Dejarlo", "Give it up")) { asking = Ask.WHY_LEAVE }
             }
+            Item(t("Copiar enlace", "Copy link")) { ui.copyLink(goal) }
             Item(t("Borrar", "Delete")) { ui.offerUndo(t("${goal.name}, borrado", "${goal.name}, deleted"), store.delete(goal)) }
         }
     }) {

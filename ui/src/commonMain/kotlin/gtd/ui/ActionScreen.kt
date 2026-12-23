@@ -63,6 +63,7 @@ fun ActionScreen(ui: Ui, id: String) {
                 store.setStatus(action, Status.PAUSED)
             }
             if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
+            Item(t("Copiar enlace", "Copy link")) { ui.copyLink(action) }
             Item(t("Borrar", "Delete")) {
                 ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
             }
