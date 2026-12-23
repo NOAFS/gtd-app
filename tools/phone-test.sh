@@ -141,10 +141,7 @@ echo "== Coming back from the list of recent apps"
 start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Plants
 shows shared-first 'Plants'
 touch_text shared-first Save
-shows saved 'Start'
-touch_text saved Start
-"$adb" shell input keyevent KEYCODE_BACK
-sleep 3
+# Saving goes back to whoever shared it.
 "$adb" shell input keyevent KEYCODE_APP_SWITCH
 sleep 5
 look recents
@@ -152,8 +149,8 @@ look recents
 # The last app is in the middle.
 "$adb" shell input tap $("$adb" shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | awk -Fx '{ print int($1 / 2), int($2 * 0.45) }')
 sleep 5
-shows back 'Today'
-if grep -q 'text="Plants"' build/phone/back.xml; then
+shows back 'Start'
+if grep -qE 'text="(Plants|Capture)"' build/phone/back.xml; then
   status=1
   echo "What had been shared is there again" >&2
 fi
