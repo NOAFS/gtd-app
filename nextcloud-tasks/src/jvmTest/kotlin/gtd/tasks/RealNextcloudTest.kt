@@ -68,6 +68,9 @@ class RealNextcloudTest {
         val delete = okhttp3.Request.Builder().url(root).delete().header("Authorization", okhttp3.Credentials.basic(user, password)).build()
         assertEquals(204, gtd.sync.httpClient.newCall(delete).execute().use { it.code })
         assertNull(shared.update())
+        assertNull(shared.sharing)
+        assertNull(list.tag())
+        assertNull(shared.share(Sharing(), "GTD"))
         assertEquals(setOf("a@gtd-app"), tasks().keys)
 
         // Something that goes and comes back, with its old version in the trash.

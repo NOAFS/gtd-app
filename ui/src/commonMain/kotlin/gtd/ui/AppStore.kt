@@ -352,7 +352,8 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     /** Does what [proposal] says. Returns the action or project it leaves, and how to undo it. */
     fun accept(proposal: Proposal): Pair<Entity?, Undo> {
-        if (!isPossible(proposal)) return null to {}
+        // A second tap finds it already answered.
+        if (proposal.id !in data.proposals || !isPossible(proposal)) return null to {}
         val place = proposal.place?.takeIf { data.place(it) != null }
         val isNew = proposal.kind == ProposalKind.NEW_ACTION || proposal.kind == ProposalKind.NEW_PROJECT
         val before = if (isNew) null else data.actions[proposal.action]

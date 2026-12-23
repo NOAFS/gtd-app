@@ -80,9 +80,9 @@ class ServerSync(private val context: Context, private val sync: Sync, private v
     override suspend fun sync() = blocking { sync.sync().also { tasks.update() } }
     override suspend fun changePassword(password: String) = blocking { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = blocking { sync.enterNewPassword(password) }
-    override suspend fun disconnect(): Problem? = blocking {
+    override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
         // Without the account, nobody could take away the list that is there without encryption.
-        tasks.stopNow()?.let { return@blocking it }
+        if (leavingTheTasks) tasks.forget() else tasks.stopNow()?.let { return@blocking it }
         Background.stop(context)
         sync.disconnect()
         tasks.refresh()

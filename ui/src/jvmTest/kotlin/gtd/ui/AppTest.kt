@@ -523,7 +523,13 @@ class AppTest {
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
-        override suspend fun disconnect(): Problem? { view = SyncView(); return null }
+        /** Why the list of tasks cannot be deleted. */
+        var obstacle: Problem? = null
+        override suspend fun disconnect(leavingTheTasks: Boolean): Problem? {
+            if (!leavingTheTasks) obstacle?.let { return it }
+            view = SyncView()
+            return null
+        }
         override fun suggestPassword() = "uno dos tres cuatro cinco seis"
         override fun isAcceptable(password: String) = password.length >= 12
         override fun writeCopy(password: String) = ByteArray(0)
@@ -853,6 +859,21 @@ class AppTest {
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
             onNodeWithText("ha perdido la conexión", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun leavingIsPossibleWithoutTheServer() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0)
+        sync.obstacle = Problem.Offline
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Dejar de sincronizar")
+            onAllNodesWithText("Dejar de sincronizar").onLast().performClick()
+            onNodeWithText("seguirá en tu Nextcloud", substring = true).assertExists()
+            runOnIdle { assertNotNull(sync.view.place) }
+            touch("Dejar de sincronizar igualmente")
+            runOnIdle { assertNull(sync.view.place) }
         }
     }
 

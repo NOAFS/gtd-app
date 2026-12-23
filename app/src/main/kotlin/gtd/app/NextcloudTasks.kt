@@ -36,6 +36,12 @@ class NextcloudTasks(private val tasks: SharedTasks) : TasksControl {
     /** Not for the main thread. */
     fun stopNow(): Problem? = tasks.stop().also { refresh() }
 
+    /** The list stays in the server. */
+    fun forget() {
+        tasks.forget()
+        refresh()
+    }
+
     override suspend fun share(privateAreas: Set<String>, withNotes: Boolean) = withContext(Dispatchers.IO) {
         tasks.share(Sharing(privateAreas, withNotes), "GTD").also { refresh() }
     }

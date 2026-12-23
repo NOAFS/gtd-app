@@ -261,7 +261,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
             by = clean(by, 40).replace('\n', ' '),
             reason = a.text("reason", 500).orEmpty(),
             action = about?.id,
-            name = if (isNew) a.required("name", MAX_NAME) else a.text("name", MAX_NAME),
+            name = (if (isNew) a.required("name", MAX_NAME) else a.text("name", MAX_NAME))?.replace('\n', ' '),
             note = a.text("note", MAX_NOTE),
             due = a.date("due"),
             visibleFrom = a.date("visible_from"),

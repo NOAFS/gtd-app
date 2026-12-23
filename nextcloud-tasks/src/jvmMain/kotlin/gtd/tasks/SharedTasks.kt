@@ -54,6 +54,10 @@ class SharedTasks(
     @Serializable
     private data class State(
         val sharing: Sharing,
+        /** The account for which the person accepted it. */
+        val place: String,
+        /** Whether the list has been in the server since then. */
+        val isCreated: Boolean = false,
         /** By the id of the action. */
         val published: Map<String, Published> = emptyMap(),
         /** The list as it was after a pass that had nothing to write. */
@@ -74,24 +78,36 @@ class SharedTasks(
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? get() = load()?.problem
 
+    private fun placeOf(account: Account) = "${account.user} ${account.url}"
+
     /** Turns it on, or changes what is shared. */
     fun share(sharing: Sharing, title: String): Problem? = synchronized(lock) {
-        save((load() ?: State(sharing)).copy(sharing = sharing, tag = null))
+        val place = placeOf(account() ?: return Problem.NotWebDav)
+        val before = load()?.takeIf { it.place == place } ?: State(sharing, place)
+        save(before.copy(sharing = sharing, isCreated = false, tag = null))
         update(title)
     }
 
     /** Turns it off and removes the list from the server. If that fails, it stays on. */
     fun stop(): Problem? = synchronized(lock) {
-        if (load() == null) return null
-        val problem = trying { open(account() ?: return@trying).deleteAll() }
-        if (problem == null) save(null)
+        val state = load() ?: return null
+        val problem = trying { account()?.takeIf { placeOf(it) == state.place }?.let { open(it).deleteAll() } }
+        if (problem == null) forget()
         problem
     }
+
+    /** Turns it off, and leaves the list where it is. */
+    fun forget() = synchronized(lock) { save(null) }
 
     /** Makes both sides agree. Does nothing if it is off. */
     fun update(title: String = "GTD"): Problem? = synchronized(lock) {
         val state = load() ?: return null
         val server = account() ?: return null
+        if (state.place != placeOf(server)) {
+            // Nobody has accepted to send anything without encryption to this other server.
+            forget()
+            return null
+        }
         val problem = trying { pass(open(server), title) }
         val after = load() ?: return problem
         if (after.problem != problem) save(after.copy(problem = problem))
@@ -109,13 +125,15 @@ class SharedTasks(
         var state = load()!!
         val tag = list.tag()
         if (tag == null) {
-            // Never there, or deleted from Nextcloud: whatever is still open is written again.
+            // Whoever deletes the list in Nextcloud does not want it there again.
+            if (state.isCreated) return forget()
             list.create(title)
-            state = state.copy(published = emptyMap(), tag = null).also(::save)
+            state = state.copy(isCreated = true, published = emptyMap(), tag = null).also(::save)
         } else if (tag == state.tag && state.taken.isEmpty() && wanted(state).mapValues { hashOf(it.value) } == state.published.mapValues { it.value.hash }) {
             return
         }
 
+        if (!state.isCreated) state = state.copy(isCreated = true).also(::save)
         val files = list.all().mapNotNull { file -> ICalendar.read(file.text, zone())?.let { file to it } }
         val (ours, others) = files.partition { (_, task) -> task.uid.endsWith(OURS) }
         state = takeTicks(state, ours.map { it.second })

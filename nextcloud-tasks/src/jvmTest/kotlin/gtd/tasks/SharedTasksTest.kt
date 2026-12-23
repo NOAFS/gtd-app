@@ -78,9 +78,10 @@ class SharedTasksTest {
     private val day = LocalDate(2026, 12, 23)
     private val list = MemoryList()
     private val db = Database(BundledSQLiteDriver(), ":memory:") { Instant.parse("2026-12-23T12:00:00Z").toEpochMilli() }
+    private var account: Account? = Account("https://x/remote.php/dav/files/ana/", "ana", "p", "GTD")
     private val shared = newShared()
 
-    private fun newShared() = SharedTasks(db, { Account("https://x/remote.php/dav/files/ana/", "ana", "p", "GTD") }, { ZoneId.of("UTC") }) { list }
+    private fun newShared() = SharedTasks(db, { account }, { ZoneId.of("UTC") }) { list }
 
     private fun save(vararg entities: Entity) = db.write { entities.forEach(::put) }
     private fun action(id: String, name: String = id) = Action(id, name, day)
@@ -194,11 +195,33 @@ class SharedTasksTest {
     }
 
     @Test
+    fun `accepting it for a server is not accepting it for another`() {
+        save(action("a"))
+        shared.share(Sharing(), "GTD")
+        val first = account!!
+        account = null
+        assertNull(shared.update())
+        account = first.copy(password = "otra")
+        assertNull(shared.update())
+        assertEquals(Sharing(), shared.sharing)
+        val calls = list.writes
+        account = first.copy(url = "https://y/remote.php/dav/files/ana/")
+        save(action("b"))
+        assertNull(shared.update())
+        assertNull(shared.sharing)
+        assertEquals(calls, list.writes)
+    }
+
+    @Test
     fun `losing the list or the phone changes nothing in the app`() {
         save(action("a"), action("b"))
         shared.share(Sharing(), "GTD")
         list.deleteAll()
-        shared.update()
+        assertNull(shared.update())
+        assertFalse(list.exists, "Who deletes the list there does not want it back")
+        assertNull(shared.sharing)
+        assertTrue(isOpen("a"))
+        shared.share(Sharing(), "GTD")
         assertEquals(listOf("a", "b"), names())
         // As after installing again: the phone remembers nothing of what it had written.
         db.setLocal("nextcloudTasks", null)
