@@ -44,6 +44,12 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
 
     val nextWeek: LocalDate = closingWeek.plusDays(7)
 
+    /** Whether the week it closes ended some days ago, so that the next one has already begun. */
+    val isLate: Boolean get() = nextWeek <= today
+
+    /** The week whose plan is in force. Once this one is closed, it is already the next. */
+    val currentWeek: LocalDate get() = if (isDone) nextWeek else startOf(Period.WEEK, today)
+
     val isDone: Boolean get() = isDone(Horizon.WEEK)
 
     /**
@@ -132,6 +138,8 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
     val struggling: List<Struggling>
         get() = open.filter { it.isRoutine && it.statusAt(today) == Status.ACTIVE }.mapNotNull { action ->
             if (action.routineFor(today)?.ifMissed != IfMissed.EXPIRES) return@mapNotNull null
+            // The first days say little, and a habit deserves some time.
+            if (action.routine.keys.min() > today.minusDays(14)) return@mapNotNull null
             val c = now.agenda.consistency(action, today.minusDays(28), today, today)
             val counted = c.fulfilled + c.missed
             Struggling(action, c).takeIf { counted >= 3 && c.fulfilled * 2 < counted }

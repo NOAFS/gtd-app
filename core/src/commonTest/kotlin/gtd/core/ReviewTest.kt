@@ -27,6 +27,16 @@ class ReviewTest {
         assertEquals(sunday.plusDays(1), Review(of(), sunday.plusDays(2)).nextWeek)
     }
 
+    @Test fun thePlanInForceIsTheOneOfTheWeekUnderWay() {
+        val done = Plan(Plan.idOf(Horizon.WEEK, monday), reviewed = sunday)
+        // From Wednesday on, without having done any review, nothing goes to the week before.
+        assertEquals(monday, Review(of(), monday.plusDays(2)).currentWeek)
+        assertEquals(monday, Review(of(), sunday).currentWeek)
+        assertEquals(sunday.plusDays(1), Review(of(done), sunday).currentWeek)
+        assertEquals(sunday.plusDays(1), Review(of(), sunday.plusDays(1)).currentWeek)
+        assertEquals(listOf(false, true), listOf(sunday, sunday.plusDays(1)).map { Review(of(), it).isLate })
+    }
+
     @Test fun aProjectWithoutNextActionIsStalled() {
         val project = Project("p", "p", start)
         assertEquals(listOf("p"), Review(of(project), monday).stalled.map { it.id })
@@ -65,7 +75,8 @@ class ReviewTest {
 
     @Test fun habitsBelowHalfAreShown() {
         val good = (1..28).map { Record("g$it", "good", RecordType.DONE, monday.minusDays(it), it.toLong(), monday.minusDays(it)) }
-        val now = of(habit("good"), habit("bad")).with(good)
+        val new = habit("new").let { a -> a.copy(routine = mapOf(monday.minusDays(13) to a.routine.values.single())) }
+        val now = of(habit("good"), habit("bad"), new).with(good)
         assertEquals(listOf("bad"), Review(now, monday).struggling.map { it.action.id })
     }
 

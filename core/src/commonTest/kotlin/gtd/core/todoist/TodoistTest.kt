@@ -19,6 +19,7 @@ import kotlinx.datetime.DayOfWeek.SATURDAY
 import kotlinx.datetime.DayOfWeek.SUNDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
@@ -56,6 +57,13 @@ class TodoistTest {
         for (text in listOf("every last day", "every 3rd friday", "every day until may 5", "sometimes", "every", "every 16th")) {
             assertNull(readRepetition(text, due), text)
         }
+    }
+
+    @Test fun aFixedTimeIsReadInTheZoneOfThePhone() {
+        val zone = TimeZone.of("UTC+1")
+        assertEquals(LocalDate(2026, 12, 24), TodoistDue("2026-12-23T23:30:00Z").dayIn(zone))
+        assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-23T23:30:00").dayIn(zone))
+        assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-23").dayIn(zone))
     }
 
     @Test fun labels() {

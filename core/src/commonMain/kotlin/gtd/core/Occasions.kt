@@ -67,7 +67,7 @@ private fun Cadence.fallsOn(day: LocalDate): Boolean = when (this) {
 /**
  * Calendar occasions of the action that overlap [from]..[to], oldest first.
  * Each one follows the routine that held when it started. An occasion paused from start to end
- * does not exist. [Cadence.AfterLast] depends on what was done and is resolved in Agenda.kt.
+ * does not exist, unless it [outlastsAPause]. [Cadence.AfterLast] depends on what was done and is resolved in Agenda.kt.
  */
 fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
     if (!isRoutine || from > to) return emptyList()
@@ -87,7 +87,7 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
             if (start <= to && end >= from && start !in found) {
                 val length = start.daysUntil(end) + 1
                 val active = (0 until length).count { isActive(start.plusDays(it)) }
-                if (active > 0) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length)
+                if (active > 0 || rule.outlastsAPause && start >= routine.keys.min()) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length)
             }
         }
         day = day.plusDays(1)
@@ -106,6 +106,17 @@ private fun Action.quotaStartsHalfway(rule: Routine, day: LocalDate): Boolean {
     val before = routine.at(day.minusDays(1)) ?: return false
     return (before.cadence as? Cadence.Quota)?.per != per
 }
+
+/**
+ * Whether it is still asked for after a pause that covered it. A bill that comes on the first of
+ * the month would be lost for a whole month, while something weekly comes back by itself.
+ */
+private val Routine.outlastsAPause: Boolean
+    get() = ifMissed == IfMissed.WAITS && cadence is Cadence.Every && when (cadence.unit) {
+        Period.DAY -> cadence.n > 7
+        Period.WEEK -> cadence.n > 1
+        Period.MONTH -> true
+    }
 
 /** The routine in force on [day]. The first one also covers the rest of the window it began in. */
 internal fun Action.routineFor(day: LocalDate): Routine? {

@@ -100,6 +100,47 @@ shows updated 'Next'
 touch_text updated Next
 shows kept 'Inbox' updated Next
 
+echo "== What Android would take to another phone"
+"$adb" root > /dev/null
+"$adb" wait-for-device
+"$adb" shell bmgr enable true
+"$adb" shell bmgr transport com.android.localtransport/.LocalTransport
+"$adb" shell settings put secure backup_local_transport_parameters is_device_transfer=true
+"$adb" shell bmgr backupnow $app | tee build/phone/transfer.txt
+# A test transport of Android itself, which leaves in a file what it would send.
+taken=$("$adb" shell "find /data/data/com.android.localtransport /data/user_de/0/com.android.localtransport -type f -name $app 2>/dev/null" | head -1)
+if [ -n "$taken" ]; then "$adb" shell tar -tf "$taken" 2>/dev/null | tee build/phone/transfer-files.txt || true; fi
+if grep -qE "apps/$app/[^_]" build/phone/transfer-files.txt 2>/dev/null; then
+  status=1
+  echo "Android would take data of the app" >&2
+elif ! grep -q "$app with result: Success" build/phone/transfer.txt; then
+  echo "The transfer did not get to ask the app, so this says nothing" >&2
+fi
+
+echo "== Coming back from the list of recent apps"
+"$adb" uninstall $app
+"$adb" install -r "$apk"
+start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Plants
+shows shared-first 'Plants'
+touch_text shared-first Save
+shows saved 'Start'
+touch_text saved Start
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 3
+"$adb" shell input keyevent KEYCODE_APP_SWITCH
+sleep 5
+look recents
+"$adb" exec-out screencap -p > build/phone/recents.png || true
+# The last app is in the middle.
+"$adb" shell input tap $("$adb" shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | awk -Fx '{ print int($1 / 2), int($2 * 0.45) }')
+sleep 5
+"$adb" exec-out screencap -p > build/phone/back.png || true
+shows back 'Today'
+if grep -q 'text="Plants"' build/phone/back.xml; then
+  status=1
+  echo "What had been shared is there again" >&2
+fi
+
 "$adb" logcat -d > build/phone/logcat.txt
 if [ $status != 0 ]; then
   echo "== Errors of the app"

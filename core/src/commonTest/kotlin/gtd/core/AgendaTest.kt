@@ -156,6 +156,19 @@ class AgendaTest {
         assertEquals(Consistency(0, 0, 1), Agenda(listOf(weekly), RecordBook.of(emptyList())).consistency(weekly, MON, march(8), march(9)))
     }
 
+    @Test fun whatComesOnceAMonthIsNotLostInAPause() {
+        fun paused(cadence: Cadence, ifMissed: IfMissed = IfMissed.WAITS) = routine(
+            cadence, ifMissed = ifMissed, status = mapOf(march(4) to Status.PAUSED, march(12) to Status.ACTIVE),
+        )
+        val bill = paused(Cadence.Every(1, Period.MONTH, march(10)))
+        assertEquals((12..15).toList(), bill.dueDays(2..15))
+        assertEquals(emptyList(), bill.dueDays(2..15, done(march(12), march(10))))
+        assertEquals(Consistency(0, 0, 1), Agenda(listOf(bill), RecordBook.EMPTY).consistency(bill, MON, march(20), march(21)))
+        // What comes back soon, or expires, is not asked for late.
+        assertEquals(listOf(17, 18), paused(Cadence.Every(1, Period.WEEK, march(10))).dueDays(2..18))
+        assertEquals(emptyList(), paused(Cadence.Every(1, Period.MONTH, march(10)), IfMissed.EXPIRES).dueDays(2..15))
+    }
+
     @Test fun changingTheRoutineDoesNotRewriteThePast() {
         val a = routine(daily, ifMissed = IfMissed.EXPIRES).let {
             it.copy(
@@ -187,6 +200,24 @@ class AgendaTest {
         val a = routine(daily, variants = Variants(listOf("normal", "light"), VariantRule.EveryWeeks(6, MON)))
         val light = (0 until 84).filter { a.on(MON.plusDays(it))!!.variant == "light" }
         assertEquals((35..41) + (77..83), light)
+    }
+
+    @Test fun betweenLighterWeeksTheRestGoInOrder() {
+        val names = listOf("legs", "arms", "back", "light")
+        val a = routine(daily, variants = Variants(names, VariantRule.EveryWeeks(2, MON)))
+        val records = ArrayList<Record>()
+        val seen = (0 until 16).map { n ->
+            val day = MON.plusDays(n)
+            a.on(day, *records.toTypedArray())!!.variant!!.also { records += done(day, variant = it) }
+        }
+        assertEquals(List(7) { names[it % 3] } + List(7) { "light" } + listOf("arms", "back"), seen)
+    }
+
+    @Test fun whatHasNoMarginLeftSaysSoEvenOnceDone() {
+        val a = routine(Cadence.Every(2, Period.WEEK, MON), window = Period.WEEK)
+        fun today(day: LocalDate, vararg records: Record) = Agenda(listOf(a), RecordBook.of(records.toList())).today(day)
+        assertEquals(listOf(false, true, true), listOf(7, 8, 9).map { today(march(it)).pending.single().isPressing })
+        assertEquals(listOf(false, true, true), listOf(7, 8, 9).map { today(march(it), done(march(it), MON)).done.single().wasPressing })
     }
 
     @Test fun aMinimumDayAsksOnlyForTheEssential() {
