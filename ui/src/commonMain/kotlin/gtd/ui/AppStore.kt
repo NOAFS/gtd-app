@@ -291,6 +291,18 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         }
     }
 
+    /** What the clock says, for what does not go by whole days. */
+    val time: LocalDateTime get() = now()
+
+    /** Each phone decides, because each has its own calendars. */
+    var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) != null)
+        private set
+
+    fun showAppointments(on: Boolean) {
+        setLocal(APPOINTMENTS, "yes".takeIf { on })
+        showsAppointments = on
+    }
+
     /** Each phone has its own, because each screen is different. */
     var look by mutableStateOf(Look.entries.firstOrNull { it.name == db.local(LOOK) } ?: Look.SYSTEM)
         private set
@@ -322,6 +334,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private companion object {
         const val IMPORTED = "imported"
         const val LOOK = "look"
+        const val APPOINTMENTS = "appointments"
         const val DRAFT = "draft"
         const val STARTED = "started"
     }

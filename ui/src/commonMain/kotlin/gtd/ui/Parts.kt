@@ -55,7 +55,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** The bar of a screen one can go back from. */
 @Composable
@@ -295,3 +300,13 @@ fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = But
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit) =
     TextButton(onClick, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text(text) }
+
+/** Runs [work] while the person can see the app, and starts it again on coming back. */
+@Composable
+internal fun WhileVisible(key: Any?, work: suspend () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(key, lifecycle) {
+        lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged()
+            .collectLatest { isVisible -> if (isVisible) work() }
+    }
+}

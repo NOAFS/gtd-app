@@ -18,7 +18,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,7 +54,7 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     val scope = rememberCoroutineScope()
     val ui = remember(store, nav) { Ui(store, nav, platform, scope) }
     val saved = rememberSaveableStateHolder()
-    LaunchedEffect(store) {
+    WhileVisible(store) {
         while (true) {
             store.refreshDay()
             delay(60_000)

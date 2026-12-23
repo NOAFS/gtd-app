@@ -3,6 +3,9 @@
     <!-- Internet, which :sync-android asks for, is only used to synchronise with the person's own
          server and to import from Todoist. -->
 
+    <!-- Only if the person wants to see the appointments of the day. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <application
         android:name=".GtdApplication"
         android:allowBackup="false"
