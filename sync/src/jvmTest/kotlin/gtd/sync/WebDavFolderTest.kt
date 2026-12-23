@@ -3,7 +3,14 @@ package gtd.sync
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
+import java.io.File
 import java.net.InetSocketAddress
+import java.security.KeyStore
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +76,32 @@ class WebDavFolderTest {
         assertEquals(Problem.NotSecure, problemOf { WebDavFolder(account) })
         assertEquals(Problem.NotSecure, problemOf { NextcloudLogin.start(address, "x") })
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `a certificate that nobody vouches for is refused before sending the password`() {
+        val folder = createTempDirectory().toFile()
+        val store = File(folder, "server.p12")
+        val keytool = File(System.getProperty("java.home"), "bin/keytool").path
+        ProcessBuilder(
+            keytool, "-genkeypair", "-keystore", store.path, "-storepass", "prueba", "-storetype", "PKCS12",
+            "-keyalg", "EC", "-dname", "CN=localhost", "-ext", "san=dns:localhost",
+        ).start().waitFor()
+        val keys = KeyStore.getInstance(store, "prueba".toCharArray())
+        val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            .apply { init(keys, "prueba".toCharArray()) }.keyManagers
+        val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        https.httpsConfigurator = HttpsConfigurator(SSLContext.getInstance("TLS").apply { init(managers, null, null) })
+        https.createContext("/") { exchange -> exchange.use { requests += "it arrived" } }
+        https.start()
+        try {
+            val url = "https://localhost:${https.address.port}/"
+            assertEquals(Problem.BadCertificate, problemOf { WebDavFolder(account.copy(url = url)).list() })
+            assertTrue(requests.isEmpty())
+        } finally {
+            https.stop(0)
+            folder.deleteRecursively()
+        }
     }
 
     @Test
