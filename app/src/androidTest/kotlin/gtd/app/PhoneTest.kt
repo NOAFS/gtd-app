@@ -31,11 +31,14 @@ import gtd.core.Routine
 import gtd.core.log.Kinds
 import gtd.ui.AppStore
 import gtd.ui.Language
+import gtd.data.Database
 import gtd.ui.Appointment
 import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.toJavaLocalDate
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,11 +56,14 @@ class PhoneTest {
     private val app = context.applicationContext as GtdApplication
     private lateinit var store: AppStore
 
+    // What was done stays in the records even if the action is deleted, so each test has its own.
+    private val meditate = Database.newId()
+
     @Before fun start() {
         store = app.await().store
         store.finishStart()
         store.save(
-            Action("meditate", "Meditate", store.today, Importance.ESSENTIAL, mapOf(store.today to Routine(Cadence.Every(1, Period.DAY, store.today)))),
+            Action(meditate, "Meditate", store.today, Importance.ESSENTIAL, mapOf(store.today to Routine(Cadence.Every(1, Period.DAY, store.today)))),
         )
     }
 
@@ -94,8 +100,19 @@ class PhoneTest {
         compose.runOnIdle { assertEquals("Shared", store.data.captures.values.single().text) }
     }
 
+    @Test fun theTabsAreAboveTheBarOfTheSystem() = open().use {
+        var bottom = 0
+        it.onActivity { activity ->
+            val root = activity.window.decorView
+            bottom = root.height - ViewCompat.getRootWindowInsets(root)!!.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        }
+        val label = compose.onNodeWithText("Next", useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
+        assertTrue("$label, and the bar starts at $bottom", label.height > 0 && label.bottom <= bottom)
+        Unit
+    }
+
     @Test fun linksOpenThings() {
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://action/meditate"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://action/$meditate"), context, MainActivity::class.java)).use {
             compose.onNodeWithText("Repetition", substring = true).assertExists()
         }
         open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://capture?text=Two%20words"), context, MainActivity::class.java)).use {
@@ -147,7 +164,7 @@ class PhoneTest {
                 throw AssertionError("\"$text\" is not in the widget, but $shown")
             }
             waitFor("Today · 1")
-            store.touchWidgetRow("meditate", wasDone = false)
+            store.touchWidgetRow(meditate, wasDone = false)
             waitFor("Today")
         } finally {
             onMain(host::stopListening)

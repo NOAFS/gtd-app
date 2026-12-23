@@ -77,14 +77,13 @@ touch_text() {
   local place n
   for n in 1 2 3 4 5; do
     look "$1"
-    place=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | sed '/^\[0,0\]\[0,0\]$/d;q' | tr '[],' '   ')
+    place=$(tools/place-of.py "build/phone/$1.xml" "$2")
     [ -z "$place" ] || break
     sleep 1
   done
+  [ -n "$place" ] || { status=1; echo "There is nowhere to touch" >&2; return; }
   # shellcheck disable=SC2086
-  set -- $place
-  [ $# = 4 ] || { status=1; echo "There is nowhere to touch" >&2; return; }
-  "$adb" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  "$adb" shell input tap $place
   sleep 2
 }
 start
