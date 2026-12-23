@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "gtd.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         // Provisional: the final id comes with the final name, and installs as a different app.
         applicationId = "gtd.app.prototipo"
@@ -13,9 +13,15 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "prototipo 1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
-        release { signingConfig = signingConfigs.getByName("debug") }
+        release {
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -26,4 +32,7 @@ android {
 dependencies {
     implementation(project(":ui"))
     implementation(libs.activity.compose)
+    androidTestImplementation(libs.android.test.runner)
+    androidTestImplementation(libs.android.test.junit)
+    androidTestImplementation(libs.android.test.compose)
 }
