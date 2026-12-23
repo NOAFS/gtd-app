@@ -72,12 +72,17 @@ shows() {
   "$adb" shell dumpsys window windows | grep -E 'Window #|mFrame|touchable region|mCurrentFocus' | head -60 >&2 || true
   "$adb" shell dumpsys input | grep -E "name='|touchableRegion" | head -60 >&2 || true
 }
-# Touches what the last screen shown has with that text.
+# Touches what has that text. Something just drawn may not have a place yet, so it looks until it does.
 touch_text() {
-  local b
-  b=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | grep -v '^\[0,0\]\[0,0\]$' | head -1 | tr '[],' '   ')
+  local place n
+  for n in 1 2 3 4 5; do
+    look "$1"
+    place=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | sed '/^\[0,0\]\[0,0\]$/d;q' | tr '[],' '   ')
+    [ -z "$place" ] || break
+    sleep 1
+  done
   # shellcheck disable=SC2086
-  set -- $b
+  set -- $place
   [ $# = 4 ] || { status=1; echo "There is nowhere to touch" >&2; return; }
   "$adb" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
   sleep 2
