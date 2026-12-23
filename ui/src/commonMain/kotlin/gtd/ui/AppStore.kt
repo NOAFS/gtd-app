@@ -12,6 +12,7 @@ import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Done
 import gtd.core.Entity
+import gtd.core.Gain
 import gtd.core.Goal
 import gtd.core.Horizon
 import gtd.core.Origin
@@ -20,8 +21,10 @@ import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Review
+import gtd.core.Rewards
 import gtd.core.Status
 import gtd.core.Tag
+import gtd.core.Timeline
 import gtd.core.effectiveDay
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
@@ -127,8 +130,10 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     /** Ticks a step. The last one completes the action, if it is its turn. */
     fun toggleStep(action: Action, step: String) {
-        val now = action.steps[step] ?: return
-        val new = action.copy(steps = action.steps + (step to now.copy(done = !now.done)))
+        val agenda = data.agenda
+        val before = agenda.withStepsOn(shownDay, action)
+        val now = before.steps[step] ?: return
+        val new = before.copy(steps = before.steps + (step to now.copy(done = !now.done, occasion = agenda.occasionOn(shownDay, action))))
         save(new)
         if (new.steps.values.any { !it.done }) return
         val pending = if (action.isRoutine) data.agenda.today(shownDay).pending.firstOrNull { it.action.id == action.id }
@@ -184,7 +189,12 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     fun delete(vararg entities: Entity): Undo {
-        write { entities.forEach(::delete) }
+        val rewards = Rewards(data, today)
+        val kept = entities.filterIsInstance<Action>().mapNotNull(rewards::toKeep)
+        write {
+            entities.forEach(::delete)
+            kept.forEach(::put)
+        }
         return { save(*entities) }
     }
 
@@ -212,7 +222,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     fun newAction(name: String, place: String? = null) =
-        Action(Database.newId(), name.trim(), today, place = place, order = nextOrder(place))
+        Action(Database.newId(), name.trim(), today, place = place, order = nextOrder(place), gains = gainsIn(place))
+
+    /** What the nearest area that says something proposes. */
+    fun gainsIn(place: String?): Timeline<Gain> =
+        data.placesAbove(place).firstNotNullOfOrNull { (it as? Area)?.gain }?.takeIf { !it.isEmpty }?.let { mapOf(today to it) }.orEmpty()
 
     fun nextOrder(place: String?) = (data.actions.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
 
@@ -282,7 +296,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             Clarified.DISCARDED -> emptyList()
             Clarified.PROJECT -> listOfNotNull(
                 project,
-                firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id) },
+                firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id).copy(gains = gainsIn(place)) },
             )
             Clarified.GOAL -> listOf(Goal(Database.newId(), name, today, place, note = note))
             Clarified.SOMEDAY -> listOf(action.copy(status = mapOf(today to Status.PAUSED)))

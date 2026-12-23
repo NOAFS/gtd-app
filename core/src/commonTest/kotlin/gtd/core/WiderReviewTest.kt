@@ -84,7 +84,24 @@ class WiderReviewTest {
         assertEquals(5 + 1 - 4, rewards.balance)
         assertEquals(mapOf("strength" to 2), rewards.totals())
         assertEquals(emptyMap(), rewards.totals(from = LocalDate(2026, 3, 6)))
-        assertEquals(listOf(action to 2), rewards.sources("strength"))
+        assertEquals(listOf(action.name to 2), rewards.sources("strength"))
+    }
+
+    @Test fun deletingKeepsWhatWasEarned() {
+        val action = daily("a", IfMissed.EXPIRES, gain)
+        val now = of(action, Purchase("x", "Cinema", 4, day)).with(listOf(record("a", 2), record("a", 6)))
+        val kept = Rewards(now, day).toKeep(action)!!
+        val without = now.with(mapOf(("action" to "a") to null, ("kept" to "a") to kept))
+        fun check(rewards: Rewards) {
+            assertEquals(6, rewards.balance)
+            assertEquals(mapOf("strength" to 4), rewards.totals())
+            assertEquals(mapOf("strength" to 2), rewards.totals(from = LocalDate(2026, 3, 6)))
+            assertEquals(listOf("a" to 4), rewards.sources("strength"))
+        }
+        check(Rewards(without, day))
+        // Back from the bin, it counts once.
+        check(Rewards(without.with(mapOf(("action" to "a") to action)), day))
+        assertNull(Rewards(of(action), day).toKeep(action))
     }
 
     @Test fun penaltiesOnlyWhenSwitchedOnAndOnlyOnce() {

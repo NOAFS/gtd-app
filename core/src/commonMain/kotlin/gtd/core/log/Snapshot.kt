@@ -9,6 +9,7 @@ import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Entity
 import gtd.core.Goal
+import gtd.core.Kept
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
@@ -37,6 +38,7 @@ class Snapshot(
     val attributes: Map<String, Attribute> get() = all(Kinds.ATTRIBUTE)
     val prizes: Map<String, Prize> get() = all(Kinds.PRIZE)
     val purchases: Map<String, Purchase> get() = all(Kinds.PURCHASE)
+    val kept: Map<String, Kept> get() = all(Kinds.KEPT)
     val proposals: Map<String, Proposal> get() = all(Kinds.PROPOSAL)
     val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
 

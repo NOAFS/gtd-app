@@ -31,6 +31,8 @@ data class Area(
     val parent: String? = null,
     val status: Timeline<Status> = emptyMap(),
     val order: Double = 0.0,
+    /** What a new action in it starts giving. Changing it does not touch those there are. */
+    val gain: Gain? = null,
 ) : Entity
 
 /** Something that takes more than one action and has an end. */

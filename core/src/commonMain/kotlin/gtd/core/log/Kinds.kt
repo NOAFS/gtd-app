@@ -8,6 +8,7 @@ import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Entity
 import gtd.core.Goal
+import gtd.core.Kept
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
@@ -37,10 +38,11 @@ object Kinds {
     val ATTRIBUTE = Kind("attribute", Attribute::class, Attribute.serializer())
     val PRIZE = Kind("prize", Prize::class, Prize.serializer())
     val PURCHASE = Kind("purchase", Purchase::class, Purchase.serializer())
+    val KEPT = Kind("kept", Kept::class, Kept.serializer())
     val PROPOSAL = Kind("proposal", Proposal::class, Proposal.serializer())
 
     val all: List<Kind<*>> = listOf(
-        ACTION, PROJECT, AREA, TAG, CAPTURE, DAY, PLAN, SETTINGS, GOAL, ATTRIBUTE, PRIZE, PURCHASE, PROPOSAL,
+        ACTION, PROJECT, AREA, TAG, CAPTURE, DAY, PLAN, SETTINGS, GOAL, ATTRIBUTE, PRIZE, PURCHASE, KEPT, PROPOSAL,
     )
     private val byName = all.associateBy { it.name }
 

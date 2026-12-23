@@ -607,6 +607,25 @@ class AppTest {
         }
     }
 
+    @Test fun anAreaProposesWhatItsNewActionsGive() {
+        sample()
+        db.write {
+            put(store0().settings.copy(attributes = true))
+            put(Attribute("f", "Fuerza"))
+        }
+        phone {
+            touch("Áreas")
+            touch("Hogar")
+            onNodeWithText("Las acciones nuevas suman").performClick()
+            touchIcon("Fuerza: más")
+            touch("Listo")
+            onNodeWithText("Fuerza +1").assertExists()
+            // The project is inside the area, and keeps to it.
+            runOnIdle { assertEquals(mapOf(store.today to Gain(mapOf("f" to 1))), store.newAction("Pintar", "bano").gains) }
+            runOnIdle { assertEquals(emptyMap(), store.newAction("Correr", "salud").gains) }
+        }
+    }
+
     private fun store0() = db.snapshot
 
     @Test fun theMonthGoesOnFromTheWeek() {
@@ -642,6 +661,26 @@ class AppTest {
                 assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Maleta" })
                 store.toggleStep(store.data.actions.getValue("Maleta"), "2")
                 assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Maleta" })
+            }
+        }
+    }
+
+    @Test fun theStepsOfARoutineStartAgainEachDay() {
+        sample()
+        db.write { put(store0().actions.getValue("Meditar").copy(steps = mapOf("1" to Step("Sentarse"), "2" to Step("Respirar", 1.0)))) }
+        fun done() = store.data.agenda.today(store.today).pending.first { it.action.id == "Meditar" }.action.steps.values.count { it.done }
+        phone {
+            runOnIdle {
+                fun toggle(step: String) = store.toggleStep(store.data.actions.getValue("Meditar"), step)
+                toggle("1")
+                assertEquals(1, done())
+                time = LocalDateTime(2026, 3, 12, 9, 0)
+                store.refreshDay()
+                assertEquals(0, done())
+                toggle("2")
+                assertEquals(1, done())
+                toggle("1")
+                assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Meditar" })
             }
         }
     }
