@@ -12,6 +12,7 @@ source tools/start-phone.sh
 status=0
 timeout 900 python3 -u tools/nextcloud-app-test.py app/build/outputs/apk/release/app-release.apk || status=$?
 "$adb" logcat -d > build/phone/logcat.txt
+[ "$status" = 0 ] || grep -E "gtd\.app|ActivityTaskManager" build/phone/logcat.txt | tail -40 || true
 grep -E "gtd-sync| E AndroidRuntime" build/phone/logcat.txt || true
 "$adb" emu kill || true
 exit $status
