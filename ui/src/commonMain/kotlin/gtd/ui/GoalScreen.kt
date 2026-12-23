@@ -14,12 +14,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -201,8 +203,14 @@ fun ConcretizeScreen(ui: Ui, id: String) {
         return goal.copy(answers = answers).also { if (it != goal) store.save(it) }
     }
 
+    // Leaving halfway, in whatever way, keeps what was written.
+    var isFinished by remember { mutableStateOf(false) }
+    val leave by rememberUpdatedState { if (!isFinished) keep() }
+    DisposableEffect(Unit) { onDispose { leave() } }
+
     fun finish() {
         val answers = keep().answers
+        isFinished = true
         fun of(q: Question) = answers[q.name].orEmpty()
         val milestone = Milestone(
             of(Question.SPECIFIC).ifBlank { goal.name }, store.today, of(Question.MEASURABLE), readNumber(of(Question.ACHIEVABLE))?.toInt(),
