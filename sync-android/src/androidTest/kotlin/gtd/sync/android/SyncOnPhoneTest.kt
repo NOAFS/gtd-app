@@ -13,11 +13,13 @@ import gtd.sync.Passwords
 import gtd.sync.Problem
 import gtd.sync.Sync
 import gtd.sync.SyncException
+import gtd.sync.UnreadableSecrets
 import gtd.sync.WebDavFolder
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.security.KeyStore
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,8 +50,13 @@ class SyncOnPhoneTest {
 
         for (broken in listOf(ByteArray(0), ByteArray(5), file.readBytes().also { it[20]++ })) {
             file.writeBytes(broken)
-            assertNull(KeystoreSecrets(context, "test").load())
+            assertFailsWith<UnreadableSecrets> { KeystoreSecrets(context, "test").load() }
         }
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        KeystoreSecrets(context, "test").save("sin llave")
+        keys.deleteEntry("test")
+        repeat(2) { assertFailsWith<UnreadableSecrets> { KeystoreSecrets(context, "test").load() } }
+        assertFalse(keys.containsAlias("test"), "Reading does not put another key in its place")
         KeystoreSecrets(context, "test").save("otra")
         assertEquals("otra", KeystoreSecrets(context, "test").load())
         secrets.save(null)

@@ -34,6 +34,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
+import gtd.core.Agenda
 
 internal fun AppStore.plan(start: LocalDate, horizon: Horizon = Horizon.WEEK) = Plan.idOf(horizon, start).let { data.plans[it] ?: Plan(it) }
 
@@ -293,7 +294,7 @@ private fun NextWeek(ui: Ui, review: Review) {
         )
     }
     val dated = store.data.actions.values
-        .filter { it.due != null && it.due!! in review.nextWeek..review.nextWeek.plus(6, DateTimeUnit.DAY) }.sortedBy { it.due }
+        .filter { Agenda.isOpen(it, store.data.records) && it.due != null && it.due!! in review.nextWeek..review.nextWeek.plus(6, DateTimeUnit.DAY) }.sortedBy { it.due }
     if (dated.isNotEmpty()) {
         GroupHeader(t("Con fecha", "With a date"), "${dated.size}")
         Hint(dated.joinToString("\n") { "${tinyDate(it.due!!)} · ${it.name}" })

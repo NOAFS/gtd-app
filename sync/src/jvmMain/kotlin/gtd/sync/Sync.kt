@@ -13,20 +13,29 @@ import kotlinx.serialization.json.Json
  * out of the phone's backups. [save] with null deletes everything.
  */
 interface SecretStore {
-    /** Null if there is nothing, or if it can no longer be read. */
+    /**
+     * Null only if there is nothing. If there is something that cannot be read, throws
+     * [UnreadableSecrets]: to be silent would look like never having been connected.
+     */
     fun load(): String?
     fun save(secret: String?)
 }
 
+/** The key was lost, or the system does not give it now. */
+class UnreadableSecrets(cause: Throwable? = null) : Exception("The secrets cannot be read", cause)
+
 data class SyncStatus(
-    /** Null if synchronisation is not set up. */
+    /** Null if synchronisation is not set up, or with [Problem.ConnectionLost]. */
     val account: AccountInfo?,
     val running: Boolean = false,
     /** Last time everything was up to date, in milliseconds since 1970. */
     val lastSuccess: Long? = null,
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? = null,
-)
+) {
+    /** Whether there is anything to do in the background. With the connection lost, to try to read it again. */
+    val isOn get() = account != null || problem == Problem.ConnectionLost
+}
 
 /** What can be shown of an [Account]. */
 data class AccountInfo(val server: String, val user: String, val folder: String)
@@ -58,7 +67,7 @@ class Sync(
     val account: Account? get() = lock.withLock { load()?.account }
 
     @Volatile
-    var status: SyncStatus = statusOf(load())
+    var status: SyncStatus = savedStatus()
         private set(value) {
             field = value
             onStatus(value)
@@ -95,7 +104,7 @@ class Sync(
 
     /** After [Problem.AccessDenied]: another password of the server for the same folder. */
     fun reconnect(account: Account): SyncResult = lock.withLock {
-        val saved = load() ?: return SyncResult(0, 0, Problem.NothingToJoin)
+        val saved = load() ?: return withoutAccount()
         store(saved.copy(account = account))
         sync()
     }
@@ -123,8 +132,8 @@ class Sync(
     }
 
     private fun run(account: Account?, work: (SyncEngine) -> SyncResult): SyncResult = lock.withLock {
-        val target = account ?: load()?.account ?: return SyncResult(0, 0, Problem.NothingToJoin)
-        status = status.copy(running = true)
+        val target = account ?: load()?.account ?: return withoutAccount()
+        status = savedStatus().copy(running = true)
         try {
             val folder = open(target)
             val result = try {
@@ -147,8 +156,13 @@ class Sync(
         if (saved != null) {
             store(saved.copy(problem = result.problem, lastSuccess = if (result.problem == null) now() else saved.lastSuccess))
         }
-        status = statusOf(load())
+        status = savedStatus()
         return result
+    }
+
+    private fun withoutAccount(): SyncResult {
+        status = savedStatus()
+        return SyncResult(0, 0, status.problem ?: Problem.NothingToJoin)
     }
 
     private fun engine(account: Account?, folder: RemoteFolder) = SyncEngine(log, Store(account), folder, crypto, now)
@@ -163,19 +177,31 @@ class Sync(
         }
     }
 
-    private fun load(): Saved? = try {
+    private fun read(): Saved? = try {
         secrets.load()?.let { json.decodeFromString<Saved>(it) }
-    } catch (_: SerializationException) {
+    } catch (e: SerializationException) {
+        throw UnreadableSecrets(e)
+    }
+
+    /** To go on. What cannot be read is as good as nothing, and [savedStatus] says so. */
+    private fun load(): Saved? = try {
+        read()
+    } catch (_: UnreadableSecrets) {
         null
     }
 
     private fun store(saved: Saved) = secrets.save(json.encodeToString(saved))
 
-    private fun statusOf(saved: Saved?) = SyncStatus(
-        account = saved?.account?.let { AccountInfo(it.url, it.user, it.folder) },
-        lastSuccess = saved?.lastSuccess,
-        problem = saved?.problem,
-    )
+    private fun savedStatus(): SyncStatus = try {
+        val saved = read()
+        SyncStatus(
+            account = saved?.account?.let { AccountInfo(it.url, it.user, it.folder) },
+            lastSuccess = saved?.lastSuccess,
+            problem = saved?.problem,
+        )
+    } catch (_: UnreadableSecrets) {
+        SyncStatus(null, problem = Problem.ConnectionLost)
+    }
 
     /** For copies in a file, which do not use any folder. */
     private object NoFolder : RemoteFolder {

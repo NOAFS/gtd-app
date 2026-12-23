@@ -294,6 +294,53 @@ class AppTest {
         assertEquals(LocalDate(2026, 3, 10), db.snapshot.records.of("Meditar").single().day)
     }
 
+    @Test fun whatWasAvoidedCanBeTakenBackLater() {
+        sample()
+        phone {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Evitar"))
+            touch("Evitar")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Bebidas azucaradas"))
+            touch("Bebidas azucaradas")
+            touch("Bebidas azucaradas")
+            onNodeWithText("Ha ocurrido 2 veces").assertExists()
+            touchIcon("Bebidas azucaradas: quitar una vez")
+            onNodeWithText("Ha ocurrido 1 vez").assertExists()
+            touchIcon("Bebidas azucaradas: quitar una vez")
+            onNodeWithText("Toca solo si ocurre").assertExists()
+        }
+        assertEquals(emptyList(), db.snapshot.records.of("Bebidas azucaradas"))
+    }
+
+    @Test fun aNewDateReplacesWhatWasPostponed() {
+        sample()
+        phone {
+            runOnIdle {
+                store.postpone(store.data.agenda.today(store.today).pending.first { it.action.id == "Pagar" }, LocalDate(2026, 3, 20))
+                store.reschedule(store.data.actions.getValue("Pagar"), due = store.today)
+            }
+            onNodeWithText("Pagar el recibo del agua").assertExists()
+            runOnIdle { store.reschedule(store.data.actions.getValue("Pagar"), due = null) }
+            onNodeWithText("Pagar el recibo del agua").assertDoesNotExist()
+        }
+    }
+
+    @Test fun whatHasNoPlaceCanBeFound() {
+        db.write {
+            put(Area("casa", "Hogar"))
+            put(Action("a", "Aprender a coser", start, status = mapOf(start to Status.PAUSED)))
+            put(Action("b", "Regar", start, place = "casa"))
+            put(Action("c", "De un área borrada", start, place = "gone"))
+        }
+        phone {
+            touch("Áreas")
+            touch("Sin sitio")
+            onNodeWithText("Aprender a coser").assertExists()
+            onNodeWithText("De un área borrada").assertExists()
+            onNodeWithText("Regar").assertDoesNotExist()
+            shot("loose")
+        }
+    }
+
     @Test fun creatingARoutine() {
         sample()
         phone {
@@ -785,10 +832,27 @@ class AppTest {
             runOnIdle { sync.view = sync.view.copy(problem = Problem.PasswordChanged) }
             touch("Escribir la nueva contraseña")
             onNode(hasSetTextAction()).performTextInput("otra")
+            onNodeWithText("Ver").assertExists()
             touch("Aceptar")
             waitForIdle()
             assertEquals("otra", sync.used.last())
             touchIcon("Volver")
+        }
+    }
+
+    @Test fun aLostConnectionIsNotSilent() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView(problem = Problem.ConnectionLost)
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            onNodeWithText("ha perdido la conexión", substring = true).performClick()
+            shot("sync-lost")
+            field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
+            touch("Conectar")
+            field("Contraseña de cifrado").performTextInput("right")
+            touch("Unir este teléfono")
+            onNodeWithText("Sincronizar ahora").assertExists()
+            onNodeWithText("ha perdido la conexión", substring = true).assertDoesNotExist()
         }
     }
 
@@ -814,6 +878,7 @@ class AppTest {
         assertNull(warning(Problem.Offline, 1))
         assertNotNull(warning(Problem.Offline, 2))
         assertNotNull(warning(Problem.AccessDenied, 0))
+        assertNotNull(syncWarning(SyncView(problem = Problem.ConnectionLost), 0))
     }
 
     @Test fun englishAndLargeText() {

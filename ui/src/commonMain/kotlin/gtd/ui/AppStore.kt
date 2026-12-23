@@ -151,6 +151,9 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     fun happened(avoided: Avoided) = add(record(avoided.action, RecordType.HAPPENED, shownDay))
 
+    /** Takes back the last time that something to avoid was noted that day. */
+    fun takeBack(avoided: Avoided) = undo(avoided.action, setOfNotNull(avoided.records.lastOrNull()))
+
     fun undo(done: Done) {
         undo(done.action, done.records)
     }
@@ -169,8 +172,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     private fun undo(action: Action?, records: Set<String>, like: Record? = null) {
         val id = action?.id ?: like?.actionId ?: return
-        write { add(Record(Database.newId(), id, RecordType.UNDONE, like?.day ?: shownDay, 0, cancels = records)) }
+        write { add(cancelling(id, records, like?.day ?: shownDay)) }
     }
+
+    private fun cancelling(actionId: String, records: Set<String>, day: LocalDate) =
+        Record(Database.newId(), actionId, RecordType.UNDONE, day, 0, cancels = records)
 
     private fun record(
         action: Action,
@@ -189,6 +195,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         val before = entities.map { it to current(it) }
         write { entities.forEach(::put) }
         return { write { for ((new, old) in before) if (old == null) delete(new) else put(old, from = new) } }
+    }
+
+    /** Gives a one-off action other dates. They replace the day to which it had been postponed. */
+    fun reschedule(action: Action, due: LocalDate? = action.due, visibleFrom: LocalDate? = action.visibleFrom) {
+        val postponed = data.records.of(action.id).filter { it.type == RecordType.POSTPONED }.mapTo(HashSet()) { it.id }
+        write {
+            put(action.copy(due = due, visibleFrom = visibleFrom))
+            if (postponed.isNotEmpty()) add(cancelling(action.id, postponed, today))
+        }
     }
 
     fun delete(vararg entities: Entity): Undo {

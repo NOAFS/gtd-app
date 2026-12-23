@@ -69,7 +69,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(contex
     override fun doWork(): Result {
         val host = applicationContext as SyncHost
         val sync = host.sync
-        if (sync.status.account == null) return Result.success()
+        if (!sync.status.isOn) return Result.success()
         return try {
             val problem = sync.sync().problem
             if (problem == null) host.afterSync()

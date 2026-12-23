@@ -25,6 +25,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+    // A list of dependencies encrypted for Google, which F-Droid does not accept.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+    // They come already stripped. Doing it again would give another file where there is an NDK.
+    packaging { jniLibs { keepDebugSymbols += "**/*.so" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

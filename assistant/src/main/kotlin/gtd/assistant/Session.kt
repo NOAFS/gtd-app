@@ -121,6 +121,7 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.Offline -> "there is no connection with the server"
     Problem.ServerBusy -> "the server is busy"
     Problem.AccessDenied -> "the server does not accept that user and password"
+    Problem.ConnectionLost -> "what was saved about the connection cannot be read; connect again"
     Problem.NoSpace -> "there is no space left on the server"
     Problem.NotWebDav -> "there is no Nextcloud or WebDAV folder at that address"
     Problem.NotSecure -> "the address has to start with https"

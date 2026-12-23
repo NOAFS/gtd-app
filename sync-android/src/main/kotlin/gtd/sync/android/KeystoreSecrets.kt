@@ -7,11 +7,13 @@ import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import android.util.Log
 import gtd.sync.SecretStore
+import gtd.sync.UnreadableSecrets
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -23,6 +25,7 @@ import javax.crypto.spec.GCMParameterSpec
  *
  * If the system loses the key, as can happen when it is updated, the secrets are lost and the
  * folder has to be connected again with its password. What is on the phone does not depend on it.
+ * It can also fail for a moment, so nothing is deleted when reading: the next time may go well.
  */
 class KeystoreSecrets(context: Context, private val name: String = "sync") : SecretStore {
     private val file = AtomicFile(File(context.noBackupFilesDir, "$name.secret"))
@@ -35,12 +38,14 @@ class KeystoreSecrets(context: Context, private val name: String = "sync") : Sec
         return try {
             val bytes = file.readFully()
             val cipher = Cipher.getInstance(ALGORITHM)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+            // Without a new key in its place, which would make a passing failure final.
+            val key = keyStore().getKey(name, null) ?: throw UnrecoverableKeyException("There is no key")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
             cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString().also { cache = it }
         } catch (e: Exception) {
             if (!isExpected(e)) throw e
             Log.w("gtd-sync", "The secrets cannot be read: ${e.javaClass.simpleName}")
-            null
+            throw UnreadableSecrets(e)
         }
     }
 

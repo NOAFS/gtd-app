@@ -95,7 +95,9 @@ fun ActionScreen(ui: Ui, id: String) {
 
         if (action.isRoutine) {
             val c = remember(data, today) {
-                data.agenda.consistency(action, today.minus(28, DateTimeUnit.DAY), today, today)
+                // As its project and areas leave it, so that what they paused is not a miss.
+                val inPlace = data.actionsInPlace.first { it.id == id }
+                data.agenda.consistency(inPlace, today.minus(28, DateTimeUnit.DAY), today, today)
             }
             if (c.fulfilled + c.missed > 0) {
                 val what = if (routine?.direction == Direction.AVOID) t("Superado", "Overcome") else t("Hecho", "Done")
@@ -157,9 +159,9 @@ fun ActionScreen(ui: Ui, id: String) {
     val close = { asking = null }
     when (asking) {
         Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }) } }
-        Question.DATE -> DateDialog(action.due, onClose = close, onClear = { change { copy(due = null) } }) { change { copy(due = it) } }
-        Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { change { copy(visibleFrom = null) } }) {
-            change { copy(visibleFrom = it) }
+        Question.DATE -> DateDialog(action.due, onClose = close, onClear = { store.reschedule(action, due = null) }) { store.reschedule(action, due = it) }
+        Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { store.reschedule(action, visibleFrom = null) }) {
+            store.reschedule(action, visibleFrom = it)
         }
         Question.IMPORTANCE -> ListDialog(t("Importancia", "Importance"), close) {
             for (one in Importance.entries) {

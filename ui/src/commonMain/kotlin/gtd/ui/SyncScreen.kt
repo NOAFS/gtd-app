@@ -47,6 +47,10 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.Offline -> t("No hay conexión con tu servidor. Se volverá a intentar.", "There is no connection with your server. It will be tried again.")
     Problem.ServerBusy -> t("El servidor está ocupado. Se volverá a intentar.", "The server is busy. It will be tried again.")
     Problem.AccessDenied -> t("El servidor ya no acepta este teléfono. Hay que conectar otra vez.", "The server no longer accepts this phone. Connect again.")
+    Problem.ConnectionLost -> t(
+        "Este teléfono ha perdido la conexión con tu servidor y ya no sincroniza. Vuelve a conectar. Tus datos siguen aquí.",
+        "This phone has lost the connection with your server and no longer synchronises. Connect again. Your data are still here.",
+    )
     Problem.NoSpace -> t("No queda espacio en el servidor.", "There is no space left on the server.")
     Problem.NotWebDav -> t("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.", "There is no Nextcloud or WebDAV folder at that address.")
     Problem.NotSecure -> t("La dirección tiene que empezar por https.", "The address has to start with https.")
@@ -84,13 +88,18 @@ fun SyncScreen(ui: Ui) {
             hasData == false -> CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { password ->
                 control.start(password, hasData = false).also { if (it.problem == null) found = null }
             }
-            control.view.place == null || isReconnecting -> Connect(ui, control) { itHasData ->
-                if (isReconnecting) {
-                    isReconnecting = false
-                    ui.launch { control.reconnect().problem?.let { ui.say(explain(it)) } }
-                } else {
-                    found = itHasData
+            control.view.place == null || isReconnecting -> {
+                val isLost = control.view.problem == Problem.ConnectionLost
+                if (isLost) Wrong(explain(Problem.ConnectionLost))
+                Connect(ui, control) { itHasData ->
+                    if (isReconnecting) {
+                        isReconnecting = false
+                        ui.launch { control.reconnect().problem?.let { ui.say(explain(it)) } }
+                    } else {
+                        found = itHasData
+                    }
                 }
+                if (isLost) QuietButton(t("Dejar de sincronizar", "Stop synchronising")) { ui.launch { control.disconnect() } }
             }
             else -> Connected(ui, control) { isReconnecting = true }
         }
@@ -263,7 +272,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     OptionRow(t("Dejar de sincronizar", "Stop synchronising")) { isLeaving = true }
 
     if (isEntering) {
-        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), onClose = { isEntering = false }) { password ->
+        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
             ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
         }
     }
@@ -298,12 +307,12 @@ private fun FileCopies(ui: Ui, control: SyncControl) {
     OptionRow(t("Recuperar una copia", "Restore a copy"), pick)
 
     if (isWriting) {
-        AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), accept = control::isAcceptable, onClose = { isWriting = false }) { password ->
+        AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), isPassword = true, startsHidden = false, accept = control::isAcceptable, onClose = { isWriting = false }) { password ->
             save("gtd-${ui.store.today}.gtdcopy") { control.writeCopy(password) }
         }
     }
     toRead?.let { bytes ->
-        AskDialog(t("Contraseña de la copia", "Password of the copy"), help = t("Se sumará a lo que hay. No se borra nada.", "It will be added to what there is. Nothing is deleted."), onClose = { toRead = null }) { password ->
+        AskDialog(t("Contraseña de la copia", "Password of the copy"), help = t("Se sumará a lo que hay. No se borra nada.", "It will be added to what there is. Nothing is deleted."), isPassword = true, onClose = { toRead = null }) { password ->
             ui.launch {
                 val result = control.readCopy(password, bytes)
                 ui.say(result.problem?.let(::explain) ?: t("Recuperados ${result.received} cambios", "${result.received} changes restored"))
