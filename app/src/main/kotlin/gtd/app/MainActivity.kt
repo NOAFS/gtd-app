@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import gtd.ui.App
 import gtd.ui.AppTheme
-import gtd.ui.Language
 import gtd.ui.Navigator
 import gtd.ui.Notice
 import gtd.ui.Route
@@ -39,29 +38,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        Language.isSpanish = resources.configuration.locales[0].language in SPANISH_READERS
         nav.onLeave = ::finish
         val saved = savedInstanceState?.getString(PLACE)
         if (saved != null) nav.restore(saved) else handle(intent)
-        val platform = AndroidPlatform(applicationContext)
         setContent {
             AppTheme {
                 when (val opened = app.opened) {
                     null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
-                    else -> opened.fold({ Ready(it, platform) }) { Failed(it) }
+                    else -> opened.fold({ Ready(it) }) { Failed(it) }
                 }
             }
         }
     }
 
     @Composable
-    private fun Ready(opened: GtdApplication.Opened, platform: AndroidPlatform) {
+    private fun Ready(opened: GtdApplication.Opened) {
         shared?.let {
             // What was being written stays, and the shared text goes below it.
             opened.store.draft = listOf(opened.store.draft, it).filter { text -> text.isNotBlank() }.joinToString("\n")
             shared = null
         }
-        App(opened.store, nav, platform)
+        App(opened.store, nav, opened.platform)
         BackHandler(nav.canGoBack, nav::back)
         var isToldAbout by remember { mutableStateOf(opened.recoveredFrom == null || app.hasToldAboutRecovery) }
         if (!isToldAbout) {
@@ -103,12 +100,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        app.opened?.getOrNull()?.store?.refreshDay()
+        app.comeBack()
     }
 
     override fun onStop() {
         super.onStop()
-        app.makeDailyCopy()
+        app.leave()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -128,8 +125,5 @@ class MainActivity : ComponentActivity() {
 
         // Another app could send any amount of text.
         private const val MAX_SHARED = 100_000
-
-        /** Who has the phone in another language of Spain also reads Spanish better than English. */
-        private val SPANISH_READERS = setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
     }
 }

@@ -20,6 +20,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":data"))
+            api(project(":sync"))
             api(libs.compose.foundation)
             api(libs.compose.material3)
         }

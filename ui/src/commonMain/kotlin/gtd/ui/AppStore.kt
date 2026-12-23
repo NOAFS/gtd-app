@@ -77,8 +77,12 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     // Doing
 
-    fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity) =
-        add(record(pending.action, RecordType.DONE, pending.occasion?.start, variant = variant, quantity = quantity))
+    fun complete(
+        pending: Pending,
+        variant: String? = pending.variant,
+        quantity: Double? = pending.action.quantity,
+        day: LocalDate = shownDay,
+    ) = add(record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant, quantity = quantity))
 
     fun skip(pending: Pending) = add(record(pending.action, RecordType.SKIPPED, pending.occasion?.start))
 
@@ -87,7 +91,9 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     fun happened(avoided: Avoided) = add(record(avoided.action, RecordType.HAPPENED, shownDay))
 
-    fun undo(done: Done) = undo(done.action, done.records)
+    fun undo(done: Done) {
+        undo(done.action, done.records)
+    }
 
     /** Takes back that a one-off action was done, whenever that was. */
     fun reopen(action: Action) {

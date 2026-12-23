@@ -13,7 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import gtd.ui.FetchException
 import gtd.ui.Platform
-import gtd.ui.Ui
+import gtd.ui.SyncControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,14 +21,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class AndroidPlatform(private val context: Context) : Platform {
+class AndroidPlatform(private val context: Context, override val sync: SyncControl?) : Platform {
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-
-    override val canSync = false
-
-    @Composable override fun syncStatus(): String? = null
-
-    @Composable override fun SyncScreen(ui: Ui) = Unit
 
     @Composable
     override fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit {

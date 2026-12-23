@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">GTD prototipo</string>
     <string name="capture">Capturar</string>
+    <string name="widget_name">Hoy</string>
+    <string name="widget_description">Lo que queda hoy, para completarlo con un toque</string>
 </resources>

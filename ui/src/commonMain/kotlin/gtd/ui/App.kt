@@ -108,7 +108,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Tags -> TagsScreen(ui)
     Route.Trash -> TrashScreen(ui)
     Route.Import -> ImportScreen(ui)
-    Route.Sync -> ui.platform.SyncScreen(ui)
+    Route.Sync -> SyncScreen(ui)
 }
 
 @Composable

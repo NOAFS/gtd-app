@@ -222,6 +222,8 @@ fun AskDialog(
     isNumber: Boolean = false,
     canBeEmpty: Boolean = false,
     suffix: String? = null,
+    help: String? = null,
+    accept: (String) -> Boolean = { true },
     onClose: () -> Unit,
     onAnswer: (String) -> Unit,
 ) {
@@ -231,7 +233,7 @@ fun AskDialog(
     val isValid = when {
         text.text.isBlank() -> canBeEmpty
         isNumber -> readNumber(text.text) != null
-        else -> true
+        else -> accept(text.text.trim())
     }
     fun answer() {
         if (!isValid) return
@@ -246,6 +248,7 @@ fun AskDialog(
                 text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
                 suffix = suffix?.let { { Text(it) } },
+                supportingText = help?.let { { Text(it) } },
                 shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
