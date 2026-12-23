@@ -20,11 +20,13 @@ import gtd.core.Pending
 import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
+import gtd.core.Rest
 import gtd.core.Review
 import gtd.core.Rewards
 import gtd.core.Status
 import gtd.core.Tag
 import gtd.core.Timeline
+import gtd.core.at
 import gtd.core.effectiveDay
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
@@ -260,6 +262,21 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private fun choice(day: LocalDate) = data.days[day.toString()] ?: DayChoice(day.toString())
 
     fun chooseTaskOfTheDay(action: Action?): Undo = save(choice(shownDay).copy(task = action?.id))
+
+    /** Until the day before [back], only what [rest] says is asked for. */
+    fun rest(rest: Rest, back: LocalDate): Undo {
+        val settings = data.settings
+        return save(settings.copy(rests = settings.rests.filterKeys { it < today } + mapOf(today to rest, back to Rest.NONE)))
+    }
+
+    fun endRest(): Undo = save(data.settings.copy(rests = data.settings.rests.filterKeys { it < today } + (today to Rest.NONE)))
+
+    /** The rest under way, with the day it ends. */
+    val resting: Pair<Rest, LocalDate?>? get() {
+        val rests = data.settings.rests
+        val now = rests.at(today)?.takeIf { it != Rest.NONE } ?: return null
+        return now to rests.keys.filter { it > today }.minOrNull()
+    }
 
     val isMinimumDay: Boolean get() = choice(shownDay).minimum
 

@@ -69,9 +69,14 @@ data class Settings(
     val attributes: Boolean = false,
     val coins: Boolean = false,
     val penalties: Boolean = false,
+    /** Rests, such as holidays: what stays from each day on. */
+    val rests: Timeline<Rest> = emptyMap(),
 ) : Entity {
     companion object { const val ID = "app" }
 }
+
+@Serializable
+enum class Rest { NONE, ONLY_ESSENTIAL, EVERYTHING }
 
 /** How far a plan and its review look. */
 @Serializable

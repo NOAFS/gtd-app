@@ -29,6 +29,7 @@ import gtd.core.Action
 import gtd.core.Done
 import gtd.core.Importance
 import gtd.core.Pending
+import gtd.core.Rest
 import gtd.core.at
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -161,11 +162,29 @@ private fun TaskOfTheDayDialog(ui: Ui, actions: List<Action>, onClose: () -> Uni
 
 private const val MANY_TASKS = 40
 
+/** Holidays or a bad week. What is paused does not count as missed. */
+@Composable
+private fun RestDialog(ui: Ui, onClose: () -> Unit) {
+    val store = ui.store
+    var rest by remember { mutableStateOf<Rest?>(null) }
+    val chosen = rest
+    if (chosen != null) {
+        DateDialog(null, first = store.today.plus(1, DateTimeUnit.DAY), onClose = onClose) { store.rest(chosen, it) }
+        return
+    }
+    ListDialog(t("Descansar", "Rest"), onClose) {
+        Hint(t("Lo que quede en pausa no cuenta como fallo. Elige qué pausar y luego el día en que vuelves.", "What is paused does not count as missed. Choose what to pause, and then the day you come back."))
+        OptionRow(t("Dejar solo lo esencial", "Keep only the essential")) { rest = Rest.ONLY_ESSENTIAL }
+        OptionRow(t("Pausarlo todo", "Pause everything")) { rest = Rest.EVERYTHING }
+    }
+}
+
 @Composable
 private fun DateHeader(ui: Ui) {
     val store = ui.store
     val day = store.shownDay
     val isToday = day == store.today
+    var isRestAsked by remember { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -193,9 +212,21 @@ private fun DateHeader(ui: Ui) {
                     if (store.isMinimumDay) t("Volver al día normal", "Back to a normal day")
                     else t("Día mínimo", "Minimum day"),
                 ) { store.setMinimumDay(!store.isMinimumDay) }
+                if (store.resting == null) Item(t("Descansar hasta…", "Rest until…")) { isRestAsked = true }
                 Item(t("Buscar", "Search")) { ui.nav.open(Route.Search) }
                 Item(t("Ajustes", "Settings")) { ui.nav.open(Route.Settings) }
             }
+        }
+        if (isRestAsked) RestDialog(ui) { isRestAsked = false }
+        store.resting?.let { (rest, back) ->
+            val until = back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()
+            Text(
+                (if (rest == Rest.EVERYTHING) t("Todo en pausa", "Everything paused") else t("Solo lo esencial", "Only the essential")) + until,
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            QuietButton(t("Volver ya", "Come back now")) { store.endRest() }
         }
         if (!isToday) QuietButton(t("Volver a hoy", "Back to today")) { store.show(store.today) }
         if (store.isMinimumDay) {

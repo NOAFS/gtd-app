@@ -60,6 +60,7 @@ import gtd.core.Period
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
+import gtd.core.Rest
 import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
@@ -652,6 +653,39 @@ class AppTest {
                 val bread = store.data.actions.values.single { it.name == "Comprar pan" }
                 assertEquals(LocalDate(2026, 3, 12) to "Integral", bread.due to bread.note)
                 assertTrue(store.inbox.any { it.text == "Una idea" })
+            }
+        }
+    }
+
+    @Test fun aRestPausesUntilTheDayOfComingBack() {
+        sample()
+        phone {
+            fun essentialAndOther() = store.data.agenda.today(store.today).pending.map { it.action.importance }.let { all ->
+                all.any { it == Importance.ESSENTIAL } to all.any { it != Importance.ESSENTIAL }
+            }
+            runOnIdle { assertEquals(true to true, essentialAndOther()) }
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            shot("rest")
+            touch("Dejar solo lo esencial")
+            runOnIdle { store.rest(Rest.ONLY_ESSENTIAL, LocalDate(2026, 3, 16)) }
+            touch("Cancelar")
+            onNodeWithText("Solo lo esencial hasta el", substring = true).assertExists()
+            shot("resting")
+            runOnIdle { assertEquals(true to false, essentialAndOther()) }
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16)) }
+            runOnIdle { assertEquals(false to false, essentialAndOther()) }
+            time = LocalDateTime(2026, 3, 16, 9, 0)
+            runOnIdle { store.refreshDay() }
+            onNodeWithText("Volver ya").assertDoesNotExist()
+            runOnIdle { assertEquals(true to true, essentialAndOther()) }
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 20)) }
+            touch("Volver ya")
+            runOnIdle { assertEquals(true to true, essentialAndOther()) }
+            // The days off are not misses.
+            runOnIdle {
+                val meditate = store.data.actionsInPlace.first { it.id == "Meditar" }
+                assertEquals(0, store.data.agenda.consistency(meditate, LocalDate(2026, 3, 12), LocalDate(2026, 3, 15), store.today).missed)
             }
         }
     }
