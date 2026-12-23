@@ -68,17 +68,17 @@ shows() {
   echo "$1: \"$2\" is not on screen. What there is:" >&2
   { grep -oP '(text|content-desc|package)="\K[^"]+' "build/phone/$1.xml" || true; } | sort -u | head -30 >&2
   # Where things are, and what is above that could take the touches.
-  { grep -oP "text=\"$4\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } >&2
+  { grep -oP "<node[^>]*package=\"$app\"[^>]*>" "build/phone/$1.xml" || true; } | cut -c1-400 >&2
   "$adb" shell dumpsys window windows | grep -E 'Window #|mFrame|touchable region|mCurrentFocus' | head -60 >&2 || true
   "$adb" shell dumpsys input | grep -E "name='|touchableRegion" | head -60 >&2 || true
 }
 # Touches what the last screen shown has with that text.
 touch_text() {
   local b
-  b=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | head -1 | tr '[],' '   ')
+  b=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | grep -v '^\[0,0\]\[0,0\]$' | head -1 | tr '[],' '   ')
   # shellcheck disable=SC2086
   set -- $b
-  [ $# = 4 ] || { status=1; return; }
+  [ $# = 4 ] || { status=1; echo "There is nowhere to touch" >&2; return; }
   "$adb" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
   sleep 2
 }
