@@ -760,6 +760,22 @@ class AppTest {
         }
     }
 
+    @Test fun aLostConnectionIsNotSilent() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView(problem = Problem.ConnectionLost)
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            onNodeWithText("ha perdido la conexión", substring = true).performClick()
+            shot("sync-lost")
+            field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
+            touch("Conectar")
+            field("Contraseña de cifrado").performTextInput("right")
+            touch("Unir este teléfono")
+            onNodeWithText("Sincronizar ahora").assertExists()
+            onNodeWithText("ha perdido la conexión", substring = true).assertDoesNotExist()
+        }
+    }
+
     @Test fun joinFromASecondPhone() {
         val sync = FakeSync(folderHasData = true)
         withSync(sync) {
@@ -782,6 +798,7 @@ class AppTest {
         assertNull(warning(Problem.Offline, 1))
         assertNotNull(warning(Problem.Offline, 2))
         assertNotNull(warning(Problem.AccessDenied, 0))
+        assertNotNull(syncWarning(SyncView(problem = Problem.ConnectionLost), 0))
     }
 
     @Test fun englishAndLargeText() {
