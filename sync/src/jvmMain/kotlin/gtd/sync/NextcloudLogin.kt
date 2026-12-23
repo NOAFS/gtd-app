@@ -67,8 +67,10 @@ class NextcloudLogin private constructor(
         /** [address] as the user writes it. [deviceName] is what Nextcloud will show in its list. */
         fun start(address: String, deviceName: String, requireHttps: Boolean = true): NextcloudLogin {
             val server = serverOf(address, requireHttps)
+            // A header only admits these characters, and the name of a phone can bring any.
+            val name = deviceName.filter { it in ' '..'~' }
             val request = Request.Builder().url(server.newBuilder().addPathSegments("index.php/login/v2").build())
-                .header("User-Agent", deviceName).post(ByteArray(0).toRequestBody()).build()
+                .header("User-Agent", name).post(ByteArray(0).toRequestBody()).build()
             val start = httpClient.exchange(request) { response ->
                 if (response.code == 404) throw SyncException(Problem.NotWebDav)
                 response.expect(200)
@@ -76,7 +78,7 @@ class NextcloudLogin private constructor(
             }
             return NextcloudLogin(
                 server, onServer(server, start.login).toString(), onServer(server, start.poll.endpoint),
-                start.poll.token, deviceName,
+                start.poll.token, name,
             )
         }
 

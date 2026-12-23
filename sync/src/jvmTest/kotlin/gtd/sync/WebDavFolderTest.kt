@@ -3,7 +3,14 @@ package gtd.sync
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
+import java.io.File
 import java.net.InetSocketAddress
+import java.security.KeyStore
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,6 +79,32 @@ class WebDavFolderTest {
     }
 
     @Test
+    fun `a certificate that nobody vouches for is refused before sending the password`() {
+        val folder = createTempDirectory().toFile()
+        val store = File(folder, "server.p12")
+        val keytool = File(System.getProperty("java.home"), "bin/keytool").path
+        ProcessBuilder(
+            keytool, "-genkeypair", "-keystore", store.path, "-storepass", "prueba", "-storetype", "PKCS12",
+            "-keyalg", "EC", "-dname", "CN=localhost", "-ext", "san=dns:localhost",
+        ).start().waitFor()
+        val keys = KeyStore.getInstance(store, "prueba".toCharArray())
+        val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            .apply { init(keys, "prueba".toCharArray()) }.keyManagers
+        val https = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        https.httpsConfigurator = HttpsConfigurator(SSLContext.getInstance("TLS").apply { init(managers, null, null) })
+        https.createContext("/") { exchange -> exchange.use { requests += "it arrived" } }
+        https.start()
+        try {
+            val url = "https://localhost:${https.address.port}/"
+            assertEquals(Problem.BadCertificate, problemOf { WebDavFolder(account.copy(url = url)).list() })
+            assertTrue(requests.isEmpty())
+        } finally {
+            https.stop(0)
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a listing with whole addresses, spaces and other files is understood`() {
         answer = {
             it.reply(
@@ -134,7 +167,7 @@ class WebDavFolderTest {
                 )
             }
         }
-        val login = NextcloudLogin.start("$address/nc/index.php/apps/files/?dir=/", "Teléfono de prueba".filter { it.code < 128 }, requireHttps = false)
+        val login = NextcloudLogin.start("$address/nc/index.php/apps/files/?dir=/", "Teléfono 手机", requireHttps = false)
         assertEquals("$address/nc/login/v2/flow/z", login.browserUrl)
         assertNull(login.finish("gtd"))
         assertEquals(Account("$address/nc/remote.php/dav/files/ana%20m/", "ana@example.org", "p", "gtd"), login.finish("gtd"))

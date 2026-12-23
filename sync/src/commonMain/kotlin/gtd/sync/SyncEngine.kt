@@ -51,7 +51,14 @@ internal class SyncEngine(
 
     /** Prepares an empty folder with a new key, and uploads what the phone already has. */
     fun create(password: String): SyncResult {
-        if (hasData()) throw SyncException(Problem.AlreadyCreated)
+        if (hasData()) {
+            // If it was this same phone, cut off just after creating it, the password will fit.
+            return try {
+                join(password)
+            } catch (e: SyncException) {
+                throw if (e.problem == Problem.WrongPassword) SyncException(Problem.AlreadyCreated, e) else e
+            }
+        }
         val epoch = Epoch.after(epochNames().maxOrNull(), crypto.randomSuffix())
         val key = crypto.newKey()
         val keyFile = crypto.lockKey(key, password)

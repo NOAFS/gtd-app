@@ -2,7 +2,7 @@ name: Sync on phones
 # Only when the Android side of synchronisation changes, to spare the free minutes.
 on:
   push:
-    paths: ["sync-android/**", "tools/sync-phone-test.sh", ".github/workflows/sync-phones.yml"]
+    paths: ["sync-android/**", "tools/sync-*", ".github/workflows/sync-phones.yml"]
   workflow_dispatch:
 
 permissions:

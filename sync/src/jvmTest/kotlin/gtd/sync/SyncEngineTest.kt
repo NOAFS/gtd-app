@@ -58,6 +58,20 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `creating the folder can be repeated if it was cut off`() {
+        for (cut in 0..14) {
+            val world = World()
+            val phone = world.Phone()
+            phone.write(3)
+            world.folder.failAfter = cut
+            runCatching { phone.engine.create(PASSWORD) }
+            world.folder.failAfter = Int.MAX_VALUE
+            assertNull(phone.engine.create(PASSWORD).problem, "cut $cut")
+            assertEquals(3, world.joined().log.texts().size, "cut $cut")
+        }
+    }
+
+    @Test
     fun `nothing readable reaches the server`() {
         val world = World()
         val phone = world.connected()
@@ -507,8 +521,9 @@ class SyncEngineTest {
         phones.forEach { assertEquals(first.all, it.log.all, "seed $seed") }
         val new = world.Phone()
         val joined = passwords.firstNotNullOf { runCatching { new.engine.join(it) }.getOrNull() }
-        // A clone that became another device leaves its old files with no one to repair them.
-        assertTrue(joined.problem == null || (honest && joined.problem is Problem.Damaged), "seed $seed: $joined")
+        // A phone that became another device leaves its old files with no one to repair them, so
+        // it may say that one is damaged. What it brought has to be there all the same.
+        assertTrue(joined.problem == null || joined.problem is Problem.Damaged, "seed $seed: $joined")
         assertEquals(first.all, new.log.all, "seed $seed")
     }
 }

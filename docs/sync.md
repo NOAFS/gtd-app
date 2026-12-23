@@ -1,0 +1,77 @@
+# Synchronisation
+
+The app keeps an encrypted copy of everything in a WebDAV folder, such as one in Nextcloud. Each
+phone writes its own files there and reads those of the others. There is no server of our own, and
+no Google service takes part.
+
+## What is in the folder
+
+```
+0001-k3x9ab/                                          one folder per password ("epoch")
+    key.age                                           the key, encrypted with the password
+    c-<device>-<from>-<to>-<random>.age               changes <from>..<to> of a device
+    f-<device>-<to>-<random>.age                      full copy: everything that device knew
+    r-<device>-<to>-<random>.age                      the same, but others must read it
+```
+
+- Files are never modified. They are uploaded as `.tmp` and renamed when complete.
+- A phone deletes only its own files, once two newer full copies hold what is in them. The
+  exceptions are the files of a device that has been silent for 90 days, when a full copy already
+  has everything in them, and the previous epoch after changing the password.
+- The epoch with the highest name that has a `key.age` is the good one.
+
+Each data file is lines of JSON, compressed with gzip and encrypted in the
+[age](https://age-encryption.org/v1) format. The first line repeats the name and the epoch of the
+file, so a file moved or renamed by the server is rejected. The others are changes, as defined in
+[`Change.kt`](../core/src/commonMain/kotlin/gtd/core/log/Change.kt).
+
+## Opening the data without the app
+
+With the [age](https://github.com/FiloSottile/age) command and the password:
+
+```sh
+age -d -o key.txt 0001-k3x9ab/key.age          # asks for the password
+age -d -i key.txt 0001-k3x9ab/f-….age | gunzip
+```
+
+The newest `f-` or `r-` file of each device, plus the `c-` files that follow it, contain
+everything. A copy exported to a file opens in one step: `age -d copy.age | gunzip`. Delete
+`key.txt` afterwards: whoever has it can read the folder.
+
+## What it protects from
+
+| Who | What they can do |
+| --- | --- |
+| Whoever runs the server, or steals its disk | See how many devices there are, and the number, size and dates of the files. Not read them, nor create or alter one without it being noticed |
+| Somebody with a stolen phone | Read what is on it if they unlock it. Changing the password on another phone makes a new key, so they can no longer read anything new. Their access to the server has to be withdrawn too, in Nextcloud's security settings |
+| Somebody listening to the connection | Nothing: only https is accepted |
+
+What it does not protect from:
+
+- **A weak password.** The server can try passwords without limit against `key.age`. Each attempt
+  costs 64 MB of memory, and the app suggests six random words, which is out of reach. A password
+  chosen by hand may not be.
+- **A forgotten password.** Nobody can recover it. With a phone that still works, it can be changed.
+- **Old versions kept by the server.** Nextcloud's bin and backups may keep files encrypted with an
+  earlier password. Whoever knows that password and gets those files can read them.
+- **A server that hides files.** What it hid from everybody could not be noticed. If a phone had
+  seen it, the others will say that changes are missing.
+
+## When something goes wrong
+
+| What happens | What the app does |
+| --- | --- |
+| The connection is cut at any point | The next synchronisation looks at what is really there and goes on |
+| A file is cut short or damaged | It is rejected whole. Its owner compares sizes every time and contents every week, and uploads it again. In the meantime, the full copies of any device serve |
+| The folder is emptied, or goes back to an old backup | Each phone puts back what is missing, also of the others |
+| Two phones change things at once | Each has its own files. Conflicts are settled by the rules in `core`, always with the same result |
+| A phone's clock is wrong | It does not decide what is read or deleted |
+| A backup is restored, or a phone cloned | The copy goes on as a new device, so two different changes never share a number |
+| Another phone has a newer version of the app | Reading stops at the first change that is not understood, and goes on after updating. Nothing is dropped |
+
+## Tests
+
+- `./gradlew :sync:jvmTest`: the protocol, with simulated phones that suffer all of the above at
+  random. For a long run, `-Plives=5000 --tests '*SyncEngineTest*'`.
+- `tools/webdav-test.sh`: against a real Nextcloud and another server, started for the occasion.
+- `tools/sync-phone-test.sh 36`: on a virtual phone, with Android's own Keystore and XML parser.
