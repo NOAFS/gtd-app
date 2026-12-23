@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import gtd.core.Action
+import gtd.core.Area
+import gtd.core.Capture
+import gtd.core.Importance
+import gtd.core.Project
+import gtd.core.todoist.ImportPlan
+import gtd.core.todoist.LabelAs
+import gtd.core.todoist.ProjectAs
+import gtd.core.todoist.RoutineAs
+import gtd.core.todoist.fetchTodoist
+import gtd.data.Database
+import kotlinx.coroutines.CancellationException
+
+@Composable
+fun ImportScreen(ui: Ui) {
+    var plan by remember { mutableStateOf<ImportPlan?>(null) }
+    Page(ui, t("Importar de Todoist", "Import from Todoist")) {
+        when (val now = plan) {
+            null -> ReadTodoist(ui) { plan = it }
+            else -> Preview(ui, now) { plan = it }
+        }
+    }
+}
+
+@Composable
+private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
+    var token by remember { mutableStateOf("") }
+    var isReading by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val imported = ui.store.imported
+
+    if (imported.isNotEmpty()) {
+        Hint(t("Ya has importado. Si lo haces otra vez, todo estará repetido.", "You have already imported. If you do it again, everything will be there twice."))
+        QuietButton(t("Quitar lo que importé", "Remove what I imported")) {
+            ui.store.undoImport()
+            ui.say(t("Quitado. Sigue en la papelera 30 días.", "Removed. It stays in the trash for 30 days."))
+        }
+    }
+    Hint(
+        t(
+            "La app solo lee: en Todoist no cambia nada. Antes de guardar verás qué se va a crear.",
+            "The app only reads: nothing changes in Todoist. You will see what will be created before saving it.",
+        ),
+    )
+    Hint(
+        t(
+            "Necesita tu clave de Todoist. Está en Ajustes, Integraciones, Desarrollador, «Token de la API». Se usa una vez y no se guarda.",
+            "It needs your Todoist key. It is in Settings, Integrations, Developer, “API token”. It is used once and is not kept.",
+        ),
+    )
+    OutlinedTextField(
+        token, { token = it.trim() },
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        label = { Text(t("Token de la API", "API token")) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        isError = problem != null,
+        supportingText = problem?.let { { Text(it) } },
+        shape = MaterialTheme.shapes.medium,
+    )
+    MainButton(t("Leer mis tareas", "Read my tasks"), enabled = token.isNotEmpty() && !isReading) {
+        isReading = true
+        problem = null
+        ui.launch {
+            try {
+                onRead(ImportPlan.guess(fetchTodoist { ui.platform.fetch(it, token) }))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FetchException) {
+                problem = when (e.code) {
+                    null -> t("No hay conexión con Todoist", "There is no connection with Todoist")
+                    401, 403 -> t("Todoist no acepta este token", "Todoist does not accept this token")
+                    else -> t("Todoist ha respondido con un error (${e.code})", "Todoist answered with an error (${e.code})")
+                }
+            } catch (_: IllegalArgumentException) {
+                problem = t("No se entiende la respuesta de Todoist", "Todoist's answer cannot be understood")
+            } finally {
+                isReading = false
+            }
+        }
+    }
+    if (isReading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+}
+
+@Composable
+private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
+    val store = ui.store
+    val made = remember(plan) { plan.build(store.today, store.data.tags.values, Database::newId) }
+    val actions = made.filterIsInstance<Action>()
+
+    GroupHeader(t("Se van a crear", "What will be created"), null)
+    val lines = listOf(
+        actions.count { !it.isRoutine } to t("acciones", "actions"),
+        actions.count { it.isRoutine } to t("rutinas y hábitos", "routines and habits"),
+        made.count { it is Project } to t("proyectos", "projects"),
+        made.count { it is Area } to t("áreas", "areas"),
+        made.count { it is Capture } to t("en la bandeja, porque su repetición no se entiende", "in the inbox, because their repetition cannot be understood"),
+    )
+    for ((count, what) in lines) if (count > 0) Hint("$count $what")
+    Spacer(Modifier.height(8.dp))
+
+    GroupHeader(t("Tus proyectos de Todoist", "Your Todoist projects"), null)
+    for (project in plan.data.projects.sortedBy { it.order }) {
+        val count = plan.data.tasks.count { it.projectId == project.id }
+        ChoiceRow("${project.name} ($count)", plan.projects.getValue(project.id), PROJECTS, ::nameOf) {
+            onChange(plan.copy(projects = plan.projects + (project.id to it)))
+        }
+    }
+
+    if (plan.labels.isNotEmpty()) {
+        GroupHeader(t("Qué significan tus etiquetas", "What your labels mean"), null)
+        for ((label, meaning) in plan.labels) {
+            val options = if (meaning is LabelAs.Minutes && meaning !in LABELS) LABELS + meaning else LABELS
+            ChoiceRow(label, meaning, options, ::nameOf) { onChange(plan.copy(labels = plan.labels + (label to it))) }
+        }
+    }
+
+    val routines = plan.data.tasks.filter { it.id in plan.routines && plan.projects[it.projectId] != ProjectAs.NOTHING }
+    if (routines.isNotEmpty()) {
+        GroupHeader(t("Lo que se repite", "What repeats"), null)
+        Hint(
+            t(
+                "Un hábito caduca: si hoy no se hace, mañana empieza de cero. Una tarea espera hasta que se hace.",
+                "A habit expires: if it is not done today, tomorrow starts afresh. A task waits until it is done.",
+            ),
+        )
+        for (task in routines) {
+            ChoiceRow(task.content, plan.routines.getValue(task.id), RoutineAs.entries, ::nameOf) {
+                onChange(plan.copy(routines = plan.routines + (task.id to it)))
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    MainButton(t("Importar", "Import"), enabled = made.isNotEmpty()) {
+        store.import(made)
+        ui.nav.open(Tab.TODAY)
+        ui.offerUndo(t("Importado", "Imported"), store::undoImport)
+    }
+}
+
+@Composable
+private fun <T> ChoiceRow(name: String, value: T, options: List<T>, nameOf: (T) -> String, onChoose: (T) -> Unit) {
+    var isChoosing by remember { mutableStateOf(false) }
+    ValueRow(name, nameOf(value)) { isChoosing = true }
+    if (isChoosing) {
+        ListDialog(name, { isChoosing = false }) {
+            for (option in options) OptionRow(nameOf(option)) {
+                isChoosing = false
+                onChoose(option)
+            }
+        }
+    }
+}
+
+private val PROJECTS = ProjectAs.entries
+
+private val LABELS = listOf(LabelAs.ATag, LabelAs.Nothing) + Importance.entries.map(LabelAs::Level) +
+    listOf(5, 15, 30, 60).map(LabelAs::Minutes) + LabelAs.WeekWindow
+
+private fun nameOf(what: ProjectAs) = when (what) {
+    ProjectAs.AREA -> t("Un área", "An area")
+    ProjectAs.PROJECT -> t("Un proyecto", "A project")
+    ProjectAs.ONLY_TASKS -> t("Solo sus tareas", "Only its tasks")
+    ProjectAs.NOTHING -> t("No importar", "Do not import")
+}
+
+private fun nameOf(what: RoutineAs) = when (what) {
+    RoutineAs.HABIT -> t("Hábito", "Habit")
+    RoutineAs.WAITS -> t("Tarea que espera", "Task that waits")
+    RoutineAs.AVOID -> t("Algo que evitar", "Something to avoid")
+}
+
+private fun nameOf(what: LabelAs) = when (what) {
+    LabelAs.ATag -> t("Una etiqueta", "A tag")
+    LabelAs.Nothing -> t("Nada, no importar", "Nothing, do not import")
+    LabelAs.WeekWindow -> t("Cualquier día de la semana", "Any day of the week")
+    is LabelAs.Level -> nameOf(what.importance)
+    is LabelAs.Minutes -> duration(what.minutes)
+}

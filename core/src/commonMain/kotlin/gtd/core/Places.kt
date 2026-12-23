@@ -12,6 +12,8 @@ data class Capture(
     val text: String,
     val created: LocalDate,
     val origin: Origin = Origin.APP,
+    /** Milliseconds since 1970, to keep them in the order they were written. */
+    val time: Long = 0,
 ) : Entity
 
 @Serializable

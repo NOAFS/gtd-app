@@ -6,7 +6,9 @@ api=$1
 image="system-images;android-$api;default;x86_64"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
-mkdir -p build/phone
+# Both tools must agree on where the virtual phone is, and by default they may not.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p build/phone "$ANDROID_AVD_HOME"
 
 sudo chmod 666 /dev/kvm
 yes | "$sdk/sdkmanager" --licenses > /dev/null || true
@@ -17,7 +19,7 @@ echo no | "$sdk/avdmanager" create avd --force --name phone --package "$image" -
 
 "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect > build/phone/emulator.log 2>&1 &
-"$adb" wait-for-device
+timeout 180 "$adb" wait-for-device || { cat build/phone/emulator.log >&2; exit 1; }
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
   "$adb" shell settings put global "$s" 0
@@ -35,23 +37,35 @@ status=0
 app=gtd.app.prototipo
 apk=app/build/outputs/apk/release/app-release.apk
 "$adb" install -r "$apk"
+start() { "$adb" shell am start -W -n $app/gtd.app.MainActivity "$@"; sleep 4; }
 shows() {
   "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null
   "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml"
   "$adb" exec-out screencap -p > "build/phone/$1.png"
   grep -q "$2" "build/phone/$1.xml" || { echo "$1: \"$2\" is not on screen" >&2; status=1; }
 }
-"$adb" shell am start -W -n $app/gtd.app.MainActivity
-sleep 4
-shows opened 'Meditar'
-point=$(grep -oP 'text="Meditar"[^>]*bounds="\[\K[0-9]+,[0-9]+' build/phone/opened.xml | head -1)
-"$adb" shell input tap "${point%,*}" "${point#*,}"
-sleep 1
-shows touched 'Meditar, hecho'
+# Touches what the last screen shown has with that text.
+touch_text() {
+  local b
+  b=$(grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" | head -1 | tr '[],' '   ')
+  # shellcheck disable=SC2086
+  set -- $b
+  [ $# = 4 ] || { status=1; return; }
+  "$adb" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  sleep 2
+}
+start
+shows opened 'Start'
+touch_text opened Start
+shows today 'Today'
+start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Plants
+shows shared 'Plants'
+touch_text shared Save
 "$adb" shell am force-stop $app
 "$adb" install -r "$apk"
-"$adb" shell am start -W -n $app/gtd.app.MainActivity
-sleep 4
-shows updated '1 de 4'
+start
+shows updated 'Next'
+touch_text updated Next
+shows kept 'Plants'
 "$adb" emu kill || true
 exit $status

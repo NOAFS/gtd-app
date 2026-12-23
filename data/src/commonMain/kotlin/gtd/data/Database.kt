@@ -43,9 +43,13 @@ class Database(
     var snapshot = Snapshot()
         private set
 
-    /** Called after every change with the new snapshot, on the thread that made it. */
     @kotlin.concurrent.Volatile
-    var onChange: (Snapshot) -> Unit = {}
+    private var listeners = emptyList<(Snapshot) -> Unit>()
+
+    /** Calls [listener] after every change with the new snapshot, on the thread that made it. */
+    fun listen(listener: (Snapshot) -> Unit) = synchronized(lock) { listeners += listener }
+
+    private fun onChange(new: Snapshot) = listeners.forEach { it(new) }
 
     init {
         db.execSQL("PRAGMA journal_mode = WAL")
@@ -89,6 +93,8 @@ class Database(
         }
         snapshot = Snapshot().with(records).with(states.mapValues { (key, state) -> entity(key, state) })
     }
+
+    fun now(): Long = clock()
 
     // Writing
 
@@ -187,6 +193,10 @@ class Database(
 
     private fun entity(key: Pair<String, String>, state: EntityState): Entity? {
         if (state.isDeleted) return null
+        return read(key, state)
+    }
+
+    private fun read(key: Pair<String, String>, state: EntityState): Entity? {
         val kind = Kinds.named(key.first) ?: return null
         // Another phone may have sent only part of it so far, for example its note without its name.
         return runCatching { kind.fields.entity(key.second, state.fields()) }.getOrNull()
@@ -208,6 +218,13 @@ class Database(
                 it.reset()
             }
         }
+    }
+
+    /** What was deleted lately, as it was, the latest first. Saving it again brings it back. */
+    fun deletedInLastDays(days: Int): List<Entity> = synchronized(lock) {
+        val time = clock() - days * 86_400_000L
+        states.entries.mapNotNull { (key, state) -> state.deletedAt?.takeIf { it > time }?.let { Triple(key, state, it) } }
+            .sortedByDescending { it.third }.mapNotNull { (key, state, _) -> read(key, state) }
     }
 
     // What synchronisation uses

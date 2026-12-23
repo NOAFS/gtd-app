@@ -20,7 +20,7 @@ class EntityState {
 
     private val cells = HashMap<String, Cell>()
     private val touched = HashMap<String, Long>()
-    private val deletes = ArrayList<Map<String, Long>>()
+    private val deletes = ArrayList<Pair<Map<String, Long>, Long>>()
 
     fun apply(change: Change) {
         when (val body = change.body) {
@@ -30,14 +30,19 @@ class EntityState {
                 for (stamp in body.replaces) if (cell.heads.remove(stamp) == null) cell.early += stamp
                 if (!cell.early.remove(change.stamp)) cell.heads[change.stamp] = body.value
             }
-            is Body.Delete -> deletes += body.seen
+            is Body.Delete -> deletes += body.seen to change.time
             is Body.Add -> error("Records do not belong to an entity state")
         }
     }
 
     /** Deleted unless something changed that whoever deleted it had not seen. */
     val isDeleted: Boolean
-        get() = touched.isEmpty() || deletes.any { seen -> touched.all { (device, seq) -> seq <= (seen[device] ?: 0) } }
+        get() = touched.isEmpty() || deletedAt != null
+
+    /** When it was deleted, or null if it was not. */
+    val deletedAt: Long?
+        get() = deletes.filter { (seen, _) -> touched.all { (device, seq) -> seq <= (seen[device] ?: 0) } }
+            .minOfOrNull { it.second }
 
     fun heads(field: String): List<Stamp> = cells[field]?.heads?.keys?.sorted().orEmpty()
 

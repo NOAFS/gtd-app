@@ -62,7 +62,10 @@ class Agenda(
                 !isMinimum(day) || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
             }
             .sortedWith(
-                compareBy({ !it.isTaskOfTheDay }, { it.action.importance }, { !it.late }, { !it.lastChance }),
+                compareBy(
+                    { !it.isTaskOfTheDay }, { it.action.importance }, { !it.late }, { !it.lastChance },
+                    { it.action.order }, { it.action.created }, { it.action.id },
+                ),
             )
         return Today(
             day = day,
@@ -85,7 +88,7 @@ class Agenda(
         return actions.filter {
             !it.isRoutine && it.id !in held && it.created <= day && it.id !in today && it.statusAt(day) == Status.ACTIVE &&
                 isOpen(it) && (hiddenUntil(it) ?: day) <= day
-        }.sortedBy { it.importance }
+        }.sortedWith(compareBy({ it.importance }, { it.due == null }, { it.due }, { it.order }, { it.created }, { it.id }))
     }
 
     /** Occasions that had already ended by [today], between [from] and [to]. */

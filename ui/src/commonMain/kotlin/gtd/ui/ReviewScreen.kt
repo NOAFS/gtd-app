@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import gtd.core.Action
+import gtd.core.Entity
+import gtd.core.Outcome
+import gtd.core.Period
+import gtd.core.Plan
+import gtd.core.Reason
+import gtd.core.Review
+import gtd.core.Status
+import gtd.data.Database
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+private fun AppStore.plan(week: LocalDate) = Plan.idOf(Period.WEEK, week).let { data.plans[it] ?: Plan(it) }
+
+/** The plan of the week and the way into the review. */
+@Composable
+fun ReviewScreen(ui: Ui) {
+    val store = ui.store
+    val review = remember(store.data, store.today) { store.review }
+    val thisWeek = if (review.isDone) review.nextWeek else review.closingWeek
+    val plan = store.plan(thisWeek)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
+        ScreenTitle(nameOf(Tab.REVIEW))
+        if (review.isDone) {
+            Hint(t("La revisión de esta semana está hecha.", "This week's review is done."))
+        } else {
+            Hint(
+                t(
+                    "Unos 20 minutos para mirar cómo ha ido la semana y preparar la siguiente. Puedes dejarla a medias.",
+                    "About 20 minutes to look at how the week went and prepare the next one. You can leave it halfway.",
+                ),
+            )
+            MainButton(
+                if (store.reviewStep > 0) t("Seguir la revisión", "Continue the review") else t("Empezar la revisión", "Start the review"),
+            ) { ui.nav.open(Route.WeeklyReview) }
+        }
+        GroupHeader(t("Resultados de la semana", "Outcomes of the week"), null)
+        Outcomes(ui, plan)
+        val learned = store.plan(review.closingWeek.minusWeek()).learned
+        if (learned.isNotBlank()) {
+            GroupHeader(t("Lo que aprendiste", "What you learned"), null)
+            Hint(learned)
+        }
+    }
+}
+
+private fun LocalDate.minusWeek() = plus(-7, DateTimeUnit.DAY)
+
+/** The outcomes of a plan, to tick, remove and add. */
+@Composable
+private fun Outcomes(ui: Ui, plan: Plan) {
+    val store = ui.store
+    val outcomes = plan.outcomes.entries.sortedWith(compareBy({ it.value.order }, { it.key }))
+    fun save(outcomes: Map<String, Outcome>) = store.save(plan.copy(outcomes = outcomes))
+    for ((id, outcome) in outcomes) {
+        ActionRow(
+            outcome.text, null, outcome.achieved == true,
+            onClick = { save(plan.outcomes + (id to outcome.copy(achieved = if (outcome.achieved == true) null else true))) },
+            onLongClick = { ui.offerUndo(t("Resultado quitado", "Outcome removed"), save(plan.outcomes - id)) },
+            longClickLabel = t("Quitar", "Remove"),
+        )
+    }
+    if (outcomes.size < store.data.settings.outcomesPerPlan) {
+        AddField(t("Qué quieres haber conseguido", "What you want to have achieved")) { text ->
+            val order = (plan.outcomes.values.maxOfOrNull { it.order } ?: 0.0) + 1
+            save(plan.outcomes + (Database.newId() to Outcome(text, order)))
+        }
+    }
+}
+
+private enum class Step { LAST_WEEK, INBOX, STALLED, WAITING, AREAS, HABITS, NEXT_WEEK }
+
+private fun titleOf(step: Step) = when (step) {
+    Step.LAST_WEEK -> t("La semana que termina", "The week that ends")
+    Step.INBOX -> t("Bandeja", "Inbox")
+    Step.STALLED -> t("Proyectos parados", "Stalled projects")
+    Step.WAITING -> t("A la espera", "Waiting")
+    Step.AREAS -> t("Áreas sin movimiento", "Quiet areas")
+    Step.HABITS -> t("Hábitos que no salen", "Habits that are not working")
+    Step.NEXT_WEEK -> t("La semana que viene", "The week that comes")
+}
+
+private fun isEmpty(step: Step, store: AppStore, review: Review) = when (step) {
+    Step.LAST_WEEK, Step.NEXT_WEEK -> false
+    Step.INBOX -> store.data.captures.isEmpty()
+    Step.STALLED -> review.stalled.isEmpty()
+    Step.WAITING -> review.waiting.isEmpty() && review.waitingProjects.isEmpty()
+    Step.AREAS -> review.quietAreas.isEmpty()
+    Step.HABITS -> review.struggling.isEmpty()
+}
+
+/** The review, one question at a time. Steps with nothing to decide are skipped. */
+@Composable
+fun WeeklyReviewScreen(ui: Ui) {
+    val store = ui.store
+    val review = remember(store.data, store.today) { store.review }
+    val step = Step.entries[store.reviewStep.coerceIn(Step.entries.indices)]
+
+    fun goOn() {
+        var next = store.reviewStep + 1
+        while (next < Step.entries.lastIndex && isEmpty(Step.entries[next], store, review)) next++
+        store.goToReviewStep(next)
+    }
+    // Another phone may have finished it meanwhile.
+    LaunchedEffect(review.isDone) { if (review.isDone) ui.nav.back() }
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        TopBar(ui, t("Revisión semanal", "Weekly review"))
+        LinearProgressIndicator({ (step.ordinal + 1f) / Step.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Text(
+                titleOf(step),
+                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            when (step) {
+                Step.LAST_WEEK -> LastWeek(ui, review)
+                Step.INBOX -> Clarify(ui)
+                Step.STALLED -> Stalled(ui, review)
+                Step.WAITING -> Waiting(ui, review)
+                Step.AREAS -> QuietAreas(ui, review)
+                Step.HABITS -> Habits(ui, review)
+                Step.NEXT_WEEK -> NextWeek(ui, review)
+            }
+        }
+        if (step != Step.NEXT_WEEK) {
+            MainButton(t("Siguiente", "Next"), onClick = ::goOn)
+        } else {
+            MainButton(t("Terminar", "Finish")) {
+                val plan = store.plan(review.closingWeek)
+                store.save(plan.copy(reviewed = store.today))
+                store.goToReviewStep(0)
+                ui.say(t("Revisión terminada", "Review finished"))
+            }
+        }
+        if (store.reviewStep > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(store.reviewStep - 1) }
+    }
+}
+
+@Composable
+private fun LastWeek(ui: Ui, review: Review) {
+    val store = ui.store
+    val plan = store.plan(review.closingWeek)
+    val end = review.closingWeek.plus(6, DateTimeUnit.DAY)
+    if (plan.outcomes.isEmpty()) Hint(t("No había un plan para esta semana.", "There was no plan for this week."))
+    for ((id, outcome) in plan.outcomes.entries.sortedBy { it.value.order }) {
+        fun save(new: Outcome) = store.save(plan.copy(outcomes = plan.outcomes + (id to new)))
+        GroupHeader(outcome.text, null)
+        Choices(
+            listOf(true to t("Ha salido", "It worked out"), false to t("No ha salido", "It did not")),
+            { it == outcome.achieved }, { save(outcome.copy(achieved = it, reason = outcome.reason.takeIf { _ -> !it })) },
+        )
+        if (outcome.achieved == false) {
+            Hint(t("¿Por qué?", "Why?"))
+            Choices(Reason.entries.map { it to nameOf(it) }, { it == outcome.reason }) { save(outcome.copy(reason = it)) }
+        }
+    }
+    val finished = review.finished(review.closingWeek, end)
+    if (finished.isNotEmpty()) {
+        GroupHeader(t("Lo que terminaste", "What you finished"), "${finished.size}")
+        Hint(finished.joinToString("\n") { it.name })
+    }
+    GroupHeader(t("¿Qué has aprendido?", "What did you learn?"), null)
+    SavedText(plan.learned, t("Una frase, si quieres", "One sentence, if you like"), { text ->
+        store.save(store.plan(review.closingWeek).copy(learned = text))
+    })
+}
+
+@Composable
+private fun Stalled(ui: Ui, review: Review) {
+    val store = ui.store
+    Hint(t("Están activos, pero no tienen ninguna acción que hacer.", "They are active, but there is nothing to do in them."))
+    for (project in review.stalled) {
+        GroupHeader(project.name, null)
+        AddField(t("Siguiente acción", "Next action")) { store.save(store.newAction(it, project.id)) }
+        Decisions(ui, project, Status.WAITING, Status.PAUSED, Status.CLOSED)
+    }
+    if (review.stalled.isEmpty()) AllClear()
+}
+
+@Composable
+private fun Waiting(ui: Ui, review: Review) {
+    val store = ui.store
+    for (action in review.waiting) {
+        GroupHeader(action.name, null)
+        Hint(
+            listOfNotNull(action.waitingFor.ifBlank { null }, review.waitingSince(action)?.let { since(it, store.today) }).joinToString(" · "),
+        )
+        QuietButton(t("Reclamar", "Ask again")) {
+            val ask = store.newAction(t("Reclamar: ", "Ask again: ") + action.name, action.place).copy(due = store.today)
+            ui.offerUndo(t("Está en Hoy", "It is in Today"), store.save(ask))
+        }
+        Decisions(ui, action, Status.ACTIVE, Status.CLOSED)
+    }
+    for (project in review.waitingProjects) {
+        GroupHeader(project.name, null)
+        Decisions(ui, project, Status.ACTIVE, Status.PAUSED, Status.CLOSED)
+    }
+    if (review.waiting.isEmpty() && review.waitingProjects.isEmpty()) AllClear()
+}
+
+@Composable
+private fun QuietAreas(ui: Ui, review: Review) {
+    val store = ui.store
+    Hint(t("No hay nada en marcha en ellas. Puede estar bien así.", "Nothing is moving in them. That may be fine."))
+    for (area in review.quietAreas) {
+        GroupHeader(area.name, null)
+        if (area.direction.isNotBlank()) Hint(area.direction)
+        AddField(t("Añadir una acción", "Add an action")) { store.save(store.newAction(it, area.id)) }
+        Decisions(ui, area, Status.PAUSED)
+    }
+}
+
+@Composable
+private fun Habits(ui: Ui, review: Review) {
+    for (one in review.struggling) {
+        GroupHeader(one.action.name, null)
+        Hint(nameOf(one.consistency))
+        QuietButton(t("Hacerlo más fácil", "Make it easier")) { ui.nav.open(Route.EditRoutine(one.action.id)) }
+        Decisions(ui, one.action, Status.PAUSED, Status.CLOSED)
+    }
+    if (review.struggling.isEmpty()) AllClear()
+}
+
+@Composable
+private fun NextWeek(ui: Ui, review: Review) {
+    val store = ui.store
+    val learned = store.plan(review.closingWeek).learned
+    if (learned.isNotBlank()) Hint("«$learned»")
+    GroupHeader(t("Qué quieres haber conseguido", "What you want to have achieved"), null)
+    Outcomes(ui, store.plan(review.nextWeek))
+    val unfinished = store.plan(review.closingWeek).outcomes.values.filter { it.achieved == false }
+    val texts = store.plan(review.nextWeek).outcomes.values.map { it.text }
+    for (outcome in unfinished) {
+        if (outcome.text in texts) continue
+        QuietButton(t("Repetir: ", "Repeat: ") + outcome.text) {
+            val plan = store.plan(review.nextWeek)
+            store.save(plan.copy(outcomes = plan.outcomes + (Database.newId() to Outcome(outcome.text, plan.outcomes.size + 1.0))))
+        }
+    }
+    val loads = (0..6).map { review.load(review.nextWeek.plus(it, DateTimeUnit.DAY)) }
+    val busy = loads.filter { it.isTooMuch }
+    if (busy.isNotEmpty()) GroupHeader(t("Días que no caben", "Days that do not fit"), null)
+    for (load in busy) {
+        Hint(
+            t("${longDate(load.day)}: ${duration(load.minutes)} de ${duration(load.limit!!)}", "${longDate(load.day)}: ${duration(load.minutes)} of ${duration(load.limit!!)}") +
+                if (load.withoutEstimate > 0) t(", y ${load.withoutEstimate} sin estimar", ", and ${load.withoutEstimate} not estimated") else "",
+        )
+    }
+    val dated = store.data.actions.values
+        .filter { it.due != null && it.due!! in review.nextWeek..review.nextWeek.plus(6, DateTimeUnit.DAY) }.sortedBy { it.due }
+    if (dated.isNotEmpty()) {
+        GroupHeader(t("Con fecha", "With a date"), "${dated.size}")
+        Hint(dated.joinToString("\n") { "${tinyDate(it.due!!)} · ${it.name}" })
+    }
+}
+
+/** Buttons to change the state of something without leaving the review. */
+@Composable
+private fun Decisions(ui: Ui, entity: Entity, vararg to: Status) = Choices(
+    to.map { status ->
+        status to when (status) {
+            Status.ACTIVE -> t("Ya puedo seguir", "I can go on")
+            Status.WAITING -> t("A la espera", "Waiting")
+            Status.PAUSED -> t("Pausar", "Pause")
+            Status.CLOSED -> if ((entity as? Action)?.isRoutine == true) t("Retirar", "Retire") else t("Cerrar", "Close")
+        }
+    },
+    { false },
+) { status -> ui.offerUndo(nameOf(status), ui.store.setStatus(entity, status)) }
+
+@Composable
+private fun AllClear() = Hint(t("No queda nada por decidir aquí.", "There is nothing left to decide here."))

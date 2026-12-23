@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core.todoist
+
+import gtd.core.Action
+import gtd.core.Area
+import gtd.core.Cadence
+import gtd.core.Capture
+import gtd.core.Direction
+import gtd.core.Entity
+import gtd.core.IfMissed
+import gtd.core.Importance
+import gtd.core.Origin
+import gtd.core.Period
+import gtd.core.Project
+import gtd.core.Routine
+import gtd.core.Step
+import gtd.core.Tag
+import kotlinx.datetime.LocalDate
+
+enum class ProjectAs { AREA, PROJECT, ONLY_TASKS, NOTHING }
+
+enum class RoutineAs { HABIT, WAITS, AVOID }
+
+/** What a label of Todoist becomes. */
+sealed interface LabelAs {
+    data object ATag : LabelAs
+    data object Nothing : LabelAs
+    data object WeekWindow : LabelAs
+    data class Level(val importance: Importance) : LabelAs
+    data class Minutes(val minutes: Int) : LabelAs
+}
+
+/** The choices of an import, with a good guess for each one. */
+data class ImportPlan(
+    val data: TodoistData,
+    val projects: Map<String, ProjectAs>,
+    val labels: Map<String, LabelAs>,
+    val routines: Map<String, RoutineAs>,
+) {
+    /** Creates everything on [today]. [existing] are the tags there already are. */
+    fun build(today: LocalDate, existing: Collection<Tag>, newId: () -> String): List<Entity> {
+        val made = ArrayList<Entity>()
+        val places = HashMap<String, String>()
+        for (p in data.projects.sortedBy { it.order }) {
+            when (projects[p.id]) {
+                ProjectAs.AREA -> made += Area(newId(), p.name, order = p.order.toDouble()).also { places[p.id] = it.id }
+                ProjectAs.PROJECT -> made += Project(newId(), p.name, today, order = p.order.toDouble()).also { places[p.id] = it.id }
+                else -> Unit
+            }
+        }
+        // Once all have an id, put each one inside its parent. A project can only be in an area.
+        for ((i, one) in made.withIndex()) {
+            val source = data.projects.first { places[it.id] == one.id }
+            val parent = source.parentId?.takeIf { projects[it] == ProjectAs.AREA }?.let(places::get) ?: continue
+            made[i] = if (one is Area) one.copy(parent = parent) else (one as Project).copy(place = parent)
+        }
+        val tags = HashMap<String, Tag>()
+        for ((label, meaning) in labels) {
+            if (meaning != LabelAs.ATag) continue
+            tags[label] = existing.firstOrNull { it.name.equals(label, ignoreCase = true) } ?: Tag(newId(), label).also { made += it }
+        }
+
+        val children = data.tasks.groupBy { it.parentId }
+        val ids = data.tasks.mapTo(HashSet()) { it.id }
+
+        fun add(task: TodoistTask, place: String?, steps: List<TodoistTask>) {
+            made += actionOf(task, place, steps, today, newId)
+        }
+
+        fun add(task: TodoistTask, place: String?) {
+            val below = descendants(task, children)
+            val due = task.due?.day
+            val cadence = cadenceOf(task)
+            if (task.due?.isRecurring == true && cadence == null) {
+                val text = listOf(task.content, task.due.string, task.description).filter { it.isNotBlank() }.joinToString("\n")
+                made += Capture(newId(), text, today, Origin.IMPORTED, time = task.order.toLong())
+                below.forEach { add(it.copy(parentId = null), place) }
+                return
+            }
+            // Subtasks with their own date need to be actions, and so the task becomes a project.
+            if (below.any { it.due != null } && cadence == null) {
+                val project = Project(newId(), task.content, today, place, note = task.description, order = task.order.toDouble())
+                made += project
+                if (due != null) add(task.copy(description = ""), project.id, emptyList())
+                below.forEach { add(it, project.id, emptyList()) }
+                return
+            }
+            add(task, place, below)
+        }
+
+        for (task in data.tasks.sortedBy { it.order }) {
+            if (task.parentId != null && task.parentId in ids) continue
+            if (projects[task.projectId] == ProjectAs.NOTHING) continue
+            add(task, places[task.projectId])
+        }
+        return made.map { entity ->
+            if (entity !is Action) entity else entity.copy(tags = entity.tags.entries.associate { tags.getValue(it.key).id to true })
+        }
+    }
+
+    private fun descendants(task: TodoistTask, children: Map<String?, List<TodoistTask>>): List<TodoistTask> =
+        children[task.id].orEmpty().sortedBy { it.order }.flatMap { listOf(it) + descendants(it, children) }
+
+    private fun actionOf(task: TodoistTask, place: String?, below: List<TodoistTask>, today: LocalDate, newId: () -> String): Action {
+        val meanings = task.labels.mapNotNull { labels[it] }
+        val due = task.due?.day
+        val cadence = cadenceOf(task)
+        val kind = routines[task.id] ?: RoutineAs.WAITS
+        val routine = cadence?.let { routine(it, kind, due!!, LabelAs.WeekWindow in meanings) }
+        return Action(
+            id = newId(),
+            name = task.content,
+            created = today,
+            importance = meanings.firstNotNullOfOrNull { (it as? LabelAs.Level)?.importance } ?: importance(task.priority),
+            // What waits may already be late. What expires starts clean.
+            routine = if (routine == null) emptyMap() else mapOf((if (kind == RoutineAs.WAITS) due!! else maxOf(due!!, today)) to routine),
+            due = (task.deadline?.let { TodoistDue(it.date).day } ?: due).takeIf { routine == null },
+            visibleFrom = due?.takeIf { routine == null && task.deadline != null },
+            minutes = task.duration?.let { if (it.unit == "day") null else it.amount }
+                ?: meanings.firstNotNullOfOrNull { (it as? LabelAs.Minutes)?.minutes },
+            place = place,
+            note = task.description,
+            tags = task.labels.filter { labels[it] == LabelAs.ATag }.associateWith { true },
+            steps = below.withIndex().associate { (i, step) -> newId() to Step(step.content, i + 1.0) },
+            order = task.order.toDouble(),
+        )
+    }
+
+    private fun cadenceOf(task: TodoistTask): Cadence? {
+        val due = task.due?.takeIf { it.isRecurring } ?: return null
+        return due.day?.let { readRepetition(due.string, it) }
+    }
+
+    private fun routine(cadence: Cadence, kind: RoutineAs, due: LocalDate, isWide: Boolean): Routine {
+        // One fixed day with a window of a week is the same as once every week.
+        val wide = if (isWide && cadence is Cadence.Weekdays && cadence.days.size == 1) Cadence.Every(1, Period.WEEK, due) else cadence
+        val canBeWide = isWide && kind != RoutineAs.AVOID && when (wide) {
+            is Cadence.Every -> wide.unit != Period.DAY || wide.n >= 7
+            is Cadence.AfterLast -> wide.unit != Period.DAY || wide.n >= 7
+            else -> false
+        }
+        return Routine(
+            wide,
+            if (canBeWide) Period.WEEK else Period.DAY,
+            if (kind == RoutineAs.WAITS || cadence is Cadence.AfterLast) IfMissed.WAITS else IfMissed.EXPIRES,
+            if (kind == RoutineAs.AVOID) Direction.AVOID else Direction.DO,
+        )
+    }
+
+    private fun importance(priority: Int) = if (priority == 4) Importance.ESSENTIAL else Importance.IMPORTANT
+
+    companion object {
+        fun guess(data: TodoistData): ImportPlan {
+            val parents = data.tasks.mapNotNullTo(HashSet()) { it.parentId }
+            return ImportPlan(
+                data,
+                projects = data.projects.associate { p ->
+                    val tasks = data.tasks.filter { it.projectId == p.id }
+                    p.id to when {
+                        p.isInbox -> ProjectAs.ONLY_TASKS
+                        // A list of routines is a list, not a part of life.
+                        tasks.isNotEmpty() && tasks.all { it.due?.isRecurring == true } -> ProjectAs.ONLY_TASKS
+                        else -> ProjectAs.AREA
+                    }
+                },
+                labels = data.tasks.flatMap { it.labels }.distinct().sorted().associateWith(::guessLabel),
+                routines = data.tasks.filter { it.due?.isRecurring == true && it.id !in parents }.associate { it.id to guessRoutine(it) },
+            )
+        }
+
+        fun guessLabel(label: String): LabelAs {
+            val text = plain(label)
+            Regex("""(\d+)\s*(?:min|m)\b""").findAll(text).lastOrNull()?.let { return LabelAs.Minutes(it.groupValues[1].toInt().coerceIn(1, 1440)) }
+            return when {
+                "esencial" in text || "essential" in text -> LabelAs.Level(Importance.ESSENTIAL)
+                "importante" in text || "important" in text -> LabelAs.Level(Importance.IMPORTANT)
+                "mejora" in text || "improvement" in text -> LabelAs.Level(Importance.IMPROVEMENT)
+                "rapida" in text || "quick" in text -> LabelAs.Minutes(5)
+                "ventana" in text || "window" in text -> LabelAs.WeekWindow
+                // How often it repeats is already in the repetition.
+                Regex("diari|semanal|laborable|varias|mensual|daily|weekly|monthly").containsMatchIn(text) -> LabelAs.Nothing
+                else -> LabelAs.ATag
+            }
+        }
+
+        fun guessRoutine(task: TodoistTask): RoutineAs {
+            val name = plain(task.content)
+            if (name.startsWith("evitar ") || name.startsWith("no ") || name.startsWith("avoid ")) return RoutineAs.AVOID
+            val due = task.due?.day ?: return RoutineAs.WAITS
+            return when (val cadence = readRepetition(task.due.string, due)) {
+                is Cadence.Weekdays -> if (cadence.days.size > 1) RoutineAs.HABIT else RoutineAs.WAITS
+                is Cadence.Every -> if (cadence.n == 1 && cadence.unit == Period.DAY) RoutineAs.HABIT else RoutineAs.WAITS
+                else -> RoutineAs.WAITS
+            }
+        }
+    }
+}

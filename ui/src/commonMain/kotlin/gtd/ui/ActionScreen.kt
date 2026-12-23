@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import gtd.core.Action
+import gtd.core.Agenda
+import gtd.core.Direction
+import gtd.core.Importance
+import gtd.core.Pending
+import gtd.core.Status
+import gtd.core.Step
+import gtd.core.at
+import gtd.data.Database
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+
+private enum class Question { PLACE, DATE, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING }
+
+/** Everything about an action. Each change is saved as it is made. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ActionScreen(ui: Ui, id: String) {
+    val store = ui.store
+    val data = store.data
+    val action = data.actions[id]
+    LaunchedEffect(action == null) { if (action == null) ui.nav.back() }
+    if (action == null) return
+    var asking by remember { mutableStateOf<Question?>(null) }
+    var showMore by rememberSaveable {
+        mutableStateOf(action.note.isNotBlank() || action.tags.isNotEmpty() || action.steps.isNotEmpty())
+    }
+    val today = store.today
+    val status = action.statusAt(today)
+    val routine = action.routine.at(today) ?: action.routine.values.lastOrNull()
+    val isDone = !action.isRoutine && !Agenda.isOpen(action, data.records)
+
+    fun change(edit: Action.() -> Action) {
+        store.data.actions[id]?.let { store.save(it.edit()) }
+    }
+
+    Page(ui, if (action.isRoutine) t("Rutina", "Routine") else t("Acción", "Action"), actions = {
+        MoreMenu {
+            if (status != Status.ACTIVE) Item(t("Activar", "Activate")) { store.setStatus(action, Status.ACTIVE) }
+            if (status != Status.WAITING) Item(t("Poner a la espera", "Set as waiting")) { asking = Question.WAITING }
+            if (status != Status.PAUSED) Item(if (action.isRoutine) t("Pausar", "Pause") else t("Algún día", "Someday")) {
+                store.setStatus(action, Status.PAUSED)
+            }
+            if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
+            Item(t("Borrar", "Delete")) {
+                ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
+            }
+        }
+    }) {
+        SavedText(action.name, null, { change { copy(name = it.trim()) } }, required = true)
+        if (status != Status.ACTIVE) {
+            Text(
+                listOf(nameOf(status), action.waitingFor.takeIf { status == Status.WAITING }.orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(": "),
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        ValueRow(t("Sitio", "Place"), nameOfPlace(data.place(action.place))) { asking = Question.PLACE }
+        ValueRow(
+            t("Repetición", "Repeats"),
+            routine?.let(::describe) ?: t("Una sola vez", "Only once"),
+        ) { ui.nav.open(Route.EditRoutine(id)) }
+        if (!action.isRoutine) {
+            ValueRow(t("Fecha", "Date"), action.due?.let { relativeDate(it, today) } ?: t("Sin fecha", "No date")) {
+                asking = Question.DATE
+            }
+        }
+        ValueRow(t("Importancia", "Importance"), nameOf(action.importance)) { asking = Question.IMPORTANCE }
+        ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
+
+        if (action.isRoutine) {
+            val c = remember(data, today) {
+                data.agenda.consistency(action, today.minus(28, DateTimeUnit.DAY), today, today)
+            }
+            if (c.fulfilled + c.missed > 0) {
+                val what = if (routine?.direction == Direction.AVOID) t("Superado", "Overcome") else t("Hecho", "Done")
+                Hint("$what: ${nameOf(c)}")
+            }
+        }
+
+        GroupHeader(t("Más opciones", "More options"), null, showMore) { showMore = !showMore }
+        if (showMore) {
+            SavedText(action.note, t("Nota", "Note"), { change { copy(note = it) } })
+            Steps(action, ::change)
+            GroupHeader(t("Etiquetas", "Tags"), null)
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (tag in action.tags.keys.mapNotNull { data.tags[it] }) {
+                    InputChip(true, { change { copy(tags = tags - tag.id) } }, { Text(tag.name) }, trailingIcon = { CloseIcon() })
+                }
+                for (tag in data.tags.values.filter { it.id !in action.tags }.sortedBy { it.name.lowercase() }) {
+                    InputChip(false, { change { copy(tags = tags + (tag.id to true)) } }, { Text(tag.name) })
+                }
+            }
+            AddField(t("Nueva etiqueta", "New tag")) { name ->
+                val tag = store.tag(name)
+                change { copy(tags = tags + (tag.id to true)) }
+            }
+            ValueRow(
+                t("Cantidad", "Amount"),
+                action.quantity?.let { amount(it, action.unit) } ?: t("Ninguna", "None"),
+            ) { asking = Question.QUANTITY }
+            if (action.quantity != null) {
+                ValueRow(t("Unidad", "Unit"), action.unit.ifBlank { t("Ninguna", "None") }) { asking = Question.UNIT }
+            }
+            if (!action.isRoutine) {
+                ValueRow(
+                    t("No enseñar hasta", "Do not show until"),
+                    action.visibleFrom?.let { relativeDate(it, today) } ?: t("Se ve ya", "Shown now"),
+                ) { asking = Question.FROM }
+            }
+        }
+        if (!action.isRoutine) {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+            if (isDone) {
+                QuietButton(t("Volver a abrir", "Open again")) { store.reopen(action) }
+            } else {
+                MainButton(t("Hecho", "Done")) {
+                    ui.offerUndo(t("${action.name}, hecho", "${action.name}, done"), store.complete(Pending(action, null)))
+                    ui.nav.back()
+                }
+            }
+        }
+    }
+
+    val close = { asking = null }
+    when (asking) {
+        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it)) } }
+        Question.DATE -> DateDialog(action.due, onClose = close, onClear = { change { copy(due = null) } }) { change { copy(due = it) } }
+        Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { change { copy(visibleFrom = null) } }) {
+            change { copy(visibleFrom = it) }
+        }
+        Question.IMPORTANCE -> ListDialog(t("Importancia", "Importance"), close) {
+            for (one in Importance.entries) {
+                OptionRow(nameOf(one)) {
+                    change { copy(importance = one) }
+                    close()
+                }
+            }
+        }
+        Question.MINUTES -> AskDialog(
+            t("¿Cuánto se tarda?", "How long does it take?"), action.minutes?.toString().orEmpty(),
+            isNumber = true, canBeEmpty = true, suffix = "min", onClose = close,
+        ) { change { copy(minutes = readNumber(it)?.toInt()?.takeIf { m -> m in 1..1440 }) } }
+        Question.QUANTITY -> AskDialog(
+            t("Cantidad cada vez", "Amount each time"), action.quantity?.let(::number).orEmpty(),
+            isNumber = true, canBeEmpty = true, onClose = close,
+        ) { change { copy(quantity = readNumber(it)) } }
+        Question.UNIT -> AskDialog(
+            t("Unidad, como páginas o km", "Unit, such as pages or km"), action.unit, canBeEmpty = true, onClose = close,
+        ) { change { copy(unit = it) } }
+        Question.WAITING -> AskDialog(
+            t("¿A quién o qué esperas?", "Who or what are you waiting for?"), action.waitingFor, canBeEmpty = true, onClose = close,
+        ) { store.setStatus(action, Status.WAITING, it) }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun Steps(action: Action, change: (Action.() -> Action) -> Unit) {
+    val steps = action.steps.entries.sortedWith(compareBy({ it.value.order }, { it.key }))
+    if (steps.isNotEmpty()) GroupHeader(t("Pasos", "Steps"), "${steps.count { it.value.done }} / ${steps.size}")
+    for ((id, step) in steps) {
+        ActionRow(
+            step.name, null, step.done,
+            onClick = { change { copy(steps = this.steps + (id to step.copy(done = !step.done))) } },
+            onLongClick = { change { copy(steps = this.steps - id) } },
+            longClickLabel = t("Borrar el paso", "Delete the step"),
+        )
+    }
+    if (steps.isNotEmpty()) Hint(t("Mantén pulsado un paso para borrarlo.", "Hold a step to delete it."))
+    AddField(t("Añadir un paso", "Add a step")) { name ->
+        change { copy(steps = this.steps + (Database.newId() to Step(name, (this.steps.values.maxOfOrNull { it.order } ?: 0.0) + 1))) }
+    }
+}

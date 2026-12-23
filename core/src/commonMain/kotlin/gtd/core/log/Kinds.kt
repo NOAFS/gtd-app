@@ -14,7 +14,7 @@ import kotlinx.serialization.KSerializer
 import kotlin.reflect.KClass
 
 /** A kind of entity, with the name it has in the log. The names must never change. */
-class Kind<T : Entity>(val name: String, val type: KClass<T>, serializer: KSerializer<T>) {
+class Kind<T : Entity>(val name: String, val type: KClass<T>, val serializer: KSerializer<T>) {
     val fields = Fields(serializer)
 }
 
