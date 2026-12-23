@@ -18,13 +18,14 @@ import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Entity
+import gtd.core.Goal
 import gtd.core.Project
 import gtd.core.Status
 import gtd.core.at
 import gtd.core.log.Snapshot
 import gtd.data.Database
 
-private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA }
+private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS }
 
 /** An area or a project, with everything in it. */
 @Composable
@@ -74,6 +75,7 @@ fun PlaceScreen(ui: Ui, id: String) {
                     t("Solo la primera acción pendiente sale en Siguientes", "Only the first open action appears in Next"),
                     place.ordered,
                 ) { store.save(place.copy(ordered = it)) }
+                if (data.goals.isNotEmpty()) ValueRow(t("Ayuda a", "It helps"), namesOf(place.goals, store)) { asking = PlaceQuestion.GOALS }
             }
             is Area -> SavedText(place.direction, t("Hacia dónde quieres que vaya", "Where you want it to go"), { text ->
                 data.areas[id]?.let { store.save(it.copy(direction = text)) }
@@ -82,6 +84,10 @@ fun PlaceScreen(ui: Ui, id: String) {
         ActionsOf(ui, id)
         if (place is Area) {
             val projects = data.projects.values.filter { it.place == id }.sortedBy { it.order }
+            val goals = data.goals.values.filter { it.place == id }.sortedBy { it.order }
+            GroupHeader(t("Objetivos", "Goals"), "${goals.size}")
+            for (g in goals) OptionRow(g.name) { ui.nav.open(Route.ShowGoal(g.id)) }
+            QuietButton(t("Nuevo objetivo", "New goal")) { asking = PlaceQuestion.NEW_GOAL }
             GroupHeader(t("Proyectos", "Projects"), "${projects.size}")
             for (p in projects) OptionRow(p.name) { ui.nav.open(Route.ShowPlace(p.id)) }
             QuietButton(t("Nuevo proyecto", "New project")) { asking = PlaceQuestion.NEW_PROJECT }
@@ -107,6 +113,14 @@ fun PlaceScreen(ui: Ui, id: String) {
         }
         PlaceQuestion.NEW_AREA -> AskDialog(t("Nombre del área", "Name of the area"), onClose = close) {
             store.save(Area(Database.newId(), it, parent = id, order = (data.areas.values.maxOfOrNull { a -> a.order } ?: 0.0) + 1))
+        }
+        PlaceQuestion.NEW_GOAL -> AskDialog(t("¿Qué quieres lograr?", "What do you want to achieve?"), onClose = close) {
+            val goal = Goal(Database.newId(), it, store.today, id, order = (data.goals.values.maxOfOrNull { g -> g.order } ?: 0.0) + 1)
+            store.save(goal)
+            ui.nav.open(Route.ShowGoal(goal.id))
+        }
+        PlaceQuestion.GOALS -> GoalsDialog(ui, (place as Project).goals, close) { goals ->
+            store.data.projects[id]?.let { store.save(it.copy(goals = goals)) }
         }
         null -> Unit
     }

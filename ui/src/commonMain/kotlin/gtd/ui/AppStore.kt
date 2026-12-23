@@ -5,12 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.core.Action
+import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Avoided
 import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Done
 import gtd.core.Entity
+import gtd.core.Goal
+import gtd.core.Horizon
 import gtd.core.Origin
 import gtd.core.Pending
 import gtd.core.Project
@@ -30,7 +33,7 @@ import kotlinx.datetime.LocalDateTime
 typealias Undo = () -> Unit
 
 /** What a captured note turns out to be. */
-enum class Clarified { ACTION, PROJECT, SOMEDAY, ALREADY_DONE, DISCARDED }
+enum class Clarified { ACTION, PROJECT, GOAL, SOMEDAY, ALREADY_DONE, DISCARDED }
 
 /** What the screens read and do. Every action is saved at once and returns how to undo it. */
 class AppStore(val db: Database, private val now: () -> LocalDateTime) {
@@ -104,7 +107,31 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         variant: String? = pending.variant,
         quantity: Double? = pending.action.quantity,
         day: LocalDate = shownDay,
-    ) = add(record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant, quantity = quantity))
+    ): Undo {
+        val record = record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant, quantity = quantity)
+        val action = data.actions[pending.action.id]
+        if (action == null || !action.isRoutine || action.steps.values.none { it.done }) return add(record)
+        // The steps of something that repeats start again the next time.
+        write {
+            put(action.copy(steps = action.steps.mapValues { it.value.copy(done = false) }))
+            add(record)
+        }
+        return {
+            undo(action, setOf(record.id), record)
+            save(action)
+        }
+    }
+
+    /** Ticks a step. The last one completes the action, if it is its turn. */
+    fun toggleStep(action: Action, step: String) {
+        val now = action.steps[step] ?: return
+        val new = action.copy(steps = action.steps + (step to now.copy(done = !now.done)))
+        save(new)
+        if (new.steps.values.any { !it.done }) return
+        val pending = if (action.isRoutine) data.agenda.today(shownDay).pending.firstOrNull { it.action.id == action.id }
+        else Pending(new, null).takeIf { Agenda.isOpen(new, data.records) }
+        pending?.let(::complete)
+    }
 
     fun skip(pending: Pending) = add(record(pending.action, RecordType.SKIPPED, pending.occasion?.start))
 
@@ -175,6 +202,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
                 is Action -> entity.copy(status = entity.status + change, waitingFor = waitingFor)
                 is Project -> entity.copy(status = entity.status + change)
                 is Area -> entity.copy(status = entity.status + change)
+                is Goal -> entity.copy(status = entity.status + change)
                 else -> error("It has no status")
             },
         )
@@ -200,13 +228,16 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             ?: Tag(Database.newId(), clean).also { save(it) }
     }
 
-    /** Where a review was left halfway. */
-    var reviewStep by mutableStateOf(db.local(REVIEW_STEP)?.toIntOrNull() ?: 0)
-        private set
+    private var reviewSteps by mutableStateOf(Horizon.entries.associateWith { db.local(stepKey(it))?.toIntOrNull() ?: 0 })
 
-    fun goToReviewStep(step: Int) {
-        setLocal(REVIEW_STEP, "$step")
-        reviewStep = step
+    private fun stepKey(horizon: Horizon) = "reviewStep.${horizon.name.lowercase()}"
+
+    /** Where a review was left halfway. */
+    fun reviewStep(horizon: Horizon): Int = reviewSteps.getValue(horizon)
+
+    fun goToReviewStep(horizon: Horizon, step: Int) {
+        setLocal(stepKey(horizon), "$step")
+        reviewSteps = reviewSteps + (horizon to step)
     }
 
     // Capturing
@@ -236,6 +267,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
                 project,
                 firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id) },
             )
+            Clarified.GOAL -> listOf(Goal(Database.newId(), name, today, place, note = note))
             Clarified.SOMEDAY -> listOf(action.copy(status = mapOf(today to Status.PAUSED)))
             else -> listOf(action)
         }
@@ -274,7 +306,6 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private companion object {
         const val IMPORTED = "imported"
         const val DRAFT = "draft"
-        const val REVIEW_STEP = "reviewStep"
         const val STARTED = "started"
     }
 }

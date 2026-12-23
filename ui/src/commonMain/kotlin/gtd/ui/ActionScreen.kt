@@ -31,7 +31,7 @@ import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 
-private enum class Question { PLACE, DATE, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING }
+private enum class Question { PLACE, DATE, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
 
 /** Everything about an action. Each change is saved as it is made. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -104,7 +104,7 @@ fun ActionScreen(ui: Ui, id: String) {
         GroupHeader(t("Más opciones", "More options"), null, showMore) { showMore = !showMore }
         if (showMore) {
             SavedText(action.note, t("Nota", "Note"), { change { copy(note = it) } })
-            Steps(action, ::change)
+            Steps(action, { store.data.actions[id]?.let { now -> store.toggleStep(now, it) } }, ::change)
             GroupHeader(t("Etiquetas", "Tags"), null)
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -120,6 +120,10 @@ fun ActionScreen(ui: Ui, id: String) {
             AddField(t("Nueva etiqueta", "New tag")) { name ->
                 val tag = store.tag(name)
                 change { copy(tags = tags + (tag.id to true)) }
+            }
+            if (data.goals.isNotEmpty()) ValueRow(t("Ayuda a", "It helps"), namesOf(action.goals, store)) { asking = Question.GOALS }
+            if (data.settings.attributes || data.settings.coins) {
+                ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { asking = Question.GAINS }
             }
             ValueRow(
                 t("Cantidad", "Amount"),
@@ -177,18 +181,20 @@ fun ActionScreen(ui: Ui, id: String) {
         Question.WAITING -> AskDialog(
             t("¿A quién o qué esperas?", "Who or what are you waiting for?"), action.waitingFor, canBeEmpty = true, onClose = close,
         ) { store.setStatus(action, Status.WAITING, it) }
+        Question.GOALS -> GoalsDialog(ui, action.goals, close) { change { copy(goals = it) } }
+        Question.GAINS -> GainDialog(ui, action, close) { change { copy(gains = gains + (today to it)) } }
         null -> Unit
     }
 }
 
 @Composable
-private fun Steps(action: Action, change: (Action.() -> Action) -> Unit) {
+private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.() -> Action) -> Unit) {
     val steps = action.steps.entries.sortedWith(compareBy({ it.value.order }, { it.key }))
     if (steps.isNotEmpty()) GroupHeader(t("Pasos", "Steps"), "${steps.count { it.value.done }} / ${steps.size}")
     for ((id, step) in steps) {
         ActionRow(
             step.name, null, step.done,
-            onClick = { change { copy(steps = this.steps + (id to step.copy(done = !step.done))) } },
+            onClick = { onToggle(id) },
             onLongClick = { change { copy(steps = this.steps - id) } },
             longClickLabel = t("Borrar el paso", "Delete the step"),
         )

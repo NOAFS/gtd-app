@@ -12,9 +12,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -34,14 +36,20 @@ import androidx.compose.ui.unit.Density
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Action
 import gtd.core.Area
+import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Capture
 import gtd.core.Direction
+import gtd.core.Gain
+import gtd.core.Goal
+import gtd.core.Horizon
 import gtd.core.IfMissed
 import gtd.core.Importance
+import gtd.core.Milestone
 import gtd.core.Outcome
 import gtd.core.Period
 import gtd.core.Plan
+import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Routine
 import gtd.core.Status
@@ -115,7 +123,7 @@ class AppTest {
         put(Action("Presupuesto", "Presupuesto del fontanero", start, place = "bano", waitingFor = "Fontanería", status = mapOf(start to Status.WAITING)))
         put(Capture("c1", "Comprar un filtro para la cafetera", start, time = 1))
         put(Capture("c2", "Aprender a hacer pan", start, time = 2))
-        put(Plan(Plan.idOf(Period.WEEK, start), mapOf("o" to Outcome("Dejar el baño decidido"))))
+        put(Plan(Plan.idOf(Horizon.WEEK, start), mapOf("o" to Outcome("Dejar el baño decidido"))))
     }
 
     private fun phone(dark: Boolean = false, fontScale: Float = 1f, platform: Platform = Platform.None, test: ComposeUiTest.() -> Unit) =
@@ -474,6 +482,108 @@ class AppTest {
         reopen()
     }
 
+    @Test fun aGoalFromVagueToFirstAction() {
+        sample()
+        phone {
+            touch("Áreas")
+            touch("Hogar")
+            onNodeWithText("Nuevo objetivo").performScrollTo().performClick()
+            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Tener un bonsái")
+            touch("Aceptar")
+            touch("Concretar")
+            fun answer(text: String) {
+                onNode(hasSetTextAction()).performTextInput(text)
+                touch("Siguiente")
+            }
+            answer("Que pase el primer invierno")
+            answer("Brota en primavera")
+            // Leaving halfway keeps what was answered.
+            touchIcon("Volver")
+            touch("Seguir concretando")
+            answer("30")
+            shot("concretize")
+            touch("Saltar")
+            touch("En 6 meses")
+            touch("Siguiente")
+            onNode(hasSetTextAction()).performTextInput("Elegir el árbol")
+            touch("Crear la meta")
+            onNodeWithText("Que pase el primer invierno").assertExists()
+            shot("goal")
+            val goal = store.data.goals.values.single()
+            assertEquals(30, goal.current!!.value.minutesPerWeek)
+            assertEquals(LocalDate(2026, 9, 11), goal.current!!.value.checkOn)
+            assertEquals(goal.id, store.data.actions.values.single { it.name == "Elegir el árbol" }.goals.keys.single())
+            touch("Cumplida")
+            onNodeWithText("Metas anteriores").performScrollTo().assertExists()
+        }
+    }
+
+    @Test fun attributesAndCoins() {
+        sample()
+        db.write {
+            put(store0().settings.copy(attributes = true, coins = true))
+            put(Attribute("f", "Fuerza"))
+            put(Prize("cine", "Tarde de cine", 5))
+            put(store0().actions.getValue("Meditar").copy(gains = mapOf(start to Gain(mapOf("f" to 2), coins = 6))))
+        }
+        phone {
+            touch("Meditar")
+            touch("Revisión")
+            onNodeWithText("Atributos").performScrollTo().performClick()
+            touch("Fuerza")
+            onNodeWithText("Meditar: +2").assertExists()
+            shot("attributes")
+            touchIcon("Volver")
+            onNodeWithText("Recompensas").performScrollTo().performClick()
+            onNodeWithText("6 monedas").assertExists()
+            shot("prizes")
+            touch("Tarde de cine")
+            touch("Canjear")
+            onNodeWithText("1 moneda").assertExists()
+            touch("Deshacer")
+            onNodeWithText("6 monedas").assertExists()
+        }
+    }
+
+    private fun store0() = db.snapshot
+
+    @Test fun theMonthGoesOnFromTheWeek() {
+        sample()
+        db.write {
+            put(Goal("g", "Aprender guitarra", LocalDate(2026, 2, 1), milestones = mapOf("m" to Milestone("Tocar una canción", LocalDate(2026, 2, 1)))))
+            put(Action("old", "Algo de febrero", LocalDate(2026, 2, 3)))
+            put(Plan("week-2026-02-16", learned = "Los jueves, nada pesado"))
+        }
+        phone {
+            touch("Revisión")
+            onNodeWithText("Revisión de febrero").performClick()
+            onNodeWithText("«Los jueves, nada pesado»").assertExists()
+            shot("month")
+            touch("Siguiente")
+            onNodeWithText("Aprender guitarra").assertExists()
+            shot("month-goals")
+            touch("Siguiente")
+            onNodeWithText("Marzo").assertExists()
+            touch("Meta: Tocar una canción")
+            touch("Terminar")
+            onNodeWithText("Resultados de marzo").performScrollTo().assertExists()
+            assertEquals("Tocar una canción", store.data.plans.getValue("month-2026-03-01").outcomes.values.single().text)
+        }
+    }
+
+    @Test fun theLastStepCompletes() {
+        sample()
+        phone {
+            runOnIdle {
+                val action = store.data.actions.getValue("Maleta")
+                store.toggleStep(action, "1")
+                assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Maleta" })
+                store.toggleStep(store.data.actions.getValue("Maleta"), "2")
+                assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Maleta" })
+            }
+        }
+    }
+
     @Test fun startSynchronising() {
         val sync = FakeSync(folderHasData = false)
         withSync(sync) {
@@ -520,8 +630,8 @@ class AppTest {
         val day = 86_400_000L
         fun warning(problem: Problem?, days: Int) = syncWarning(SyncView("x", lastSuccess = 0, problem = problem), days * day)
         assertNull(warning(null, 30))
-        assertNull(warning(Problem.Offline, 2))
-        assertNotNull(warning(Problem.Offline, 4))
+        assertNull(warning(Problem.Offline, 1))
+        assertNotNull(warning(Problem.Offline, 2))
         assertNotNull(warning(Problem.AccessDenied, 0))
     }
 

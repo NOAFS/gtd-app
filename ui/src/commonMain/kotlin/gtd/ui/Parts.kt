@@ -267,12 +267,12 @@ fun AskDialog(
 fun readNumber(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && it < 1e9 }
 
 @Composable
-fun ListDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = AlertDialog(
+fun ListDialog(title: String, onClose: () -> Unit, closeText: String = t("Cancelar", "Cancel"), content: @Composable ColumnScope.() -> Unit) = AlertDialog(
     onDismissRequest = onClose,
     title = { Text(title) },
     text = { Column(Modifier.verticalScroll(rememberScrollState()), content = content) },
     confirmButton = {},
-    dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+    dismissButton = { TextButton(onClose) { Text(closeText) } },
 )
 
 /** Something that has to be read once. */

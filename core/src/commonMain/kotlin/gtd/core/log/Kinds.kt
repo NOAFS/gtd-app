@@ -3,11 +3,15 @@ package gtd.core.log
 
 import gtd.core.Action
 import gtd.core.Area
+import gtd.core.Attribute
 import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Entity
+import gtd.core.Goal
 import gtd.core.Plan
+import gtd.core.Prize
 import gtd.core.Project
+import gtd.core.Purchase
 import gtd.core.Settings
 import gtd.core.Tag
 import kotlinx.serialization.KSerializer
@@ -28,7 +32,12 @@ object Kinds {
     val PLAN = Kind("plan", Plan::class, Plan.serializer())
     val SETTINGS = Kind("settings", Settings::class, Settings.serializer())
 
-    val all: List<Kind<*>> = listOf(ACTION, PROJECT, AREA, TAG, CAPTURE, DAY, PLAN, SETTINGS)
+    val GOAL = Kind("goal", Goal::class, Goal.serializer())
+    val ATTRIBUTE = Kind("attribute", Attribute::class, Attribute.serializer())
+    val PRIZE = Kind("prize", Prize::class, Prize.serializer())
+    val PURCHASE = Kind("purchase", Purchase::class, Purchase.serializer())
+
+    val all: List<Kind<*>> = listOf(ACTION, PROJECT, AREA, TAG, CAPTURE, DAY, PLAN, SETTINGS, GOAL, ATTRIBUTE, PRIZE, PURCHASE)
     private val byName = all.associateBy { it.name }
 
     /** Null for a kind created by a newer version, which is kept but not shown. */

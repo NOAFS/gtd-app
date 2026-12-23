@@ -30,6 +30,7 @@ import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Entity
+import gtd.core.Goal
 import gtd.core.Project
 import gtd.core.Status
 import gtd.core.at
@@ -39,6 +40,7 @@ import gtd.data.Database
 fun nameOfPlace(place: Entity?): String = when (place) {
     is Area -> place.name
     is Project -> place.name
+    is Goal -> place.name
     else -> t("Sin sitio", "No place")
 }
 
@@ -46,7 +48,11 @@ fun nameOfPlace(place: Entity?): String = when (place) {
 class Nested(val place: Entity, val depth: Int)
 
 private fun statusOf(place: Entity, ui: Ui) =
-    (if (place is Project) place.status else (place as Area).status).at(ui.store.today) ?: Status.ACTIVE
+    when (place) {
+        is Project -> place.status
+        is Goal -> place.status
+        else -> (place as Area).status
+    }.at(ui.store.today) ?: Status.ACTIVE
 
 /** Areas with what they contain below them. Those that lost their area are at the top. */
 fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
@@ -55,13 +61,17 @@ fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
     fun add(area: Area, depth: Int) {
         if (!seen.add(area.id)) return
         found += Nested(area, depth)
-        if (withProjects) projects.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
+        if (withProjects) {
+            goals.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
+            projects.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
+        }
         areas.values.filter { it.parent == area.id }.sortedBy { it.order }.forEach { add(it, depth + 1) }
     }
     areas.values.filter { it.parent == null || it.parent !in areas }.sortedBy { it.order }.forEach { add(it, 0) }
     // Two phones may have put areas inside each other. Show them rather than hide them.
     areas.values.forEach { add(it, 0) }
     if (withProjects) {
+        goals.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
         projects.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
     }
     return found
@@ -83,7 +93,7 @@ fun PlaceDialog(
     if (withNone) OptionRow(t("Sin sitio", "No place")) { choose(null) }
     val data = ui.store.data
     for (n in data.tree(withProjects)) {
-        if (statusOf(n.place, ui) == Status.CLOSED || data.placesAbove(n.place.id).any { it.id == without }) continue
+        if (n.place is Goal || statusOf(n.place, ui) == Status.CLOSED || data.placesAbove(n.place.id).any { it.id == without }) continue
         Row(Modifier.padding(start = (n.depth * 16).dp)) { OptionRow(nameOfPlace(n.place)) { choose(n.place.id) } }
     }
 }
@@ -92,6 +102,7 @@ fun PlaceDialog(
 fun AreasScreen(ui: Ui) {
     val data = ui.store.data
     var isNaming by remember { mutableStateOf(false) }
+    var isDirecting by remember { mutableStateOf(false) }
     val tree = remember(data) { data.tree() }
     val (closed, open) = tree.partition { statusOf(it.place, ui) == Status.CLOSED }
 
@@ -105,9 +116,22 @@ fun AreasScreen(ui: Ui) {
                 ) { SearchIcon() }
                 MoreMenu {
                     Item(t("Nueva área", "New area")) { isNaming = true }
+                    Item(t("Mi dirección general", "My general direction")) { isDirecting = true }
                     Item(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
                     Item(t("Papelera", "Trash")) { ui.nav.open(Route.Trash) }
                 }
+            }
+        }
+        item(key = "direction") {
+            val direction = data.settings.direction
+            if (direction.isNotBlank()) {
+                Text(
+                    direction,
+                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t("Cambiar", "Change")) { isDirecting = true }
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
         if (tree.isEmpty()) {
@@ -128,6 +152,12 @@ fun AreasScreen(ui: Ui) {
             items(closed, key = { it.place.id }) { PlaceRow(ui, Nested(it.place, 0)) }
         }
     }
+    if (isDirecting) {
+        AskDialog(
+            t("Mi dirección general", "My general direction"), data.settings.direction, canBeEmpty = true,
+            help = t("Hacia dónde quieres ir, por encima de todas las áreas.", "Where you want to go, above every area."), onClose = { isDirecting = false },
+        ) { ui.store.save(ui.store.data.settings.copy(direction = it)) }
+    }
     if (isNaming) {
         AskDialog(t("Nombre del área", "Name of the area"), onClose = { isNaming = false }) { name ->
             val area = Area(Database.newId(), name, order = (data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1)
@@ -144,6 +174,7 @@ private fun PlaceRow(ui: Ui, nested: Nested) {
     val note = when {
         status == Status.PAUSED || status == Status.WAITING -> nameOf(status)
         place is Area -> place.direction.ifBlank { null }
+        place is Goal && status == Status.ACTIVE -> t("Objetivo: ", "Goal: ") + (place.current?.value?.text ?: t("por concretar", "not concrete yet"))
         place is Project && status == Status.ACTIVE -> {
             val open = ui.store.data.actions.values.filter { it.place == place.id && Agenda.isOpen(it, ui.store.data.records) }
                 .sortedBy { it.order }
@@ -152,7 +183,7 @@ private fun PlaceRow(ui: Ui, nested: Nested) {
         else -> null
     }
     Column(
-        Modifier.fillMaxWidth().clickable(role = Role.Button) { ui.nav.open(Route.ShowPlace(place.id)) }
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { ui.nav.open(if (place is Goal) Route.ShowGoal(place.id) else Route.ShowPlace(place.id)) }
             .heightIn(min = 52.dp)
             .padding(start = (20 + nested.depth * 20).dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
     ) {

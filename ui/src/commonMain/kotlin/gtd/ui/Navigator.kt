@@ -4,6 +4,7 @@ package gtd.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import gtd.core.Horizon
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -19,6 +20,11 @@ sealed interface Route {
     @Serializable data class EditRoutine(val id: String) : Route
     @Serializable data class ShowPlace(val id: String) : Route
     @Serializable data object WeeklyReview : Route
+    @Serializable data class WideReview(val horizon: Horizon) : Route
+    @Serializable data class ShowGoal(val id: String) : Route
+    @Serializable data class Concretize(val id: String) : Route
+    @Serializable data object Attributes : Route
+    @Serializable data object Prizes : Route
     @Serializable data object Search : Route
     @Serializable data object Settings : Route
     @Serializable data object Tags : Route

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Entity
 import gtd.core.Outcome
-import gtd.core.Period
+import gtd.core.Horizon
 import gtd.core.Plan
 import gtd.core.Reason
 import gtd.core.Review
@@ -32,9 +32,17 @@ import gtd.core.Status
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 import kotlinx.datetime.plus
 
-private fun AppStore.plan(week: LocalDate) = Plan.idOf(Period.WEEK, week).let { data.plans[it] ?: Plan(it) }
+internal fun AppStore.plan(start: LocalDate, horizon: Horizon = Horizon.WEEK) = Plan.idOf(horizon, start).let { data.plans[it] ?: Plan(it) }
+
+/** «marzo» or «2026». */
+internal fun nameOf(horizon: Horizon, start: LocalDate): String = when (horizon) {
+    Horizon.WEEK -> t("semana del ${shortDate(start)}", "week of ${shortDate(start)}")
+    Horizon.MONTH -> monthName(start.month.number)
+    Horizon.YEAR -> "${start.year}"
+}
 
 /** The plan of the week and the way into the review. */
 @Composable
@@ -45,9 +53,9 @@ fun ReviewScreen(ui: Ui) {
     val plan = store.plan(thisWeek)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
         ScreenTitle(nameOf(Tab.REVIEW))
-        if (review.isDone) {
-            Hint(t("La revisión de esta semana está hecha.", "This week's review is done."))
-        } else {
+        // The month and the year go on from the weekly review, so they are offered once it is done.
+        val wider = listOf(Horizon.MONTH, Horizon.YEAR).firstOrNull(review::isDue)
+        if (!review.isDone) {
             Hint(
                 t(
                     "Unos 20 minutos para mirar cómo ha ido la semana y preparar la siguiente. Puedes dejarla a medias.",
@@ -55,11 +63,29 @@ fun ReviewScreen(ui: Ui) {
                 ),
             )
             MainButton(
-                if (store.reviewStep > 0) t("Seguir la revisión", "Continue the review") else t("Empezar la revisión", "Start the review"),
+                if (store.reviewStep(Horizon.WEEK) > 0) t("Seguir la revisión", "Continue the review") else t("Empezar la revisión", "Start the review"),
             ) { ui.nav.open(Route.WeeklyReview) }
+        } else {
+            Hint(t("La revisión de esta semana está hecha.", "This week's review is done."))
+        }
+        if (wider != null) {
+            val name = nameOf(wider, review.closing(wider))
+            val open = { ui.nav.open(Route.WideReview(wider)) }
+            if (review.isDone) MainButton(t("Seguir con la revisión de $name", "Go on with the review of $name"), onClick = open)
+            else QuietButton(t("Revisión de $name", "Review of $name"), open)
         }
         GroupHeader(t("Resultados de la semana", "Outcomes of the week"), null)
         Outcomes(ui, plan)
+        for (horizon in listOf(Horizon.MONTH, Horizon.YEAR)) {
+            // Until the period is closed, its plan is the one of the next.
+            val start = horizon.next(review.closing(horizon))
+            val wide = store.plan(start, horizon)
+            if (wide.outcomes.isEmpty()) continue
+            GroupHeader(t("Resultados de ", "Outcomes of ") + nameOf(horizon, start), null)
+            Outcomes(ui, wide, canAdd = false)
+        }
+        if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
+        if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
         val learned = store.plan(review.closingWeek.minusWeek()).learned
         if (learned.isNotBlank()) {
             GroupHeader(t("Lo que aprendiste", "What you learned"), null)
@@ -72,7 +98,7 @@ private fun LocalDate.minusWeek() = plus(-7, DateTimeUnit.DAY)
 
 /** The outcomes of a plan, to tick, remove and add. */
 @Composable
-private fun Outcomes(ui: Ui, plan: Plan) {
+internal fun Outcomes(ui: Ui, plan: Plan, canAdd: Boolean = true) {
     val store = ui.store
     val outcomes = plan.outcomes.entries.sortedWith(compareBy({ it.value.order }, { it.key }))
     fun save(outcomes: Map<String, Outcome>) = store.save(plan.copy(outcomes = outcomes))
@@ -84,7 +110,7 @@ private fun Outcomes(ui: Ui, plan: Plan) {
             longClickLabel = t("Quitar", "Remove"),
         )
     }
-    if (outcomes.size < store.data.settings.outcomesPerPlan) {
+    if (canAdd && outcomes.size < store.data.settings.outcomesPerPlan) {
         AddField(t("Qué quieres haber conseguido", "What you want to have achieved")) { text ->
             val order = (plan.outcomes.values.maxOfOrNull { it.order } ?: 0.0) + 1
             save(plan.outcomes + (Database.newId() to Outcome(text, order)))
@@ -118,12 +144,12 @@ private fun isEmpty(step: Step, store: AppStore, review: Review) = when (step) {
 fun WeeklyReviewScreen(ui: Ui) {
     val store = ui.store
     val review = remember(store.data, store.today) { store.review }
-    val step = Step.entries[store.reviewStep.coerceIn(Step.entries.indices)]
+    val step = Step.entries[store.reviewStep(Horizon.WEEK).coerceIn(Step.entries.indices)]
 
     fun goOn() {
-        var next = store.reviewStep + 1
+        var next = store.reviewStep(Horizon.WEEK) + 1
         while (next < Step.entries.lastIndex && isEmpty(Step.entries[next], store, review)) next++
-        store.goToReviewStep(next)
+        store.goToReviewStep(Horizon.WEEK, next)
     }
     // Another phone may have finished it meanwhile.
     LaunchedEffect(review.isDone) { if (review.isDone) ui.nav.back() }
@@ -138,7 +164,7 @@ fun WeeklyReviewScreen(ui: Ui) {
                 style = MaterialTheme.typography.headlineSmall,
             )
             when (step) {
-                Step.LAST_WEEK -> LastWeek(ui, review)
+                Step.LAST_WEEK -> LookBack(ui, review, Horizon.WEEK)
                 Step.INBOX -> Clarify(ui)
                 Step.STALLED -> Stalled(ui, review)
                 Step.WAITING -> Waiting(ui, review)
@@ -153,20 +179,21 @@ fun WeeklyReviewScreen(ui: Ui) {
             MainButton(t("Terminar", "Finish")) {
                 val plan = store.plan(review.closingWeek)
                 store.save(plan.copy(reviewed = store.today))
-                store.goToReviewStep(0)
+                store.goToReviewStep(Horizon.WEEK, 0)
                 ui.say(t("Revisión terminada", "Review finished"))
             }
         }
-        if (store.reviewStep > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(store.reviewStep - 1) }
+        val at = store.reviewStep(Horizon.WEEK)
+        if (at > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(Horizon.WEEK, at - 1) }
     }
 }
 
 @Composable
-private fun LastWeek(ui: Ui, review: Review) {
+internal fun LookBack(ui: Ui, review: Review, horizon: Horizon) {
     val store = ui.store
-    val plan = store.plan(review.closingWeek)
-    val end = review.closingWeek.plus(6, DateTimeUnit.DAY)
-    if (plan.outcomes.isEmpty()) Hint(t("No había un plan para esta semana.", "There was no plan for this week."))
+    val start = review.closing(horizon)
+    val plan = store.plan(start, horizon)
+    if (plan.outcomes.isEmpty()) Hint(t("No había un plan.", "There was no plan."))
     for ((id, outcome) in plan.outcomes.entries.sortedBy { it.value.order }) {
         fun save(new: Outcome) = store.save(plan.copy(outcomes = plan.outcomes + (id to new)))
         GroupHeader(outcome.text, null)
@@ -179,14 +206,20 @@ private fun LastWeek(ui: Ui, review: Review) {
             Choices(Reason.entries.map { it to nameOf(it) }, { it == outcome.reason }) { save(outcome.copy(reason = it)) }
         }
     }
-    val finished = review.finished(review.closingWeek, end)
+    val finished = review.finished(start, horizon.end(start))
     if (finished.isNotEmpty()) {
         GroupHeader(t("Lo que terminaste", "What you finished"), "${finished.size}")
-        Hint(finished.joinToString("\n") { it.name })
+        Hint(finished.take(MANY).joinToString("\n") { it.name })
+        if (finished.size > MANY) Hint(t("y ${finished.size - MANY} más", "and ${finished.size - MANY} more"))
+    }
+    val lessons = review.lessons(horizon)
+    if (lessons.isNotEmpty()) {
+        GroupHeader(t("Lo que fuiste aprendiendo", "What you learned along the way"), null)
+        for ((_, text) in lessons) Hint("«$text»")
     }
     GroupHeader(t("¿Qué has aprendido?", "What did you learn?"), null)
     SavedText(plan.learned, t("Una frase, si quieres", "One sentence, if you like"), { text ->
-        store.save(store.plan(review.closingWeek).copy(learned = text))
+        store.save(store.plan(start, horizon).copy(learned = text))
     })
 }
 
@@ -249,19 +282,7 @@ private fun Habits(ui: Ui, review: Review) {
 @Composable
 private fun NextWeek(ui: Ui, review: Review) {
     val store = ui.store
-    val learned = store.plan(review.closingWeek).learned
-    if (learned.isNotBlank()) Hint("«$learned»")
-    GroupHeader(t("Qué quieres haber conseguido", "What you want to have achieved"), null)
-    Outcomes(ui, store.plan(review.nextWeek))
-    val unfinished = store.plan(review.closingWeek).outcomes.values.filter { it.achieved == false }
-    val texts = store.plan(review.nextWeek).outcomes.values.map { it.text }
-    for (outcome in unfinished) {
-        if (outcome.text in texts) continue
-        QuietButton(t("Repetir: ", "Repeat: ") + outcome.text) {
-            val plan = store.plan(review.nextWeek)
-            store.save(plan.copy(outcomes = plan.outcomes + (Database.newId() to Outcome(outcome.text, plan.outcomes.size + 1.0))))
-        }
-    }
+    PlanNext(ui, review, Horizon.WEEK)
     val loads = (0..6).map { review.load(review.nextWeek.plus(it, DateTimeUnit.DAY)) }
     val busy = loads.filter { it.isTooMuch }
     if (busy.isNotEmpty()) GroupHeader(t("Días que no caben", "Days that do not fit"), null)
@@ -279,9 +300,60 @@ private fun NextWeek(ui: Ui, review: Review) {
     }
 }
 
+private const val MANY = 30
+
+/** The plan of the next period, with what helps to make it: what was learned, the wider plan and what was left. */
+@Composable
+internal fun PlanNext(ui: Ui, review: Review, horizon: Horizon) {
+    val store = ui.store
+    val closing = store.plan(review.closing(horizon), horizon)
+    val start = horizon.next(review.closing(horizon))
+    val plan = store.plan(start, horizon)
+    if (closing.learned.isNotBlank()) Hint("«${closing.learned}»")
+    review.pattern(horizon)?.let { pattern ->
+        val planned = number(round(pattern.planned))
+        val achieved = number(round(pattern.achieved))
+        if (planned != achieved) {
+            Hint(t("Sueles planear $planned resultados y salen $achieved.", "You usually plan $planned outcomes and $achieved work out."))
+        }
+        pattern.reason?.let {
+            Hint(t("Cuando algo no sale, casi siempre es por esto: ", "When something does not work out, it is almost always this: ") + nameOf(it).lowercase() + ".")
+        }
+    }
+    GroupHeader(t("Qué quieres haber conseguido", "What you want to have achieved"), null)
+    Outcomes(ui, plan)
+
+    fun add(outcome: Outcome) = store.save(plan.copy(outcomes = plan.outcomes + (Database.newId() to outcome.copy(order = plan.outcomes.size + 1.0))))
+    val texts = plan.outcomes.values.map { it.text }
+    if (plan.outcomes.size >= store.data.settings.outcomesPerPlan) return
+    for (outcome in closing.outcomes.values.filter { it.achieved == false && it.text !in texts }) {
+        QuietButton(t("Repetir: ", "Repeat: ") + outcome.text) { add(Outcome(outcome.text)) }
+    }
+    val wider = Horizon.entries.getOrNull(horizon.ordinal + 1)
+    if (wider != null) {
+        val used = plan.outcomes.values.mapNotNull { it.from }
+        // The plan of the month or the year in which the period ends.
+        val above = store.plan(horizon.end(start), wider).outcomes.filter { it.value.achieved != true && it.key !in used && it.value.text !in texts }
+        for ((id, outcome) in above) {
+            QuietButton((if (wider == Horizon.MONTH) t("Del mes: ", "From the month: ") else t("Del año: ", "From the year: ")) + outcome.text) {
+                add(Outcome(outcome.text, from = id))
+            }
+        }
+    }
+    if (horizon != Horizon.WEEK) {
+        for (goal in review.goals) {
+            val text = goal.current?.value?.text ?: continue
+            if (text in texts) continue
+            QuietButton(t("Meta: ", "Milestone: ") + text) { add(Outcome(text, from = goal.id)) }
+        }
+    }
+}
+
+private fun round(value: Double) = kotlin.math.round(value * 2) / 2
+
 /** Buttons to change the state of something without leaving the review. */
 @Composable
-private fun Decisions(ui: Ui, entity: Entity, vararg to: Status) = Choices(
+internal fun Decisions(ui: Ui, entity: Entity, vararg to: Status) = Choices(
     to.map { status ->
         status to when (status) {
             Status.ACTIVE -> t("Ya puedo seguir", "I can go on")

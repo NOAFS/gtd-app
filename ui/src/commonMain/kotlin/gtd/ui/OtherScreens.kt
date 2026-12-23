@@ -24,8 +24,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Area
+import gtd.core.Attribute
 import gtd.core.Capture
 import gtd.core.Entity
+import gtd.core.Goal
+import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Settings
 import gtd.core.Status
@@ -38,6 +41,9 @@ private fun nameOf(entity: Entity): String? = when (entity) {
     is Area -> entity.name
     is Capture -> entity.text
     is Tag -> entity.name
+    is Goal -> entity.name
+    is Attribute -> entity.name
+    is Prize -> entity.name
     else -> null
 }
 
@@ -47,6 +53,9 @@ private fun kindOf(entity: Entity): String = when (entity) {
     is Area -> t("Área", "Area")
     is Capture -> t("Bandeja", "Inbox")
     is Tag -> t("Etiqueta", "Tag")
+    is Goal -> t("Objetivo", "Goal")
+    is Attribute -> t("Atributo", "Attribute")
+    is Prize -> t("Recompensa", "Reward")
     else -> ""
 }
 
@@ -71,7 +80,7 @@ fun SearchScreen(ui: Ui) {
     val found = remember(text, data) {
         val words = plain(text).split(' ').filter { it.isNotBlank() }
         if (words.isEmpty()) return@remember emptyList()
-        val everything = data.areas.values + data.projects.values + data.actions.values + data.captures.values
+        val everything = data.areas.values + data.goals.values + data.projects.values + data.actions.values + data.captures.values
         everything.mapNotNull { entity ->
             val name = plain(nameOf(entity).orEmpty())
             val rest = plain((entity as? Action)?.note ?: (entity as? Project)?.note.orEmpty())
@@ -95,6 +104,7 @@ fun SearchScreen(ui: Ui) {
                             when (entity) {
                                 is Action -> Route.EditAction(entity.id)
                                 is Capture -> Route.Inbox
+                                is Goal -> Route.ShowGoal(entity.id)
                                 else -> Route.ShowPlace(entity.id)
                             },
                         )
@@ -155,7 +165,7 @@ fun SettingsScreen(ui: Ui) {
         GroupHeader(t("Ritmo", "Rhythm"), null)
         ValueRow(t("El día cambia a las", "The day changes at"), "${settings.changeHour}:00") { isChoosingHour = true }
         ValueRow(t("Revisión semanal", "Weekly review"), dayName(settings.reviewDay)) { isChoosingDay = true }
-        Stepper(t("Resultados por semana", "Outcomes per week"), settings.outcomesPerPlan, 1..7) { save(settings.copy(outcomesPerPlan = it)) }
+        Stepper(t("Resultados por plan", "Outcomes per plan"), settings.outcomesPerPlan, 1..7) { save(settings.copy(outcomesPerPlan = it)) }
 
         GroupHeader(t("Tiempo disponible", "Time available"), null)
         Hint(
@@ -169,6 +179,25 @@ fun SettingsScreen(ui: Ui) {
                 dayName(day).replaceFirstChar { it.uppercase() },
                 settings.minutesPerDay[day]?.let(::duration) ?: t("Sin límite", "No limit"),
             ) { limitFor = day }
+        }
+
+        GroupHeader(t("Funciones opcionales", "Optional features"), null)
+        SwitchRow(
+            t("Atributos", "Attributes"),
+            t("Lo que haces puede sumar a cosas como Fuerza o Sabiduría. Se ven en Revisión.", "What you do can add to things such as Strength or Wisdom. They are in Review."),
+            settings.attributes,
+        ) { save(settings.copy(attributes = it)) }
+        SwitchRow(
+            t("Monedas y recompensas", "Coins and rewards"),
+            t("Lo que haces puede dar monedas, para canjearlas por algo que elijas tú.", "What you do can give coins, to exchange for something you choose."),
+            settings.coins,
+        ) { save(settings.copy(coins = it)) }
+        if (settings.attributes || settings.coins) {
+            SwitchRow(
+                t("Penalizaciones", "Penalties"),
+                t("Permite que no hacer algo reste. Se elige en cada acción.", "Lets missing something take away. It is chosen in each action."),
+                settings.penalties,
+            ) { save(settings.copy(penalties = it)) }
         }
 
         GroupHeader(t("Datos", "Data"), null)

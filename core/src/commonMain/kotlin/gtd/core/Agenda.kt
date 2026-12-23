@@ -38,6 +38,9 @@ data class Today(
     val minutesLeft: Int get() = pending.sumOf { it.action.minutes ?: 0 }
 }
 
+/** How an occasion that has already ended came out. */
+enum class Result { FULFILLED, MISSED, NEUTRAL }
+
 /** What happened to the occasions of a routine. Misses are plain counts, never a streak. */
 data class Consistency(val fulfilled: Int, val missed: Int, val neutral: Int)
 
@@ -91,26 +94,27 @@ class Agenda(
         }.sortedWith(compareBy({ it.importance }, { it.due == null }, { it.due }, { it.order }, { it.created }, { it.id }))
     }
 
-    /** Occasions that had already ended by [today], between [from] and [to]. */
-    fun consistency(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): Consistency {
-        var fulfilled = 0
-        var missed = 0
-        var neutral = 0
+    /** Occasions that had already ended by [today], between [from] and [to], and how they came out. */
+    fun results(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): List<Pair<Occasion, Result>> {
         val avoiding = action.routineFor(to)?.direction == Direction.AVOID
-        for (o in action.occasions(from, to)) {
-            if (o.end >= today || o.start < from || o.end > to) continue
+        return action.occasions(from, to).filter { it.end < today && it.start >= from && it.end <= to }.map { o ->
             val failed = if (avoiding) {
                 of(action).any { it.type == RecordType.HAPPENED && it.day in o }
             } else {
                 doneDays(action, o).size < o.times
             }
-            when {
-                !failed -> fulfilled++
-                !avoiding && isNeutral(action, o) -> neutral++
-                else -> missed++
+            o to when {
+                !failed -> Result.FULFILLED
+                !avoiding && isNeutral(action, o) -> Result.NEUTRAL
+                else -> Result.MISSED
             }
         }
-        return Consistency(fulfilled, missed, neutral)
+    }
+
+    fun consistency(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): Consistency {
+        val counts = results(action, from, to, today).groupingBy { it.second }.eachCount()
+        fun count(result: Result) = counts[result] ?: 0
+        return Consistency(count(Result.FULFILLED), count(Result.MISSED), count(Result.NEUTRAL))
     }
 
     /** The quantity noted that day. If two phones noted different ones, the last wins. */

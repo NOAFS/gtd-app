@@ -38,7 +38,7 @@ import kotlin.time.Instant
 fun syncWarning(view: SyncView, now: Long): String? = when (view.problem) {
     null -> null
     Problem.Offline, Problem.ServerBusy -> view.lastSuccess
-        ?.takeIf { now - it > 3.days.inWholeMilliseconds }
+        ?.takeIf { now - it > 1.days.inWholeMilliseconds }
         ?.let { t("Sin sincronizar desde el ${moment(it)}", "Not synchronised since ${moment(it)}") }
     else -> explain(view.problem)
 }

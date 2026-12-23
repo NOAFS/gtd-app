@@ -13,6 +13,22 @@ data class Load(val day: LocalDate, val minutes: Int, val withoutEstimate: Int, 
     val isTooMuch: Boolean get() = limit != null && minutes > limit
 }
 
+/** What several plans have in common, with averages for each one. */
+data class Pattern(
+    val plans: Int,
+    val planned: Double,
+    val achieved: Double,
+    /** The usual reason when something does not work out, if there is one. */
+    val reason: Reason?,
+    val reasonTimes: Int,
+    val failed: Int,
+)
+
+private fun startOfPlan(id: String, horizon: Horizon): LocalDate? {
+    val prefix = horizon.name.lowercase() + "-"
+    return if (id.startsWith(prefix)) runCatching { LocalDate.parse(id.removePrefix(prefix)) }.getOrNull() else null
+}
+
 /** What the reviews show. Everything is computed from [now] as it stands on [today]. */
 class Review(private val now: Snapshot, private val today: LocalDate) {
     private val open: List<Action> by lazy {
@@ -28,7 +44,65 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
 
     val nextWeek: LocalDate = closingWeek.plusDays(7)
 
-    val isDone: Boolean get() = now.plans[Plan.idOf(Period.WEEK, closingWeek)]?.reviewed != null
+    val isDone: Boolean get() = isDone(Horizon.WEEK)
+
+    /**
+     * The period that a review closes. A month or a year is closed by the first weekly review
+     * whose week ends after it, so that it is complete and does not need another appointment.
+     */
+    fun closing(horizon: Horizon): LocalDate =
+        if (horizon == Horizon.WEEK) closingWeek else horizon.previous(horizon.start(nextWeek))
+
+    fun isDone(horizon: Horizon) = now.plans[Plan.idOf(horizon, closing(horizon))]?.reviewed != null
+
+    /** Whether there is a period to look back at, and nobody has done it yet. */
+    fun isDue(horizon: Horizon): Boolean {
+        val end = horizon.end(closing(horizon))
+        return !isDone(horizon) && now.actions.values.any { it.created <= end }
+    }
+
+    private fun plans(horizon: Horizon) = now.plans.values
+        .mapNotNull { plan -> startOfPlan(plan.id, horizon)?.let { it to plan } }.sortedByDescending { it.first }.toList()
+
+    /** What was learned in the shorter periods inside the one that is being closed. */
+    fun lessons(horizon: Horizon): List<Pair<LocalDate, String>> {
+        val inner = Horizon.entries.getOrNull(horizon.ordinal - 1) ?: return emptyList()
+        val start = closing(horizon)
+        // A week belongs to the month in which it ends.
+        return plans(inner).filter { (day, plan) -> inner.end(day) in start..horizon.end(start) && plan.learned.isNotBlank() }
+            .map { (day, plan) -> day to plan.learned }.reversed()
+    }
+
+    /** What the last plans have in common. Null until there are at least four to compare. */
+    fun pattern(horizon: Horizon): Pattern? {
+        val last = plans(horizon).map { it.second }.filter { it.reviewed != null && it.outcomes.isNotEmpty() }.take(8)
+        if (last.size < 4) return null
+        val outcomes = last.flatMap { it.outcomes.values }
+        val failed = outcomes.filter { it.achieved != true }
+        val reason = failed.mapNotNull { it.reason }.groupingBy { it }.eachCount().maxByOrNull { it.value }
+        return Pattern(
+            plans = last.size,
+            planned = outcomes.size.toDouble() / last.size,
+            achieved = (outcomes.size - failed.size).toDouble() / last.size,
+            reason = reason?.key?.takeIf { reason.value * 2 >= failed.size && reason.value >= 3 },
+            reasonTimes = reason?.value ?: 0,
+            failed = failed.size,
+        )
+    }
+
+    /** Goals in force, with those that still have to be made concrete at the end. */
+    val goals: List<Goal>
+        get() = now.goals.values.filter { goal ->
+            (goal.status.at(today) ?: Status.ACTIVE) == Status.ACTIVE && (goal.place == null || isActive(goal.place, emptyMap()))
+        }.sortedWith(compareBy({ it.current == null }, { it.current?.value?.checkOn ?: LocalDate(9999, 1, 1) }, { it.order }))
+
+    /** How many times something that helps [goal] was done, and how many different things. */
+    fun helped(goal: Goal, from: LocalDate, to: LocalDate): Pair<Int, Int> {
+        val done = now.actions.values.filter { now.helps(it, goal.id) }.map { action ->
+            now.records.of(action.id).filter { it.type == RecordType.DONE && it.day in from..to }.distinctBy { it.day }.size
+        }.filter { it > 0 }
+        return done.sum() to done.size
+    }
 
     /** Active projects in which there is nothing to do next. */
     val stalled: List<Project>

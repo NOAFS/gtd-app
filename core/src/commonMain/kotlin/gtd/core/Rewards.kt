@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core
+
+import gtd.core.log.Snapshot
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+/** Something that grows with what is done, such as strength. It has no levels and no end. */
+@Serializable
+data class Attribute(override val id: String, val name: String, val order: Double = 0.0) : Entity
+
+/** What doing an action once gives. */
+@Serializable
+data class Gain(
+    /** By the id of the attribute. */
+    val attributes: Map<String, Int> = emptyMap(),
+    val coins: Int = 0,
+    /** Missing it takes away the same, once. */
+    val penalty: Boolean = false,
+) {
+    val isEmpty: Boolean get() = attributes.values.all { it == 0 } && coins == 0
+}
+
+/** Something the person gives themselves in exchange for coins. */
+@Serializable
+data class Prize(override val id: String, val name: String, val price: Int, val order: Double = 0.0) : Entity
+
+/** A prize that was taken. It keeps the name and price of that day. */
+@Serializable
+data class Purchase(
+    override val id: String,
+    val name: String,
+    val price: Int,
+    val day: LocalDate,
+    val prize: String? = null,
+) : Entity
+
+/** What an action gave, or took away if [times] is negative, by one day. */
+data class Earned(val action: Action, val day: LocalDate, val gain: Gain, val times: Int)
+
+/**
+ * The optional layer. Nothing is stored but how much each action gives from each date on, so that
+ * changing it never touches what was already earned.
+ */
+class Rewards(private val now: Snapshot, private val today: LocalDate) {
+    val earned: List<Earned> by lazy { now.actions.values.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) }
+
+    val balance: Int by lazy { earned.sumOf { it.gain.coins * it.times } - now.purchases.values.sumOf { it.price } }
+
+    /** The total of each attribute from [from] on, by its id. */
+    fun totals(from: LocalDate? = null): Map<String, Int> {
+        val totals = HashMap<String, Int>()
+        for (e in earned) {
+            if (from != null && e.day < from) continue
+            for ((id, n) in e.gain.attributes) totals[id] = (totals[id] ?: 0) + n * e.times
+        }
+        return totals
+    }
+
+    /** Where an attribute comes from, with the actions that gave most first. */
+    fun sources(attribute: String): List<Pair<Action, Int>> = earned.groupBy { it.action.id }.values
+        .map { list -> list.first().action to list.sumOf { (it.gain.attributes[attribute] ?: 0) * it.times } }
+        .filter { it.second != 0 }.sortedWith(compareBy({ -it.second }, { it.first.name }))
+
+    private fun earnedBy(action: Action): List<Earned> {
+        val records = now.records.of(action.id)
+        val found = ArrayList<Earned>()
+        fun add(day: LocalDate, times: Int, onlyPenalty: Boolean = false) {
+            val gain = action.gains.at(day) ?: return
+            if (!gain.isEmpty && (!onlyPenalty || gain.penalty)) found += Earned(action, day, gain, times)
+        }
+        if (action.routineFor(today)?.direction == Direction.AVOID) {
+            records.filter { it.type == RecordType.HAPPENED }.forEach { add(it.day, -1) }
+            for ((o, result) in results(action)) if (result == Result.FULFILLED) add(o.end, 1)
+            return found
+        }
+        val done = records.filter { it.type == RecordType.DONE }
+        // Marking it on both phones counts once.
+        if (action.isRoutine) done.distinctBy { it.occasion to it.day }.forEach { add(it.day, 1) }
+        else done.minByOrNull { it.day }?.let { add(it.day, 1) }
+
+        if (now.settings.penalties) missed(action, done).forEach { add(it, -1, onlyPenalty = true) }
+        return found
+    }
+
+    /** The days on which something was missed. What waits is missed once, however long it waits. */
+    private fun missed(action: Action, done: List<Record>): List<LocalDate> {
+        val records = now.records.of(action.id)
+        if (!action.isRoutine) {
+            val due = action.due ?: return emptyList()
+            val excused = records.any { it.type == RecordType.POSTPONED && it.day <= due || it.type == RecordType.SKIPPED && it.day <= due } ||
+                action.statusAt(due) != Status.ACTIVE
+            return if (due < today && !excused && done.none { it.day <= due }) listOf(due) else emptyList()
+        }
+        val waits = action.routineFor(today)?.ifMissed == IfMissed.WAITS
+        var isWaiting = false
+        val days = ArrayList<LocalDate>()
+        for ((o, result) in results(action)) {
+            val isPostponed = records.any { it.type == RecordType.POSTPONED && it.occasion == o.start && it.day <= o.end }
+            val isLate = done.count { it.occasion == o.start && it.day <= o.end } < o.times
+            val isMissed = !isPostponed && if (waits) isLate && result != Result.NEUTRAL else result == Result.MISSED
+            if (isMissed && !(waits && isWaiting)) days += o.end
+            isWaiting = waits && (isMissed || isWaiting && result == Result.MISSED)
+        }
+        return days
+    }
+
+    /** From the first day on which it could give something. */
+    private fun results(action: Action): List<Pair<Occasion, Result>> =
+        now.agenda.results(action, action.gains.keys.min(), today.minusDays(1), today)
+}

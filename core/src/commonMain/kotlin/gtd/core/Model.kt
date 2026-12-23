@@ -95,7 +95,7 @@ data class Action(
     val due: LocalDate? = null,
     val minutes: Int? = null,
     val variants: Variants? = null,
-    /** The project, area or goal it lives in. */
+    /** The project or area it lives in. */
     val place: String? = null,
     val note: String = "",
     /** Who or what it waits for, when its status is [Status.WAITING]. */
@@ -107,6 +107,8 @@ data class Action(
     /** What one time amounts to, such as 20 pages. */
     val quantity: Double? = null,
     val unit: String = "",
+    /** What it gives when it is done, if the person uses attributes or coins. */
+    val gains: Timeline<Gain> = emptyMap(),
     val order: Double = 0.0,
 ) : Entity {
     fun statusAt(day: LocalDate): Status = status.at(day) ?: Status.ACTIVE

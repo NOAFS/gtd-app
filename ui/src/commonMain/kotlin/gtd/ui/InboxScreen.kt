@@ -52,6 +52,11 @@ fun Clarify(ui: Ui) {
         AnswerButton(t("Una acción", "One action")) { store.clarify(capture, Clarified.ACTION).also { ui.offerUndo(t("Ya está en Siguientes", "It is now in Next"), it.second) } }
         AnswerButton(t("Una acción, con fecha o detalles", "One action, with a date or details")) { answer(Clarified.ACTION, t("Acción", "Action")) }
         AnswerButton(t("Varias acciones", "Several actions")) { starting = capture }
+        AnswerButton(t("Un objetivo", "A goal")) {
+            val (goal, undo) = store.clarify(capture, Clarified.GOAL)
+            ui.offerUndo(t("Objetivo creado", "Goal created"), undo)
+            goal?.let { ui.nav.open(Route.ShowGoal(it.id)) }
+        }
         AnswerButton(t("Algún día", "Someday")) { answer(Clarified.SOMEDAY, t("Algún día", "Someday")) }
         AnswerButton(t("Ya está hecho", "It is already done")) { answer(Clarified.ALREADY_DONE, t("Hecho", "Done")) }
         AnswerButton(t("Tirar", "Throw away")) { answer(Clarified.DISCARDED, t("Tirado", "Thrown away")) }

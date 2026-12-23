@@ -7,6 +7,7 @@ import gtd.core.Area
 import gtd.core.Cadence
 import gtd.core.Entity
 import gtd.core.Outcome
+import gtd.core.Horizon
 import gtd.core.Period
 import gtd.core.Plan
 import gtd.core.Project
@@ -165,7 +166,7 @@ class DatabaseTest {
 
     @Test fun outcomesOfTheSamePlanAddUp() {
         val (a, b) = phone("a") to phone("b")
-        val id = Plan.idOf(Period.WEEK, DAY)
+        val id = Plan.idOf(Horizon.WEEK, DAY)
         a.write { put(Plan(id, mapOf("1" to Outcome("One")))) }
         b.write { put(Plan(id, mapOf("2" to Outcome("Two")))) }
         meet(a, b)

@@ -4,11 +4,15 @@ package gtd.core.log
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
+import gtd.core.Attribute
 import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Entity
+import gtd.core.Goal
 import gtd.core.Plan
+import gtd.core.Prize
 import gtd.core.Project
+import gtd.core.Purchase
 import gtd.core.RecordBook
 import gtd.core.Settings
 import gtd.core.Status
@@ -28,6 +32,10 @@ class Snapshot(
     val captures: Map<String, Capture> get() = all(Kinds.CAPTURE)
     val days: Map<String, DayChoice> get() = all(Kinds.DAY)
     val plans: Map<String, Plan> get() = all(Kinds.PLAN)
+    val goals: Map<String, Goal> get() = all(Kinds.GOAL)
+    val attributes: Map<String, Attribute> get() = all(Kinds.ATTRIBUTE)
+    val prizes: Map<String, Prize> get() = all(Kinds.PRIZE)
+    val purchases: Map<String, Purchase> get() = all(Kinds.PURCHASE)
     val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
 
     /** Actions as their project and areas leave them: what is paused above pauses them too. */
@@ -45,6 +53,10 @@ class Snapshot(
 
     @Suppress("UNCHECKED_CAST")
     fun <T : Entity> all(kind: Kind<T>): Map<String, T> = entities[kind.name].orEmpty() as Map<String, T>
+
+    /** What helps a goal: what says so, and the actions of a project that does. */
+    fun helps(action: Action, goal: String): Boolean =
+        goal in action.goals || projects[action.place]?.goals?.containsKey(goal) == true
 
     /** A place that still exists. What lived in something deleted is loose, not lost. */
     fun place(id: String?): Entity? = id?.let { projects[it] ?: areas[it] }

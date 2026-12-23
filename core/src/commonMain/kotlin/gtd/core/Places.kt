@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.core
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
 
 /** Something noted without deciding yet what it is. */
@@ -60,8 +62,34 @@ data class Settings(
     val outcomesPerPlan: Int = 3,
     /** Minutes available on each day of the week, from 1 for Monday. Without one there are no warnings. */
     val minutesPerDay: Map<Int, Int> = emptyMap(),
+    /** Where the person wants to go, above every area. */
+    val direction: String = "",
+    val attributes: Boolean = false,
+    val coins: Boolean = false,
+    val penalties: Boolean = false,
 ) : Entity {
     companion object { const val ID = "app" }
+}
+
+/** How far a plan and its review look. */
+@Serializable
+enum class Horizon {
+    WEEK, MONTH, YEAR;
+
+    fun start(day: LocalDate): LocalDate = when (this) {
+        WEEK -> startOf(Period.WEEK, day)
+        MONTH -> startOf(Period.MONTH, day)
+        YEAR -> LocalDate(day.year, 1, 1)
+    }
+
+    fun next(start: LocalDate): LocalDate = when (this) {
+        WEEK -> start.plusDays(7)
+        MONTH -> start.plus(1, DateTimeUnit.MONTH)
+        YEAR -> start.plus(1, DateTimeUnit.YEAR)
+    }
+
+    fun end(start: LocalDate): LocalDate = next(start).minusDays(1)
+    fun previous(start: LocalDate): LocalDate = start(start.minusDays(1))
 }
 
 /** What was planned for a period, kept as it was planned to compare it with what happened. */
@@ -77,7 +105,7 @@ data class Plan(
     val reviewed: LocalDate? = null,
 ) : Entity {
     companion object {
-        fun idOf(period: Period, day: LocalDate) = "${period.name.lowercase()}-${startOf(period, day)}"
+        fun idOf(horizon: Horizon, day: LocalDate) = "${horizon.name.lowercase()}-${horizon.start(day)}"
     }
 }
 
