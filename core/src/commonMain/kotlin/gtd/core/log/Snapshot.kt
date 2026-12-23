@@ -12,6 +12,7 @@ import gtd.core.Goal
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
+import gtd.core.Proposal
 import gtd.core.Purchase
 import gtd.core.RecordBook
 import gtd.core.Settings
@@ -36,6 +37,7 @@ class Snapshot(
     val attributes: Map<String, Attribute> get() = all(Kinds.ATTRIBUTE)
     val prizes: Map<String, Prize> get() = all(Kinds.PRIZE)
     val purchases: Map<String, Purchase> get() = all(Kinds.PURCHASE)
+    val proposals: Map<String, Proposal> get() = all(Kinds.PROPOSAL)
     val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
 
     /** Actions as their project and areas leave them: what is paused above pauses them too. */

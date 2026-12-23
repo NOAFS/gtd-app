@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.assistant
+
+import gtd.core.Area
+import gtd.core.Project
+import gtd.sync.Account
+import gtd.sync.NextcloudLogin
+import gtd.sync.SyncException
+import java.io.File
+import java.io.PrintStream
+import java.security.SecureRandom
+import java.util.Base64
+import kotlin.system.exitProcess
+
+private const val VERSION = "1"
+
+private const val HELP = """gtd-assistant: lets an assistant on this computer read your data and suggest changes.
+
+  connect [address]        connect with a Nextcloud, through the browser
+  connect --webdav ADDRESS USER [FOLDER]
+                           connect with another WebDAV server
+  mcp                      what the assistant runs (Model Context Protocol)
+  api [port]               the same for your own scripts, only inside this computer
+  hide NAME | show NAME    keep an area or a project from the assistant, or stop doing it
+  hide inbox | show inbox  the same with the inbox
+  status                   what is connected and what is hidden
+  disconnect               delete everything from this computer
+
+What the assistant reads goes to whoever runs it, without encryption."""
+
+fun main(arguments: Array<String>) {
+    val session = Session(home())
+    try {
+        when (arguments.firstOrNull()) {
+            "connect" -> connect(session, arguments.drop(1))
+            "mcp" -> mcp(session)
+            "api" -> api(session, arguments.getOrNull(1)?.toIntOrNull() ?: 8765)
+            "hide" -> hide(session, arguments.drop(1).joinToString(" "), true)
+            "show" -> hide(session, arguments.drop(1).joinToString(" "), false)
+            "status" -> status(session)
+            "disconnect" -> {
+                session.forget()
+                println("Done. If you used Nextcloud, remove this computer in its settings, in Security.")
+            }
+            else -> println(HELP)
+        }
+    } catch (e: SyncException) {
+        stop("It did not work: ${explain(e.problem)}.")
+    } catch (e: ToolException) {
+        stop(e.message.orEmpty())
+    }
+}
+
+private fun stop(why: String): Nothing {
+    System.err.println(why)
+    exitProcess(1)
+}
+
+private fun home(): File {
+    System.getenv("GTD_ASSISTANT_HOME")?.let { return File(it) }
+    val user = System.getProperty("user.home")
+    val base = when {
+        System.getProperty("os.name").startsWith("Windows") -> System.getenv("APPDATA") ?: "$user/AppData/Roaming"
+        System.getProperty("os.name").startsWith("Mac") -> "$user/Library/Application Support"
+        else -> System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share"
+    }
+    return File(base, "gtd-assistant")
+}
+
+private fun askSecret(question: String): String {
+    val console = System.console() ?: stop("Run this in a terminal.")
+    return console.readPassword("%s: ", question)?.concatToString()?.trim() ?: stop("Cancelled.")
+}
+
+private fun ask(question: String): String {
+    print("$question: ")
+    return readlnOrNull()?.trim()?.ifEmpty { null } ?: stop("Cancelled.")
+}
+
+private fun connect(session: Session, arguments: List<String>) {
+    if (session.isConnected) stop("This computer is already connected. To change it, disconnect first.")
+    val account = if (arguments.firstOrNull() == "--webdav") {
+        val address = arguments.getOrNull(1) ?: ask("Address of the WebDAV folder")
+        val user = arguments.getOrNull(2) ?: ask("User")
+        Account(address, user, askSecret("Password of the server"), arguments.getOrNull(3) ?: "GTD")
+    } else {
+        val login = NextcloudLogin.start(arguments.firstOrNull() ?: ask("Address of your Nextcloud"), "GTD assistant")
+        println("Open this address in the browser and accept there:\n\n  ${login.browserUrl}\n\nWaiting…")
+        var accepted: Account? = null
+        while (accepted == null) {
+            Thread.sleep(2000)
+            accepted = login.finish("GTD")
+        }
+        accepted
+    }
+    session.use { _, sync ->
+        if (!sync.hasData(account).getOrThrow()) stop("That folder has no data. Connect the phone first.")
+        val problem = sync.join(account, askSecret("Encryption password, the one of the app")).problem
+        if (sync.status.account == null) stop("It did not work: ${problem?.let(::explain)}.")
+        println(if (problem == null) "Connected." else "Connected, although ${explain(problem)}.")
+    }
+    println("The assistant can now read everything that you do not hide. To hide an area: gtd-assistant hide NAME")
+}
+
+private fun mcp(session: Session) {
+    val out = PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), false, Charsets.UTF_8)
+    // Anything else that is printed must not get mixed with the messages.
+    System.setOut(System.err)
+    val mcp = Mcp(VERSION, session::call)
+    for (line in System.`in`.bufferedReader(Charsets.UTF_8).lineSequence()) {
+        if (line.isBlank()) continue
+        out.print(mcp.answer(line)?.plus("\n") ?: continue)
+        out.flush()
+    }
+}
+
+private fun api(session: Session, port: Int) {
+    val settings = session.settings
+    val token = settings.token ?: ByteArray(32).also(SecureRandom()::nextBytes).let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+        .also { session.settings = settings.copy(token = it) }
+    val api = LocalApi(port, token, session::call)
+    println("Listening on http://127.0.0.1:${api.port}/v1 until you press Ctrl+C.\nAuthorization: Bearer $token")
+    Thread.currentThread().join()
+}
+
+private fun hide(session: Session, name: String, isHidden: Boolean) {
+    val settings = session.settings
+    if (name.equals("inbox", ignoreCase = true)) {
+        session.settings = settings.copy(privateInbox = isHidden)
+    } else session.use { db, _ ->
+        val data = db.snapshot
+        val found = (data.areas.values.map { it.id to it.name } + data.projects.values.map { it.id to it.name })
+            .filter { it.first == name || it.second.equals(name, ignoreCase = true) }.map { it.first }
+        if (found.isEmpty()) throw ToolException("There is no area or project called $name.")
+        val places = if (isHidden) settings.privatePlaces + found else settings.privatePlaces - found.toSet()
+        session.settings = settings.copy(privatePlaces = places)
+    }
+    status(session)
+}
+
+private fun status(session: Session) {
+    if (!session.isConnected) return println("Not connected.")
+    session.use { db, sync ->
+        val status = sync.status
+        println("Connected to ${status.account?.server}, folder ${status.account?.folder}.")
+        status.lastSuccess?.let { println("Up to date: ${java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0)}") }
+        status.problem?.let { println("The last time, ${explain(it)}.") }
+        val hidden = session.settings.privatePlaces.map { id ->
+            when (val place = db.snapshot.place(id)) {
+                is Area -> place.name
+                is Project -> place.name
+                else -> "something already deleted"
+            }
+        } + listOfNotNull("the inbox".takeIf { session.settings.privateInbox })
+        println("Hidden from the assistant: ${hidden.ifEmpty { listOf("nothing") }.joinToString()}.")
+    }
+}
