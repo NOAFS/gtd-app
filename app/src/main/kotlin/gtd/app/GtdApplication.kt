@@ -16,6 +16,7 @@ import gtd.sync.Sync
 import gtd.sync.android.Background
 import gtd.sync.android.KeystoreSecrets
 import gtd.sync.android.SyncHost
+import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
 import gtd.ui.Language
 import gtd.ui.Platform
@@ -38,7 +39,7 @@ class GtdApplication : Application(), SyncHost {
     var opened by mutableStateOf<Result<Opened>?>(null)
         private set
 
-    class Opened(val store: AppStore, val sync: Sync, val platform: Platform, val recoveredFrom: LocalDate?)
+    class Opened(val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val platform: Platform, val recoveredFrom: LocalDate?)
 
     var hasToldAboutRecovery = false
 
@@ -74,13 +75,16 @@ class GtdApplication : Application(), SyncHost {
         }
         if (sync.status.account != null) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
-        return Opened(store, sync, AndroidPlatform(this, ServerSync(this, sync)), files.recoveredFrom)
+        val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
+        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks), files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
     fun await(): Opened = opening.get()
 
     override val sync: Sync get() = await().sync
+
+    override fun afterSync() = await().tasks.update()
 
     /** The person opens the app or comes back to it. */
     fun comeBack() {

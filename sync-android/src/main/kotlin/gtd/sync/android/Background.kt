@@ -20,6 +20,9 @@ import java.util.concurrent.TimeUnit
 /** The app's Application implements it, so that the background uses the same [Sync] as the screens. */
 interface SyncHost {
     val sync: Sync
+
+    /** What else goes to the server, in the background and after synchronising without problems. */
+    fun afterSync() = Unit
 }
 
 /**
@@ -64,10 +67,13 @@ object Background {
 
 class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
-        val sync = (applicationContext as SyncHost).sync
+        val host = applicationContext as SyncHost
+        val sync = host.sync
         if (sync.status.account == null) return Result.success()
         return try {
-            when (sync.sync().problem) {
+            val problem = sync.sync().problem
+            if (problem == null) host.afterSync()
+            when (problem) {
                 Problem.Offline, Problem.ServerBusy, is Problem.ServerError -> Result.retry()
                 // The rest is not solved by insisting. It is shown in the settings.
                 else -> Result.success()

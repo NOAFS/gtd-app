@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import gtd.ui.FetchException
 import gtd.ui.Platform
 import gtd.ui.SyncControl
+import gtd.ui.TasksControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,7 +24,11 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-class AndroidPlatform(private val context: Context, override val sync: SyncControl?) : Platform {
+class AndroidPlatform(
+    private val context: Context,
+    override val sync: SyncControl?,
+    override val tasks: TasksControl?,
+) : Platform {
     override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 

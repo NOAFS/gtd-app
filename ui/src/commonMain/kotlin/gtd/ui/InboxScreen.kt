@@ -25,6 +25,10 @@ fun InboxScreen(ui: Ui) = Page(ui, t("Bandeja", "Inbox")) { Clarify(ui) }
 @Composable
 fun Clarify(ui: Ui) {
     val store = ui.store
+    store.proposals.firstOrNull()?.let {
+        ProposalCard(ui, it)
+        return
+    }
     val capture = store.inbox.firstOrNull()
     var starting by remember { mutableStateOf<Capture?>(null) }
     if (capture == null) {

@@ -36,7 +36,9 @@ interface SyncControl {
     suspend fun sync(): SyncResult
     suspend fun changePassword(password: String): SyncResult
     suspend fun enterNewPassword(password: String): SyncResult
-    suspend fun disconnect()
+
+    /** Gives what went wrong, and then it goes on connected. */
+    suspend fun disconnect(): Problem?
 
     fun suggestPassword(): String
     fun isAcceptable(password: String): Boolean

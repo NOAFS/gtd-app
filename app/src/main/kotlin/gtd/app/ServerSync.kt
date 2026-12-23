@@ -25,7 +25,7 @@ import java.net.URI
 import kotlin.time.Duration.Companion.seconds
 
 /** Joins the screens with [sync], whose calls block. */
-class ServerSync(private val context: Context, private val sync: Sync) : SyncControl {
+class ServerSync(private val context: Context, private val sync: Sync, private val tasks: NextcloudTasks) : SyncControl {
     override var view by mutableStateOf(viewOf(sync.status))
         private set
 
@@ -71,17 +71,22 @@ class ServerSync(private val context: Context, private val sync: Sync) : SyncCon
         val account = checkNotNull(connected) { "Nothing has been connected" }
         val result = if (hasData) sync.join(account, password) else sync.create(account, password)
         if (sync.status.account != null) Background.start(context)
+        tasks.refresh()
         result
     }
 
     override suspend fun reconnect() = blocking { sync.reconnect(checkNotNull(connected) { "Nothing has been connected" }) }
 
-    override suspend fun sync() = blocking { sync.sync() }
+    override suspend fun sync() = blocking { sync.sync().also { tasks.update() } }
     override suspend fun changePassword(password: String) = blocking { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = blocking { sync.enterNewPassword(password) }
-    override suspend fun disconnect() = blocking {
+    override suspend fun disconnect(): Problem? = blocking {
+        // Without the account, nobody could take away the list that is there without encryption.
+        tasks.stopNow()?.let { return@blocking it }
         Background.stop(context)
         sync.disconnect()
+        tasks.refresh()
+        null
     }
 
     override fun suggestPassword() = Passwords.suggest(if (Language.isSpanish) "es" else "en")

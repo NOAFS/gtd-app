@@ -275,7 +275,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
             confirmButton = {
                 TextButton({
                     isLeaving = false
-                    ui.launch { control.disconnect() }
+                    ui.launch { control.disconnect()?.let { ui.say(explain(it)) } }
                 }) { Text(t("Dejar de sincronizar", "Stop synchronising")) }
             },
             dismissButton = { TextButton({ isLeaving = false }) { Text(t("Cancelar", "Cancel")) } },

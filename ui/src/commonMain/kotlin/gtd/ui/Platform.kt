@@ -11,6 +11,9 @@ interface Platform {
     val sync: SyncControl?
 
     /** Null where it is not possible. */
+    val tasks: TasksControl? get() = null
+
+    /** Null where it is not possible. */
     val calendar: PhoneCalendar?
 
     /** Lets the person choose a file and gives its content, or null if none was chosen. */

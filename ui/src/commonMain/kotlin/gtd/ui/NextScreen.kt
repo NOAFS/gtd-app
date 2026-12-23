@@ -46,7 +46,7 @@ fun NextScreen(ui: Ui) {
         item(key = "title") { ScreenTitle(nameOf(Tab.NEXT)) }
         if (data.captures.isNotEmpty()) {
             item(key = "inbox") {
-                ValueRow(t("Bandeja", "Inbox"), t("${data.captures.size} por aclarar", "${data.captures.size} to clarify")) {
+                ValueRow(t("Bandeja", "Inbox"), t("${store.waiting} por aclarar", "${store.waiting} to clarify")) {
                     ui.nav.open(Route.Inbox)
                 }
             }

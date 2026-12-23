@@ -18,11 +18,14 @@ import gtd.core.Horizon
 import gtd.core.Origin
 import gtd.core.Pending
 import gtd.core.Project
+import gtd.core.Proposal
+import gtd.core.ProposalKind
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Review
 import gtd.core.Rewards
 import gtd.core.Status
+import gtd.core.Step
 import gtd.core.Tag
 import gtd.core.Timeline
 import gtd.core.effectiveDay
@@ -311,6 +314,67 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             write {
                 created.forEach(::delete)
                 put(capture)
+            }
+        }
+    }
+
+    /** What assistants suggest, the oldest first. */
+    val proposals: List<Proposal> get() = data.proposals.values.sortedWith(compareBy({ it.time }, { it.id }))
+
+    /** How many things wait in the inbox for the person to decide. */
+    val waiting: Int get() = data.captures.size + data.proposals.size
+
+    /** Whether [proposal] still makes sense: what it is about may have been done or deleted meanwhile. */
+    fun isPossible(proposal: Proposal): Boolean = when (proposal.kind) {
+        ProposalKind.NEW_ACTION, ProposalKind.NEW_PROJECT -> !proposal.name.isNullOrBlank()
+        ProposalKind.CHANGE, ProposalKind.SOMEDAY -> data.actions[proposal.action] != null
+        ProposalKind.DONE -> data.actions[proposal.action]?.let { pendingToday(it) } != null
+    }
+
+    private fun pendingToday(action: Action): Pending? =
+        if (action.isRoutine) data.agenda.today(today).pending.firstOrNull { it.action.id == action.id }
+        else Pending(action, null).takeIf { Agenda.isOpen(action, data.records) }
+
+    /** Does what [proposal] says. Returns the action or project it leaves, and how to undo it. */
+    fun accept(proposal: Proposal): Pair<Entity?, Undo> {
+        if (!isPossible(proposal)) return null to {}
+        val place = proposal.place?.takeIf { data.place(it) != null }
+        val isNew = proposal.kind == ProposalKind.NEW_ACTION || proposal.kind == ProposalKind.NEW_PROJECT
+        val before = if (isNew) null else data.actions[proposal.action]
+        val steps = proposal.steps.mapIndexed { i, name -> name to i + 1.0 }
+        fun Action.withDetails() = copy(
+            name = proposal.name ?: name,
+            note = proposal.note ?: note,
+            due = proposal.due ?: due,
+            visibleFrom = proposal.visibleFrom ?: visibleFrom,
+            minutes = proposal.minutes ?: minutes,
+            importance = proposal.importance ?: importance,
+            place = place ?: this.place,
+            steps = this.steps + (this.steps.values.maxOfOrNull { it.order } ?: 0.0).let { last ->
+                steps.associate { (name, order) -> Database.newId() to Step(name, last + order) }
+            },
+        )
+        val new: List<Entity> = when (proposal.kind) {
+            ProposalKind.NEW_ACTION -> listOf(newAction(proposal.name!!, place).withDetails())
+            ProposalKind.NEW_PROJECT -> {
+                val note = proposal.note.orEmpty()
+                val project = Project(Database.newId(), proposal.name!!, today, place, note = note, noteDate = today.takeIf { note.isNotEmpty() })
+                listOf(project) + steps.map { (name, order) -> newAction(name, project.id).copy(order = order) }
+            }
+            ProposalKind.CHANGE -> listOf(before!!.withDetails())
+            ProposalKind.SOMEDAY -> listOf(before!!.copy(status = before.status + (today to Status.PAUSED)))
+            ProposalKind.DONE -> emptyList()
+        }
+        val done = if (proposal.kind == ProposalKind.DONE) complete(pendingToday(before!!)!!, day = today) else null
+        write {
+            delete(proposal)
+            for (entity in new) if (before == null) put(entity) else put(entity, from = before)
+        }
+        return (new.firstOrNull() ?: before) to {
+            done?.invoke()
+            write {
+                for (entity in new) if (before == null) delete(entity) else put(before, from = entity)
+                put(proposal)
             }
         }
     }
