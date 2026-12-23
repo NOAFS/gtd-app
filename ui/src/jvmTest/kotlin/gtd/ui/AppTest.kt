@@ -638,6 +638,24 @@ class AppTest {
         }
     }
 
+    @Test fun withADateItIsAlreadyAnAction() {
+        sample()
+        phone {
+            touchIcon("Capturar")
+            onNode(hasSetTextAction()).performTextInput("Comprar pan\nIntegral")
+            touch("Mañana")
+            shot("capture-date")
+            touch("Guardar y escribir otra")
+            onNode(hasSetTextAction()).performTextInput("Una idea")
+            touch("Guardar")
+            runOnIdle {
+                val bread = store.data.actions.values.single { it.name == "Comprar pan" }
+                assertEquals(LocalDate(2026, 3, 12) to "Integral", bread.due to bread.note)
+                assertTrue(store.inbox.any { it.text == "Una idea" })
+            }
+        }
+    }
+
     @Test fun aTimeAsksForPermissionOnlyOnce() {
         sample()
         var asked = 0

@@ -302,21 +302,26 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         arrivals++
     }
 
-    /** Returns false if it could not be saved. Then it is still in [draft]. */
-    fun capture(text: String, origin: Origin = Origin.APP): Boolean {
+    /**
+     * With a date it is already clear what it is, so it does not go through the inbox. Returns
+     * false if it could not be saved. Then it is still in [draft].
+     */
+    fun capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null): Boolean {
         val clean = text.trim()
-        if (clean.isNotEmpty() && !write { put(Capture(Database.newId(), clean, today, origin, db.now())) }) return false
+        val noted = Capture(Database.newId(), clean, today, origin, db.now())
+        val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due) }
+        if (clean.isNotEmpty() && !write { put(new) }) return false
         draft = ""
         return true
     }
 
     val inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))
 
+    private fun Capture.titleAndNote() = text.lines().let { it.first().trim() to it.drop(1).joinToString("\n").trim() }
+
     /** Turns [capture] into what it is. Returns what was created, if anything, and how to undo it. */
     fun clarify(capture: Capture, answer: Clarified, firstAction: String = "", place: String? = null): Pair<Entity?, Undo> {
-        val lines = capture.text.lines()
-        val name = lines.first().trim()
-        val note = lines.drop(1).joinToString("\n").trim()
+        val (name, note) = capture.titleAndNote()
         val project = Project(Database.newId(), name, today, place, note = note, noteDate = today.takeIf { note.isNotEmpty() })
         val action = newAction(name, place).copy(note = note)
         val created: List<Entity> = when (answer) {
