@@ -5,6 +5,8 @@ Provisional name. A free, private personal-management app for Android: tasks, ha
 - `core`: the rules (repetitions, what is due today, records, reviews, goals) and the log of changes. No Android code.
 - `data`: the database, which keeps that log in SQLite, and its daily copies.
 - `sync` and `sync-android`: encrypted synchronisation through a WebDAV folder. See [docs/sync.md](docs/sync.md).
+- `nextcloud-tasks`: optional and off by default, shows actions in Nextcloud Tasks, without encryption. See [docs/nextcloud-tasks.md](docs/nextcloud-tasks.md).
+- `assistant`: optional program for the computer, so that an AI or a script can read and make suggestions. See [docs/assistant.md](docs/assistant.md).
 - `ui`: the screens, in Compose Multiplatform. They are tested without a phone and leave pictures in `ui/build/screens`.
 - `app`: what only Android has: the widget, the calendar and the files.
 
