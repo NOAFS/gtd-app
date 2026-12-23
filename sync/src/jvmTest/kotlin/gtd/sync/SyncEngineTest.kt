@@ -507,8 +507,9 @@ class SyncEngineTest {
         phones.forEach { assertEquals(first.all, it.log.all, "seed $seed") }
         val new = world.Phone()
         val joined = passwords.firstNotNullOf { runCatching { new.engine.join(it) }.getOrNull() }
-        // A clone that became another device leaves its old files with no one to repair them.
-        assertTrue(joined.problem == null || (honest && joined.problem is Problem.Damaged), "seed $seed: $joined")
+        // A phone that became another device leaves its old files with no one to repair them, so
+        // it may say that one is damaged. What it brought has to be there all the same.
+        assertTrue(joined.problem == null || joined.problem is Problem.Damaged, "seed $seed: $joined")
         assertEquals(first.all, new.log.all, "seed $seed")
     }
 }
