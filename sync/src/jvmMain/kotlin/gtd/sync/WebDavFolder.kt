@@ -2,11 +2,12 @@
 package gtd.sync
 
 import java.io.IOException
+import java.security.cert.CertificateException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.serialization.Serializable
 import okhttp3.Credentials
 import okhttp3.HttpUrl
@@ -153,11 +154,11 @@ internal fun Response.bytes(): ByteArray {
 
 internal fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): T = try {
     newCall(request).execute().use(use)
-} catch (e: SSLException) {
-    // A certificate that is not trusted, or one that has expired.
-    throw SyncException(Problem.NotSecure, e)
 } catch (e: IOException) {
-    throw SyncException(Problem.Offline, e)
+    // The other failures of a secure connection are cuts, like those of any other.
+    val isCertificate = e is SSLPeerUnverifiedException ||
+        generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+    throw SyncException(if (isCertificate) Problem.BadCertificate else Problem.Offline, e)
 }
 
 internal fun Response.expect(vararg codes: Int) {

@@ -29,6 +29,10 @@ sealed interface Problem {
     @Serializable
     data object NotSecure : Problem
 
+    /** The server's certificate has expired or is not trusted by the phone. */
+    @Serializable
+    data object BadCertificate : Problem
+
     @Serializable
     data class ServerError(val code: Int) : Problem
 

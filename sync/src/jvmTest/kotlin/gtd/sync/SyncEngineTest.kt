@@ -189,6 +189,22 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `it does not complain forever about what was lost with a phone`() {
+        val world = World(limits = small)
+        val a = world.connected()
+        val b = world.joined()
+        val lost = world.joined()
+        lost.write(); lost.sync(); a.sync(); a.write(); a.sync()
+        // Only the header of a's changes is left to say that the lost phone wrote something.
+        world.folder.files.keys.filter { "-${lost.log.device}-" in it || "/r-" in it || "/f-" in it }
+            .forEach(world.folder.files::remove)
+        assertEquals(Problem.MissingChanges, b.sync().problem)
+        world.time += 8 * DAY
+        b.sync()
+        assertNull(b.sync().problem)
+    }
+
+    @Test
     fun `an emptied or restored folder is filled again`() {
         val world = World(limits = small)
         val a = world.connected()

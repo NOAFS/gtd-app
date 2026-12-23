@@ -348,6 +348,9 @@ internal class SyncEngine(
         }.toMap()
         if (audit) repairKeyFile()
         update { it.copy(own = own, lastAudit = if (audit) now() else it.lastAudit) }
+        // What is still missing after so long may have been lost with a phone. If somebody has it,
+        // their next file will say so again.
+        if (audit) update { s -> s.copy(known = s.known - s.missing().keys) }
         return lost
     }
 
@@ -507,7 +510,12 @@ internal class SyncEngine(
         val keyFile = crypto.lockKey(key, password)
         val (name, bytes, heads) = fullCopy(epoch, key, rescue = true)
         val own = mapOf(name to OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads))
-        update { it.copy(next = SyncState.Next(epoch, key, Base64.encode(keyFile), own)) }
+        update {
+            it.copy(
+                next = SyncState.Next(epoch, key, Base64.encode(keyFile), own),
+                published = maxOf(it.published, heads[log.device] ?: 0),
+            )
+        }
 
         folder.makeFolder(epoch)
         folder.create("$epoch/$name", bytes)
