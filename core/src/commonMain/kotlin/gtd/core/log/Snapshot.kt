@@ -10,12 +10,14 @@ import gtd.core.DayChoice
 import gtd.core.Entity
 import gtd.core.Goal
 import gtd.core.Kept
+import gtd.core.Importance
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Proposal
 import gtd.core.Purchase
 import gtd.core.RecordBook
+import gtd.core.Rest
 import gtd.core.Settings
 import gtd.core.Status
 import gtd.core.Tag
@@ -42,9 +44,12 @@ class Snapshot(
     val proposals: Map<String, Proposal> get() = all(Kinds.PROPOSAL)
     val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
 
-    /** Actions as their project and areas leave them: what is paused above pauses them too. */
+    /** Actions as their project and areas leave them: what is paused above pauses them too, and so does a rest. */
     val actionsInPlace: List<Action> by lazy {
-        actions.values.map { it.copy(status = inherited(it.status, it.place)) }
+        val rests = settings.rests
+        val forOthers = rests.mapValues { if (it.value == Rest.NONE) Status.ACTIVE else Status.PAUSED }
+        val forEssential = rests.mapValues { if (it.value == Rest.EVERYTHING) Status.PAUSED else Status.ACTIVE }
+        actions.values.map { it.copy(status = inherited(it.status, it.place, if (it.importance == Importance.ESSENTIAL) forEssential else forOthers)) }
     }
 
     val agenda: Agenda by lazy {
@@ -81,8 +86,8 @@ class Snapshot(
         return found
     }
 
-    private fun inherited(own: Timeline<Status>, place: String?): Timeline<Status> {
-        val above = placesAbove(place).map { if (it is Project) it.status else (it as Area).status }
+    private fun inherited(own: Timeline<Status>, place: String?, rests: Timeline<Status>): Timeline<Status> {
+        val above = (placesAbove(place).map { if (it is Project) it.status else (it as Area).status } + listOf(rests))
             .filter { it.isNotEmpty() }
         if (above.isEmpty()) return own
         val lines = listOf(own) + above

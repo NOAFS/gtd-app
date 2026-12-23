@@ -79,8 +79,14 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
                 OptionRow(t("Otra fecha", "Another date")) { asking = Asking.DATE }
             }
             if (action.isRoutine) {
-                OptionRow(t("Esta vez no", "Not this time")) {
-                    ui.offerUndo(t("${action.name}, esta vez no", "${action.name}, not this time"), store.skip(pending))
+                // Something for several times a week is left as a whole, so it says so.
+                val skip = when {
+                    (pending.occasion?.times ?: 1) == 1 -> t("Esta vez no", "Not this time")
+                    (action.routine.at(today)?.cadence as? Cadence.Quota)?.per == Period.MONTH -> t("Este mes no", "Not this month")
+                    else -> t("Esta semana no", "Not this week")
+                }
+                OptionRow(skip) {
+                    ui.offerUndo("${action.name}: ${skip.lowercase()}", store.skip(pending))
                     onClose()
                 }
             }

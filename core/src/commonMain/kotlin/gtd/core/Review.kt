@@ -3,6 +3,7 @@ package gtd.core
 
 import gtd.core.log.Snapshot
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 
 /** A habit that is not working out, for the person to decide what to do with it. */
@@ -40,9 +41,27 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
      * review done late, on Monday, still looks at the week that has just ended.
      */
     val closingWeek: LocalDate = startOf(Period.WEEK, today)
-        .let { if (today.dayOfWeek.isoDayNumber >= now.settings.reviewDay) it else it.minusDays(7) }
+        .let { if (daysToReview <= 0 || now.plans[Plan.idOf(Horizon.WEEK, it)]?.early == true) it else it.minusDays(7) }
+
+    /** How many days are left until the review day of this week, or have passed if it is negative. */
+    private val daysToReview: Int get() = now.settings.reviewDay - today.dayOfWeek.isoDayNumber
+
+    /** Whether the review of this week can be done before its day: only just before, and with the last one closed. */
+    val canBeEarly: Boolean
+        get() = daysToReview in 1..2 && closingWeek < startOf(Period.WEEK, today) && !isDue(Horizon.WEEK) &&
+            now.actions.values.any { it.created <= today }
+
+    /** Whether Today should mention it: on its day and a little after. Later it would only weigh. */
+    val isTimely: Boolean
+        get() = isDue(Horizon.WEEK) && closingWeek.plusDays(now.settings.reviewDay - 1).daysUntil(today) <= 2
 
     val nextWeek: LocalDate = closingWeek.plusDays(7)
+
+    /** Whether the week it closes ended some days ago, so that the next one has already begun. */
+    val isLate: Boolean get() = nextWeek <= today
+
+    /** The week whose plan is in force. Once this one is closed, it is already the next. */
+    val currentWeek: LocalDate get() = if (isDone) nextWeek else startOf(Period.WEEK, today)
 
     val isDone: Boolean get() = isDone(Horizon.WEEK)
 
@@ -132,6 +151,8 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
     val struggling: List<Struggling>
         get() = open.filter { it.isRoutine && it.statusAt(today) == Status.ACTIVE }.mapNotNull { action ->
             if (action.routineFor(today)?.ifMissed != IfMissed.EXPIRES) return@mapNotNull null
+            // The first days say little, and a habit deserves some time.
+            if (action.routine.keys.min() > today.minusDays(14)) return@mapNotNull null
             val c = now.agenda.consistency(action, today.minusDays(28), today, today)
             val counted = c.fulfilled + c.missed
             Struggling(action, c).takeIf { counted >= 3 && c.fulfilled * 2 < counted }

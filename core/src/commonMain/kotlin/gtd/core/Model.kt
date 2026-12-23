@@ -3,6 +3,7 @@ package gtd.core
 
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.serializers.DayOfWeekSerializer
 import kotlinx.serialization.Serializable
 
@@ -70,6 +71,9 @@ data class Routine(
             "Several fixed weekdays need a one-day window; use a quota instead"
         }
     }
+
+    /** Whether it can be done on several days. */
+    val isWide: Boolean get() = window != Period.DAY || cadence is Cadence.Quota
 }
 
 /** Values that hold from a date on, so that changing one never rewrites the past. */
@@ -98,6 +102,8 @@ data class Action(
     val status: Timeline<Status> = emptyMap(),
     val visibleFrom: LocalDate? = null,
     val due: LocalDate? = null,
+    /** When in the day. The phones where the person wants reminders give one then. */
+    val time: LocalTime? = null,
     val minutes: Int? = null,
     val variants: Variants? = null,
     /** The project or area it lives in. */
@@ -140,7 +146,7 @@ sealed interface VariantRule {
     @Serializable
     data object InOrder : VariantRule
 
-    /** The last variant replaces the first during one week out of every [weeks]. */
+    /** The last variant replaces the others, which go in order, during one week out of every [weeks]. */
     @Serializable
     data class EveryWeeks(val weeks: Int, val anchor: LocalDate) : VariantRule {
         init { require(weeks > 1) { "weeks must be at least 2" } }

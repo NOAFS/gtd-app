@@ -116,6 +116,7 @@ data class ImportPlan(
             routine = if (routine == null) emptyMap() else mapOf((if (kind == RoutineAs.WAITS) due!! else maxOf(due!!, today)) to routine),
             due = (task.deadline?.let { TodoistDue(it.date).day } ?: due).takeIf { routine == null },
             visibleFrom = due?.takeIf { routine == null && task.deadline != null },
+            time = task.due?.time,
             minutes = task.duration?.let { if (it.unit == "day") null else it.amount }
                 ?: meanings.firstNotNullOfOrNull { (it as? LabelAs.Minutes)?.minutes },
             place = place,

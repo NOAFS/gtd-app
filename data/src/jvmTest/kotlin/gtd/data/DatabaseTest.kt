@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.data
 
+import kotlinx.serialization.json.JsonElement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Action
 import gtd.core.Area
@@ -324,5 +325,21 @@ class DatabaseTest {
         val touch = measureTime { repeat(50) { again.write { add(Record("new$it", "a$it", RecordType.DONE, DAY, 0)) } } } / 50
         val today = measureTime { again.snapshot.agenda.today(LocalDate(2036, 1, 1)) }
         println("SPEED open $opening, touch $touch, today $today, file ${File(folder, "a").length() / 1024} KB")
+    }
+
+    @Test fun whatANewerVersionAddsDoesNotHideTheRest() {
+        val phone = phone("old")
+        phone.write { put(Action("a", "Call", DAY, minutes = 5)) }
+        fun fromNewer(seq: Long, field: String, value: JsonElement) = Change("newer", seq, now++, Body.Set("action", "a", field, value))
+        phone.receive(
+            listOf(
+                fromNewer(1, "status/$DAY", JsonPrimitive("DELEGATED")), fromNewer(2, "variants", JsonPrimitive("by mood")),
+                fromNewer(3, "minutes", JsonPrimitive(10)),
+            ),
+        )
+        assertEquals(Action("a", "Call", DAY, minutes = 10), phone.snapshot.actions["a"])
+        // Changing something else here does not erase what was not understood.
+        phone.write { put(phone.snapshot.actions.getValue("a").copy(name = "Call back")) }
+        assertEquals(listOf("name"), phone.changes(phone.device, 0, 99).takeLast(1).map { (it.body as Body.Set).field })
     }
 }

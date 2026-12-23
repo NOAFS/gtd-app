@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
@@ -46,7 +48,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Duration
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** The main flows on a phone, with the real database. */
 @RunWith(AndroidJUnit4::class)
@@ -135,6 +140,36 @@ class PhoneTest {
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         Unit
+    }
+
+    @Test fun theLicencesComeWithTheApp() {
+        for (file in listOf("gpl-3.0", "apache-2.0", "others")) assertTrue(file, app.await().platform.license(file).length > 1000)
+    }
+
+    @Test fun remindsAtItsTimeAndIsDoneFromThere() {
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        shell("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+        store.remindHere(true)
+        // At least twenty seconds ahead, on a whole minute.
+        val at = LocalDateTime.now().plusSeconds(80).truncatedTo(ChronoUnit.MINUTES)
+        store.save(store.data.actions.getValue(meditate).copy(time = LocalTime(at.hour, at.minute)))
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        fun shown() = notifications.activeNotifications.firstOrNull { it.tag == meditate }
+        assertEquals(null, shown())
+        waitFor(110) { shown() != null }
+        val late = Duration.between(at, LocalDateTime.now()).seconds
+        assertTrue("It came $late s after its time", late in 0..20)
+        shown()!!.notification.actions.single().actionIntent.send()
+        waitFor(10) { store.data.agenda.today(store.today).done.any { it.action.id == meditate } && shown() == null }
+        store.remindHere(false)
+    }
+
+    private fun waitFor(seconds: Int, condition: () -> Boolean) {
+        val end = System.nanoTime() + seconds * 1_000_000_000L
+        while (!condition()) {
+            assertTrue("It did not happen in $seconds s", System.nanoTime() < end)
+            Thread.sleep(500)
+        }
     }
 
     @Test fun theWidgetShowsToday() {

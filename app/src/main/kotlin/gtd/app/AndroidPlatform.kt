@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import gtd.ui.FetchException
 import gtd.ui.Platform
+import gtd.ui.Reminders
 import gtd.ui.SyncControl
 import gtd.ui.TasksControl
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ class AndroidPlatform(
     private val context: Context,
     override val sync: SyncControl?,
     override val tasks: TasksControl?,
+    override val reminders: Reminders,
 ) : Platform {
     override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -68,6 +70,8 @@ class AndroidPlatform(
             launcher.launch(name)
         }
     }
+
+    override fun license(file: String): String = context.assets.open("licenses/$file.txt").use { it.readBytes().decodeToString() }
 
     override fun copy(text: String) =
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))

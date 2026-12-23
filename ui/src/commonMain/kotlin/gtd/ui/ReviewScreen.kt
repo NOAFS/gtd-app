@@ -50,13 +50,15 @@ internal fun nameOf(horizon: Horizon, start: LocalDate): String = when (horizon)
 fun ReviewScreen(ui: Ui) {
     val store = ui.store
     val review = remember(store.data, store.today) { store.review }
-    val thisWeek = if (review.isDone) review.nextWeek else review.closingWeek
-    val plan = store.plan(thisWeek)
+    val plan = store.plan(review.currentWeek)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
         ScreenTitle(nameOf(Tab.REVIEW))
         // The month and the year go on from the weekly review, so they are offered once it is done.
         val wider = listOf(Horizon.MONTH, Horizon.YEAR).firstOrNull(review::isDue)
-        if (!review.isDone) {
+        if (!review.isDone && review.isLate && !review.isDue(Horizon.WEEK)) {
+            val day = dayName(store.data.settings.reviewDay)
+            Hint(t("La primera revisión toca el $day, cuando haya una semana que mirar.", "The first review is on $day, once there is a week to look at."))
+        } else if (!review.isDone) {
             Hint(
                 t(
                     "Unos 20 minutos para mirar cómo ha ido la semana y preparar la siguiente. Puedes dejarla a medias.",
@@ -68,6 +70,12 @@ fun ReviewScreen(ui: Ui) {
             ) { ui.nav.open(Route.WeeklyReview) }
         } else {
             Hint(t("La revisión de esta semana está hecha.", "This week's review is done."))
+        }
+        if (review.canBeEarly) {
+            QuietButton(t("Adelantar la revisión a hoy", "Do the review today")) {
+                store.bringReviewForward()
+                ui.nav.open(Route.WeeklyReview)
+            }
         }
         if (wider != null) {
             val name = nameOf(wider, review.closing(wider))
@@ -87,7 +95,7 @@ fun ReviewScreen(ui: Ui) {
         }
         if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
         if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
-        val learned = store.plan(review.closingWeek.minusWeek()).learned
+        val learned = store.plan(if (review.isDone) review.closingWeek else review.closingWeek.minusWeek()).learned
         if (learned.isNotBlank()) {
             GroupHeader(t("Lo que aprendiste", "What you learned"), null)
             Hint(learned)
@@ -121,14 +129,14 @@ internal fun Outcomes(ui: Ui, plan: Plan, canAdd: Boolean = true) {
 
 private enum class Step { LAST_WEEK, INBOX, STALLED, WAITING, AREAS, HABITS, NEXT_WEEK }
 
-private fun titleOf(step: Step) = when (step) {
-    Step.LAST_WEEK -> t("La semana que termina", "The week that ends")
+private fun titleOf(step: Step, isLate: Boolean) = when (step) {
+    Step.LAST_WEEK -> if (isLate) t("La semana pasada", "Last week") else t("La semana que termina", "The week that ends")
     Step.INBOX -> t("Bandeja", "Inbox")
     Step.STALLED -> t("Proyectos parados", "Stalled projects")
     Step.WAITING -> t("A la espera", "Waiting")
     Step.AREAS -> t("Áreas sin movimiento", "Quiet areas")
     Step.HABITS -> t("Hábitos que no salen", "Habits that are not working")
-    Step.NEXT_WEEK -> t("La semana que viene", "The week that comes")
+    Step.NEXT_WEEK -> if (isLate) t("Esta semana", "This week") else t("La semana que viene", "The week that comes")
 }
 
 private fun isEmpty(step: Step, store: AppStore, review: Review) = when (step) {
@@ -160,7 +168,7 @@ fun WeeklyReviewScreen(ui: Ui) {
         LinearProgressIndicator({ (step.ordinal + 1f) / Step.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
-                titleOf(step),
+                titleOf(step, review.isLate),
                 Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall,
             )

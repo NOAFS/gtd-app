@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,10 +26,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
-import gtd.core.Cadence
+import gtd.core.Done
 import gtd.core.Importance
 import gtd.core.Pending
-import gtd.core.Period
+import gtd.core.Rest
 import gtd.core.at
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -47,17 +46,17 @@ private fun titleOf(group: Group) = when (group) {
     Group.WIDE -> t("Con más margen", "With more time")
 }
 
-internal fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean) = when {
+internal fun groupOf(p: Pending, day: LocalDate) = groupOf(p.action, day, p.isTaskOfTheDay, p.isPressing)
+
+private fun groupOf(d: Done, day: LocalDate) = groupOf(d.action, day, d.isTaskOfTheDay, d.wasPressing)
+
+/** What had margin goes with the rest once it has none, so that it is not left behind in a closed group. */
+private fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean, isPressing: Boolean) = when {
     isTaskOfTheDay -> Group.TASK
-    action.hasWideWindow(day) -> Group.WIDE
+    !isPressing && action.routine.at(day)?.isWide == true -> Group.WIDE
     action.importance == Importance.ESSENTIAL -> Group.ESSENTIAL
     action.importance == Importance.IMPORTANT -> Group.IMPORTANT
     else -> Group.IMPROVEMENT
-}
-
-private fun Action.hasWideWindow(day: LocalDate): Boolean {
-    val routine = routine.at(day) ?: return false
-    return routine.window != Period.DAY || routine.cadence is Cadence.Quota
 }
 
 private const val AVOID = "AVOID"
@@ -67,19 +66,16 @@ fun TodayScreen(ui: Ui) {
     val store = ui.store
     val day = store.shownDay
     val today = remember(store.data, day) { store.data.agenda.today(day) }
-    val pending = today.pending.groupBy { groupOf(it.action, day, it.isTaskOfTheDay) }
-    val done = today.done.groupBy { groupOf(it.action, day, it.isTaskOfTheDay) }
-    var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val pending = today.pending.groupBy { groupOf(it, day) }
+    val done = today.done.groupBy { groupOf(it, day) }
+    val open = store.openGroups
+    var isChoosingTask by remember { mutableStateOf(false) }
     var options by remember { mutableStateOf<Pending?>(null) }
 
     fun touch(p: Pending) {
         // With steps left, the touch shows them instead.
         if (p.action.steps.values.any { !it.done }) return ui.nav.open(Route.EditAction(p.action.id))
         ui.offerUndo(t("${p.action.name}, hecho", "${p.action.name}, done"), store.complete(p))
-    }
-
-    fun toggle(group: String) {
-        open = if (group in open) open - group else open + group
     }
 
     fun LazyListScope.rows(group: Group) {
@@ -104,7 +100,7 @@ fun TodayScreen(ui: Ui) {
             item(key = "task-end") { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         } else if (day == store.today && store.data.agenda.next(day).isNotEmpty()) {
             item(key = "choose") {
-                QuietButton(t("Elegir la tarea del día", "Choose the task of the day")) { ui.nav.open(Tab.NEXT) }
+                QuietButton(t("Elegir la tarea del día", "Choose the task of the day")) { isChoosingTask = true }
             }
         }
 
@@ -127,14 +123,14 @@ fun TodayScreen(ui: Ui) {
             item(key = group.name) {
                 GroupHeader(
                     titleOf(group), t("$finished de ${left.size + finished}", "$finished of ${left.size + finished}"), isOpen,
-                    onClick = if (closable) ({ toggle(group.name) }) else null,
+                    onClick = if (closable) ({ store.toggleGroup(group.name) }) else null,
                 )
             }
             if (isOpen) rows(group)
         }
 
         if (today.avoid.isNotEmpty()) {
-            item(key = AVOID) { GroupHeader(t("Evitar", "Avoid"), "${today.avoid.size}", AVOID in open) { toggle(AVOID) } }
+            item(key = AVOID) { GroupHeader(t("Evitar", "Avoid"), "${today.avoid.size}", AVOID in open) { store.toggleGroup(AVOID) } }
             if (AVOID in open) {
                 items(today.avoid.size, key = { "avoid-${today.avoid[it].action.id}" }) { i ->
                     val a = today.avoid[i]
@@ -147,6 +143,40 @@ fun TodayScreen(ui: Ui) {
     }
 
     options?.let { p -> OptionsSheet(ui, p, onClose = { options = null }) }
+    if (isChoosingTask) {
+        TaskOfTheDayDialog(ui, today.pending.map { it.action }.filter { !it.isRoutine } + store.data.agenda.next(day)) { isChoosingTask = false }
+    }
+}
+
+/** Choosing with a touch. In the list of Next, a touch would complete the action instead. */
+@Composable
+private fun TaskOfTheDayDialog(ui: Ui, actions: List<Action>, onClose: () -> Unit) = ListDialog(t("Tarea del día", "Task of the day"), onClose) {
+    for (action in actions.take(MANY_TASKS)) {
+        OptionRow(action.name) {
+            ui.store.chooseTaskOfTheDay(action)
+            onClose()
+        }
+    }
+    if (actions.size > MANY_TASKS) Hint(t("Para elegir otra, mantenla pulsada en Siguientes.", "To choose another one, hold it in Next."))
+}
+
+private const val MANY_TASKS = 40
+
+/** Holidays or a bad week. What is paused does not count as missed. */
+@Composable
+private fun RestDialog(ui: Ui, onClose: () -> Unit) {
+    val store = ui.store
+    var rest by remember { mutableStateOf<Rest?>(null) }
+    val chosen = rest
+    if (chosen != null) {
+        DateDialog(null, first = store.today.plus(1, DateTimeUnit.DAY), onClose = onClose) { store.rest(chosen, it) }
+        return
+    }
+    ListDialog(t("Descansar", "Rest"), onClose) {
+        Hint(t("Lo que quede en pausa no cuenta como fallo. Elige qué pausar y luego el día en que vuelves.", "What is paused does not count as missed. Choose what to pause, and then the day you come back."))
+        OptionRow(t("Dejar solo lo esencial", "Keep only the essential")) { rest = Rest.ONLY_ESSENTIAL }
+        OptionRow(t("Pausarlo todo", "Pause everything")) { rest = Rest.EVERYTHING }
+    }
 }
 
 @Composable
@@ -154,6 +184,7 @@ private fun DateHeader(ui: Ui) {
     val store = ui.store
     val day = store.shownDay
     val isToday = day == store.today
+    var isRestAsked by remember { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,20 +201,30 @@ private fun DateHeader(ui: Ui) {
                 { store.show(day.minus(1, DateTimeUnit.DAY)) },
                 Modifier.semantics { contentDescription = t("Día anterior", "Previous day") },
             ) { BackIcon() }
-            if (!isToday) {
-                IconButton(
-                    { store.show(day.plus(1, DateTimeUnit.DAY)) },
-                    Modifier.semantics { contentDescription = t("Día siguiente", "Next day") },
-                ) { ForwardIcon() }
-            }
+            IconButton(
+                { if (isToday) ui.nav.open(Route.Upcoming) else store.show(day.plus(1, DateTimeUnit.DAY)) },
+                Modifier.semantics { contentDescription = if (isToday) t("Próximos días", "Coming days") else t("Día siguiente", "Next day") },
+            ) { ForwardIcon() }
             MoreMenu {
                 Item(
                     if (store.isMinimumDay) t("Volver al día normal", "Back to a normal day")
                     else t("Día mínimo", "Minimum day"),
                 ) { store.setMinimumDay(!store.isMinimumDay) }
+                if (store.resting == null) Item(t("Descansar hasta…", "Rest until…")) { isRestAsked = true }
                 Item(t("Buscar", "Search")) { ui.nav.open(Route.Search) }
                 Item(t("Ajustes", "Settings")) { ui.nav.open(Route.Settings) }
             }
+        }
+        if (isRestAsked) RestDialog(ui) { isRestAsked = false }
+        store.resting?.let { (rest, back) ->
+            val until = back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()
+            Text(
+                (if (rest == Rest.EVERYTHING) t("Todo en pausa", "Everything paused") else t("Solo lo esencial", "Only the essential")) + until,
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            QuietButton(t("Volver ya", "Come back now")) { store.endRest() }
         }
         if (!isToday) QuietButton(t("Volver a hoy", "Back to today")) { store.show(store.today) }
         if (store.isMinimumDay) {
@@ -193,6 +234,9 @@ private fun DateHeader(ui: Ui) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
+        }
+        if (isToday && remember(store.data, day) { store.review.isTimely }) {
+            QuietButton(t("Toca la revisión semanal", "It is time for the weekly review")) { ui.nav.open(Tab.REVIEW) }
         }
         ui.platform.calendar?.takeIf { store.showsAppointments }?.let { AppointmentsLine(ui, it) }
         ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { status ->
@@ -206,12 +250,13 @@ private fun DateHeader(ui: Ui) {
     }
 }
 
-internal fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
+fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
 
 internal fun noteOf(p: Pending, day: LocalDate): String? {
     val times = p.occasion?.times ?: 1
     val steps = p.action.steps.values
     return listOfNotNull(
+        p.action.time?.let(::shortTime),
         (p.occasion?.start ?: p.action.due)?.takeIf { p.late }?.let { since(it, day) },
         t("último día", "last day").takeIf { p.lastChance },
         t("${p.doneTimes} de $times veces", "${p.doneTimes} of $times times").takeIf { times > 1 },

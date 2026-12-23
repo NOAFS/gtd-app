@@ -39,7 +39,10 @@ class GtdApplication : Application(), SyncHost {
     var opened by mutableStateOf<Result<Opened>?>(null)
         private set
 
-    class Opened(val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val platform: Platform, val recoveredFrom: LocalDate?)
+    class Opened(
+        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val platform: Platform,
+        val reminders: AndroidReminders, val recoveredFrom: LocalDate?,
+    )
 
     var hasToldAboutRecovery = false
 
@@ -76,7 +79,11 @@ class GtdApplication : Application(), SyncHost {
         if (sync.status.isOn) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
-        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks), files.recoveredFrom)
+        val reminders = AndroidReminders(this, store)
+        store.onRemindersChanged = { scope.launch { reminders.update() } }
+        // An alarm is lost if the system stops the app by force.
+        reminders.deliver()
+        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks, reminders), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -110,6 +117,7 @@ class GtdApplication : Application(), SyncHost {
             delay(300)
             opened?.getOrNull()?.store?.refreshDay()
             TodayWidget().updateAll(this@GtdApplication)
+            opened?.getOrNull()?.reminders?.update()
         }
     }
 

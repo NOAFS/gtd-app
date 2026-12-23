@@ -6,6 +6,7 @@ import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -156,6 +157,19 @@ class AgendaTest {
         assertEquals(Consistency(0, 0, 1), Agenda(listOf(weekly), RecordBook.of(emptyList())).consistency(weekly, MON, march(8), march(9)))
     }
 
+    @Test fun whatComesOnceAMonthIsNotLostInAPause() {
+        fun paused(cadence: Cadence, ifMissed: IfMissed = IfMissed.WAITS) = routine(
+            cadence, ifMissed = ifMissed, status = mapOf(march(4) to Status.PAUSED, march(12) to Status.ACTIVE),
+        )
+        val bill = paused(Cadence.Every(1, Period.MONTH, march(10)))
+        assertEquals((12..15).toList(), bill.dueDays(2..15))
+        assertEquals(emptyList(), bill.dueDays(2..15, done(march(12), march(10))))
+        assertEquals(Consistency(0, 0, 1), Agenda(listOf(bill), RecordBook.EMPTY).consistency(bill, MON, march(20), march(21)))
+        // What comes back soon, or expires, is not asked for late.
+        assertEquals(listOf(17, 18), paused(Cadence.Every(1, Period.WEEK, march(10))).dueDays(2..18))
+        assertEquals(emptyList(), paused(Cadence.Every(1, Period.MONTH, march(10)), IfMissed.EXPIRES).dueDays(2..15))
+    }
+
     @Test fun changingTheRoutineDoesNotRewriteThePast() {
         val a = routine(daily, ifMissed = IfMissed.EXPIRES).let {
             it.copy(
@@ -187,6 +201,24 @@ class AgendaTest {
         val a = routine(daily, variants = Variants(listOf("normal", "light"), VariantRule.EveryWeeks(6, MON)))
         val light = (0 until 84).filter { a.on(MON.plusDays(it))!!.variant == "light" }
         assertEquals((35..41) + (77..83), light)
+    }
+
+    @Test fun betweenLighterWeeksTheRestGoInOrder() {
+        val names = listOf("legs", "arms", "back", "light")
+        val a = routine(daily, variants = Variants(names, VariantRule.EveryWeeks(2, MON)))
+        val records = ArrayList<Record>()
+        val seen = (0 until 16).map { n ->
+            val day = MON.plusDays(n)
+            a.on(day, *records.toTypedArray())!!.variant!!.also { records += done(day, variant = it) }
+        }
+        assertEquals(List(7) { names[it % 3] } + List(7) { "light" } + listOf("arms", "back"), seen)
+    }
+
+    @Test fun whatHasNoMarginLeftSaysSoEvenOnceDone() {
+        val a = routine(Cadence.Every(2, Period.WEEK, MON), window = Period.WEEK)
+        fun today(day: LocalDate, vararg records: Record) = Agenda(listOf(a), RecordBook.of(records.toList())).today(day)
+        assertEquals(listOf(false, true, true), listOf(7, 8, 9).map { today(march(it)).pending.single().isPressing })
+        assertEquals(listOf(false, true, true), listOf(7, 8, 9).map { today(march(it), done(march(it), MON)).done.single().wasPressing })
     }
 
     @Test fun aMinimumDayAsksOnlyForTheEssential() {
@@ -264,5 +296,36 @@ class AgendaTest {
         assertEquals(0, shown(3))
         // If it was noted all the same, it has to be possible to see it.
         assertEquals(1, shown(3, record(RecordType.HAPPENED, march(3))))
+    }
+
+    @Test fun remindsOnceOfWhatHasATime() {
+        val monday = LocalDate(2026, 3, 9)
+        val nine = LocalTime(9, 0)
+        fun day(n: Int, hour: Int = 9) = LocalDateTime(monday.plusDays(n), LocalTime(hour, 0))
+        fun agenda(action: Action, vararg records: Record) =
+            Agenda(listOf(action, Action("other", "no time", monday, due = monday)), RecordBook.EMPTY + records.toList())
+        fun all(agenda: Agenda, days: Int = 8) = generateSequence(agenda.nextReminder(day(0, 0), 4)) { agenda.nextReminder(it, 4) }
+            .takeWhile { it < day(days, 0) }.map { it.date.day - 9 to it.hour }.toList()
+
+        val once = Action("a", "a", monday, due = monday.plusDays(1), time = nine)
+        assertEquals(listOf(1 to 9), all(agenda(once)))
+        assertEquals(listOf("a"), agenda(once).reminders(day(1), day(1), 4).map { it.action.id })
+        assertEquals(emptyList(), agenda(once).reminders(day(1, 10), day(2, 20), 4))
+        // Postponed to Thursday, or done.
+        assertEquals(listOf(3 to 9), all(agenda(once, Record("p", "a", RecordType.POSTPONED, monday, 1, postponedTo = monday.plusDays(3)))))
+        assertEquals(emptyList(), all(agenda(once, Record("d", "a", RecordType.DONE, monday, 1))))
+
+        fun routine(cadence: Cadence, window: Period = Period.DAY, ifMissed: IfMissed = IfMissed.EXPIRES, time: LocalTime = nine) =
+            Action("a", "a", monday, time = time, routine = mapOf(monday to Routine(cadence, window, ifMissed)))
+        assertEquals((0..2).map { it to 9 }, all(agenda(routine(Cadence.Every(1, Period.DAY, monday))), days = 3))
+        // Late, it does not insist.
+        assertEquals(listOf(0 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), ifMissed = IfMissed.WAITS))))
+        // With the whole week, the first day and the last chance.
+        assertEquals(listOf(0 to 9, 6 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), Period.WEEK))))
+        // One in the morning still belongs to the day before.
+        val night = agenda(routine(Cadence.Every(1, Period.WEEK, monday), time = LocalTime(1, 0)))
+        assertEquals(day(1, 1), night.nextReminder(day(0, 9), 4))
+        assertEquals(1, night.reminders(day(1, 1), day(1, 2), 4).size)
+        assertEquals(null, agenda(once.copy(time = null)).nextReminder(day(0), 4))
     }
 }

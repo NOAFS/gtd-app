@@ -41,7 +41,7 @@ internal fun textOf(appointments: List<Appointment>, now: LocalTime?): String =
         .sortedWith(compareBy({ it.from != null }, { it.from }, { it.name }))
         .joinToString(" · ") { listOfNotNull(it.from?.let(::shortTime), it.name).joinToString(" ") }
 
-private fun shortTime(time: LocalTime) = "${time.hour}:${time.minute.toString().padStart(2, '0')}"
+internal fun shortTime(time: LocalTime) = "${time.hour}:${time.minute.toString().padStart(2, '0')}"
 
 @Composable
 fun AppointmentsLine(ui: Ui, calendar: PhoneCalendar) {

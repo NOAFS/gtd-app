@@ -17,21 +17,28 @@ import gtd.core.Goal
 import gtd.core.Horizon
 import gtd.core.Origin
 import gtd.core.Pending
+import gtd.core.Period
 import gtd.core.Project
 import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.Record
 import gtd.core.RecordType
+import gtd.core.Rest
 import gtd.core.Review
 import gtd.core.Rewards
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.Tag
 import gtd.core.Timeline
+import gtd.core.at
 import gtd.core.effectiveDay
+import gtd.core.startOf
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import gtd.data.Database
+import gtd.core.occasions
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
@@ -146,6 +153,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     fun skip(pending: Pending) = add(record(pending.action, RecordType.SKIPPED, pending.occasion?.start))
 
+    /** The records that leave out the present occasion of a routine. */
+    fun skipsNow(action: Action): Set<String> {
+        val open = action.occasions(today.minus(MONTH_DAYS, DateTimeUnit.DAY), today).filter { today in it }.map { it.start }
+        return data.records.of(action.id).filter { it.type == RecordType.SKIPPED && (it.day == today || it.occasion in open) }.mapTo(HashSet()) { it.id }
+    }
+
+    /** What was left out is asked for again. */
+    fun takeBackSkips(action: Action) = undo(action, skipsNow(action))
+
     fun postpone(pending: Pending, to: LocalDate) =
         add(record(pending.action, RecordType.POSTPONED, pending.occasion?.start, postponedTo = to))
 
@@ -252,6 +268,21 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     fun chooseTaskOfTheDay(action: Action?): Undo = save(choice(shownDay).copy(task = action?.id))
 
+    /** Until the day before [back], only what [rest] says is asked for. */
+    fun rest(rest: Rest, back: LocalDate): Undo {
+        val settings = data.settings
+        return save(settings.copy(rests = settings.rests.filterKeys { it < today } + mapOf(today to rest, back to Rest.NONE)))
+    }
+
+    fun endRest(): Undo = save(data.settings.copy(rests = data.settings.rests.filterKeys { it < today } + (today to Rest.NONE)))
+
+    /** The rest under way, with the day it ends. */
+    val resting: Pair<Rest, LocalDate?>? get() {
+        val rests = data.settings.rests
+        val now = rests.at(today)?.takeIf { it != Rest.NONE } ?: return null
+        return now to rests.keys.filter { it > today }.minOrNull()
+    }
+
     val isMinimumDay: Boolean get() = choice(shownDay).minimum
 
     fun setMinimumDay(on: Boolean): Undo = save(choice(shownDay).copy(minimum = on))
@@ -269,6 +300,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     /** Where a review was left halfway. */
     fun reviewStep(horizon: Horizon): Int = reviewSteps.getValue(horizon)
+
+    /** For a week whose review day will not do. */
+    fun bringReviewForward() {
+        save(plan(startOf(Period.WEEK, today)).copy(early = true))
+    }
 
     fun goToReviewStep(horizon: Horizon, step: Int) {
         setLocal(stepKey(horizon), "$step")
@@ -293,21 +329,26 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         arrivals++
     }
 
-    /** Returns false if it could not be saved. Then it is still in [draft]. */
-    fun capture(text: String, origin: Origin = Origin.APP): Boolean {
+    /**
+     * With a date it is already clear what it is, so it does not go through the inbox. Returns
+     * false if it could not be saved. Then it is still in [draft].
+     */
+    fun capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null): Boolean {
         val clean = text.trim()
-        if (clean.isNotEmpty() && !write { put(Capture(Database.newId(), clean, today, origin, db.now())) }) return false
+        val noted = Capture(Database.newId(), clean, today, origin, db.now())
+        val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due) }
+        if (clean.isNotEmpty() && !write { put(new) }) return false
         draft = ""
         return true
     }
 
     val inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))
 
+    private fun Capture.titleAndNote() = text.lines().let { it.first().trim() to it.drop(1).joinToString("\n").trim() }
+
     /** Turns [capture] into what it is. Returns what was created, if anything, and how to undo it. */
     fun clarify(capture: Capture, answer: Clarified, firstAction: String = "", place: String? = null): Pair<Entity?, Undo> {
-        val lines = capture.text.lines()
-        val name = lines.first().trim()
-        val note = lines.drop(1).joinToString("\n").trim()
+        val (name, note) = capture.titleAndNote()
         val project = Project(Database.newId(), name, today, place, note = note, noteDate = today.takeIf { note.isNotEmpty() })
         val action = newAction(name, place).copy(note = note)
         val created: List<Entity> = when (answer) {
@@ -398,6 +439,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     /** What the clock says, for what does not go by whole days. */
     val time: LocalDateTime get() = now()
 
+    /** The groups of Today that are open. They stay so, to not have to open them every time. */
+    var openGroups by mutableStateOf(db.local(OPEN_GROUPS)?.split(' ')?.toSet().orEmpty())
+        private set
+
+    fun toggleGroup(group: String) {
+        openGroups = if (group in openGroups) openGroups - group else openGroups + group
+        setLocal(OPEN_GROUPS, openGroups.joinToString(" ").ifEmpty { null })
+    }
+
     /** Each phone decides, because each has its own calendars. */
     var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) != null)
         private set
@@ -405,6 +455,19 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     fun showAppointments(on: Boolean) {
         setLocal(APPOINTMENTS, "yes".takeIf { on })
         showsAppointments = on
+    }
+
+    /** Whether this phone gives reminders. Null if the person has not said. */
+    var remindsHere by mutableStateOf(db.local(REMINDERS)?.let { it == "yes" })
+        private set
+
+    /** What the system needs to do when [remindsHere] changes. */
+    var onRemindersChanged: () -> Unit = {}
+
+    fun remindHere(on: Boolean) {
+        setLocal(REMINDERS, if (on) "yes" else "no")
+        remindsHere = on
+        onRemindersChanged()
     }
 
     /** Each phone has its own, because each screen is different. */
@@ -438,7 +501,10 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private companion object {
         const val IMPORTED = "imported"
         const val LOOK = "look"
+        const val OPEN_GROUPS = "openGroups"
         const val APPOINTMENTS = "appointments"
+        const val REMINDERS = "reminders"
+        private const val MONTH_DAYS = 31
         const val DRAFT = "draft"
         const val STARTED = "started"
     }

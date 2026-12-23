@@ -189,7 +189,9 @@ def main(apk):
         assert assistant("list_actions", status="all")["actions"] == [], "It has to wait for the person"
         open_app()
         tap("^Next$")
-        tap("Inbox")
+        # It arrives when the app, just opened, has synchronised.
+        find("^Inbox", 90)
+        tap("^Inbox")
         find("Suggested by “Test helper”", 60)
         find("New action: Water the plants")
         tap("^Accept$")

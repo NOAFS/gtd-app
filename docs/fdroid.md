@@ -1,0 +1,48 @@
+# Getting ready for F-Droid
+
+Nothing has been sent. The text of the listing is a draft in `fastlane/metadata/android`.
+
+## Ready
+
+- Free licence, and only free dependencies from repositories that F-Droid accepts. See [licenses.md](licenses.md).
+- No Google services, and nothing that downloads code.
+- No encrypted list of dependencies in the APK (`dependenciesInfo`), which F-Droid rejects.
+- Reproducible: two builds of the same commit in different folders of one computer gave the same file, byte for byte.
+  It still has to be compared with one made on another computer.
+
+## Missing
+
+- The final name, icon and application id. An id based on a domain that is not ours is rejected.
+  `io.github.<account>.<name>` is a safe choice. A new id installs as a different app.
+- A public repository, and a tag for each version, such as `v0.1`.
+- Screenshots, in `fastlane/metadata/android/<language>/images/phoneScreenshots`.
+- A key to sign releases, kept outside the repository. Today `release` is signed with the debug key.
+- A notice of the licences inside the app.
+- Time: F-Droid generally asks for six months of public development, or for users who already rely on the app.
+  Meanwhile, the APK can be offered in the releases of the repository, for example through Obtainium.
+
+## Draft of the recipe
+
+```yaml
+Categories:
+  - Task
+License: GPL-3.0-or-later
+SourceCode: https://github.com/<account>/<repository>
+IssueTracker: https://github.com/<account>/<repository>/issues
+
+RepoType: git
+Repo: https://github.com/<account>/<repository>.git
+
+Builds:
+  - versionName: '0.1'
+    versionCode: 1
+    commit: <full hash of the tag>
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '0.1'
+CurrentVersionCode: 1
+```

@@ -2,6 +2,8 @@
 package gtd.core
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.daysUntil
 
 /** Something to do today. */
@@ -15,7 +17,10 @@ data class Pending(
     /** Leaving it for tomorrow means missing it. */
     val lastChance: Boolean = false,
     val isTaskOfTheDay: Boolean = false,
-)
+) {
+    /** It has no margin left, however wide its window was. */
+    val isPressing: Boolean get() = late || lastChance
+}
 
 /** Something done today, with the [records] to cancel if the person undoes it. */
 data class Done(
@@ -24,6 +29,8 @@ data class Done(
     val records: Set<String>,
     val variant: String?,
     val isTaskOfTheDay: Boolean,
+    /** Whether it had no margin left before it was done. */
+    val wasPressing: Boolean = false,
 )
 
 /** Something to avoid, with the times it has happened today. */
@@ -76,7 +83,8 @@ class Agenda(
             done = actions.mapNotNull { a ->
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
-                    Done(a, last.occasion, marks.mapTo(LinkedHashSet()) { it.id }, last.variant, a.id == taskOfTheDay)
+                    val ids = marks.mapTo(LinkedHashSet()) { it.id }
+                    Done(a, last.occasion, ids, last.variant, a.id == taskOfTheDay, wasPressing(a, day, ids))
                 }
             },
             avoid = avoid.mapNotNull { a ->
@@ -105,6 +113,47 @@ class Agenda(
     private fun withSteps(action: Action, o: Occasion?): Action =
         if (action.steps.values.none { it.done && it.occasion != o?.start }) action
         else action.copy(steps = action.steps.mapValues { (_, s) -> s.copy(done = s.done && s.occasion == o?.start) })
+
+    /**
+     * What has to be recalled on [day], with its time. What takes several days is recalled on the
+     * first and on the last chance, and what is late no more: it is in sight, and that is enough.
+     */
+    private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> = today(day).pending.mapNotNull { p ->
+        p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || firstDayOf(p) == day }?.let { it to p }
+    }
+
+    private fun firstDayOf(p: Pending): LocalDate? =
+        postponedTo(p.action, p.occasion) ?: p.occasion?.start ?: hiddenUntil(p.action) ?: p.action.due
+
+    /**
+     * What begins to be asked for on each of the [days] after [today], if nothing changes until
+     * then. What is done nearly every day is left out: it would hide the rest.
+     */
+    fun upcoming(today: LocalDate, days: Int): List<Pair<LocalDate, List<Pending>>> {
+        val others = Agenda(actions.filterNot { it.isRoutine && it.routineFor(today)?.cadence?.isFrequent == true }, records, held = held)
+        return daysFrom(today.plusDays(1)).take(days).map { day ->
+            day to others.today(day).pending.filter { others.firstDayOf(it) == day }.sortedWith(compareBy({ it.action.time == null }, { it.action.time }))
+        }.toList()
+    }
+
+    private fun timed() = Agenda(actions.filter { it.time != null }, records, choices, held)
+
+    /** What has to be recalled from one moment to another, both included, of the day in which the second one is. */
+    fun reminders(from: LocalDateTime, to: LocalDateTime, changeHour: Int): List<Pending> {
+        val day = effectiveDay(to, changeHour)
+        return timed().remindersOn(day).filter { (time, _) -> momentOf(day, time, changeHour) in from..to }.map { it.second }
+    }
+
+    /** When something will have to be recalled after [now], if nothing changes. */
+    fun nextReminder(now: LocalDateTime, changeHour: Int): LocalDateTime? {
+        val timed = timed()
+        if (timed.actions.isEmpty()) return null
+        return daysFrom(effectiveDay(now, changeHour)).take(NEAR_DAYS).firstNotNullOfOrNull { day ->
+            timed.remindersOn(day).map { momentOf(day, it.first, changeHour) }.filter { it > now }.minOrNull()
+        }
+    }
+
+    private fun daysFrom(day: LocalDate) = generateSequence(day) { it.plusDays(1) }
 
     /** Occasions that had already ended by [today], between [from] and [to], and how they came out. */
     fun results(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): List<Pair<Occasion, Result>> {
@@ -174,6 +223,12 @@ class Agenda(
         )
     }
 
+    private fun wasPressing(action: Action, day: LocalDate, done: Set<String>): Boolean {
+        if (action.routineFor(day)?.isWide != true) return false
+        val before = Agenda(listOf(action), RecordBook.of(of(action).filter { it.id !in done }), choices)
+        return before.pendingOn(action, day, false)?.isPressing ?: false
+    }
+
     private fun oneOff(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
         if (!isOpen(action)) return null
         if (!isTaskOfTheDay) {
@@ -225,16 +280,19 @@ class Agenda(
         val names = variants.names
         return when (val rule = variants.rule) {
             VariantRule.ByHand -> names.first()
-            VariantRule.InOrder -> {
-                val last = of(action).filter { it.type == RecordType.DONE && it.day < day }.maxByOrNull { it.day }
-                // indexOf is -1 when there is no earlier one, which gives the first.
-                names[(names.indexOf(last?.variant) + 1) % names.size]
-            }
+            VariantRule.InOrder -> nextOf(names, action, day)
             is VariantRule.EveryWeeks -> {
                 val weeks = startOf(Period.WEEK, rule.anchor).daysUntil(startOf(Period.WEEK, day)) / 7
-                if (weeks.mod(rule.weeks) == rule.weeks - 1) names.last() else names.first()
+                if (names.size == 1 || weeks.mod(rule.weeks) == rule.weeks - 1) names.last() else nextOf(names.dropLast(1), action, day)
             }
         }
+    }
+
+    /** The one after the last of [names] that was done. */
+    private fun nextOf(names: List<String>, action: Action, day: LocalDate): String {
+        val last = of(action).filter { it.type == RecordType.DONE && it.day < day && it.variant in names }.maxByOrNull { it.day }
+        // indexOf is -1 when there is no earlier one, which gives the first.
+        return names[(names.indexOf(last?.variant) + 1) % names.size]
     }
 
     companion object {

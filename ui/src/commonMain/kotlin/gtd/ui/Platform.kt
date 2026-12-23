@@ -16,11 +16,17 @@ interface Platform {
     /** Null where it is not possible. */
     val calendar: PhoneCalendar?
 
+    /** Null where it is not possible. */
+    val reminders: Reminders?
+
     /** Lets the person choose a file and gives its content, or null if none was chosen. */
     @Composable fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit
 
     /** Lets the person choose where to save, and calls [content] only then. */
     @Composable fun rememberFileSaver(onSaved: (Boolean) -> Unit): (name: String, content: () -> ByteArray) -> Unit
+
+    /** One of the files with licences that come with the app. */
+    fun license(file: String): String
 
     /** Leaves [text] ready to be pasted. */
     fun copy(text: String)
@@ -37,8 +43,10 @@ interface Platform {
         override val version = "test"
         override val sync: SyncControl? = null
         override val calendar: PhoneCalendar? = null
+        override val reminders: Reminders? = null
         @Composable override fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = {}
         @Composable override fun rememberFileSaver(onSaved: (Boolean) -> Unit): (String, () -> ByteArray) -> Unit = { _, _ -> }
+        override fun license(file: String) = file
         override fun copy(text: String) = Unit
         override suspend fun fetch(url: String, token: String): String = throw FetchException(null)
     }

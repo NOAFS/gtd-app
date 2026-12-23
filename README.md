@@ -14,4 +14,4 @@ Run the tests with `./gradlew jvmTest` (Java 21) and build the app with `./gradl
 `tools/phone-test.sh` tests the main flows on a virtual phone without Google services. GitHub runs it on request,
 from the "Check" workflow.
 
-Licence: GPL-3.0-or-later. See [LICENSE](LICENSE).
+Licence: GPL-3.0-or-later. See [LICENSE](LICENSE), [what it is made with](docs/licenses.md) and [what is missing for F-Droid](docs/fdroid.md).
