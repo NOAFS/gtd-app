@@ -106,7 +106,7 @@ fun ActionScreen(ui: Ui, id: String) {
         GroupHeader(t("Más opciones", "More options"), null, showMore) { showMore = !showMore }
         if (showMore) {
             SavedText(action.note, t("Nota", "Note"), { change { copy(note = it) } })
-            Steps(action, { store.data.actions[id]?.let { now -> store.toggleStep(now, it) } }, ::change)
+            Steps(data.agenda.withStepsOn(store.shownDay, action), { store.data.actions[id]?.let { now -> store.toggleStep(now, it) } }, ::change)
             GroupHeader(t("Etiquetas", "Tags"), null)
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),

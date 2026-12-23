@@ -94,6 +94,17 @@ class Agenda(
         }.sortedWith(compareBy({ it.importance }, { it.due == null }, { it.due }, { it.order }, { it.created }, { it.id }))
     }
 
+    /** The action with its steps as they stand on [day]: in a routine, each occasion starts with none done. */
+    fun withStepsOn(day: LocalDate, action: Action): Action =
+        if (action.isRoutine && action.steps.isNotEmpty()) withSteps(action, currentOccasion(action, day)) else action
+
+    /** The first day of the occasion of a routine that is open on [day]. */
+    fun occasionOn(day: LocalDate, action: Action): LocalDate? = if (action.isRoutine) currentOccasion(action, day)?.start else null
+
+    private fun withSteps(action: Action, o: Occasion?): Action =
+        if (action.steps.values.none { it.done && it.occasion != o?.start }) action
+        else action.copy(steps = action.steps.mapValues { (_, s) -> s.copy(done = s.done && s.occasion == o?.start) })
+
     /** Occasions that had already ended by [today], between [from] and [to], and how they came out. */
     fun results(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): List<Pair<Occasion, Result>> {
         val avoiding = action.routineFor(to)?.direction == Direction.AVOID
@@ -152,7 +163,7 @@ class Agenda(
         if (day in done) return null
         val left = o.times - done.size
         return Pending(
-            action = action,
+            action = withSteps(action, o),
             occasion = o,
             doneTimes = done.size,
             variant = variantFor(action, day),

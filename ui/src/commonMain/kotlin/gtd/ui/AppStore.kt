@@ -21,6 +21,7 @@ import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Review
+import gtd.core.Rewards
 import gtd.core.Status
 import gtd.core.Tag
 import gtd.core.Timeline
@@ -129,8 +130,10 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     /** Ticks a step. The last one completes the action, if it is its turn. */
     fun toggleStep(action: Action, step: String) {
-        val now = action.steps[step] ?: return
-        val new = action.copy(steps = action.steps + (step to now.copy(done = !now.done)))
+        val agenda = data.agenda
+        val before = agenda.withStepsOn(shownDay, action)
+        val now = before.steps[step] ?: return
+        val new = before.copy(steps = before.steps + (step to now.copy(done = !now.done, occasion = agenda.occasionOn(shownDay, action))))
         save(new)
         if (new.steps.values.any { !it.done }) return
         val pending = if (action.isRoutine) data.agenda.today(shownDay).pending.firstOrNull { it.action.id == action.id }
@@ -186,7 +189,12 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     fun delete(vararg entities: Entity): Undo {
-        write { entities.forEach(::delete) }
+        val rewards = Rewards(data, today)
+        val kept = entities.filterIsInstance<Action>().mapNotNull(rewards::toKeep)
+        write {
+            entities.forEach(::delete)
+            kept.forEach(::put)
+        }
         return { save(*entities) }
     }
 

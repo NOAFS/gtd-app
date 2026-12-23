@@ -665,6 +665,26 @@ class AppTest {
         }
     }
 
+    @Test fun theStepsOfARoutineStartAgainEachDay() {
+        sample()
+        db.write { put(store0().actions.getValue("Meditar").copy(steps = mapOf("1" to Step("Sentarse"), "2" to Step("Respirar", 1.0)))) }
+        fun done() = store.data.agenda.today(store.today).pending.first { it.action.id == "Meditar" }.action.steps.values.count { it.done }
+        phone {
+            runOnIdle {
+                fun toggle(step: String) = store.toggleStep(store.data.actions.getValue("Meditar"), step)
+                toggle("1")
+                assertEquals(1, done())
+                time = LocalDateTime(2026, 3, 12, 9, 0)
+                store.refreshDay()
+                assertEquals(0, done())
+                toggle("2")
+                assertEquals(1, done())
+                toggle("1")
+                assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Meditar" })
+            }
+        }
+    }
+
     @Test fun startSynchronising() {
         val sync = FakeSync(folderHasData = false)
         withSync(sync) {

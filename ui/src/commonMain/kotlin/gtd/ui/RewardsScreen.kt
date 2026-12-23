@@ -61,7 +61,7 @@ fun AttributesScreen(ui: Ui) {
             ValueRow(one.name, "${totals[one.id] ?: 0}") { open = if (open == one.id) null else one.id }
             Hint(t("En el último año: ", "In the last year: ") + signed(year[one.id] ?: 0))
             if (open == one.id) {
-                for ((action, n) in rewards.sources(one.id).take(10)) Hint("${action.name}: ${signed(n)}")
+                for ((name, n) in rewards.sources(one.id).take(10)) Hint("$name: ${signed(n)}")
                 QuietButton(t("Cambiar el nombre", "Rename")) { renaming = one }
                 QuietButton(t("Borrar", "Delete")) { ui.offerUndo(t("${one.name}, borrado", "${one.name}, deleted"), store.delete(one)) }
             }
