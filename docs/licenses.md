@@ -1,0 +1,16 @@
+# What the app is made with
+
+The app is free software under the GPL 3.0 or later. Everything it carries has a licence that is compatible with it:
+
+| What | Licence |
+| --- | --- |
+| Kotlin, kotlinx, Compose Multiplatform, AndroidX, OkHttp, Okio, Guava's ListenableFuture, JSpecify, hkdf, kage | Apache 2.0 |
+| SQLite, inside `androidx.sqlite:sqlite-bundled` | Public domain |
+| Protocol Buffers, inside `androidx.glance:glance-appwidget` | BSD, 3 clauses |
+| Bouncy Castle | Bouncy Castle Licence, the same as MIT |
+| kotlin-result | ISC |
+| The lists of words for passwords, from [BIP 39](https://github.com/bitcoin/bips/tree/master/bip-0039); in Spanish without accents and with some words changed | MIT |
+
+All come from Maven Central and Google Maven. There are no Google services, advertising or tracking.
+
+To list them again: `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`.

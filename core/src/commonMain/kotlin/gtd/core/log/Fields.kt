@@ -34,7 +34,23 @@ class Fields<T : Entity>(private val serializer: KSerializer<T>) {
         return changed + (before.keys - after.keys).associateWith { JsonNull }
     }
 
-    fun entity(id: String, fields: Map<String, JsonElement>): T {
+    /** Those without which there is nothing to show, such as the name. */
+    private val required = with(serializer.descriptor) {
+        (0 until elementsCount).filterNot(::isElementOptional).mapTo(HashSet()) { getElementName(it) }
+    }
+
+    /**
+     * What a newer version wrote and this one does not understand is left out, one field at a time,
+     * instead of hiding the whole entity. Throws if something required is missing.
+     */
+    fun entity(id: String, fields: Map<String, JsonElement>): T = try {
+        decode(id, fields)
+    } catch (_: IllegalArgumentException) {
+        val base = fields.filterKeys { it in required }
+        decode(id, fields.filter { (field, value) -> runCatching { decode(id, base + (field to value)) }.isSuccess })
+    }
+
+    private fun decode(id: String, fields: Map<String, JsonElement>): T {
         val properties = HashMap<String, JsonElement>()
         val elements = HashMap<String, HashMap<String, JsonElement>>()
         for ((field, value) in fields) {
