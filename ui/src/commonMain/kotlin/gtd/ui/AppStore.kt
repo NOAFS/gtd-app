@@ -29,6 +29,9 @@ import gtd.core.effectiveDay
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import gtd.data.Database
+import gtd.core.occasions
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
@@ -142,6 +145,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     fun skip(pending: Pending) = add(record(pending.action, RecordType.SKIPPED, pending.occasion?.start))
+
+    /** The records that leave out the present occasion of a routine. */
+    fun skipsNow(action: Action): Set<String> {
+        val open = action.occasions(today.minus(MONTH_DAYS, DateTimeUnit.DAY), today).filter { today in it }.map { it.start }
+        return data.records.of(action.id).filter { it.type == RecordType.SKIPPED && (it.day == today || it.occasion in open) }.mapTo(HashSet()) { it.id }
+    }
+
+    /** What was left out is asked for again. */
+    fun takeBackSkips(action: Action) = undo(action, skipsNow(action))
 
     fun postpone(pending: Pending, to: LocalDate) =
         add(record(pending.action, RecordType.POSTPONED, pending.occasion?.start, postponedTo = to))
@@ -388,6 +400,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         const val LOOK = "look"
         const val APPOINTMENTS = "appointments"
         const val REMINDERS = "reminders"
+        private const val MONTH_DAYS = 31
         const val DRAFT = "draft"
         const val STARTED = "started"
     }

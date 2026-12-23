@@ -98,6 +98,9 @@ fun ActionScreen(ui: Ui, id: String) {
         ValueRow(t("Importancia", "Importance"), nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
 
+        if (remember(data, today) { action.isRoutine && store.skipsNow(action).isNotEmpty() }) {
+            ValueRow(t("Esta vez no toca", "Left out this time"), t("Deshacer", "Undo")) { store.takeBackSkips(action) }
+        }
         if (action.isRoutine) {
             val c = remember(data, today) {
                 // As its project and areas leave it, so that what they paused is not a miss.
