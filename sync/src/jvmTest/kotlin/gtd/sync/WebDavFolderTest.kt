@@ -167,7 +167,7 @@ class WebDavFolderTest {
                 )
             }
         }
-        val login = NextcloudLogin.start("$address/nc/index.php/apps/files/?dir=/", "Teléfono de prueba".filter { it.code < 128 }, requireHttps = false)
+        val login = NextcloudLogin.start("$address/nc/index.php/apps/files/?dir=/", "Teléfono 手机", requireHttps = false)
         assertEquals("$address/nc/login/v2/flow/z", login.browserUrl)
         assertNull(login.finish("gtd"))
         assertEquals(Account("$address/nc/remote.php/dav/files/ana%20m/", "ana@example.org", "p", "gtd"), login.finish("gtd"))

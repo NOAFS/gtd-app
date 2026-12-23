@@ -58,6 +58,20 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `creating the folder can be repeated if it was cut off`() {
+        for (cut in 0..14) {
+            val world = World()
+            val phone = world.Phone()
+            phone.write(3)
+            world.folder.failAfter = cut
+            runCatching { phone.engine.create(PASSWORD) }
+            world.folder.failAfter = Int.MAX_VALUE
+            assertNull(phone.engine.create(PASSWORD).problem, "cut $cut")
+            assertEquals(3, world.joined().log.texts().size, "cut $cut")
+        }
+    }
+
+    @Test
     fun `nothing readable reaches the server`() {
         val world = World()
         val phone = world.connected()
