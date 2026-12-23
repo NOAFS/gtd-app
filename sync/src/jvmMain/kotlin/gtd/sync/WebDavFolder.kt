@@ -156,10 +156,16 @@ internal fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): 
     newCall(request).execute().use(use)
 } catch (e: IOException) {
     // The other failures of a secure connection are cuts, like those of any other.
-    val isCertificate = e is SSLPeerUnverifiedException ||
-        generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+    val isCertificate = e.reasons().any { it is SSLPeerUnverifiedException || it is CertificateException }
     throw SyncException(if (isCertificate) Problem.BadCertificate else Problem.Offline, e)
 }
+
+/**
+ * Its causes, and those of the other attempts: a server can have several addresses, and the
+ * certificate may have been seen in one while another did not answer.
+ */
+private fun Throwable.reasons(): Sequence<Throwable> =
+    generateSequence(this) { it.cause }.take(20).flatMap { sequenceOf(it) + it.suppressed.asSequence().flatMap { other -> other.reasons() } }
 
 internal fun Response.expect(vararg codes: Int) {
     if (code in codes) return

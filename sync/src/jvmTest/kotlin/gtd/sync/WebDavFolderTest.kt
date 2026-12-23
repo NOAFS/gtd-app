@@ -6,10 +6,15 @@ import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import java.io.File
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.security.KeyStore
+import java.security.cert.CertificateException
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLHandshakeException
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -102,6 +107,15 @@ class WebDavFolderTest {
             https.stop(0)
             folder.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `the certificate is blamed even if another address of the server did not answer`() {
+        val client = OkHttpClient.Builder().addInterceptor {
+            throw ConnectException("Refused").apply { addSuppressed(SSLHandshakeException("Bad").initCause(CertificateException())) }
+        }.build()
+        val request = Request.Builder().url(address).build()
+        assertEquals(Problem.BadCertificate, problemOf { client.exchange(request) { } })
     }
 
     @Test
