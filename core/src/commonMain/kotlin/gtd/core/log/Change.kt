@@ -75,8 +75,9 @@ interface ChangeLog {
     fun receive(changes: List<Change>)
 
     /**
-     * For when another installation is using the same [device], after restoring a backup. The
-     * first [keep] changes stay as they are, and those after them pass to a new device.
+     * For a phone restored from an old copy, or cloned, which would number again changes that
+     * others have already read. Takes a new [device]: the first [keep] changes stay with the old
+     * one, and the later ones move to the new one, numbered from 1.
      */
     fun renewDevice(keep: Long)
 }

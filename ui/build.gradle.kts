@@ -19,13 +19,14 @@ kotlin {
     jvm { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
     sourceSets {
         commonMain.dependencies {
-            api(project(":core"))
+            api(project(":data"))
             api(libs.compose.foundation)
             api(libs.compose.material3)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.compose.ui.test)
+            implementation(libs.sqlite.bundled)
         }
     }
 }

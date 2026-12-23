@@ -3,6 +3,7 @@ package gtd.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -15,45 +16,45 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class Screen(val title: String) { TODAY(Texts.TODAY), NEXT(Texts.NEXT), INBOX(Texts.INBOX) }
+/** What every screen needs. */
+class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, private val scope: CoroutineScope) {
+    val snackbar = SnackbarHostState()
 
-/** Offers to undo what has just been done. */
-typealias OfferUndo = (message: String, undo: () -> Unit) -> Unit
-
-@Composable
-fun App(
-    store: AppStore,
-    capturing: Boolean,
-    onCapturing: (Boolean) -> Unit,
-    /** Capture opened from outside the app closes the app too, to go back to what one was doing. */
-    onCaptureClosed: () -> Unit = {},
-) {
-    var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val offerUndo: OfferUndo = { message, undo ->
+    /** Says what has just been done and offers to undo it. */
+    fun offerUndo(message: String, undo: Undo) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(message, Texts.UNDO, duration = SnackbarDuration.Short)
+            val result = snackbar.showSnackbar(message, t("Deshacer", "Undo"), duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) undo()
         }
     }
+
+    fun say(message: String) {
+        scope.launch { snackbar.showSnackbar(message) }
+    }
+
+    fun launch(block: suspend CoroutineScope.() -> Unit) = scope.launch(block = block)
+}
+
+@Composable
+fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
+    val scope = rememberCoroutineScope()
+    val ui = remember(store, nav) { Ui(store, nav, platform, scope) }
+    val saved = rememberSaveableStateHolder()
     LaunchedEffect(store) {
         while (true) {
             store.refreshDay()
@@ -61,55 +62,83 @@ fun App(
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (capturing) {
-            CaptureScreen(store) {
-                onCapturing(false)
-                onCaptureClosed()
+    val route = nav.route
+    val isStarting = !store.hasStarted && route == null
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(ui.snackbar, Modifier.imePadding()) },
+        floatingActionButton = {
+            if (route == null && !isStarting) {
+                FloatingActionButton(
+                    onClick = { nav.open(Route.Capture()) },
+                    modifier = Modifier.semantics { contentDescription = t("Capturar", "Capture") },
+                ) { PlusIcon() }
             }
-        } else {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbar) },
-                floatingActionButton = {
-                    FloatingActionButton(
-                        onClick = { onCapturing(true) },
-                        modifier = Modifier.semantics { contentDescription = Texts.CAPTURE },
-                    ) { PlusIcon() }
-                },
-                bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        for (s in Screen.entries) {
-                            NavigationBarItem(
-                                selected = s == screen,
-                                onClick = { screen = s },
-                                icon = {
-                                    val waiting = store.data.captures.size
-                                    if (s == Screen.INBOX && waiting > 0) {
-                                        BadgedBox({
-                                            Badge(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            ) { Text("$waiting") }
-                                        }) { ScreenIcon(s) }
-                                    } else {
-                                        ScreenIcon(s)
-                                    }
-                                },
-                                label = { Text(s.title) },
-                            )
-                        }
-                    }
-                },
-            ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    when (screen) {
-                        Screen.TODAY -> TodayScreen(store, offerUndo, goToNext = { screen = Screen.NEXT })
-                        Screen.NEXT -> NextScreen(store, offerUndo)
-                        Screen.INBOX -> InboxScreen(store, offerUndo)
-                    }
-                }
+        },
+        bottomBar = { if (route == null && !isStarting) Tabs(ui) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            if (isStarting) {
+                StartScreen(ui)
+            } else {
+                // Each place keeps its own scroll and open groups while one goes further in and back.
+                val place = route?.toString() ?: nav.tab.name
+                saved.SaveableStateProvider(place) { key(place) { Content(ui, route) } }
             }
         }
     }
+}
+
+@Composable
+private fun Content(ui: Ui, route: Route?) = when (route) {
+    null -> when (ui.nav.tab) {
+        Tab.TODAY -> TodayScreen(ui)
+        Tab.NEXT -> NextScreen(ui)
+        Tab.AREAS -> AreasScreen(ui)
+        Tab.REVIEW -> ReviewScreen(ui)
+    }
+    is Route.Capture -> CaptureScreen(ui)
+    Route.Inbox -> InboxScreen(ui)
+    is Route.EditAction -> ActionScreen(ui, route.id)
+    is Route.EditRoutine -> RoutineScreen(ui, route.id)
+    is Route.ShowPlace -> PlaceScreen(ui, route.id)
+    Route.WeeklyReview -> WeeklyReviewScreen(ui)
+    Route.Search -> SearchScreen(ui)
+    Route.Settings -> SettingsScreen(ui)
+    Route.Tags -> TagsScreen(ui)
+    Route.Trash -> TrashScreen(ui)
+    Route.Import -> ImportScreen(ui)
+    Route.Sync -> ui.platform.SyncScreen(ui)
+}
+
+@Composable
+private fun Tabs(ui: Ui) = NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    for (tab in Tab.entries) {
+        NavigationBarItem(
+            selected = tab == ui.nav.tab,
+            onClick = { ui.nav.open(tab) },
+            icon = {
+                val waiting = if (tab == Tab.NEXT) ui.store.data.captures.size else 0
+                BadgedBox({
+                    if (waiting > 0) {
+                        Badge(
+                            Modifier.semantics {
+                                contentDescription = t("$waiting en la bandeja", "$waiting in the inbox")
+                            },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) { Text("$waiting") }
+                    }
+                }) { TabIcon(tab) }
+            },
+            label = { Text(nameOf(tab)) },
+        )
+    }
+}
+
+fun nameOf(tab: Tab) = when (tab) {
+    Tab.TODAY -> t("Hoy", "Today")
+    Tab.NEXT -> t("Siguientes", "Next")
+    Tab.AREAS -> t("Áreas", "Areas")
+    Tab.REVIEW -> t("Revisión", "Review")
 }

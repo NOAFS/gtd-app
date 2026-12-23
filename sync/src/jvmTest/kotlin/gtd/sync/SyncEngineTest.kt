@@ -299,6 +299,22 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `an old copy of the database gets back what it lacks of the others`() {
+        val world = World(limits = small)
+        val a = world.connected()
+        val b = world.joined()
+        a.write(); a.sync(); b.sync()
+        val old = b.log.copy()
+        // A full copy brings it all, and the change files disappear.
+        repeat(12) { a.write(); a.sync() }
+        b.sync()
+        old.renewDevice(0)
+        val restored = world.Phone(old, b.state)
+        assertNull(restored.sync().problem)
+        assertEquals(a.log.all, restored.log.all)
+    }
+
+    @Test
     fun `losing the key but not the data is solved with the password`() {
         val world = World(limits = small)
         val phone = world.connected()

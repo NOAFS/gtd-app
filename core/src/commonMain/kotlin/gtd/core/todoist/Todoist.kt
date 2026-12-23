@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core.todoist
+
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** What is read from Todoist. Nothing is ever changed there. */
+@Serializable
+data class TodoistData(
+    val projects: List<TodoistProject> = emptyList(),
+    val tasks: List<TodoistTask> = emptyList(),
+)
+
+@Serializable
+data class TodoistProject(
+    val id: String,
+    val name: String,
+    @SerialName("parent_id") val parentId: String? = null,
+    @SerialName("child_order") val order: Int = 0,
+    @SerialName("inbox_project") val isInbox: Boolean = false,
+)
+
+@Serializable
+data class TodoistTask(
+    val id: String,
+    val content: String,
+    val description: String = "",
+    @SerialName("project_id") val projectId: String? = null,
+    @SerialName("parent_id") val parentId: String? = null,
+    val labels: List<String> = emptyList(),
+    /** From 1, normal, to 4, the most urgent. */
+    val priority: Int = 1,
+    val due: TodoistDue? = null,
+    val deadline: TodoistDeadline? = null,
+    val duration: TodoistDuration? = null,
+    @SerialName("child_order") val order: Int = 0,
+)
+
+@Serializable
+data class TodoistDue(
+    /** A date, or a date and a time. */
+    val date: String,
+    /** As it was written, such as «every 3 days». */
+    val string: String = "",
+    @SerialName("is_recurring") val isRecurring: Boolean = false,
+) {
+    val day: LocalDate? get() = runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
+}
+
+@Serializable
+data class TodoistDeadline(val date: String)
+
+@Serializable
+data class TodoistDuration(val amount: Int, val unit: String = "minute")
+
+@Serializable
+private data class Page<T>(val results: List<T> = emptyList(), @SerialName("next_cursor") val next: String? = null)
+
+private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+
+fun readTodoist(text: String): TodoistData = json.decodeFromString(text)
+
+/** Reads everything through Todoist's API. [get] receives an address and returns what it answers. */
+suspend fun fetchTodoist(get: suspend (url: String) -> String): TodoistData {
+    suspend fun <T> all(what: String, read: (String) -> Page<T>): List<T> {
+        val found = ArrayList<T>()
+        var cursor: String? = null
+        // A limit, in case the answer always says that there is more.
+        repeat(500) {
+            val page = read(get("https://api.todoist.com/api/v1/$what?limit=200" + cursor?.let { "&cursor=$it" }.orEmpty()))
+            found += page.results
+            cursor = page.next ?: return found
+        }
+        return found
+    }
+    return TodoistData(
+        all("projects") { json.decodeFromString<Page<TodoistProject>>(it) },
+        all("tasks") { json.decodeFromString<Page<TodoistTask>>(it) },
+    )
+}

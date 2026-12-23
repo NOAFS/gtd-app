@@ -1,67 +1,98 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
-import android.app.Application
 import android.content.Intent
 import android.os.Bundle
-import android.util.AtomicFile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import gtd.ui.App
-import gtd.ui.AppStore
 import gtd.ui.AppTheme
-import gtd.ui.Storage
-import gtd.ui.sampleData
-import kotlinx.datetime.toKotlinLocalDateTime
-import java.io.File
-import java.time.LocalDateTime
-
-class GtdApplication : Application() {
-    val store by lazy {
-        AppStore(PhoneStorage(File(filesDir, "data.json")), { LocalDateTime.now().toKotlinLocalDateTime() }, ::sampleData)
-    }
-}
-
-/** [AtomicFile] keeps the previous copy if the phone goes off while writing. */
-private class PhoneStorage(file: File) : Storage {
-    private val file = AtomicFile(file)
-
-    override fun read() = if (file.baseFile.exists()) file.readFully().decodeToString() else null
-
-    override fun write(text: String) {
-        val out = file.startWrite()
-        try {
-            out.write(text.encodeToByteArray())
-            file.finishWrite(out)
-        } catch (e: Exception) {
-            file.failWrite(out)
-            throw e
-        }
-    }
-}
+import gtd.ui.Language
+import gtd.ui.Navigator
+import gtd.ui.Notice
+import gtd.ui.Route
+import gtd.ui.t
 
 class MainActivity : ComponentActivity() {
-    private val store get() = (application as GtdApplication).store
-    private var capturing by mutableStateOf(false)
-    private var cameFromOutside = false
+    private val app get() = application as GtdApplication
+    private val nav = Navigator()
+
+    /** What another app has shared, until the data are ready to receive it. */
+    private var shared by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handle(intent) else capturing = savedInstanceState.getBoolean(CAPTURING)
+        Language.isSpanish = resources.configuration.locales[0].language in SPANISH_READERS
+        nav.onLeave = ::finish
+        val saved = savedInstanceState?.getString(PLACE)
+        if (saved != null) nav.restore(saved) else handle(intent)
+        val platform = AndroidPlatform(applicationContext)
         setContent {
             AppTheme {
-                App(store, capturing, { capturing = it }, onCaptureClosed = ::leaveIfFromOutside)
-                BackHandler(capturing) {
-                    capturing = false
-                    leaveIfFromOutside()
+                when (val opened = app.opened) {
+                    null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+                    else -> opened.fold({ Ready(it, platform) }) { Failed(it) }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun Ready(opened: GtdApplication.Opened, platform: AndroidPlatform) {
+        shared?.let {
+            // What was being written stays, and the shared text goes below it.
+            opened.store.draft = listOf(opened.store.draft, it).filter { text -> text.isNotBlank() }.joinToString("\n")
+            shared = null
+        }
+        App(opened.store, nav, platform)
+        BackHandler(nav.canGoBack, nav::back)
+        var isToldAbout by remember { mutableStateOf(opened.recoveredFrom == null || app.hasToldAboutRecovery) }
+        if (!isToldAbout) {
+            Notice(
+                t("Se ha recuperado una copia", "A copy has been recovered"),
+                if (opened.recoveredFrom!!.year == 1970) {
+                    t(
+                        "El archivo con tus datos estaba dañado y no había ninguna copia. Se ha guardado aparte. Si sincronizas, vuelve a conectar para recuperarlo todo.",
+                        "The file with your data was damaged and there was no copy. It has been kept aside. If you synchronise, connect again to get everything back.",
+                    )
+                } else {
+                    t(
+                        "El archivo con tus datos estaba dañado. Se usa la copia del ${opened.recoveredFrom}. Lo que hicieras después volverá al sincronizar, si lo tienes activado.",
+                        "The file with your data was damaged. The copy of ${opened.recoveredFrom} is in use. What you did later will come back when synchronising, if it is on.",
+                    )
+                },
+            ) {
+                app.hasToldAboutRecovery = true
+                isToldAbout = true
+            }
+        }
+    }
+
+    @Composable
+    private fun Failed(error: Throwable) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                t("No se pueden abrir tus datos. Siguen en el teléfono, sin tocar.", "Your data cannot be opened. They are still on the phone, untouched.") +
+                    "\n\n${error.message}",
+                Modifier.padding(32.dp),
+            )
         }
     }
 
@@ -72,33 +103,33 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        store.refreshDay()
+        app.opened?.getOrNull()?.store?.refreshDay()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        app.makeDailyCopy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(CAPTURING, capturing)
+        outState.putString(PLACE, nav.save())
     }
 
     private fun handle(intent: Intent) {
-        val shared = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
-        if (shared != null) {
-            // What was being written stays, and the shared text goes below it.
-            store.keepDraft(listOf(store.data.draft, shared).filter { it.isNotBlank() }.joinToString("\n"))
-        }
-        if (shared != null || intent.action == CAPTURE) {
-            cameFromOutside = true
-            capturing = true
-        }
+        val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
+        if (text != null) shared = text.take(MAX_SHARED)
+        if (text != null || intent.action == CAPTURE) nav.open(Route.Capture(fromOutside = true))
     }
 
-    private fun leaveIfFromOutside() {
-        if (cameFromOutside) finish()
-        cameFromOutside = false
-    }
-
-    private companion object {
+    companion object {
         const val CAPTURE = "gtd.app.CAPTURE"
-        const val CAPTURING = "capturing"
+        private const val PLACE = "place"
+
+        // Another app could send any amount of text.
+        private const val MAX_SHARED = 100_000
+
+        /** Who has the phone in another language of Spain also reads Spanish better than English. */
+        private val SPANISH_READERS = setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
     }
 }

@@ -24,5 +24,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "gtd-app"
-include(":core", ":ui", ":app")
-include(":sync", ":sync-android")
+include(":core", ":data", ":sync", ":sync-android", ":ui", ":app")

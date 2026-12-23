@@ -46,32 +46,26 @@ data class Consistency(val fulfilled: Int, val missed: Int, val neutral: Int)
  * was decided and what happened, so two phones with the same records always agree.
  */
 class Agenda(
-    private val actions: List<Action>,
-    records: Collection<Record>,
-    private val settings: DaySettings = DaySettings(),
+    private val actions: Collection<Action>,
+    private val records: RecordBook,
+    private val choices: Map<String, DayChoice> = emptyMap(),
+    /** Actions of ordered projects whose turn has not come. They only appear if they have a date. */
+    private val held: Set<String> = emptySet(),
 ) {
-    private val byAction: Map<String, List<Record>>
-
-    init {
-        val unique = records.distinctBy { it.id }
-        val cancelled = unique.filter { it.type == RecordType.UNDONE }.flatMapTo(HashSet()) { it.cancels }
-        byAction = unique
-            .filter { it.type != RecordType.UNDONE && it.id !in cancelled }
-            .sortedWith(compareBy({ it.sequence }, { it.id }))
-            .groupBy { it.actionId }
-    }
-
     fun today(day: LocalDate): Today {
-        val taskOfTheDay = settings.taskOfTheDay[day]
+        val taskOfTheDay = choices[day.toString()]?.task
         val active = actions.filter { it.created <= day && it.statusAt(day) == Status.ACTIVE }
         val (avoid, toDo) = active.partition { it.routineFor(day)?.direction == Direction.AVOID }
         val pending = toDo
             .mapNotNull { pendingOn(it, day, it.id == taskOfTheDay) }
             .filter {
-                day !in settings.minimumDays || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
+                !isMinimum(day) || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
             }
             .sortedWith(
-                compareBy({ !it.isTaskOfTheDay }, { it.action.importance }, { !it.late }, { !it.lastChance }),
+                compareBy(
+                    { !it.isTaskOfTheDay }, { it.action.importance }, { !it.late }, { !it.lastChance },
+                    { it.action.order }, { it.action.created }, { it.action.id },
+                ),
             )
         return Today(
             day = day,
@@ -92,9 +86,9 @@ class Agenda(
     fun next(day: LocalDate): List<Action> {
         val today = today(day).pending.mapTo(HashSet()) { it.action.id }
         return actions.filter {
-            !it.isRoutine && it.created <= day && it.id !in today && it.statusAt(day) == Status.ACTIVE &&
+            !it.isRoutine && it.id !in held && it.created <= day && it.id !in today && it.statusAt(day) == Status.ACTIVE &&
                 isOpen(it) && (hiddenUntil(it) ?: day) <= day
-        }.sortedBy { it.importance }
+        }.sortedWith(compareBy({ it.importance }, { it.due == null }, { it.due }, { it.order }, { it.created }, { it.id }))
     }
 
     /** Occasions that had already ended by [today], between [from] and [to]. */
@@ -123,10 +117,11 @@ class Agenda(
     fun quantity(action: Action, day: LocalDate): Double? =
         of(action).lastOrNull { it.type == RecordType.DONE && it.day == day && it.quantity != null }?.quantity
 
-    private fun of(action: Action) = byAction[action.id].orEmpty()
+    private fun of(action: Action) = records.of(action.id)
 
-    private fun isOpen(action: Action) =
-        of(action).none { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }
+    private fun isMinimum(day: LocalDate) = choices[day.toString()]?.minimum ?: false
+
+    private fun isOpen(action: Action) = isOpen(action, records)
 
     private fun postponedTo(action: Action, occasion: Occasion?) =
         of(action).lastOrNull { it.type == RecordType.POSTPONED && it.occasion == occasion?.start }?.postponedTo
@@ -144,7 +139,7 @@ class Agenda(
         doneDays(action, o).size >= o.times || isSkipped(action, o)
 
     private fun isNeutral(action: Action, o: Occasion) = o.excused || isSkipped(action, o) ||
-        (o.start == o.end && o.start in settings.minimumDays && action.importance != Importance.ESSENTIAL)
+        (o.start == o.end && isMinimum(o.start) && action.importance != Importance.ESSENTIAL)
 
     private fun pendingOn(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
         if (!action.isRoutine) return oneOff(action, day, isTaskOfTheDay)
@@ -223,8 +218,12 @@ class Agenda(
         }
     }
 
-    private companion object {
+    companion object {
+        /** Whether a one-off action is still to be done. */
+        fun isOpen(action: Action, records: RecordBook) =
+            records.of(action.id).none { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }
+
         /** Something waiting for longer than this belongs in the review, not in today. */
-        const val LOOK_BACK_DAYS = 400
+        private const val LOOK_BACK_DAYS = 400
     }
 }

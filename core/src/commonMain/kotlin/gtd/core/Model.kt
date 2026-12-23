@@ -6,6 +6,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.serializers.DayOfWeekSerializer
 import kotlinx.serialization.Serializable
 
+/** Something with an identity that people create and change. Default values must never change. */
+interface Entity { val id: String }
+
 @Serializable
 enum class Importance { ESSENTIAL, IMPORTANT, IMPROVEMENT }
 
@@ -69,29 +72,49 @@ data class Routine(
     }
 }
 
-/** A value that holds from a date on, so that changing it never rewrites the past. */
-@Serializable
-data class Since<out T>(val from: LocalDate, val value: T)
+/** Values that hold from a date on, so that changing one never rewrites the past. */
+typealias Timeline<T> = Map<LocalDate, T>
 
-fun <T> List<Since<T>>.at(day: LocalDate): T? = filter { it.from <= day }.maxByOrNull { it.from }?.value
+fun <T> Timeline<T>.at(day: LocalDate): T? = keys.filter { it <= day }.maxOrNull()?.let(::getValue)
+
+/** A set stored one element at a time, so that two phones can each add their own. */
+typealias Members = Map<String, Boolean>
+
+fun membersOf(vararg ids: String): Members = ids.associateWith { true }
 
 @Serializable
 data class Action(
-    val id: String,
+    override val id: String,
     val name: String,
     val created: LocalDate,
     val importance: Importance = Importance.IMPORTANT,
     /** Empty for a one-off action. */
-    val routine: List<Since<Routine>> = emptyList(),
-    val status: List<Since<Status>> = emptyList(),
+    val routine: Timeline<Routine> = emptyMap(),
+    val status: Timeline<Status> = emptyMap(),
     val visibleFrom: LocalDate? = null,
     val due: LocalDate? = null,
     val minutes: Int? = null,
     val variants: Variants? = null,
-) {
+    /** The project, area or goal it lives in. */
+    val place: String? = null,
+    val note: String = "",
+    /** Who or what it waits for, when its status is [Status.WAITING]. */
+    val waitingFor: String = "",
+    val tags: Members = emptyMap(),
+    val steps: Map<String, Step> = emptyMap(),
+    /** Goals it helps, besides the place it lives in. */
+    val goals: Members = emptyMap(),
+    /** What one time amounts to, such as 20 pages. */
+    val quantity: Double? = null,
+    val unit: String = "",
+    val order: Double = 0.0,
+) : Entity {
     fun statusAt(day: LocalDate): Status = status.at(day) ?: Status.ACTIVE
     val isRoutine: Boolean get() = routine.isNotEmpty()
 }
+
+@Serializable
+data class Step(val name: String, val order: Double = 0.0, val done: Boolean = false)
 
 @Serializable
 data class Variants(val names: List<String>, val rule: VariantRule) {
@@ -139,9 +162,11 @@ data class Record(
     val cancels: Set<String> = emptySet(),
 )
 
+/** What was chosen for one day. Its id is the date. */
 @Serializable
-data class DaySettings(
-    val taskOfTheDay: Map<LocalDate, String> = emptyMap(),
-    /** Days on which only the essential counts. */
-    val minimumDays: Set<LocalDate> = emptySet(),
-)
+data class DayChoice(
+    override val id: String,
+    val task: String? = null,
+    /** A day on which only the essential counts. */
+    val minimum: Boolean = false,
+) : Entity

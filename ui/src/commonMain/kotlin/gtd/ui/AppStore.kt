@@ -5,79 +5,67 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.core.Action
-import gtd.core.Agenda
+import gtd.core.Area
 import gtd.core.Avoided
-import gtd.core.DaySettings
+import gtd.core.Capture
+import gtd.core.DayChoice
 import gtd.core.Done
+import gtd.core.Entity
+import gtd.core.Origin
 import gtd.core.Pending
+import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
-import gtd.core.Since
+import gtd.core.Review
 import gtd.core.Status
+import gtd.core.Tag
 import gtd.core.effectiveDay
+import gtd.core.log.Kinds
+import gtd.core.log.Snapshot
+import gtd.data.Database
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlin.random.Random
 
-/** Something noted without deciding yet what it is. */
-@Serializable
-data class Capture(val id: String, val text: String)
-
-@Serializable
-data class AppData(
-    val actions: List<Action> = emptyList(),
-    val records: List<Record> = emptyList(),
-    val captures: List<Capture> = emptyList(),
-    val settings: DaySettings = DaySettings(),
-    /** What was being written in capture, so that leaving never loses it. */
-    val draft: String = "",
-)
-
-/** Where the data is kept. [write] must replace the previous content completely or not at all. */
-interface Storage {
-    fun read(): String?
-    fun write(text: String)
-}
+/** Puts back what was just done. */
+typealias Undo = () -> Unit
 
 /** What a captured note turns out to be. */
-enum class Clarified { ACTION, SOMEDAY, ALREADY_DONE, DISCARDED }
+enum class Clarified { ACTION, PROJECT, SOMEDAY, ALREADY_DONE, DISCARDED }
 
-/** Holds the data of the prototype and turns each touch into records. */
-class AppStore(
-    private val storage: Storage,
-    private val now: () -> LocalDateTime,
-    firstData: (LocalDate) -> AppData,
-) {
-    private val json = Json { ignoreUnknownKeys = true }
-
-    var data by mutableStateOf(load(firstData))
+/** What the screens read and do. Every action is saved at once and returns how to undo it. */
+class AppStore(val db: Database, private val now: () -> LocalDateTime) {
+    var data by mutableStateOf(db.snapshot)
         private set
 
-    var today by mutableStateOf(effectiveDay(now()))
+    var today by mutableStateOf(currentDay())
         private set
 
     /** The day on screen: today, or an earlier one to correct it. */
     var shownDay by mutableStateOf(today)
         private set
 
-    val agenda: Agenda get() = Agenda(data.actions, data.records, data.settings)
+    /** The person can use the app before choosing how to start, so this is only a hint. */
+    var hasStarted by mutableStateOf(db.local(STARTED) != null || !isEmpty(data))
+        private set
 
-    private fun load(firstData: (LocalDate) -> AppData): AppData {
-        val saved = storage.read()
-        if (saved != null) return json.decodeFromString(saved)
-        return firstData(effectiveDay(now())).also { storage.write(json.encodeToString(it)) }
+    val review: Review get() = Review(data, today)
+
+    init {
+        db.listen { data = db.snapshot }
     }
 
-    private fun change(new: AppData) {
-        storage.write(json.encodeToString(new))
-        data = new
+    private fun currentDay() = effectiveDay(now(), db.snapshot.settings.changeHour)
+
+    private fun isEmpty(data: Snapshot) = Kinds.all.all { data.all(it).isEmpty() }
+
+    fun finishStart() {
+        db.setLocal(STARTED, "yes")
+        hasStarted = true
     }
 
     /** Called when the app comes back and every minute, so that the day changes with it open. */
     fun refreshDay() {
-        val day = effectiveDay(now())
+        val day = currentDay()
         if (day == today) return
         if (shownDay == today) shownDay = day
         today = day
@@ -87,105 +75,178 @@ class AppStore(
         if (day <= today) shownDay = day
     }
 
-    fun complete(pending: Pending, variant: String? = pending.variant) =
-        add(record(pending.action.id, RecordType.DONE, pending.occasion?.start, variant = variant))
+    // Doing
 
-    fun skip(pending: Pending) = add(record(pending.action.id, RecordType.SKIPPED, pending.occasion?.start))
+    fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity) =
+        add(record(pending.action, RecordType.DONE, pending.occasion?.start, variant = variant, quantity = quantity))
+
+    fun skip(pending: Pending) = add(record(pending.action, RecordType.SKIPPED, pending.occasion?.start))
 
     fun postpone(pending: Pending, to: LocalDate) =
-        add(record(pending.action.id, RecordType.POSTPONED, pending.occasion?.start, postponedTo = to))
+        add(record(pending.action, RecordType.POSTPONED, pending.occasion?.start, postponedTo = to))
 
-    fun happened(avoided: Avoided) = add(record(avoided.action.id, RecordType.HAPPENED, shownDay))
+    fun happened(avoided: Avoided) = add(record(avoided.action, RecordType.HAPPENED, shownDay))
 
-    fun complete(action: Action) = add(record(action.id, RecordType.DONE, null))
+    fun undo(done: Done) = undo(done.action, done.records)
 
-    fun undo(done: Done) = undo(done.action.id, done.records)
-
-    fun undo(actionId: String, records: Set<String>) {
-        add(record(actionId, RecordType.UNDONE, null, cancels = records))
-    }
-
-    fun chooseTaskOfTheDay(action: Action?) {
-        val chosen = data.settings.taskOfTheDay
-        val new = if (action == null) chosen - shownDay else chosen + (shownDay to action.id)
-        change(data.copy(settings = data.settings.copy(taskOfTheDay = new)))
-    }
-
-    fun setMinimumDay(on: Boolean) {
-        val days = data.settings.minimumDays
-        change(data.copy(settings = data.settings.copy(minimumDays = if (on) days + shownDay else days - shownDay)))
-    }
-
-    fun keepDraft(text: String) {
-        if (text != data.draft) change(data.copy(draft = text))
-    }
-
-    fun capture(text: String) {
-        val clean = text.trim()
-        change(
-            data.copy(
-                captures = if (clean.isEmpty()) data.captures else data.captures + Capture(newId(), clean),
-                draft = "",
-            ),
-        )
-    }
-
-    /** Returns a function that puts everything back as it was. */
-    fun clarify(capture: Capture, answer: Clarified): () -> Unit {
-        val index = data.captures.indexOf(capture)
-        val action = Action(
-            id = newId(),
-            name = capture.text,
-            created = today,
-            status = if (answer == Clarified.SOMEDAY) listOf(Since(today, Status.PAUSED)) else emptyList(),
-        )
-        val records = if (answer == Clarified.ALREADY_DONE) {
-            listOf(record(action.id, RecordType.DONE, null, day = today))
-        } else {
-            emptyList()
-        }
-        change(
-            data.copy(
-                captures = data.captures - capture,
-                actions = if (answer == Clarified.DISCARDED) data.actions else data.actions + action,
-                records = data.records + records,
-            ),
-        )
-        return {
-            change(
-                data.copy(
-                    captures = data.captures.toMutableList().apply { add(index.coerceIn(0, size), capture) },
-                    actions = data.actions.filter { it.id != action.id },
-                    records = data.records.filter { it.actionId != action.id },
-                ),
-            )
+    /** Takes back that a one-off action was done, whenever that was. */
+    fun reopen(action: Action) {
+        for ((day, marks) in data.records.of(action.id).filter { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }.groupBy { it.day }) {
+            undo(action, marks.mapTo(HashSet()) { it.id }, marks.first().copy(day = day))
         }
     }
 
-    private fun add(record: Record): Record {
-        change(data.copy(records = data.records + record))
-        return record
+    private fun add(record: Record): Undo {
+        db.write { add(record) }
+        return { undo(data.actions[record.actionId], setOf(record.id), record) }
+    }
+
+    private fun undo(action: Action?, records: Set<String>, like: Record? = null) {
+        val id = action?.id ?: like?.actionId ?: return
+        db.write { add(Record(Database.newId(), id, RecordType.UNDONE, like?.day ?: shownDay, 0, cancels = records)) }
     }
 
     private fun record(
-        actionId: String,
+        action: Action,
         type: RecordType,
         occasion: LocalDate?,
         day: LocalDate = shownDay,
         variant: String? = null,
         postponedTo: LocalDate? = null,
-        cancels: Set<String> = emptySet(),
-    ) = Record(
-        id = newId(),
-        actionId = actionId,
-        type = type,
-        day = day,
-        sequence = (data.records.maxOfOrNull { it.sequence } ?: 0) + 1,
-        occasion = occasion,
-        postponedTo = postponedTo,
-        variant = variant,
-        cancels = cancels,
-    )
+        quantity: Double? = null,
+    ) = Record(Database.newId(), action.id, type, day, 0, occasion, postponedTo, variant, quantity)
 
-    private fun newId() = Random.nextLong().toULong().toString(36) + Random.nextLong().toULong().toString(36)
+    // Changing
+
+    /** Saves new versions of things, or new things. */
+    fun save(vararg entities: Entity): Undo {
+        val before = entities.map { it to current(it) }
+        db.write { entities.forEach(::put) }
+        return { db.write { for ((new, old) in before) if (old == null) delete(new) else put(old) } }
+    }
+
+    fun delete(vararg entities: Entity): Undo {
+        db.write { entities.forEach(::delete) }
+        return { save(*entities) }
+    }
+
+    /** Deletes a project with what is in it. What was in an area stays, without a place. */
+    fun deletePlace(place: Entity): Undo {
+        val inside = if (place is Project) data.actions.values.filter { it.place == place.id } else emptyList()
+        return delete(place, *inside.toTypedArray())
+    }
+
+    private fun <T : Entity> current(entity: T): T? = data.all(Kinds.of(entity))[entity.id]
+
+    fun recentlyDeleted(): List<Entity> = db.deletedInLastDays(30)
+
+    fun setStatus(entity: Entity, status: Status, waitingFor: String = ""): Undo {
+        val change = mapOf(today to status)
+        return save(
+            when (entity) {
+                is Action -> entity.copy(status = entity.status + change, waitingFor = waitingFor)
+                is Project -> entity.copy(status = entity.status + change)
+                is Area -> entity.copy(status = entity.status + change)
+                else -> error("It has no status")
+            },
+        )
+    }
+
+    fun newAction(name: String, place: String? = null) =
+        Action(Database.newId(), name.trim(), today, place = place, order = nextOrder(place))
+
+    fun nextOrder(place: String?) = (data.actions.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
+
+    private fun choice(day: LocalDate) = data.days[day.toString()] ?: DayChoice(day.toString())
+
+    fun chooseTaskOfTheDay(action: Action?): Undo = save(choice(shownDay).copy(task = action?.id))
+
+    val isMinimumDay: Boolean get() = choice(shownDay).minimum
+
+    fun setMinimumDay(on: Boolean): Undo = save(choice(shownDay).copy(minimum = on))
+
+    /** Finds a tag by its name, whatever its capitals, or creates it. */
+    fun tag(name: String): Tag {
+        val clean = name.trim().trimStart('#', '@')
+        return data.tags.values.firstOrNull { it.name.equals(clean, ignoreCase = true) }
+            ?: Tag(Database.newId(), clean).also { save(it) }
+    }
+
+    /** Where a review was left halfway. */
+    var reviewStep by mutableStateOf(db.local(REVIEW_STEP)?.toIntOrNull() ?: 0)
+        private set
+
+    fun goToReviewStep(step: Int) {
+        db.setLocal(REVIEW_STEP, "$step")
+        reviewStep = step
+    }
+
+    // Capturing
+
+    var draft: String
+        get() = db.local(DRAFT).orEmpty()
+        set(value) = db.setLocal(DRAFT, value.ifEmpty { null })
+
+    fun capture(text: String, origin: Origin = Origin.APP) {
+        draft = ""
+        val clean = text.trim()
+        if (clean.isNotEmpty()) save(Capture(Database.newId(), clean, today, origin, db.now()))
+    }
+
+    val inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))
+
+    /** Turns [capture] into what it is. Returns what was created, if anything, and how to undo it. */
+    fun clarify(capture: Capture, answer: Clarified, firstAction: String = "", place: String? = null): Pair<Entity?, Undo> {
+        val lines = capture.text.lines()
+        val name = lines.first().trim()
+        val note = lines.drop(1).joinToString("\n").trim()
+        val project = Project(Database.newId(), name, today, place, note = note, noteDate = today.takeIf { note.isNotEmpty() })
+        val action = newAction(name, place).copy(note = note)
+        val created: List<Entity> = when (answer) {
+            Clarified.DISCARDED -> emptyList()
+            Clarified.PROJECT -> listOfNotNull(
+                project,
+                firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id) },
+            )
+            Clarified.SOMEDAY -> listOf(action.copy(status = mapOf(today to Status.PAUSED)))
+            else -> listOf(action)
+        }
+        db.write {
+            delete(capture)
+            created.forEach(::put)
+            if (answer == Clarified.ALREADY_DONE) add(record(action, RecordType.DONE, null, day = today))
+        }
+        return created.firstOrNull() to {
+            db.write {
+                created.forEach(::delete)
+                put(capture)
+            }
+        }
+    }
+
+    // Importing
+
+    /** How many things of the last import are still there, to be able to take it back. */
+    val imported: List<Entity>
+        get() {
+            val ids = db.local(IMPORTED)?.split(' ')?.toSet() ?: return emptyList()
+            return Kinds.all.flatMap { kind -> data.all(kind).filterKeys { it in ids }.values }
+        }
+
+    fun import(entities: List<Entity>) {
+        db.setLocal(IMPORTED, entities.joinToString(" ") { it.id })
+        save(*entities.toTypedArray())
+    }
+
+    fun undoImport() {
+        delete(*imported.toTypedArray())
+        db.setLocal(IMPORTED, null)
+    }
+
+    private companion object {
+        const val IMPORTED = "imported"
+        const val DRAFT = "draft"
+        const val REVIEW_STEP = "reviewStep"
+        const val STARTED = "started"
+    }
 }

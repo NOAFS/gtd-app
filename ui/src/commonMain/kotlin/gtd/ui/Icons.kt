@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -45,6 +46,9 @@ fun CheckCircle(done: Boolean) {
 fun PlusIcon() = Lines(listOf(12f to 5f, 12f to 19f), listOf(5f to 12f, 19f to 12f))
 
 @Composable
+fun MinusIcon() = Lines(listOf(5f to 12f, 19f to 12f))
+
+@Composable
 fun BackIcon() = Lines(listOf(15f to 5f, 8f to 12f, 15f to 19f))
 
 @Composable
@@ -66,23 +70,44 @@ fun MoreIcon() {
 }
 
 @Composable
-fun ScreenIcon(screen: Screen) = when (screen) {
-    Screen.TODAY -> {
-        val color = LocalContentColor.current
-        Canvas(Modifier.size(24.dp)) {
-            drawCircle(color, radius = size.minDimension * 0.4f, style = line())
-            drawPath(path(8f to 12.5f, 11f to 15.5f, 16f to 9f), color, style = line())
+fun TabIcon(tab: Tab) = when (tab) {
+    Tab.TODAY -> Drawn { color ->
+        drawCircle(color, radius = size.minDimension * 0.4f, style = line())
+        drawPath(path(8f to 12.5f, 11f to 15.5f, 16f to 9f), color, style = line())
+    }
+    Tab.NEXT -> Lines(listOf(4f to 7f, 20f to 7f), listOf(4f to 12f, 20f to 12f), listOf(4f to 17f, 13f to 17f))
+    Tab.AREAS -> Drawn { color ->
+        val u = size.width / 24
+        for ((x, y) in listOf(4f to 4f, 13f to 4f, 4f to 13f, 13f to 13f)) {
+            drawRoundRect(color, Offset(x * u, y * u), Size(7 * u, 7 * u), CornerRadius(2 * u), line())
         }
     }
-    Screen.NEXT -> Lines(listOf(4f to 7f, 20f to 7f), listOf(4f to 12f, 20f to 12f), listOf(4f to 17f, 13f to 17f))
-    Screen.INBOX -> {
-        val color = LocalContentColor.current
-        Canvas(Modifier.size(24.dp)) {
-            val u = size.width / 24
-            drawRoundRect(color, Offset(4 * u, 4 * u), Size(16 * u, 16 * u), CornerRadius(3 * u), line())
-            drawPath(path(4f to 13f, 8.5f to 13f, 10f to 16f, 14f to 16f, 15.5f to 13f, 20f to 13f), color, style = line())
-        }
+    Tab.REVIEW -> Drawn { color ->
+        val u = size.width / 24
+        drawArc(color, 300f, 300f, false, Offset(4 * u, 4 * u), Size(16 * u, 16 * u), style = line())
+        drawPath(path(16f to 2.5f, 16.5f to 6f, 13f to 7f), color, style = line())
+        drawPath(path(12f to 8.5f, 12f to 12.5f, 15f to 14f), color, style = line())
     }
+}
+
+@Composable
+fun InboxIcon() = Drawn { color ->
+    val u = size.width / 24
+    drawRoundRect(color, Offset(4 * u, 4 * u), Size(16 * u, 16 * u), CornerRadius(3 * u), line())
+    drawPath(path(4f to 13f, 8.5f to 13f, 10f to 16f, 14f to 16f, 15.5f to 13f, 20f to 13f), color, style = line())
+}
+
+@Composable
+fun SearchIcon() = Drawn { color ->
+    val u = size.width / 24
+    drawCircle(color, 6.5f * u, Offset(10.5f * u, 10.5f * u), style = line())
+    drawPath(path(15.5f to 15.5f, 20f to 20f), color, style = line())
+}
+
+@Composable
+private fun Drawn(draw: DrawScope.(Color) -> Unit) {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(24.dp)) { draw(color) }
 }
 
 @Composable

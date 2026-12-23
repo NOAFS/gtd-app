@@ -26,14 +26,21 @@ import androidx.compose.ui.unit.dp
 
 /** One thing to do. Touching it completes it or undoes it; holding it shows the options. */
 @Composable
-fun ActionRow(name: String, note: String?, done: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+fun ActionRow(
+    name: String,
+    note: String?,
+    done: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String = t("Más opciones", "More options"),
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
                 role = Role.Checkbox,
-                onClickLabel = if (done) Texts.UNDO else Texts.MARK_DONE,
-                onLongClickLabel = onLongClick?.let { Texts.OPTIONS },
+                onClickLabel = if (done) t("Deshacer", "Undo") else t("Marcar como hecho", "Mark as done"),
+                onLongClickLabel = onLongClick?.let { longClickLabel },
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
@@ -69,7 +76,7 @@ fun GroupHeader(title: String, count: String?, open: Boolean = true, onClick: ((
         modifier = Modifier.fillMaxWidth().then(click)
             .semantics {
                 heading()
-                if (onClick != null) stateDescription = if (open) "abierto" else "cerrado"
+                if (onClick != null) stateDescription = if (open) t("abierto", "open") else t("cerrado", "closed")
             }
             .heightIn(min = 48.dp).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -116,6 +123,36 @@ fun Empty(title: String, help: String? = null) = Column(
 fun OptionRow(text: String, onClick: () -> Unit) = Text(
     text,
     modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 24.dp, vertical = 16.dp),
+        .padding(horizontal = 20.dp, vertical = 16.dp),
+    style = MaterialTheme.typography.bodyLarge,
+)
+
+/** Something to avoid. It has no circle to tick: leaving it alone is the good outcome. */
+@Composable
+fun AvoidRow(name: String, times: Int, onClick: () -> Unit) = Column(
+    modifier = Modifier.fillMaxWidth()
+        .clickable(role = Role.Button, onClickLabel = t("Anotar que ha ocurrido", "Note that it happened"), onClick = onClick)
+        .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.Center,
+) {
+    Text(name, style = MaterialTheme.typography.bodyLarge)
+    Text(
+        when (times) {
+            0 -> t("Toca solo si ocurre", "Touch only if it happens")
+            1 -> t("Ha ocurrido 1 vez", "It has happened once")
+            else -> t("Ha ocurrido $times veces", "It has happened $times times")
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** A row that does one thing when touched and another when held. */
+@Composable
+fun HoldRow(text: String, holdLabel: String, onClick: () -> Unit, onHold: () -> Unit) = Text(
+    text,
+    modifier = Modifier.fillMaxWidth()
+        .combinedClickable(role = Role.Button, onLongClickLabel = holdLabel, onLongClick = onHold, onClick = onClick)
+        .padding(horizontal = 20.dp, vertical = 16.dp),
     style = MaterialTheme.typography.bodyLarge,
 )

@@ -15,6 +15,7 @@ import gtd.sync.Sync
 import gtd.sync.SyncException
 import gtd.sync.WebDavFolder
 import java.io.File
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
@@ -69,17 +70,12 @@ class SyncOnPhoneTest {
     }
 
     @Test
-    fun theInstallationIsAlwaysTheSame() {
-        assertEquals(Installation.mark(context), Installation.mark(context))
-    }
-
-    @Test
     fun theXmlOfTheServerCannotReadFilesOfThePhone() {
         val body = """<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///proc/self/cmdline">]>
             <D:multistatus xmlns:D="DAV:"><D:response><D:href>/a/&x;</D:href></D:response></D:multistatus>"""
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             thread {
-                runCatching {
+                try {
                     server.accept().use {
                         it.getInputStream().read(ByteArray(8192))
                         it.getOutputStream().write(
@@ -87,6 +83,8 @@ class SyncOnPhoneTest {
                                 .toByteArray(),
                         )
                     }
+                } catch (_: IOException) {
+                    // The app may hang up as soon as it sees what it is.
                 }
             }
             val folder = WebDavFolder(Account("http://127.0.0.1:${server.localPort}/", "a", "b", "a"), requireHttps = false)

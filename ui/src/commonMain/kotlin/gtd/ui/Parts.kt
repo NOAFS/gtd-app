@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+/** The bar of a screen one can go back from. */
+@Composable
+fun TopBar(ui: Ui, title: String, actions: @Composable RowScope.() -> Unit = {}) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    IconButton(ui.nav::back, Modifier.semantics { contentDescription = t("Volver", "Back") }) { BackIcon() }
+    Text(
+        title,
+        Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    actions()
+}
+
+/** A screen with a bar and content that scrolls and leaves room for the keyboard. */
+@Composable
+fun Page(ui: Ui, title: String, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize().imePadding()) {
+        TopBar(ui, title, actions)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content = content)
+    }
+
+class MenuScope(private val close: () -> Unit) {
+    @Composable
+    fun Item(text: String, onClick: () -> Unit) = DropdownMenuItem({ Text(text) }, {
+        close()
+        onClick()
+    })
+}
+
+@Composable
+fun MoreMenu(content: @Composable MenuScope.() -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            { open = true },
+            Modifier.semantics { contentDescription = t("Más opciones", "More options") },
+        ) { MoreIcon() }
+        DropdownMenu(open, { open = false }) { MenuScope { open = false }.content() }
+    }
+}
+
+@Composable
+fun Hint(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/** The name of a value on the left and the value on the right. Touching it changes it. */
+@Composable
+fun ValueRow(name: String, value: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+) {
+    Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
+}
+
+@Composable
+fun SwitchRow(name: String, help: String?, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange)
+        .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+) {
+    Column(Modifier.weight(1f)) {
+        Text(name, style = MaterialTheme.typography.bodyLarge)
+        if (help != null) {
+            Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Switch(on, null)
+}
+
+/** A few options of which one is chosen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> Choices(options: List<Pair<T, String>>, chosen: (T) -> Boolean, onChoose: (T) -> Unit) = FlowRow(
+    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    for ((value, text) in options) FilterChip(chosen(value), { onChoose(value) }, { Text(text) })
+}
+
+/**
+ * A text that saves itself shortly after one stops writing, and on leaving. While one is writing,
+ * changes from another phone do not move the text.
+ */
+@Composable
+fun SavedText(
+    saved: String,
+    label: String?,
+    onSave: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    required: Boolean = false,
+) {
+    var text by remember { mutableStateOf(saved) }
+    var lastSaved by remember { mutableStateOf(saved) }
+    val save by rememberUpdatedState(onSave)
+    fun saveNow() {
+        if (text != lastSaved && !(required && text.isBlank())) {
+            lastSaved = text
+            save(text)
+        }
+    }
+    LaunchedEffect(saved) {
+        if (text == lastSaved) text = saved
+        lastSaved = saved
+    }
+    LaunchedEffect(text) {
+        delay(700)
+        saveNow()
+    }
+    DisposableEffect(Unit) { onDispose { saveNow() } }
+    OutlinedTextField(
+        text, { text = it },
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        label = label?.let { { Text(it) } },
+        singleLine = singleLine,
+        isError = required && text.isBlank(),
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
+}
+
+/** Adds something with a line of text. Stays ready to add another. */
+@Composable
+fun AddField(hint: String, modifier: Modifier = Modifier, onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    fun add() {
+        if (text.isNotBlank()) onAdd(text.trim())
+        text = ""
+    }
+    OutlinedTextField(
+        text, { text = it },
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        placeholder = { Text(hint) },
+        singleLine = true,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { add() }),
+        trailingIcon = {
+            if (text.isNotBlank()) {
+                IconButton(::add, Modifier.semantics { contentDescription = t("Añadir", "Add") }) { PlusIcon() }
+            }
+        },
+    )
+}
+
+/** Asks for one text or number. */
+@Composable
+fun AskDialog(
+    title: String,
+    initial: String = "",
+    isNumber: Boolean = false,
+    canBeEmpty: Boolean = false,
+    suffix: String? = null,
+    onClose: () -> Unit,
+    onAnswer: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val isValid = when {
+        text.text.isBlank() -> canBeEmpty
+        isNumber -> readNumber(text.text) != null
+        else -> true
+    }
+    fun answer() {
+        if (!isValid) return
+        onClose()
+        onAnswer(text.text.trim())
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true,
+                suffix = suffix?.let { { Text(it) } },
+                shape = MaterialTheme.shapes.medium,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    keyboardType = if (isNumber) KeyboardType.Decimal else KeyboardType.Text,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { answer() }),
+            )
+        },
+        confirmButton = { TextButton(::answer, enabled = isValid) { Text(t("Aceptar", "OK")) } },
+        dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+    )
+}
+
+/** A number of zero or more, written with a comma or a point. */
+fun readNumber(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && it < 1e9 }
+
+@Composable
+fun ListDialog(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = { Column(Modifier.verticalScroll(rememberScrollState()), content = content) },
+    confirmButton = {},
+    dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+)
+
+/** Something that has to be read once. */
+@Composable
+fun Notice(title: String, text: String, onClose: () -> Unit) = AlertDialog(
+    onDismissRequest = {},
+    title = { Text(title) },
+    text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
+    confirmButton = { TextButton(onClose) { Text(t("Entendido", "Got it")) } },
+)
+
+@Composable
+fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
+    onClick,
+    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).heightIn(min = 52.dp),
+    enabled = enabled,
+    shape = MaterialTheme.shapes.medium,
+) { Text(text) }
+
+@Composable
+fun QuietButton(text: String, onClick: () -> Unit) =
+    TextButton(onClick, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text(text) }

@@ -1,0 +1,36 @@
+name: Sync on phones
+# Only when the Android side of synchronisation changes, to spare the free minutes.
+on:
+  push:
+    paths: ["sync-android/**", "tools/sync-phone-test.sh", ".github/workflows/sync-phones.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-phones-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android that is supported, and that of the main phone.
+        api: [29, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: tools/sync-phone-test.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sync-phone-${{ matrix.api }}
+          path: |
+            sync-android/build/reports/androidTests
+            build/phone
+          retention-days: 7

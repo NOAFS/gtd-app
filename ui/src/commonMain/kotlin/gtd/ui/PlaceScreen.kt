@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import gtd.core.Action
+import gtd.core.Agenda
+import gtd.core.Area
+import gtd.core.Entity
+import gtd.core.Project
+import gtd.core.Status
+import gtd.core.at
+import gtd.core.log.Snapshot
+import gtd.data.Database
+
+private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA }
+
+/** An area or a project, with everything in it. */
+@Composable
+fun PlaceScreen(ui: Ui, id: String) {
+    val store = ui.store
+    val data = store.data
+    val place = data.place(id)
+    // It may have been deleted, here or on another phone.
+    LaunchedEffect(place == null) { if (place == null) ui.nav.back() }
+    if (place == null) return
+    var asking by remember { mutableStateOf<PlaceQuestion?>(null) }
+    val own = if (place is Project) place.status else (place as Area).status
+    val status = own.at(store.today) ?: Status.ACTIVE
+
+    fun change(to: Status) = ui.offerUndo("${nameOfPlace(place)}: ${nameOf(to).lowercase()}", store.setStatus(place, to))
+
+    Page(ui, nameOfPlace(place), actions = {
+        MoreMenu {
+            Item(t("Cambiar el nombre", "Rename")) { asking = PlaceQuestion.NAME }
+            Item(t("Mover", "Move")) { asking = PlaceQuestion.PLACE }
+            Item(t("Subir en la lista", "Move up")) { ui.moveUp(place) }
+            if (status != Status.ACTIVE) Item(t("Activar", "Activate")) { change(Status.ACTIVE) }
+            if (status != Status.PAUSED) Item(t("Pausar", "Pause")) { change(Status.PAUSED) }
+            if (place is Project && status != Status.WAITING) Item(t("Poner a la espera", "Set as waiting")) { change(Status.WAITING) }
+            if (status != Status.CLOSED) Item(t("Cerrar", "Close")) { change(Status.CLOSED) }
+            Item(t("Borrar", "Delete")) {
+                ui.offerUndo(t("${nameOfPlace(place)}, borrado", "${nameOfPlace(place)}, deleted"), store.deletePlace(place))
+            }
+        }
+    }) {
+        if (status != Status.ACTIVE) {
+            Text(
+                nameOf(status),
+                Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        when (place) {
+            is Project -> {
+                SavedText(place.note, t("Cómo va", "Where it stands"), { text ->
+                    data.projects[id]?.let { store.save(it.copy(note = text, noteDate = store.today)) }
+                })
+                place.noteDate?.let { Hint(t("Anotado: ", "Noted: ") + relativeDate(it, store.today)) }
+                SwitchRow(
+                    t("En orden", "In order"),
+                    t("Solo la primera acción pendiente sale en Siguientes", "Only the first open action appears in Next"),
+                    place.ordered,
+                ) { store.save(place.copy(ordered = it)) }
+            }
+            is Area -> SavedText(place.direction, t("Hacia dónde quieres que vaya", "Where you want it to go"), { text ->
+                data.areas[id]?.let { store.save(it.copy(direction = text)) }
+            })
+        }
+        ActionsOf(ui, id)
+        if (place is Area) {
+            val projects = data.projects.values.filter { it.place == id }.sortedBy { it.order }
+            GroupHeader(t("Proyectos", "Projects"), "${projects.size}")
+            for (p in projects) OptionRow(p.name) { ui.nav.open(Route.ShowPlace(p.id)) }
+            QuietButton(t("Nuevo proyecto", "New project")) { asking = PlaceQuestion.NEW_PROJECT }
+            val areas = data.areas.values.filter { it.parent == id }.sortedBy { it.order }
+            if (areas.isNotEmpty()) GroupHeader(t("Áreas dentro", "Areas inside"), "${areas.size}")
+            for (a in areas) OptionRow(a.name) { ui.nav.open(Route.ShowPlace(a.id)) }
+            QuietButton(t("Nueva área dentro", "New area inside")) { asking = PlaceQuestion.NEW_AREA }
+        }
+    }
+
+    val close = { asking = null }
+    when (asking) {
+        PlaceQuestion.NAME -> AskDialog(t("Nombre", "Name"), nameOfPlace(place), onClose = close) {
+            store.save(if (place is Project) place.copy(name = it) else (place as Area).copy(name = it))
+        }
+        PlaceQuestion.PLACE -> PlaceDialog(ui, withProjects = false, without = id, onClose = close) {
+            store.save(if (place is Project) place.copy(place = it) else (place as Area).copy(parent = it))
+        }
+        PlaceQuestion.NEW_PROJECT -> AskDialog(t("Nombre del proyecto", "Name of the project"), onClose = close) {
+            val project = Project(Database.newId(), it, store.today, id, order = store.nextProjectOrder(id))
+            store.save(project)
+            ui.nav.open(Route.ShowPlace(project.id))
+        }
+        PlaceQuestion.NEW_AREA -> AskDialog(t("Nombre del área", "Name of the area"), onClose = close) {
+            store.save(Area(Database.newId(), it, parent = id, order = (data.areas.values.maxOfOrNull { a -> a.order } ?: 0.0) + 1))
+        }
+        null -> Unit
+    }
+}
+
+private fun AppStore.nextProjectOrder(place: String?) =
+    (data.projects.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
+
+/** Changes places with the one before it. */
+private fun Ui.moveUp(place: Entity) {
+    val data = store.data
+    when (place) {
+        is Project -> {
+            val before = data.projects.values.filter { it.place == place.place && it.order < place.order }.maxByOrNull { it.order } ?: return
+            store.save(place.copy(order = before.order), before.copy(order = place.order))
+        }
+        is Area -> {
+            val before = data.areas.values.filter { it.parent == place.parent && it.order < place.order }.maxByOrNull { it.order } ?: return
+            store.save(place.copy(order = before.order), before.copy(order = place.order))
+        }
+    }
+}
+
+private fun Snapshot.actionsAt(place: String) = actions.values.filter { it.place == place }.sortedWith(compareBy({ it.order }, { it.created }))
+
+@Composable
+private fun ActionsOf(ui: Ui, place: String) {
+    val store = ui.store
+    val data = store.data
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    val all = remember(data) { data.actionsAt(place) }
+    val (routines, single) = all.partition { it.isRoutine }
+    val (open, done) = single.partition { Agenda.isOpen(it, data.records) }
+
+    GroupHeader(t("Acciones", "Actions"), "${open.size}")
+    for (action in open) {
+        ActionRow(action.name, noteOf(ui, action), false, { ui.touch(action) }, { ui.nav.open(Route.EditAction(action.id)) })
+    }
+    AddField(t("Añadir una acción", "Add an action")) { store.save(store.newAction(it, place)) }
+    if (routines.isNotEmpty()) GroupHeader(t("Rutinas", "Routines"), "${routines.size}")
+    for (action in routines) {
+        Column {
+            OptionRow(action.name) { ui.nav.open(Route.EditAction(action.id)) }
+            Hint(noteOf(ui, action).orEmpty())
+        }
+    }
+    if (done.isNotEmpty()) {
+        GroupHeader(t("Hechas", "Done"), "${done.size}", showDone) { showDone = !showDone }
+        if (showDone) for (action in done) ActionRow(action.name, null, true, { store.reopen(action) }, { ui.nav.open(Route.EditAction(action.id)) })
+    }
+}
+
+private fun noteOf(ui: Ui, action: Action): String? {
+    val status = action.statusAt(ui.store.today)
+    return listOfNotNull(
+        nameOf(status).takeIf { status != Status.ACTIVE },
+        action.waitingFor.takeIf { status == Status.WAITING && it.isNotBlank() },
+        action.routine.at(ui.store.today)?.let(::describe),
+        action.due?.let { relativeDate(it, ui.store.today) },
+        action.minutes?.let(::duration),
+    ).joinToString(" · ").ifEmpty { null }
+}

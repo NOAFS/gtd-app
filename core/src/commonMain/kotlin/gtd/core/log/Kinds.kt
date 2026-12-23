@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core.log
+
+import gtd.core.Action
+import gtd.core.Area
+import gtd.core.Capture
+import gtd.core.DayChoice
+import gtd.core.Entity
+import gtd.core.Plan
+import gtd.core.Project
+import gtd.core.Settings
+import gtd.core.Tag
+import kotlinx.serialization.KSerializer
+import kotlin.reflect.KClass
+
+/** A kind of entity, with the name it has in the log. The names must never change. */
+class Kind<T : Entity>(val name: String, val type: KClass<T>, val serializer: KSerializer<T>) {
+    val fields = Fields(serializer)
+}
+
+object Kinds {
+    val ACTION = Kind("action", Action::class, Action.serializer())
+    val PROJECT = Kind("project", Project::class, Project.serializer())
+    val AREA = Kind("area", Area::class, Area.serializer())
+    val TAG = Kind("tag", Tag::class, Tag.serializer())
+    val CAPTURE = Kind("capture", Capture::class, Capture.serializer())
+    val DAY = Kind("day", DayChoice::class, DayChoice.serializer())
+    val PLAN = Kind("plan", Plan::class, Plan.serializer())
+    val SETTINGS = Kind("settings", Settings::class, Settings.serializer())
+
+    val all: List<Kind<*>> = listOf(ACTION, PROJECT, AREA, TAG, CAPTURE, DAY, PLAN, SETTINGS)
+    private val byName = all.associateBy { it.name }
+
+    /** Null for a kind created by a newer version, which is kept but not shown. */
+    fun named(name: String): Kind<*>? = byName[name]
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Entity> of(entity: T): Kind<T> = all.first { it.type == entity::class } as Kind<T>
+}

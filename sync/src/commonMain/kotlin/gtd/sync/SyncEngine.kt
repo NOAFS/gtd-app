@@ -97,6 +97,8 @@ internal class SyncEngine(
     }
 
     private fun syncEpoch(): Problem? {
+        // The database came back from a copy: what this remembers may be ahead of it.
+        if (state().device != log.device) forgetFiles()
         val epoch = state().epoch
         val epochs = completeEpochs()
         val newest = epochs.keys.maxOrNull()
@@ -492,7 +494,11 @@ internal class SyncEngine(
         check(log.device != old) { "The device should have changed" }
         // What came from the old device was passed over as its own, so it has to be read again.
         skip.clear()
-        update { it.copy(own = emptyMap(), published = 0, readFulls = emptySet()) }
+        forgetFiles()
+    }
+
+    private fun forgetFiles() {
+        update { it.copy(device = log.device, own = emptyMap(), published = 0, readFulls = emptySet()) }
     }
 
     // ---- Changing the password --------------------------------------------------------------
@@ -534,6 +540,7 @@ internal class SyncEngine(
                     epoch = next.epoch,
                     key = next.key,
                     keyFile = next.keyFile,
+                    device = it.device,
                     own = next.own,
                     published = it.published,
                     previous = SyncState.Previous(it.epoch, it.key),

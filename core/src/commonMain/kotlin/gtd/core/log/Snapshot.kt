@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core.log
+
+import gtd.core.Action
+import gtd.core.Agenda
+import gtd.core.Area
+import gtd.core.Capture
+import gtd.core.DayChoice
+import gtd.core.Entity
+import gtd.core.Plan
+import gtd.core.Project
+import gtd.core.RecordBook
+import gtd.core.Settings
+import gtd.core.Status
+import gtd.core.Tag
+import gtd.core.Timeline
+import gtd.core.at
+
+/** Everything there is at one moment. It never changes: each write gives a new one. */
+class Snapshot(
+    private val entities: Map<String, Map<String, Entity>> = emptyMap(),
+    val records: RecordBook = RecordBook.EMPTY,
+) {
+    val actions: Map<String, Action> get() = all(Kinds.ACTION)
+    val projects: Map<String, Project> get() = all(Kinds.PROJECT)
+    val areas: Map<String, Area> get() = all(Kinds.AREA)
+    val tags: Map<String, Tag> get() = all(Kinds.TAG)
+    val captures: Map<String, Capture> get() = all(Kinds.CAPTURE)
+    val days: Map<String, DayChoice> get() = all(Kinds.DAY)
+    val plans: Map<String, Plan> get() = all(Kinds.PLAN)
+    val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
+
+    /** Actions as their project and areas leave them: what is paused above pauses them too. */
+    val actionsInPlace: List<Action> by lazy {
+        actions.values.map { it.copy(status = inherited(it.status, it.place)) }
+    }
+
+    val agenda: Agenda by lazy {
+        val held = projects.values.filter { it.ordered }.flatMapTo(HashSet()) { project ->
+            actionsInPlace.filter { it.place == project.id && !it.isRoutine && Agenda.isOpen(it, records) }
+                .sortedWith(compareBy({ it.order }, { it.created }, { it.id })).drop(1).map { it.id }
+        }
+        Agenda(actionsInPlace, records, days, held)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Entity> all(kind: Kind<T>): Map<String, T> = entities[kind.name].orEmpty() as Map<String, T>
+
+    /** A place that still exists. What lived in something deleted is loose, not lost. */
+    fun place(id: String?): Entity? = id?.let { projects[it] ?: areas[it] }
+
+    /** From the nearest place outwards. */
+    fun placesAbove(id: String?): List<Entity> {
+        val found = ArrayList<Entity>()
+        var next = place(id)
+        // Two phones can put two areas inside each other, so stop at the first repeated one.
+        while (next != null && found.none { it.id == next.id }) {
+            found += next
+            next = when (next) {
+                is Project -> place(next.place)
+                is Area -> place(next.parent)
+                else -> null
+            }
+        }
+        return found
+    }
+
+    private fun inherited(own: Timeline<Status>, place: String?): Timeline<Status> {
+        val above = placesAbove(place).map { if (it is Project) it.status else (it as Area).status }
+            .filter { it.isNotEmpty() }
+        if (above.isEmpty()) return own
+        val lines = listOf(own) + above
+        return lines.flatMapTo(HashSet()) { it.keys }.associateWith { day ->
+            lines.firstNotNullOfOrNull { line -> line.at(day)?.takeIf { it != Status.ACTIVE } } ?: Status.ACTIVE
+        }
+    }
+
+    /** With these entities, by kind and id, in place of the ones there were. Null takes one away. */
+    fun with(new: Map<Pair<String, String>, Entity?>): Snapshot {
+        if (new.isEmpty()) return this
+        val next = HashMap(entities)
+        for ((kind, changes) in new.entries.groupBy { it.key.first }) {
+            val ofKind = LinkedHashMap(entities[kind].orEmpty())
+            for ((key, entity) in changes) if (entity == null) ofKind -= key.second else ofKind[key.second] = entity
+            next[kind] = ofKind
+        }
+        return Snapshot(next, records)
+    }
+
+    fun with(new: Collection<gtd.core.Record>) = if (new.isEmpty()) this else Snapshot(entities, records + new)
+}

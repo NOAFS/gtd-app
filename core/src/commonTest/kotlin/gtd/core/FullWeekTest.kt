@@ -17,7 +17,7 @@ class FullWeekTest {
     private val workdays = DayOfWeek.entries.toSet() - setOf(SATURDAY, SUNDAY)
 
     private fun many(n: Int, name: String, routine: Routine) =
-        (1..n).map { Action("$name$it", name, start, routine = listOf(Since(start, routine))) }
+        (1..n).map { Action("$name$it", name, start, routine = mapOf(start to routine)) }
 
     private fun habit(cadence: Cadence, window: Period = Period.DAY, direction: Direction = Direction.DO) =
         Routine(cadence, window, IfMissed.EXPIRES, direction)
@@ -40,7 +40,7 @@ class FullWeekTest {
             many(1, "every 3 weeks", weeks(3, LocalDate(2026, 9, 28)))
 
     private fun namesOn(day: LocalDate) =
-        Agenda(actions, emptyList()).today(day).pending.groupingBy { it.action.name }.eachCount()
+        Agenda(actions, RecordBook.EMPTY).today(day).pending.groupingBy { it.action.name }.eachCount()
 
     @Test fun thereAre31() = assertEquals(31, actions.size)
 
@@ -53,7 +53,7 @@ class FullWeekTest {
             ),
             namesOn(day),
         )
-        assertEquals(2, Agenda(actions, emptyList()).today(day).avoid.size)
+        assertEquals(2, Agenda(actions, RecordBook.EMPTY).today(day).avoid.size)
     }
 
     @Test fun sundayOfTheSameWeek() = assertEquals(

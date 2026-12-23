@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+enum class Tab { TODAY, NEXT, AREAS, REVIEW }
+
+/** Where one can be, on top of a tab. */
+@Serializable
+sealed interface Route {
+    @Serializable data class Capture(val fromOutside: Boolean = false) : Route
+    @Serializable data object Inbox : Route
+    @Serializable data class EditAction(val id: String) : Route
+    @Serializable data class EditRoutine(val id: String) : Route
+    @Serializable data class ShowPlace(val id: String) : Route
+    @Serializable data object WeeklyReview : Route
+    @Serializable data object Search : Route
+    @Serializable data object Settings : Route
+    @Serializable data object Tags : Route
+    @Serializable data object Trash : Route
+    @Serializable data object Import : Route
+    @Serializable data object Sync : Route
+}
+
+/** Remembers where one is and how one got there. */
+class Navigator {
+    @Serializable
+    private data class Place(val tab: Tab = Tab.TODAY, val stack: List<Route> = emptyList())
+
+    private var place by mutableStateOf(Place())
+
+    val tab: Tab get() = place.tab
+    val route: Route? get() = place.stack.lastOrNull()
+    val canGoBack: Boolean get() = place.stack.isNotEmpty() || place.tab != Tab.TODAY
+
+    /** Set by the platform, to leave the app when something opened from outside is finished. */
+    var onLeave: () -> Unit = {}
+
+    fun open(route: Route) {
+        if (route != this.route) place = place.copy(stack = place.stack + route)
+    }
+
+    fun open(tab: Tab) {
+        place = Place(tab)
+    }
+
+    fun back() {
+        val leaving = route
+        place = if (place.stack.isNotEmpty()) place.copy(stack = place.stack.dropLast(1)) else Place()
+        if (leaving is Route.Capture && leaving.fromOutside) onLeave()
+    }
+
+    fun save(): String = Json.encodeToString(place)
+
+    fun restore(saved: String) {
+        place = runCatching { Json.decodeFromString<Place>(saved) }.getOrDefault(Place())
+    }
+}
