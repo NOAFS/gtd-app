@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 import phone
-from phone import APP, fail, fill, find, run, scroll_to, shell, start, tap, work
+from phone import APP, fail, fill, find, run, scroll_to, shell, start, tap, tap_to_see, work
 
 PORT = 8443
 NEXTCLOUD = 8088
@@ -152,6 +152,14 @@ def open_app():
     start("-a android.intent.action.MAIN")
 
 
+def open_tasks_screen():
+    tap("^Today$")
+    tap_to_see("^More options$", "^Settings$")
+    tap("^Settings$")
+    scroll_to("Tasks in Nextcloud")
+    tap_to_see("Tasks in Nextcloud", "This list is not encrypted")
+
+
 def main(apk):
     wait("Nextcloud is ready", lambda: '"installed":true' in nextcloud("GET", "/status.php"), 180)
     phone.prepare()
@@ -163,8 +171,7 @@ def main(apk):
     start()
     tap("I already use the app on another phone")
     find("Address of your Nextcloud")
-    tap("Use another WebDAV server")
-    find("Address of the WebDAV folder")
+    tap_to_see("Use another WebDAV server", "Address of the WebDAV folder")
     fill([f"https://10.0.2.2:{PORT}{FILES}", "ana", PASSWORD, None])
     tap("^Connect$")
     encryption = find(r"^[a-z]+( [a-z]+){5}$", 60).get("text")
@@ -190,12 +197,7 @@ def main(apk):
         assert tasks() is None, "Nothing leaves without encryption until it is turned on"
 
         open_app()
-        tap("^Today$")
-        tap("^More options$")
-        tap("^Settings$")
-        scroll_to("Tasks in Nextcloud")
-        tap("Tasks in Nextcloud")
-        find("This list is not encrypted")
+        open_tasks_screen()
         scroll_to("Share without encryption")
         tap("Share without encryption")
         find("Stop sharing and delete the list", 60)
@@ -212,11 +214,7 @@ def main(apk):
             return any(d["name"] == "Water the plants" for d in assistant("get_history")["done"])
         wait("ticking it in Nextcloud ticks it on the phone, and the assistant sees it", is_done, 240)
 
-        tap("^Today$")
-        tap("^More options$")
-        tap("^Settings$")
-        scroll_to("Tasks in Nextcloud")
-        tap("Tasks in Nextcloud")
+        open_tasks_screen()
         scroll_to("Stop sharing and delete the list")
         tap("Stop sharing and delete the list")
         find("Share without encryption", 60)

@@ -103,6 +103,17 @@ def tap(pattern):
     tap_node(find(pattern))
 
 
+def tap_to_see(pattern, result):
+    """A slow phone can lose a tap just after opening something."""
+    for _ in range(3):
+        tap(pattern)
+        for _ in range(5):
+            if any(re.search(result, n.get("text") or "") for n in look()):
+                return
+            time.sleep(1)
+    fail(f"\"{pattern}\" does not lead to \"{result}\"")
+
+
 def scroll_to(pattern):
     """For what may be further down in a long screen."""
     for _ in range(8):
