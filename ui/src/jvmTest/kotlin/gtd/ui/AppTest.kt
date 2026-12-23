@@ -507,6 +507,25 @@ class AppTest {
         }
     }
 
+    @Test fun linksLeadToWhatTheyName() {
+        sample()
+        val copied = ArrayList<String>()
+        phone(platform = object : Platform.Bare() { override fun copy(text: String) { copied += text } }) {
+            touch("Áreas")
+            touch("Reformar el baño")
+            touchIcon("Más opciones")
+            touch("Copiar enlace")
+            runOnIdle { assertEquals(listOf("gtd://place/bano"), copied) }
+        }
+        val nav = Navigator()
+        nav.follow("place", "bano")
+        assertEquals(Route.ShowPlace("bano"), nav.route)
+        nav.follow("review", null)
+        assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
+        nav.follow("delete", "bano")
+        assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
+    }
+
     @Test fun saysWhenItCannotSave() {
         sample()
         phone {

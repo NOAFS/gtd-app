@@ -51,6 +51,7 @@ fun PlaceScreen(ui: Ui, id: String) {
             if (status != Status.PAUSED) Item(t("Pausar", "Pause")) { change(Status.PAUSED) }
             if (place is Project && status != Status.WAITING) Item(t("Poner a la espera", "Set as waiting")) { change(Status.WAITING) }
             if (status != Status.CLOSED) Item(t("Cerrar", "Close")) { change(Status.CLOSED) }
+            Item(t("Copiar enlace", "Copy link")) { ui.copyLink(place) }
             Item(t("Borrar", "Delete")) {
                 ui.offerUndo(t("${nameOfPlace(place)}, borrado", "${nameOfPlace(place)}, deleted"), store.deletePlace(place))
             }
