@@ -69,10 +69,10 @@ class GtdApplication : Application(), SyncHost {
             updateWidget()
             // What comes from other phones does not have to go back.
             val own = db.heads()[db.device]
-            if (own != last && sync.status.account != null) Background.changed(this)
+            if (own != last && sync.status.isOn) Background.changed(this)
             last = own
         }
-        if (sync.status.account != null) Background.start(this)
+        if (sync.status.isOn) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
@@ -91,7 +91,7 @@ class GtdApplication : Application(), SyncHost {
         scope.launch {
             val now = runCatching(::await).getOrNull() ?: return@launch
             now.store.refreshDay()
-            if (now.sync.status.account != null) Background.opened(this@GtdApplication)
+            if (now.sync.status.isOn) Background.opened(this@GtdApplication)
         }
     }
 

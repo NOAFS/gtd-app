@@ -18,6 +18,10 @@ sealed interface Problem {
     @Serializable
     data object AccessDenied : Problem
 
+    /** The phone can no longer read its key and the server's password: it has to be connected again. */
+    @Serializable
+    data object ConnectionLost : Problem
+
     @Serializable
     data object NoSpace : Problem
 

@@ -65,7 +65,7 @@ object Background {
 class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
         val sync = (applicationContext as SyncHost).sync
-        if (sync.status.account == null) return Result.success()
+        if (!sync.status.isOn) return Result.success()
         return try {
             when (sync.sync().problem) {
                 Problem.Offline, Problem.ServerBusy, is Problem.ServerError -> Result.retry()

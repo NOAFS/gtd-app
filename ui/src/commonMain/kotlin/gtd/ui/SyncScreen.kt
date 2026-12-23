@@ -47,6 +47,10 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.Offline -> t("No hay conexión con tu servidor. Se volverá a intentar.", "There is no connection with your server. It will be tried again.")
     Problem.ServerBusy -> t("El servidor está ocupado. Se volverá a intentar.", "The server is busy. It will be tried again.")
     Problem.AccessDenied -> t("El servidor ya no acepta este teléfono. Hay que conectar otra vez.", "The server no longer accepts this phone. Connect again.")
+    Problem.ConnectionLost -> t(
+        "Este teléfono ha perdido la conexión con tu servidor y ya no sincroniza. Vuelve a conectar. Tus datos siguen aquí.",
+        "This phone has lost the connection with your server and no longer synchronises. Connect again. Your data are still here.",
+    )
     Problem.NoSpace -> t("No queda espacio en el servidor.", "There is no space left on the server.")
     Problem.NotWebDav -> t("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.", "There is no Nextcloud or WebDAV folder at that address.")
     Problem.NotSecure -> t("La dirección tiene que empezar por https.", "The address has to start with https.")
@@ -84,13 +88,18 @@ fun SyncScreen(ui: Ui) {
             hasData == false -> CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { password ->
                 control.start(password, hasData = false).also { if (it.problem == null) found = null }
             }
-            control.view.place == null || isReconnecting -> Connect(ui, control) { itHasData ->
-                if (isReconnecting) {
-                    isReconnecting = false
-                    ui.launch { control.reconnect().problem?.let { ui.say(explain(it)) } }
-                } else {
-                    found = itHasData
+            control.view.place == null || isReconnecting -> {
+                val isLost = control.view.problem == Problem.ConnectionLost
+                if (isLost) Wrong(explain(Problem.ConnectionLost))
+                Connect(ui, control) { itHasData ->
+                    if (isReconnecting) {
+                        isReconnecting = false
+                        ui.launch { control.reconnect().problem?.let { ui.say(explain(it)) } }
+                    } else {
+                        found = itHasData
+                    }
                 }
+                if (isLost) QuietButton(t("Dejar de sincronizar", "Stop synchronising")) { ui.launch { control.disconnect() } }
             }
             else -> Connected(ui, control) { isReconnecting = true }
         }
