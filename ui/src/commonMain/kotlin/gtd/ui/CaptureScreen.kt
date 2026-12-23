@@ -43,8 +43,9 @@ fun CaptureScreen(ui: Ui) {
         OutlinedTextField(
             text,
             {
+                // When it closes, the keyboard repeats what was there, which may have just been saved.
+                if (it.text != text.text) store.draft = it.text
                 text = it
-                store.draft = it.text
             },
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).heightIn(min = 120.dp)
                 .focusRequester(focus),
