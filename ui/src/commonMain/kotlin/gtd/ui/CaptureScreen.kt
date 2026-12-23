@@ -28,12 +28,20 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import gtd.core.Origin
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
-/** Notes something without asking anything. Leaving without saving keeps the text for next time. */
+private data object Other
+
+/** Notes something without asking anything: the date is only for whoever knows it already. Leaving without saving keeps the text for next time. */
 @Composable
 fun CaptureScreen(ui: Ui) {
     val store = ui.store
     var text by remember(store.arrivals) { store.draft.let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
+    var due by remember { mutableStateOf<LocalDate?>(null) }
+    var isChoosing by remember { mutableStateOf(false) }
+    val tomorrow = store.today.plus(1, DateTimeUnit.DAY)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val origin = if ((ui.nav.route as? Route.Capture)?.fromOutside == true) Origin.WIDGET else Origin.APP
@@ -53,13 +61,22 @@ fun CaptureScreen(ui: Ui) {
             shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
+        Choices(
+            listOf(null to t("Sin fecha", "No date"), store.today to t("Hoy", "Today"), tomorrow to t("Mañana", "Tomorrow")) +
+                (Other to (due?.takeIf { it > tomorrow }?.let { relativeDate(it, store.today) } ?: t("Otra", "Other"))),
+            { it == due || it == Other && due != null && due!! > tomorrow },
+        ) { if (it == Other) isChoosing = true else due = it as LocalDate? }
+        if (isChoosing) DateDialog(due, first = store.today, onClose = { isChoosing = false }) { due = it }
         val canSave = text.text.isNotBlank()
         MainButton(t("Guardar", "Save"), canSave) {
-            if (store.capture(text.text, origin)) ui.nav.back()
+            if (store.capture(text.text, origin, due)) ui.nav.back()
         }
         TextButton(
             {
-                if (store.capture(text.text, origin)) text = TextFieldValue("")
+                if (store.capture(text.text, origin, due)) {
+                    text = TextFieldValue("")
+                    due = null
+                }
                 focus.requestFocus()
             },
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp),

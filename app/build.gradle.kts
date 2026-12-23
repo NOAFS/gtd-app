@@ -11,8 +11,8 @@ android {
         applicationId = "gtd.app.prototipo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

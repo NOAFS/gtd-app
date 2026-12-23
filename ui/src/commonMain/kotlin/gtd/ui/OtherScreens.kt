@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -149,6 +151,22 @@ fun TrashScreen(ui: Ui) {
     }
 }
 
+private val LICENSES = mapOf("gpl-3.0" to "GPL 3.0", "apache-2.0" to "Apache 2.0", "others" to null)
+
+private fun nameOfLicense(file: String) = LICENSES[file]?.let { t("Licencia ", "Licence ") + it } ?: t("Otras licencias", "Other licences")
+
+/** By paragraphs, so that a long one does not have to be laid out whole. They are in English, as they were written. */
+@Composable
+fun LicenseScreen(ui: Ui, file: String) {
+    val paragraphs = remember(file) { ui.platform.license(file).trim('\n').split(Regex("\n\\s*\n")) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(ui, nameOfLicense(file))
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(paragraphs) { p -> Text(p.lines().joinToString(" ") { it.trim() }.trim(), style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(ui: Ui) {
     val store = ui.store
@@ -239,6 +257,7 @@ fun SettingsScreen(ui: Ui) {
         GroupHeader(t("Acerca de", "About"), null)
         Hint(t("Versión ", "Version ") + ui.platform.version)
         Hint(t("Software libre, con licencia GPL 3.0 o posterior.", "Free software, under the GPL 3.0 or later."))
+        for (file in LICENSES.keys) OptionRow(nameOfLicense(file)) { ui.nav.open(Route.License(file)) }
     }
 
     if (isChoosingHour) {

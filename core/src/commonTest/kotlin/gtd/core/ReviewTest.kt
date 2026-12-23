@@ -27,6 +27,24 @@ class ReviewTest {
         assertEquals(sunday.plusDays(1), Review(of(), sunday.plusDays(2)).nextWeek)
     }
 
+    @Test fun itCanBeDoneJustBeforeItsDay() {
+        val saturday = sunday.minusDays(1)
+        val id = Plan.idOf(Horizon.WEEK, monday)
+        val last = Plan(Plan.idOf(Horizon.WEEK, monday.minusDays(7)), reviewed = monday.minusDays(1))
+        assertEquals(listOf(false, true, true, false), listOf(3, 2, 1, 0).map { Review(of(habit("a"), last), sunday.minusDays(it)).canBeEarly })
+        // With the last one still to do, that one comes first.
+        assertFalse(Review(of(habit("a")), saturday).canBeEarly)
+        val early = Review(of(habit("a"), last, Plan(id, early = true)), saturday)
+        assertEquals(monday, early.closingWeek)
+        assertTrue(early.isTimely)
+        val done = of(habit("a"), last, Plan(id, early = true, reviewed = saturday))
+        assertTrue(Review(done, saturday).isDone)
+        assertTrue(Review(done, sunday).isDone)
+        assertFalse(Review(done, sunday).isTimely)
+        // On its day and two more, and then no more.
+        assertEquals(listOf(true, true, true, false), (0..3).map { Review(of(habit("a")), sunday.plusDays(it)).isTimely })
+    }
+
     @Test fun thePlanInForceIsTheOneOfTheWeekUnderWay() {
         val done = Plan(Plan.idOf(Horizon.WEEK, monday), reviewed = sunday)
         // From Wednesday on, without having done any review, nothing goes to the week before.

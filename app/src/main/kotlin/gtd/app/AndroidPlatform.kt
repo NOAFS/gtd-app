@@ -65,6 +65,8 @@ class AndroidPlatform(private val context: Context, override val sync: SyncContr
         }
     }
 
+    override fun license(file: String): String = context.assets.open("licenses/$file.txt").use { it.readBytes().decodeToString() }
+
     override fun copy(text: String) =
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
 

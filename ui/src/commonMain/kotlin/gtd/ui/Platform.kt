@@ -22,6 +22,9 @@ interface Platform {
     /** Lets the person choose where to save, and calls [content] only then. */
     @Composable fun rememberFileSaver(onSaved: (Boolean) -> Unit): (name: String, content: () -> ByteArray) -> Unit
 
+    /** One of the files with licences that come with the app. */
+    fun license(file: String): String
+
     /** Leaves [text] ready to be pasted. */
     fun copy(text: String)
 
@@ -40,6 +43,7 @@ interface Platform {
         override val reminders: Reminders? = null
         @Composable override fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = {}
         @Composable override fun rememberFileSaver(onSaved: (Boolean) -> Unit): (String, () -> ByteArray) -> Unit = { _, _ -> }
+        override fun license(file: String) = file
         override fun copy(text: String) = Unit
         override suspend fun fetch(url: String, token: String): String = throw FetchException(null)
     }

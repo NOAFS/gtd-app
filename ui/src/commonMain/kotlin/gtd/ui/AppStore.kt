@@ -17,15 +17,19 @@ import gtd.core.Goal
 import gtd.core.Horizon
 import gtd.core.Origin
 import gtd.core.Pending
+import gtd.core.Period
 import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
+import gtd.core.Rest
 import gtd.core.Review
 import gtd.core.Rewards
 import gtd.core.Status
 import gtd.core.Tag
 import gtd.core.Timeline
+import gtd.core.at
 import gtd.core.effectiveDay
+import gtd.core.startOf
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import gtd.data.Database
@@ -261,6 +265,21 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     fun chooseTaskOfTheDay(action: Action?): Undo = save(choice(shownDay).copy(task = action?.id))
 
+    /** Until the day before [back], only what [rest] says is asked for. */
+    fun rest(rest: Rest, back: LocalDate): Undo {
+        val settings = data.settings
+        return save(settings.copy(rests = settings.rests.filterKeys { it < today } + mapOf(today to rest, back to Rest.NONE)))
+    }
+
+    fun endRest(): Undo = save(data.settings.copy(rests = data.settings.rests.filterKeys { it < today } + (today to Rest.NONE)))
+
+    /** The rest under way, with the day it ends. */
+    val resting: Pair<Rest, LocalDate?>? get() {
+        val rests = data.settings.rests
+        val now = rests.at(today)?.takeIf { it != Rest.NONE } ?: return null
+        return now to rests.keys.filter { it > today }.minOrNull()
+    }
+
     val isMinimumDay: Boolean get() = choice(shownDay).minimum
 
     fun setMinimumDay(on: Boolean): Undo = save(choice(shownDay).copy(minimum = on))
@@ -278,6 +297,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     /** Where a review was left halfway. */
     fun reviewStep(horizon: Horizon): Int = reviewSteps.getValue(horizon)
+
+    /** For a week whose review day will not do. */
+    fun bringReviewForward() {
+        save(plan(startOf(Period.WEEK, today)).copy(early = true))
+    }
 
     fun goToReviewStep(horizon: Horizon, step: Int) {
         setLocal(stepKey(horizon), "$step")
@@ -302,21 +326,26 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         arrivals++
     }
 
-    /** Returns false if it could not be saved. Then it is still in [draft]. */
-    fun capture(text: String, origin: Origin = Origin.APP): Boolean {
+    /**
+     * With a date it is already clear what it is, so it does not go through the inbox. Returns
+     * false if it could not be saved. Then it is still in [draft].
+     */
+    fun capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null): Boolean {
         val clean = text.trim()
-        if (clean.isNotEmpty() && !write { put(Capture(Database.newId(), clean, today, origin, db.now())) }) return false
+        val noted = Capture(Database.newId(), clean, today, origin, db.now())
+        val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due) }
+        if (clean.isNotEmpty() && !write { put(new) }) return false
         draft = ""
         return true
     }
 
     val inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))
 
+    private fun Capture.titleAndNote() = text.lines().let { it.first().trim() to it.drop(1).joinToString("\n").trim() }
+
     /** Turns [capture] into what it is. Returns what was created, if anything, and how to undo it. */
     fun clarify(capture: Capture, answer: Clarified, firstAction: String = "", place: String? = null): Pair<Entity?, Undo> {
-        val lines = capture.text.lines()
-        val name = lines.first().trim()
-        val note = lines.drop(1).joinToString("\n").trim()
+        val (name, note) = capture.titleAndNote()
         val project = Project(Database.newId(), name, today, place, note = note, noteDate = today.takeIf { note.isNotEmpty() })
         val action = newAction(name, place).copy(note = note)
         val created: List<Entity> = when (answer) {

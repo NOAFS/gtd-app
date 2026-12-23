@@ -140,8 +140,9 @@ echo "== Coming back from the list of recent apps"
 "$adb" install -r "$apk"
 start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Plants
 shows shared-first 'Plants'
+# Once it is saved, the app gives way to the one that shared.
 touch_text shared-first Save
-# Saving goes back to whoever shared it.
+sleep 3
 "$adb" shell input keyevent KEYCODE_APP_SWITCH
 sleep 5
 look recents
