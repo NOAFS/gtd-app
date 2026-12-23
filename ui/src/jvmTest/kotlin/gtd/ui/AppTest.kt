@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
@@ -23,7 +27,6 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
@@ -46,18 +49,22 @@ import gtd.core.Step
 import gtd.core.VariantRule
 import gtd.core.Variants
 import gtd.data.Database
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Image
+import gtd.sync.Problem
+import gtd.sync.SyncException
+import gtd.sync.SyncResult
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
@@ -421,6 +428,88 @@ class AppTest {
             runOnIdle { store.undoImport() }
             assertTrue(store.data.actions.isEmpty() && store.data.areas.isEmpty() && store.imported.isEmpty())
         }
+    }
+
+    private class FakeSync(val folderHasData: Boolean) : SyncControl {
+        override var view by mutableStateOf(SyncView())
+        val used = ArrayList<String>()
+        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
+            if ("." !in address) throw SyncException(Problem.NotWebDav)
+            return folderHasData
+        }
+        override suspend fun connect(address: String, user: String, password: String, folder: String) = folderHasData
+        private fun finish(password: String): SyncResult {
+            used += password
+            if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
+            view = SyncView("ana en nube.example.org", lastSuccess = 0)
+            return SyncResult(0, 0)
+        }
+        override suspend fun start(password: String, hasData: Boolean) = finish(password)
+        override suspend fun reconnect() = finish("")
+        override suspend fun sync() = SyncResult(0, 0)
+        override suspend fun changePassword(password: String) = finish(password)
+        override suspend fun enterNewPassword(password: String) = finish(password)
+        override suspend fun disconnect() { view = SyncView() }
+        override fun suggestPassword() = "uno dos tres cuatro cinco seis"
+        override fun isAcceptable(password: String) = password.length >= 12
+        override fun writeCopy(password: String) = ByteArray(0)
+        override suspend fun readCopy(password: String, bytes: ByteArray) = SyncResult(0, 0)
+    }
+
+    private fun withSync(sync: FakeSync, test: ComposeUiTest.() -> Unit) =
+        phone(platform = object : Platform.Bare() { override val sync = sync }, test = test)
+
+    private fun ComposeUiTest.field(label: String) = onNode(hasText(label) and hasSetTextAction())
+
+    @Test fun startSynchronising() {
+        val sync = FakeSync(folderHasData = false)
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            field("Dirección de tu Nextcloud").performTextInput("nube")
+            shot("sync-connect")
+            touch("Conectar")
+            onNodeWithText("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.").assertExists()
+            field("Dirección de tu Nextcloud").performTextReplacement("nube.example.org")
+            touch("Conectar")
+            onNodeWithText("Empezar a sincronizar").assertIsNotEnabled()
+            touch("La he apuntado en papel")
+            shot("sync-password")
+            touch("Empezar a sincronizar")
+            onNodeWithText("Con ana en nube.example.org").assertExists()
+            assertEquals(listOf("uno dos tres cuatro cinco seis"), sync.used)
+            shot("sync-connected")
+            runOnIdle { sync.view = sync.view.copy(problem = Problem.PasswordChanged) }
+            touch("Escribir la nueva contraseña")
+            onNode(hasSetTextAction()).performTextInput("otra")
+            touch("Aceptar")
+            waitForIdle()
+            assertEquals("otra", sync.used.last())
+            touchIcon("Volver")
+        }
+    }
+
+    @Test fun joinFromASecondPhone() {
+        val sync = FakeSync(folderHasData = true)
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
+            touch("Conectar")
+            field("Contraseña de cifrado").performTextInput("wrong")
+            touch("Unir este teléfono")
+            onNodeWithText("Esa contraseña no abre los datos.").assertExists()
+            field("Contraseña de cifrado").performTextReplacement("right")
+            touch("Unir este teléfono")
+            onNodeWithText("Sincronizar ahora").assertExists()
+        }
+    }
+
+    @Test fun onlyWarnsWhenThePersonCanHelp() {
+        val day = 86_400_000L
+        fun warning(problem: Problem?, days: Int) = syncWarning(SyncView("x", lastSuccess = 0, problem = problem), days * day)
+        assertNull(warning(null, 30))
+        assertNull(warning(Problem.Offline, 2))
+        assertNotNull(warning(Problem.Offline, 4))
+        assertNotNull(warning(Problem.AccessDenied, 0))
     }
 
     @Test fun englishAndLargeText() {

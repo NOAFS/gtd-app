@@ -194,7 +194,7 @@ private fun DateHeader(ui: Ui) {
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        ui.platform.syncStatus()?.let { status ->
+        ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { status ->
             Text(
                 status,
                 Modifier.fillMaxWidth().clickable { ui.nav.open(Route.Sync) }.padding(horizontal = 20.dp, vertical = 8.dp),

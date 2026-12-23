@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         nav.onLeave = ::finish
         val saved = savedInstanceState?.getString(PLACE)
         if (saved != null) nav.restore(saved) else handle(intent)
-        val platform = AndroidPlatform(applicationContext)
+        val platform = AndroidPlatform(applicationContext, sync = null)
         setContent {
             AppTheme {
                 when (val opened = app.opened) {

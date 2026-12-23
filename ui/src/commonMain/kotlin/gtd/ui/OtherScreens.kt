@@ -172,7 +172,7 @@ fun SettingsScreen(ui: Ui) {
         }
 
         GroupHeader(t("Datos", "Data"), null)
-        if (ui.platform.canSync) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
+        if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }
         OptionRow(t("Exportar sin cifrar", "Export without encryption")) {
             export("gtd-${store.today}.json") { exportText(store.data).encodeToByteArray() }
@@ -241,7 +241,7 @@ fun StartScreen(ui: Ui) {
             if (areas.isNotEmpty()) ui.store.save(*areas.toTypedArray())
             ui.store.finishStart()
         }
-        if (ui.platform.canSync) {
+        if (ui.platform.sync != null) {
             QuietButton(t("Ya uso la app en otro teléfono", "I already use the app on another phone")) {
                 ui.store.finishStart()
                 ui.nav.open(Route.Sync)

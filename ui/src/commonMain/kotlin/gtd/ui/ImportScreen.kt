@@ -112,13 +112,13 @@ private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
 
     GroupHeader(t("Se van a crear", "What will be created"), null)
     val lines = listOf(
-        actions.count { !it.isRoutine } to t("acciones", "actions"),
-        actions.count { it.isRoutine } to t("rutinas y hábitos", "routines and habits"),
-        made.count { it is Project } to t("proyectos", "projects"),
-        made.count { it is Area } to t("áreas", "areas"),
-        made.count { it is Capture } to t("en la bandeja, porque su repetición no se entiende", "in the inbox, because their repetition cannot be understood"),
+        actions.count { !it.isRoutine } to t("Acciones", "Actions"),
+        actions.count { it.isRoutine } to t("Rutinas y hábitos", "Routines and habits"),
+        made.count { it is Project } to t("Proyectos", "Projects"),
+        made.count { it is Area } to t("Áreas", "Areas"),
+        made.count { it is Capture } to t("En la bandeja, porque su repetición no se entiende", "In the inbox, because their repetition cannot be understood"),
     )
-    for ((count, what) in lines) if (count > 0) Hint("$count $what")
+    for ((count, what) in lines) if (count > 0) Hint("$what: $count")
     Spacer(Modifier.height(8.dp))
 
     GroupHeader(t("Tus proyectos de Todoist", "Your Todoist projects"), null)
