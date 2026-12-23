@@ -345,6 +345,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     /** What the clock says, for what does not go by whole days. */
     val time: LocalDateTime get() = now()
 
+    /** The groups of Today that are open. They stay so, to not have to open them every time. */
+    var openGroups by mutableStateOf(db.local(OPEN_GROUPS)?.split(' ')?.toSet().orEmpty())
+        private set
+
+    fun toggleGroup(group: String) {
+        openGroups = if (group in openGroups) openGroups - group else openGroups + group
+        setLocal(OPEN_GROUPS, openGroups.joinToString(" ").ifEmpty { null })
+    }
+
     /** Each phone decides, because each has its own calendars. */
     var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) != null)
         private set
@@ -398,6 +407,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private companion object {
         const val IMPORTED = "imported"
         const val LOOK = "look"
+        const val OPEN_GROUPS = "openGroups"
         const val APPOINTMENTS = "appointments"
         const val REMINDERS = "reminders"
         private const val MONTH_DAYS = 31

@@ -19,6 +19,7 @@ import kotlinx.datetime.DayOfWeek.SATURDAY
 import kotlinx.datetime.DayOfWeek.SUNDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
@@ -51,11 +52,23 @@ class TodoistTest {
             "every Sunday" to Cadence.Weekdays(setOf(SUNDAY)),
             "every 15th" to Cadence.Every(1, Period.MONTH, due),
             "every year" to Cadence.Every(12, Period.MONTH, due),
+            "every 15 Mar" to Cadence.Every(12, Period.MONTH, due),
+            "every March 15th" to Cadence.Every(12, Period.MONTH, due),
+            "cada 15 de marzo" to Cadence.Every(12, Period.MONTH, due),
+            "every morning" to Cadence.Every(1, Period.DAY, due),
+            "cada noche" to Cadence.Every(1, Period.DAY, due),
             "every! 5 days" to Cadence.AfterLast(5, Period.DAY, due),
         )) assertEquals(expected, readRepetition(text, due), text)
-        for (text in listOf("every last day", "every 3rd friday", "every day until may 5", "sometimes", "every", "every 16th")) {
+        for (text in listOf("every last day", "every 3rd friday", "every day until may 5", "sometimes", "every", "every 16th", "every 16 mar", "every 15 apr")) {
             assertNull(readRepetition(text, due), text)
         }
+    }
+
+    @Test fun aFixedTimeIsReadInTheZoneOfThePhone() {
+        val zone = TimeZone.of("UTC+1")
+        assertEquals(LocalDate(2026, 12, 24), TodoistDue("2026-12-23T23:30:00Z").dayIn(zone))
+        assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-23T23:30:00").dayIn(zone))
+        assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-23").dayIn(zone))
     }
 
     @Test fun labels() {

@@ -224,6 +224,71 @@ class AppTest {
         assertTrue(db.snapshot.actions.getValue("Maleta").steps.getValue("1").done)
     }
 
+    @Test fun choosingTheTaskOfTheDayDoesNotCompleteIt() {
+        sample()
+        phone {
+            touch("Elegir la tarea del día")
+            shot("choose-task")
+            touch("Pedir cita en la peluquería")
+            onNodeWithText("Tarea del día").assertExists()
+            onNodeWithText("Pedir cita en la peluquería").assertIsOff()
+        }
+    }
+
+    @Test fun anOpenGroupStaysOpen() {
+        sample()
+        phone {
+            onNodeWithText("Leer").assertDoesNotExist()
+            touch("Importante")
+            onNodeWithText("Leer").assertExists()
+        }
+        reopen()
+        phone {
+            onNodeWithText("Leer").assertExists()
+            touch("Importante")
+            onNodeWithText("Leer").assertDoesNotExist()
+        }
+    }
+
+    @Test fun whatHasNoMarginLeftLeavesTheClosedGroup() {
+        sample()
+        db.write { put(Action("Sabanas", "Cambiar las sábanas", start, Importance.ESSENTIAL, routine = mapOf(start to Routine(Cadence.Quota(1, Period.WEEK))))) }
+        phone { onNodeWithText("Cambiar las sábanas").assertDoesNotExist() }
+        time = LocalDateTime(2026, 3, 15, 9, 0)
+        phone {
+            touch("Cambiar las sábanas")
+            onNodeWithText("Cambiar las sábanas").assertIsOn()
+        }
+    }
+
+    @Test fun whatIsPlannedTheFirstDaysIsForThisWeek() = phone {
+        touch("Empezar")
+        touch("Revisión")
+        onNodeWithText("La primera revisión toca el domingo, cuando haya una semana que mirar.").assertExists()
+        shot("review-new")
+        write("Qué quieres haber conseguido", "Trastero vacío")
+        time = LocalDateTime(2026, 3, 15, 19, 0)
+        store.refreshDay()
+        touch("Empezar la revisión")
+        onNodeWithText("Trastero vacío").assertExists()
+    }
+
+    @Test fun theLighterWeekStaysWhereItWasWhenTheRoutineChanges() {
+        val rule = VariantRule.EveryWeeks(6, start)
+        db.write { put(daily("Fuerza", Importance.ESSENTIAL) { copy(variants = Variants(listOf("piernas", "brazos", "descarga"), rule), routine = mapOf(start to Routine(Cadence.Weekdays(setOf(start.dayOfWeek))))) }) }
+        phone {
+            hold("Fuerza · piernas")
+            touch("Ver detalle")
+            touch("Repetición")
+            onNodeWithText("Esa semana toca «descarga». Las demás semanas, las otras van por orden.").performScrollTo()
+            shot("lighter-week")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+            waitForIdle()
+        }
+        assertEquals(rule, db.snapshot.actions.getValue("Fuerza").variants!!.rule)
+        assertEquals(2, db.snapshot.actions.getValue("Fuerza").routine.size)
+    }
+
     @Test fun minimumDayLeavesOnlyTheEssential() {
         sample()
         phone {
@@ -391,6 +456,8 @@ class AppTest {
 
     @Test fun theWholeReview() {
         sample()
+        val old = LocalDate(2026, 2, 1)
+        db.write { put(daily("Tocar el piano", Importance.IMPORTANT) { copy(created = old, routine = mapOf(old to routine.values.single())) }) }
         time = LocalDateTime(2026, 3, 8, 19, 0)
         phone {
             touch("Revisión")

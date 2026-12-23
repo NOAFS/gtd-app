@@ -5,6 +5,7 @@ import gtd.core.Cadence
 import gtd.core.Period
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
 
 private val DAYS = mapOf(
     DayOfWeek.MONDAY to listOf("mon", "monday", "lun", "lunes"),
@@ -23,6 +24,13 @@ private val UNITS = mapOf(
     "week" to Period.WEEK, "weeks" to Period.WEEK, "semana" to Period.WEEK, "semanas" to Period.WEEK,
     "month" to Period.MONTH, "months" to Period.MONTH, "mes" to Period.MONTH, "meses" to Period.MONTH,
 )
+
+private val MONTHS = listOf(
+    listOf("jan", "january", "ene", "enero"), listOf("feb", "february", "febrero"), listOf("mar", "march", "marzo"),
+    listOf("apr", "april", "abr", "abril"), listOf("may", "mayo"), listOf("jun", "june", "junio"), listOf("jul", "july", "julio"),
+    listOf("aug", "august", "ago", "agosto"), listOf("sep", "sept", "september", "septiembre"), listOf("oct", "october", "octubre"),
+    listOf("nov", "november", "noviembre"), listOf("dec", "december", "dic", "diciembre"),
+).flatMapIndexed { i, names -> names.map { it to i + 1 } }.toMap()
 
 private val NUMBERS = mapOf(
     "other" to 2, "second" to 2, "two" to 2, "dos" to 2, "three" to 3, "third" to 3, "tres" to 3, "four" to 4, "cuatro" to 4,
@@ -60,6 +68,7 @@ fun readRepetition(text: String, due: LocalDate): Cadence? {
         "weekend", "fin de semana", "fines de semana" -> return Cadence.Weekdays(setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))
         "year", "ano", "anos" -> return every(12, Period.MONTH)
         "quarter", "trimestre" -> return every(3, Period.MONTH)
+        "morning", "afternoon", "evening", "night", "manana", "tarde", "noche", "mananas", "tardes", "noches" -> return every(1, Period.DAY)
     }
     UNITS[rest]?.let { return every(1, it) }
 
@@ -78,6 +87,10 @@ fun readRepetition(text: String, due: LocalDate): Cadence? {
     // A day of the month, such as «every 15th».
     val dayOfMonth = Regex("""^(?:dia )?(\d{1,2})(?:st|nd|rd|th)?(?: de cada mes)?$""").find(rest)?.groupValues?.get(1)?.toInt()
     if (dayOfMonth != null && dayOfMonth == due.day) return every(1, Period.MONTH)
+    // A day of the year, such as a birthday.
+    val day = words.firstNotNullOfOrNull { Regex("^(\\d{1,2})(?:st|nd|rd|th)?$").find(it)?.groupValues?.get(1)?.toInt() }
+    val month = words.firstNotNullOfOrNull(MONTHS::get)
+    if (words.count { it != "de" } == 2 && day == due.day && month == due.month.number) return every(12, Period.MONTH)
     return null
 }
 

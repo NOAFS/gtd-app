@@ -53,6 +53,8 @@ private data class Draft(
     val variants: List<String>,
     val turn: Turn,
     val weeks: Int,
+    /** What the weeks of the last variant are counted from, if that was already decided. */
+    val countedFrom: LocalDate?,
 ) {
     /** Only these can be done on any day of a wider window. */
     val canBeWide: Boolean
@@ -83,7 +85,7 @@ private data class Draft(
             it,
             when (turn) {
                 Turn.ORDER -> VariantRule.InOrder
-                Turn.WEEKS -> VariantRule.EveryWeeks(weeks, start)
+                Turn.WEEKS -> VariantRule.EveryWeeks(weeks, countedFrom ?: start)
                 Turn.HAND -> VariantRule.ByHand
             },
         )
@@ -118,6 +120,7 @@ private fun draftOf(action: Action, today: LocalDate): Draft {
             else -> Turn.ORDER
         },
         weeks = (rule as? VariantRule.EveryWeeks)?.weeks ?: 6,
+        countedFrom = (rule as? VariantRule.EveryWeeks)?.anchor,
     )
 }
 
@@ -271,6 +274,11 @@ private fun VariantsEditor(d: Draft, onChange: (Draft) -> Unit) {
         )
         if (d.turn == Turn.WEEKS) {
             Stepper(t("Una semana de cada", "One week in every"), d.weeks, 2..52) { onChange(d.copy(weeks = it)) }
+            val last = d.variants.last()
+            Hint(
+                if (d.variants.size == 2) t("Esa semana toca «$last».", "That week it is “$last”.")
+                else t("Esa semana toca «$last». Las demás semanas, las otras van por orden.", "That week it is “$last”. The other weeks, the rest go in order."),
+            )
         }
     }
 }

@@ -1,0 +1,13 @@
+A personal management system meant to last for years: deep to set up, trivial to use. Open, touch, done.
+
+* <b>Today</b> shows only what it is time for. One touch completes and another takes it back.
+* <b>Capture</b> without questions, from the app, the widget or the share menu. Clarify later.
+* <b>Habits and tasks that come back</b>: a habit expires and a task waits. Also what you want to avoid, with the rule reversed.
+* <b>Routines that rotate</b>, such as alternating workouts or resting one week in six.
+* <b>Areas, projects and goals</b>, with help to make a vague goal concrete.
+* <b>Reviews</b> of the week, the month and the year, to learn to plan better.
+* Optional <b>attributes and coins</b>. They are off at first, and the app works the same without them.
+
+Your data are yours: they are kept on the phone, with no account, advertising or tracking. If you want, your phones synchronise through a folder in your Nextcloud or another WebDAV server, always encrypted before leaving. They can be exported to a readable file.
+
+It does not need Google services. The internet is only used for your server and to import from Todoist, if you ask for it. The calendar is only read if you turn on the appointments of the day.

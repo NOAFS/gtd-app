@@ -69,6 +69,12 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
             "It needs your Todoist key. It is in Settings, Integrations, Developer, “API token”. It is used once and is not kept.",
         ),
     )
+    Hint(
+        t(
+            "No se traen las secciones, los recordatorios, los comentarios ni lo ya completado.",
+            "Sections, reminders, comments and what is already completed are not brought.",
+        ),
+    )
     OutlinedTextField(
         token, { token = it.trim() },
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),

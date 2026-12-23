@@ -17,7 +17,10 @@ data class Pending(
     /** Leaving it for tomorrow means missing it. */
     val lastChance: Boolean = false,
     val isTaskOfTheDay: Boolean = false,
-)
+) {
+    /** It has no margin left, however wide its window was. */
+    val isPressing: Boolean get() = late || lastChance
+}
 
 /** Something done today, with the [records] to cancel if the person undoes it. */
 data class Done(
@@ -26,6 +29,8 @@ data class Done(
     val records: Set<String>,
     val variant: String?,
     val isTaskOfTheDay: Boolean,
+    /** Whether it had no margin left before it was done. */
+    val wasPressing: Boolean = false,
 )
 
 /** Something to avoid, with the times it has happened today. */
@@ -78,7 +83,8 @@ class Agenda(
             done = actions.mapNotNull { a ->
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
-                    Done(a, last.occasion, marks.mapTo(LinkedHashSet()) { it.id }, last.variant, a.id == taskOfTheDay)
+                    val ids = marks.mapTo(LinkedHashSet()) { it.id }
+                    Done(a, last.occasion, ids, last.variant, a.id == taskOfTheDay, wasPressing(a, day, ids))
                 }
             },
             avoid = avoid.mapNotNull { a ->
@@ -206,6 +212,12 @@ class Agenda(
         )
     }
 
+    private fun wasPressing(action: Action, day: LocalDate, done: Set<String>): Boolean {
+        if (action.routineFor(day)?.isWide != true) return false
+        val before = Agenda(listOf(action), RecordBook.of(of(action).filter { it.id !in done }), choices)
+        return before.pendingOn(action, day, false)?.isPressing ?: false
+    }
+
     private fun oneOff(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
         if (!isOpen(action)) return null
         if (!isTaskOfTheDay) {
@@ -257,16 +269,19 @@ class Agenda(
         val names = variants.names
         return when (val rule = variants.rule) {
             VariantRule.ByHand -> names.first()
-            VariantRule.InOrder -> {
-                val last = of(action).filter { it.type == RecordType.DONE && it.day < day }.maxByOrNull { it.day }
-                // indexOf is -1 when there is no earlier one, which gives the first.
-                names[(names.indexOf(last?.variant) + 1) % names.size]
-            }
+            VariantRule.InOrder -> nextOf(names, action, day)
             is VariantRule.EveryWeeks -> {
                 val weeks = startOf(Period.WEEK, rule.anchor).daysUntil(startOf(Period.WEEK, day)) / 7
-                if (weeks.mod(rule.weeks) == rule.weeks - 1) names.last() else names.first()
+                if (names.size == 1 || weeks.mod(rule.weeks) == rule.weeks - 1) names.last() else nextOf(names.dropLast(1), action, day)
             }
         }
+    }
+
+    /** The one after the last of [names] that was done. */
+    private fun nextOf(names: List<String>, action: Action, day: LocalDate): String {
+        val last = of(action).filter { it.type == RecordType.DONE && it.day < day && it.variant in names }.maxByOrNull { it.day }
+        // indexOf is -1 when there is no earlier one, which gives the first.
+        return names[(names.indexOf(last?.variant) + 1) % names.size]
     }
 
     companion object {

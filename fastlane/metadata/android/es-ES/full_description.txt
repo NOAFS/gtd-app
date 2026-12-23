@@ -1,0 +1,13 @@
+Un sistema de gestión personal pensado para acompañarte durante años: profundo al configurar, trivial al usar. Abrir, tocar, hecho.
+
+* <b>Hoy</b> enseña solo lo que toca. Un toque completa y otro lo deshace.
+* <b>Captura</b> sin preguntas, desde la app, el widget o el menú de compartir. Se aclara después.
+* <b>Hábitos y tareas que vuelven</b>: un hábito caduca y una tarea espera. También lo que quieres evitar, con la regla al revés.
+* <b>Rutinas que rotan</b>, como alternar entrenamientos o descansar una semana de cada seis.
+* <b>Áreas, proyectos y objetivos</b>, con ayuda para concretar un objetivo vago.
+* <b>Revisión</b> semanal, mensual y anual, para aprender a planear mejor.
+* <b>Atributos y monedas</b> opcionales. Vienen apagados y la app funciona igual sin ellos.
+
+Tus datos son tuyos: se guardan en el teléfono, sin cuenta ni publicidad ni rastreo. Si quieres, tus teléfonos se sincronizan a través de una carpeta de tu Nextcloud u otro servidor WebDAV, siempre cifrada antes de salir. Se pueden exportar en un archivo legible.
+
+No necesita los servicios de Google. Internet solo se usa para tu servidor y para importar de Todoist, si lo pides. El calendario solo se lee si activas las citas del día.

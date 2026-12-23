@@ -45,17 +45,22 @@ data class TodoistTask(
 
 @Serializable
 data class TodoistDue(
-    /** A date, or a date and a time. With a fixed time zone, it comes in universal time. */
+    /** A date, or a date and a time. */
     val date: String,
     /** As it was written, such as «every 3 days». */
     val string: String = "",
     @SerialName("is_recurring") val isRecurring: Boolean = false,
 ) {
-    private val moment: LocalDateTime? get() = runCatching {
-        if (date.endsWith('Z')) Instant.parse(date).toLocalDateTime(TimeZone.currentSystemDefault()) else LocalDateTime.parse(date)
+    val day: LocalDate? get() = dayIn(TimeZone.currentSystemDefault())
+    val time: LocalTime? get() = momentIn(TimeZone.currentSystemDefault())?.time?.let { LocalTime(it.hour, it.minute) }
+
+    /** With a fixed time zone the date comes in UTC, where late in the evening it may be another day. */
+    internal fun dayIn(zone: TimeZone): LocalDate? =
+        momentIn(zone)?.date ?: runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
+
+    private fun momentIn(zone: TimeZone): LocalDateTime? = runCatching {
+        if (date.endsWith("Z")) Instant.parse(date).toLocalDateTime(zone) else LocalDateTime.parse(date)
     }.getOrNull()
-    val day: LocalDate? get() = moment?.date ?: runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
-    val time: LocalTime? get() = moment?.time?.let { LocalTime(it.hour, it.minute) }
 }
 
 @Serializable
