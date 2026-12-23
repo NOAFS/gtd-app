@@ -125,7 +125,8 @@ internal class World(seed: Int = 1, private val limits: SyncEngine.Limits = Sync
     // Testing a password is made cheap: here it is not what is being tested.
     val crypto = AgeCrypto(workFactor = 2)
 
-    fun newDevice() = "d${++devices}"
+    /** Long, so that it cannot turn up by chance among encrypted bytes. */
+    fun newDevice() = "device${++devices}"
 
     inner class Phone(val log: MemoryLog = MemoryLog(newDevice(), ::newDevice), var state: SyncState? = null) {
         var clockError = 0L
