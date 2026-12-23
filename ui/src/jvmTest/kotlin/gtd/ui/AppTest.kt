@@ -263,6 +263,12 @@ class AppTest {
         phone {
             touchIcon("Capturar")
             onNodeWithText("A medias").assertExists()
+            // Another app shares something with the box open.
+            runOnIdle { store.addToDraft("Compartido") }
+            onNodeWithText("A medias\nCompartido").assertExists()
+            touch("Guardar")
+            touchIcon("Capturar")
+            onNodeWithText("Compartido", substring = true).assertDoesNotExist()
         }
     }
 

@@ -106,10 +106,15 @@ def look():
         return []
 
 
-def find(pattern, seconds=20):
+def find(pattern, seconds=40):
     end = time.time() + seconds
     while True:
-        for node in look():
+        nodes = look()
+        # A virtual phone without a graphics card is slow, and its system complains about itself.
+        for node in nodes:
+            if node.get("text") == "Wait" and any("isn't responding" in (n.get("text") or "") for n in nodes):
+                tap_node(node)
+        for node in nodes:
             if re.search(pattern, node.get("text") or "") or re.search(pattern, node.get("content-desc") or ""):
                 return node
         if time.time() > end:

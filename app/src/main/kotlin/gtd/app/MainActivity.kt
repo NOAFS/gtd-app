@@ -65,8 +65,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Ready(opened: GtdApplication.Opened) {
         shared?.let {
-            // What was being written stays, and the shared text goes below it.
-            opened.store.draft = listOf(opened.store.draft, it).filter { text -> text.isNotBlank() }.joinToString("\n")
+            opened.store.addToDraft(it)
             shared = null
         }
         App(opened.store, nav, opened.platform)

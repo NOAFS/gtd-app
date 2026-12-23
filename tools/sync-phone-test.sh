@@ -35,6 +35,6 @@ status=0
   -Pandroid.testInstrumentationRunnerArguments.webdav=http://10.0.2.2:8089/ || status=$?
 timeout 900 python3 -u tools/sync-app-test.py app/build/outputs/apk/release/app-release.apk || status=$?
 "$adb" logcat -d > build/phone/logcat.txt
-grep -E "gtd-sync|AndroidRuntime" build/phone/logcat.txt || true
+grep -E "gtd-sync| E AndroidRuntime" build/phone/logcat.txt || true
 "$adb" emu kill || true
 exit $status
