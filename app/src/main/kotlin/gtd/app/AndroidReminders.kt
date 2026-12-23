@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.S
 import android.os.Build.VERSION_CODES.TIRAMISU
+import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,14 +24,15 @@ import gtd.core.Pending
 import gtd.ui.AppStore
 import gtd.ui.LINK_SCHEME
 import gtd.ui.Reminders
+import gtd.ui.completeFor
 import gtd.ui.t
 import gtd.ui.titleOf
-import gtd.ui.touchWidgetRow
-import kotlinx.datetime.toJavaLocalDateTime
-import kotlinx.datetime.toKotlinLocalDateTime
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.concurrent.thread
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDateTime
+import kotlinx.datetime.toKotlinLocalDateTime
 
 /**
  * Reminds the person of what has a time. There is one alarm at most, for the next of them, so it
@@ -59,14 +61,14 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             .onFailure { Log.w("gtd", "There is no screen to allow exact alarms", it) }
     }
 
-    /** Gives those whose time has come, also while the phone was off, and waits for the next. */
+    /** Gives those whose time has come, also earlier today while the phone was off, and waits for the next. */
     @Synchronized
     fun deliver() {
+        store.refreshDay()
         val now = LocalDateTime.now()
         val expected = state.getString(NEXT, null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         if (store.remindsHere == true && expected != null && expected <= now) {
-            val from = maxOf(expected, now.minusHours(MAX_LATE_HOURS))
-            store.data.agenda.reminders(from.toKotlinLocalDateTime(), now.toKotlinLocalDateTime(), store.data.settings.changeHour).forEach(::show)
+            store.data.agenda.reminders(expected.toKotlinLocalDateTime(), now.toKotlinLocalDateTime(), store.data.settings.changeHour).forEach(::show)
         }
         schedule(now)
     }
@@ -80,7 +82,11 @@ class AndroidReminders(private val context: Context, private val store: AppStore
         if (expected == null || expected > now || store.remindsHere != true) schedule(now)
         // What has been done somewhere else needs no reminder.
         val left = store.data.agenda.today(store.today).pending.mapTo(HashSet()) { it.action.id }
-        for (shown in notifications.activeNotifications) if (shown.id == ID && shown.tag !in left) notifications.cancel(shown.tag, ID)
+        // One of another day would only weigh: if it is still to be done, it is in Today.
+        for (shown in notifications.activeNotifications) {
+            val isOld = shown.notification.extras.getString(DAY) != "${store.today}"
+            if (shown.id == ID && (isOld || shown.tag !in left)) notifications.cancel(shown.tag, ID)
+        }
     }
 
     private fun schedule(now: LocalDateTime) {
@@ -109,26 +115,28 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)
+            .addExtras(Bundle().apply { putString(DAY, "${store.today}") })
         if (!hasSteps) {
             val done = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
+                .putExtra(DAY, "${store.today}")
             builder.addAction(Notification.Action.Builder(null, t("Hecho", "Done"), PendingIntent.getBroadcast(context, 0, done, FLAGS)).build())
         }
         notifications.notify(action.id, ID, builder.build())
     }
 
     /** From the button of a reminder. */
-    fun complete(actionId: String) {
+    fun complete(actionId: String, day: LocalDate) {
         notifications.cancel(actionId, ID)
-        store.touchWidgetRow(actionId, wasDone = false)
+        store.completeFor(day, actionId)
     }
 
     companion object {
         const val TIME = "gtd.app.REMINDER"
         const val DONE = "gtd.app.REMINDER_DONE"
+        const val DAY = "day"
         private const val CHANNEL = "reminders"
         private const val NEXT = "next"
         private const val ID = 1
-        private const val MAX_LATE_HOURS = 12L
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     }
 }
@@ -141,7 +149,9 @@ class ReminderReceiver : BroadcastReceiver() {
         thread {
             try {
                 val reminders = app.await().reminders
-                if (intent.action == AndroidReminders.DONE) intent.data?.lastPathSegment?.let(reminders::complete) else reminders.deliver()
+                if (intent.action == AndroidReminders.DONE) {
+                    reminders.complete(intent.data!!.lastPathSegment!!, LocalDate.parse(intent.getStringExtra(AndroidReminders.DAY)!!))
+                } else reminders.deliver()
             } catch (e: Exception) {
                 Log.e("gtd", "A reminder failed", e)
             } finally {

@@ -31,6 +31,7 @@ import gtd.core.at
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 private enum class Question { PLACE, DATE, TIME, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
 
@@ -94,6 +95,13 @@ fun ActionScreen(ui: Ui, id: String) {
         }
         if (action.isRoutine && routine?.direction != Direction.AVOID || action.due != null || action.time != null) {
             ValueRow(t("Hora", "Time of day"), action.time?.let(::shortTime) ?: t("Sin hora", "None")) { asking = Question.TIME }
+            if (action.time.let { it != null && it.hour < data.settings.changeHour }) {
+                val due = action.due.takeIf { !action.isRoutine }
+                Hint(
+                    if (due == null) t("De madrugada, al final del día que toca.", "In the small hours, at the end of its day.")
+                    else t("La madrugada del ${shortDate(due)} al ${shortDate(due.plus(1, DateTimeUnit.DAY))}.", "In the small hours, from ${shortDate(due)} to ${shortDate(due.plus(1, DateTimeUnit.DAY))}."),
+                )
+            }
         }
         ValueRow(t("Importancia", "Importance"), nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }

@@ -28,6 +28,10 @@ data class Occasion(
 fun effectiveDay(now: LocalDateTime, changeHour: Int = 4): LocalDate =
     if (now.hour < changeHour) now.date.minusDays(1) else now.date
 
+/** Whether it comes nearly every day, or on days that nobody has fixed. */
+internal val Cadence.isFrequent: Boolean
+    get() = this is Cadence.Quota || this is Cadence.Weekdays && days.size > 3 || this is Cadence.Every && unit == Period.DAY && n < 3
+
 /** When [time] comes in a day that lasts until [changeHour] of the next date. */
 internal fun momentOf(day: LocalDate, time: LocalTime, changeHour: Int): LocalDateTime =
     LocalDateTime(if (time.hour < changeHour) day.plusDays(1) else day, time)

@@ -20,6 +20,7 @@ sealed interface Route {
     @Serializable data class EditRoutine(val id: String) : Route
     @Serializable data class ShowPlace(val id: String) : Route
     @Serializable data class License(val file: String) : Route
+    @Serializable data object Upcoming : Route
     @Serializable data object Loose : Route
     @Serializable data object WeeklyReview : Route
     @Serializable data class WideReview(val horizon: Horizon) : Route

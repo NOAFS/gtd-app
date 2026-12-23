@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.core.todoist
 
+import gtd.core.effectiveDay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -54,9 +55,12 @@ data class TodoistDue(
     val day: LocalDate? get() = dayIn(TimeZone.currentSystemDefault())
     val time: LocalTime? get() = momentIn(TimeZone.currentSystemDefault())?.time?.let { LocalTime(it.hour, it.minute) }
 
-    /** With a fixed time zone the date comes in UTC, where late in the evening it may be another day. */
+    /**
+     * With a fixed time zone the date comes in UTC, where late in the evening it may be another day.
+     * And something at two in the morning belongs, in the app, to the day before.
+     */
     internal fun dayIn(zone: TimeZone): LocalDate? =
-        momentIn(zone)?.date ?: runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
+        momentIn(zone)?.let(::effectiveDay) ?: runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
 
     private fun momentIn(zone: TimeZone): LocalDateTime? = runCatching {
         if (date.endsWith("Z")) Instant.parse(date).toLocalDateTime(zone) else LocalDateTime.parse(date)

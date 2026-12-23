@@ -119,18 +119,29 @@ class Agenda(
      * first and on the last chance, and what is late no more: it is in sight, and that is enough.
      */
     private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> = today(day).pending.mapNotNull { p ->
-        val first = postponedTo(p.action, p.occasion) ?: p.occasion?.start ?: hiddenUntil(p.action) ?: p.action.due
-        p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || first == day }?.let { it to p }
+        p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || firstDayOf(p) == day }?.let { it to p }
+    }
+
+    private fun firstDayOf(p: Pending): LocalDate? =
+        postponedTo(p.action, p.occasion) ?: p.occasion?.start ?: hiddenUntil(p.action) ?: p.action.due
+
+    /**
+     * What begins to be asked for on each of the [days] after [today], if nothing changes until
+     * then. What is done nearly every day is left out: it would hide the rest.
+     */
+    fun upcoming(today: LocalDate, days: Int): List<Pair<LocalDate, List<Pending>>> {
+        val others = Agenda(actions.filterNot { it.isRoutine && it.routineFor(today)?.cadence?.isFrequent == true }, records, held = held)
+        return daysFrom(today.plusDays(1)).take(days).map { day ->
+            day to others.today(day).pending.filter { others.firstDayOf(it) == day }.sortedWith(compareBy({ it.action.time == null }, { it.action.time }))
+        }.toList()
     }
 
     private fun timed() = Agenda(actions.filter { it.time != null }, records, choices, held)
 
-    /** What has to be recalled from one moment to another, both included. */
+    /** What has to be recalled from one moment to another, both included, of the day in which the second one is. */
     fun reminders(from: LocalDateTime, to: LocalDateTime, changeHour: Int): List<Pending> {
-        val timed = timed()
-        return daysFrom(effectiveDay(from, changeHour)).takeWhile { it <= to.date }.flatMap { day ->
-            timed.remindersOn(day).filter { (time, _) -> momentOf(day, time, changeHour) in from..to }.map { it.second }
-        }.toList()
+        val day = effectiveDay(to, changeHour)
+        return timed().remindersOn(day).filter { (time, _) -> momentOf(day, time, changeHour) in from..to }.map { it.second }
     }
 
     /** When something will have to be recalled after [now], if nothing changes. */

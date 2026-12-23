@@ -65,10 +65,12 @@ class TodoistTest {
     }
 
     @Test fun aFixedTimeIsReadInTheZoneOfThePhone() {
-        val zone = TimeZone.of("UTC+1")
+        val zone = TimeZone.of("UTC+6")
         assertEquals(LocalDate(2026, 12, 24), TodoistDue("2026-12-23T23:30:00Z").dayIn(zone))
         assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-23T23:30:00").dayIn(zone))
         assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-23").dayIn(zone))
+        // The small hours belong to the day before, as in the rest of the app.
+        assertEquals(LocalDate(2026, 12, 23), TodoistDue("2026-12-24T02:00:00").dayIn(zone))
     }
 
     @Test fun labels() {

@@ -201,12 +201,10 @@ private fun DateHeader(ui: Ui) {
                 { store.show(day.minus(1, DateTimeUnit.DAY)) },
                 Modifier.semantics { contentDescription = t("Día anterior", "Previous day") },
             ) { BackIcon() }
-            if (!isToday) {
-                IconButton(
-                    { store.show(day.plus(1, DateTimeUnit.DAY)) },
-                    Modifier.semantics { contentDescription = t("Día siguiente", "Next day") },
-                ) { ForwardIcon() }
-            }
+            IconButton(
+                { if (isToday) ui.nav.open(Route.Upcoming) else store.show(day.plus(1, DateTimeUnit.DAY)) },
+                Modifier.semantics { contentDescription = if (isToday) t("Próximos días", "Coming days") else t("Día siguiente", "Next day") },
+            ) { ForwardIcon() }
             MoreMenu {
                 Item(
                     if (store.isMinimumDay) t("Volver al día normal", "Back to a normal day")
