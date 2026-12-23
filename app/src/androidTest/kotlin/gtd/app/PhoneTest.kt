@@ -142,6 +142,10 @@ class PhoneTest {
         Unit
     }
 
+    @Test fun theLicencesComeWithTheApp() {
+        for (file in listOf("gpl-3.0", "apache-2.0", "others")) assertTrue(file, app.await().platform.license(file).length > 1000)
+    }
+
     @Test fun remindsAtItsTimeAndIsDoneFromThere() {
         if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         shell("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")

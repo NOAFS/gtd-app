@@ -17,6 +17,7 @@ import gtd.core.Goal
 import gtd.core.Horizon
 import gtd.core.Origin
 import gtd.core.Pending
+import gtd.core.Period
 import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
@@ -28,6 +29,7 @@ import gtd.core.Tag
 import gtd.core.Timeline
 import gtd.core.at
 import gtd.core.effectiveDay
+import gtd.core.startOf
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import gtd.data.Database
@@ -295,6 +297,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     /** Where a review was left halfway. */
     fun reviewStep(horizon: Horizon): Int = reviewSteps.getValue(horizon)
+
+    /** For a week whose review day will not do. */
+    fun bringReviewForward() {
+        save(plan(startOf(Period.WEEK, today)).copy(early = true))
+    }
 
     fun goToReviewStep(horizon: Horizon, step: Int) {
         setLocal(stepKey(horizon), "$step")

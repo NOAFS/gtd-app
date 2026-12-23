@@ -71,6 +71,12 @@ fun ReviewScreen(ui: Ui) {
         } else {
             Hint(t("La revisión de esta semana está hecha.", "This week's review is done."))
         }
+        if (review.canBeEarly) {
+            QuietButton(t("Adelantar la revisión a hoy", "Do the review today")) {
+                store.bringReviewForward()
+                ui.nav.open(Route.WeeklyReview)
+            }
+        }
         if (wider != null) {
             val name = nameOf(wider, review.closing(wider))
             val open = { ui.nav.open(Route.WideReview(wider)) }

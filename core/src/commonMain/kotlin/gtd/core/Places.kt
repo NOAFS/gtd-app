@@ -110,6 +110,8 @@ data class Plan(
     val learned: String = "",
     /** Set when its review is finished. */
     val reviewed: LocalDate? = null,
+    /** The person chose to do its review before the review day. */
+    val early: Boolean = false,
 ) : Entity {
     companion object {
         fun idOf(horizon: Horizon, day: LocalDate) = "${horizon.name.lowercase()}-${horizon.start(day)}"

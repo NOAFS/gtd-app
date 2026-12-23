@@ -237,6 +237,9 @@ private fun DateHeader(ui: Ui) {
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+        if (isToday && remember(store.data, day) { store.review.isTimely }) {
+            QuietButton(t("Toca la revisión semanal", "It is time for the weekly review")) { ui.nav.open(Tab.REVIEW) }
+        }
         ui.platform.calendar?.takeIf { store.showsAppointments }?.let { AppointmentsLine(ui, it) }
         ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { status ->
             Text(
