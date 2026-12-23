@@ -10,7 +10,7 @@ import org.xml.sax.SAXException
 import org.xml.sax.ext.DefaultHandler2
 
 /** Reads the answers of a WebDAV server. */
-internal object WebDavXml {
+object WebDavXml {
     data class Entry(
         val href: String,
         val isFolder: Boolean,
@@ -18,6 +18,14 @@ internal object WebDavXml {
         val modified: String?,
         /** Address of the user the server has recognised, if it was asked for. */
         val principal: String?,
+        /** Changes with each version of the file, if it was asked for. */
+        val etag: String? = null,
+        /** Changes when anything in the calendar does, if it was asked for. */
+        val calendarTag: String? = null,
+        /** What a calendar file contains, if it was asked for. */
+        val calendarData: String? = null,
+        /** Whether it is only in the trash of a Nextcloud, if it was asked for. */
+        val isTrashed: Boolean = false,
     )
 
     fun parse(bytes: ByteArray): List<Entry> {
@@ -50,10 +58,14 @@ internal object WebDavXml {
         private var size = 0L
         private var modified: String? = null
         private var principal: String? = null
+        private var etag: String? = null
+        private var calendarTag: String? = null
+        private var calendarData: String? = null
+        private var isTrashed = false
 
         override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
             text.setLength(0)
-            path.addLast(if (uri == "DAV:") localName else "")
+            path.addLast(if (uri == "DAV:") localName else if (uri in CALENDARS) "calendar:$localName" else "")
             when (path.last()) {
                 "response" -> {
                     href = ""
@@ -61,6 +73,10 @@ internal object WebDavXml {
                     size = 0
                     modified = null
                     principal = null
+                    etag = null
+                    calendarTag = null
+                    calendarData = null
+                    isTrashed = false
                 }
                 "collection" -> isFolder = true
             }
@@ -78,7 +94,11 @@ internal object WebDavXml {
                     else if (path.lastOrNull() == "current-user-principal") principal = value
                 "getcontentlength" -> size = value.toLongOrNull() ?: 0
                 "getlastmodified" -> modified = value
-                "response" -> entries += Entry(href, isFolder, size, modified, principal)
+                "getetag" -> etag = value
+                "calendar:getctag" -> calendarTag = value
+                "calendar:calendar-data" -> calendarData = value
+                "calendar:deleted-at" -> isTrashed = value.isNotEmpty()
+                "response" -> entries += Entry(href, isFolder, size, modified, principal, etag, calendarTag, calendarData, isTrashed)
             }
             text.setLength(0)
         }
@@ -89,4 +109,6 @@ internal object WebDavXml {
         override fun resolveEntity(name: String?, publicId: String?, baseURI: String?, systemId: String) =
             InputSource(StringReader(""))
     }
+
+    private val CALENDARS = setOf("urn:ietf:params:xml:ns:caldav", "http://calendarserver.org/ns/", "http://nextcloud.com/ns")
 }
