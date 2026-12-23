@@ -34,6 +34,22 @@ fi
 
 # A slow phone says that some app of the system does not respond, on top of ours.
 "$adb" shell settings put global hide_error_dialogs 1
+look() {
+  "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+  "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml"
+}
+# It may have said so before that, and then it stays there, taking every touch.
+close_warning() {
+  local place
+  grep -q "responding" "build/phone/$1.xml" || return 0
+  place=$(tools/place-of.py "build/phone/$1.xml" Wait)
+  echo "$1: the system was slow, and waits"
+  # shellcheck disable=SC2086
+  [ -z "$place" ] || "$adb" shell input tap $place
+  sleep 3
+}
+look first
+close_warning first
 
 status=0
 echo "== The main flows, with the debug build"
@@ -49,10 +65,6 @@ echo "== The release build"
 apk=$apks/release/app-release.apk
 "$adb" install -r "$apk"
 start() { "$adb" shell am start -W -n $app/gtd.app.MainActivity "$@" | grep -E 'Status|TotalTime|Error' || true; sleep 5; }
-look() {
-  "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-  "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml"
-}
 # Waits for a text, because these phones are slow.
 shows() {
   local n
@@ -60,6 +72,7 @@ shows() {
   for n in 1 2 3 4 5 6; do
     look "$1"
     if grep -q "$2" "build/phone/$1.xml"; then echo "$1: ok"; return; fi
+    close_warning "$1"
     # A touch can get lost while a slow phone is still drawing.
     if [ "$n" = 3 ] && [ -n "$4" ]; then echo "$1: touching again"; touch_text "$3" "$4"; fi
     sleep 2
@@ -79,6 +92,7 @@ touch_text() {
     look "$1"
     place=$(tools/place-of.py "build/phone/$1.xml" "$2")
     [ -z "$place" ] || break
+    close_warning "$1"
     sleep 1
   done
   [ -n "$place" ] || { status=1; echo "There is nowhere to touch" >&2; return; }
@@ -113,9 +127,13 @@ if [ -n "$taken" ]; then "$adb" shell tar -tf "$taken" 2>/dev/null | tee build/p
 if grep -qE "apps/$app/[^_]" build/phone/transfer-files.txt 2>/dev/null; then
   status=1
   echo "Android would take data of the app" >&2
-elif ! grep -q "$app with result: Success" build/phone/transfer.txt; then
-  echo "The transfer did not get to ask the app, so this says nothing" >&2
+elif ! grep -qE "$app with result: (Success|Transport rejected)" build/phone/transfer.txt; then
+  # The test transport rejects what has nothing to send. Anything else says nothing about the app.
+  status=1
+  echo "The transfer did not get to ask the app" >&2
 fi
+"$adb" logcat -d | grep -E "LocalTransport|$app.*[Bb]ackup|[Bb]ackup.*$app" | tail -20 || true
+"$adb" shell "ls -l /data/data/$app/files /data/data/$app/databases /data/data/$app/no_backup" 2>&1 | head -20 || true
 
 echo "== Coming back from the list of recent apps"
 "$adb" uninstall $app
@@ -130,11 +148,10 @@ sleep 3
 "$adb" shell input keyevent KEYCODE_APP_SWITCH
 sleep 5
 look recents
-"$adb" exec-out screencap -p > build/phone/recents.png || true
+{ grep -oP '(text|content-desc)="\K[^"]+' build/phone/recents.xml || true; } | head -10
 # The last app is in the middle.
 "$adb" shell input tap $("$adb" shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | awk -Fx '{ print int($1 / 2), int($2 * 0.45) }')
 sleep 5
-"$adb" exec-out screencap -p > build/phone/back.png || true
 shows back 'Today'
 if grep -q 'text="Plants"' build/phone/back.xml; then
   status=1
