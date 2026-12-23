@@ -37,7 +37,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
-private enum class Group { TASK, ESSENTIAL, IMPORTANT, IMPROVEMENT, WIDE }
+internal enum class Group { TASK, ESSENTIAL, IMPORTANT, IMPROVEMENT, WIDE }
 
 private fun titleOf(group: Group) = when (group) {
     Group.TASK -> t("Tarea del día", "Task of the day")
@@ -47,7 +47,7 @@ private fun titleOf(group: Group) = when (group) {
     Group.WIDE -> t("Con más margen", "With more time")
 }
 
-private fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean) = when {
+internal fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean) = when {
     isTaskOfTheDay -> Group.TASK
     action.hasWideWindow(day) -> Group.WIDE
     action.importance == Importance.ESSENTIAL -> Group.ESSENTIAL
@@ -205,9 +205,9 @@ private fun DateHeader(ui: Ui) {
     }
 }
 
-private fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
+internal fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
 
-private fun noteOf(p: Pending, day: LocalDate): String? {
+internal fun noteOf(p: Pending, day: LocalDate): String? {
     val times = p.occasion?.times ?: 1
     val steps = p.action.steps.values
     return listOfNotNull(

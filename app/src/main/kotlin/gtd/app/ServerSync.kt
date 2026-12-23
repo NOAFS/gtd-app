@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +13,7 @@ import gtd.sync.Problem
 import gtd.sync.Sync
 import gtd.sync.SyncException
 import gtd.sync.SyncStatus
+import gtd.sync.android.Background
 import gtd.ui.Language
 import gtd.ui.SyncControl
 import gtd.ui.SyncView
@@ -22,7 +25,7 @@ import java.net.URI
 import kotlin.time.Duration.Companion.seconds
 
 /** Joins the screens with [sync], whose calls block. */
-class ServerSync(private val sync: Sync, private val phoneName: String) : SyncControl {
+class ServerSync(private val context: Context, private val sync: Sync) : SyncControl {
     override var view by mutableStateOf(viewOf(sync.status))
         private set
 
@@ -44,7 +47,7 @@ class ServerSync(private val sync: Sync, private val phoneName: String) : SyncCo
     private suspend fun <T> blocking(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
     override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
-        val login = blocking { NextcloudLogin.start(address, phoneName) }
+        val login = blocking { NextcloudLogin.start(address, "GTD (${Build.MANUFACTURER} ${Build.MODEL})") }
         openBrowser(login.browserUrl)
         while (true) {
             delay(2.seconds)
@@ -66,7 +69,9 @@ class ServerSync(private val sync: Sync, private val phoneName: String) : SyncCo
 
     override suspend fun start(password: String, hasData: Boolean) = blocking {
         val account = checkNotNull(connected) { "Nothing has been connected" }
-        if (hasData) sync.join(account, password) else sync.create(account, password)
+        val result = if (hasData) sync.join(account, password) else sync.create(account, password)
+        if (sync.status.account != null) Background.start(context)
+        result
     }
 
     override suspend fun reconnect() = blocking { sync.reconnect(checkNotNull(connected) { "Nothing has been connected" }) }
@@ -74,7 +79,10 @@ class ServerSync(private val sync: Sync, private val phoneName: String) : SyncCo
     override suspend fun sync() = blocking { sync.sync() }
     override suspend fun changePassword(password: String) = blocking { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = blocking { sync.enterNewPassword(password) }
-    override suspend fun disconnect() = blocking { sync.disconnect() }
+    override suspend fun disconnect() = blocking {
+        Background.stop(context)
+        sync.disconnect()
+    }
 
     override fun suggestPassword() = Passwords.suggest(if (Language.isSpanish) "es" else "en")
     override fun isAcceptable(password: String) = Passwords.isAcceptable(password)
