@@ -31,3 +31,8 @@ kotlin {
         }
     }
 }
+
+// ./gradlew :ui:jvmTest --tests '*AtRandom*' -Pseed=7 -Ptouches=2000
+tasks.withType<Test>().configureEach {
+    for (name in listOf("seed", "touches")) providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+}
