@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
@@ -25,6 +31,7 @@ import gtd.core.log.Kinds
 import gtd.ui.AppStore
 import gtd.ui.Language
 import gtd.ui.Appointment
+import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.toJavaLocalDate
@@ -97,6 +104,49 @@ class PhoneTest {
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         Unit
+    }
+
+    @Test fun theWidgetShowsToday() {
+        shell("appwidget grantbind --package ${context.packageName} --user 0")
+        val host = AppWidgetHost(context, 1)
+        val manager = AppWidgetManager.getInstance(context)
+        val id = host.allocateAppWidgetId()
+        try {
+            assertTrue(manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, TodayWidgetReceiver::class.java)))
+            lateinit var view: View
+            onMain {
+                host.startListening()
+                view = host.createView(context, id, manager.getAppWidgetInfo(id))
+            }
+            fun waitFor(text: String) {
+                var shown = emptyList<String>()
+                repeat(60) {
+                    onMain {
+                        val side = View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY)
+                        view.measure(side, side)
+                        view.layout(0, 0, 1000, 1000)
+                        shown = textsIn(view)
+                    }
+                    if (text in shown) return
+                    Thread.sleep(500)
+                }
+                throw AssertionError("\"$text\" is not in the widget, but $shown")
+            }
+            waitFor("Today · 1")
+            store.touchWidgetRow("meditate", wasDone = false)
+            waitFor("Today")
+        } finally {
+            onMain(host::stopListening)
+            host.deleteAppWidgetId(id)
+        }
+    }
+
+    private fun onMain(work: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(work)
+
+    private fun textsIn(view: View): List<String> = when (view) {
+        is TextView -> listOf("${view.text}")
+        is ViewGroup -> (0 until view.childCount).flatMap { textsIn(view.getChildAt(it)) }
+        else -> emptyList()
     }
 
     /** Runs as the shell, which may write in the calendar. */
