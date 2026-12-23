@@ -150,9 +150,8 @@ look recents
 # The last app is in the middle.
 "$adb" shell input tap $("$adb" shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | awk -Fx '{ print int($1 / 2), int($2 * 0.45) }')
 sleep 5
-"$adb" exec-out screencap -p > build/phone/back.png || true
 shows back 'Start'
-if grep -q 'text="Plants"' build/phone/back.xml; then
+if grep -qE 'text="(Plants|Capture)"' build/phone/back.xml; then
   status=1
   echo "What had been shared is there again" >&2
 fi
