@@ -120,12 +120,11 @@ fun describe(gain: Gain?, store: AppStore): String {
     return parts.joinToString().ifEmpty { t("Nada", "Nothing") }
 }
 
-/** How much an action gives from today on. */
+/** How much doing something gives. */
 @Composable
-fun GainDialog(ui: Ui, action: Action, onClose: () -> Unit, onChange: (Gain) -> Unit) {
+fun GainDialog(ui: Ui, gain: Gain, onClose: () -> Unit, onChange: (Gain) -> Unit) {
     val store = ui.store
     val settings = store.data.settings
-    val gain = action.gains.at(store.today) ?: Gain()
     ListDialog(t("Al hacerlo suma", "Doing it gives"), onClose, closeText = t("Listo", "Done")) {
         if (settings.attributes) {
             val attributes = store.data.attributes.values.sortedBy { it.order }

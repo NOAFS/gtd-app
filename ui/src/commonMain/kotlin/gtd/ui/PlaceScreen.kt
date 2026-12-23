@@ -18,6 +18,7 @@ import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Entity
+import gtd.core.Gain
 import gtd.core.Goal
 import gtd.core.Project
 import gtd.core.Status
@@ -25,7 +26,7 @@ import gtd.core.at
 import gtd.core.log.Snapshot
 import gtd.data.Database
 
-private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS }
+private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN }
 
 /** An area or a project, with everything in it. */
 @Composable
@@ -78,9 +79,14 @@ fun PlaceScreen(ui: Ui, id: String) {
                 ) { store.save(place.copy(ordered = it)) }
                 if (data.goals.isNotEmpty()) ValueRow(t("Ayuda a", "It helps"), namesOf(place.goals, store)) { asking = PlaceQuestion.GOALS }
             }
-            is Area -> SavedText(place.direction, t("Hacia dónde quieres que vaya", "Where you want it to go"), { text ->
-                data.areas[id]?.let { store.save(it.copy(direction = text)) }
-            })
+            is Area -> {
+                SavedText(place.direction, t("Hacia dónde quieres que vaya", "Where you want it to go"), { text ->
+                    data.areas[id]?.let { store.save(it.copy(direction = text)) }
+                })
+                if (data.settings.attributes || data.settings.coins) {
+                    ValueRow(t("Las acciones nuevas suman", "New actions give"), describe(place.gain, store)) { asking = PlaceQuestion.GAIN }
+                }
+            }
         }
         ActionsOf(ui, id)
         if (place is Area) {
@@ -122,6 +128,9 @@ fun PlaceScreen(ui: Ui, id: String) {
         }
         PlaceQuestion.GOALS -> GoalsDialog(ui, (place as Project).goals, close) { goals ->
             store.data.projects[id]?.let { store.save(it.copy(goals = goals)) }
+        }
+        PlaceQuestion.GAIN -> GainDialog(ui, (place as Area).gain ?: Gain(), close) { gain ->
+            store.data.areas[id]?.let { store.save(it.copy(gain = gain)) }
         }
         null -> Unit
     }

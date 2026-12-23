@@ -607,6 +607,25 @@ class AppTest {
         }
     }
 
+    @Test fun anAreaProposesWhatItsNewActionsGive() {
+        sample()
+        db.write {
+            put(store0().settings.copy(attributes = true))
+            put(Attribute("f", "Fuerza"))
+        }
+        phone {
+            touch("Áreas")
+            touch("Hogar")
+            onNodeWithText("Las acciones nuevas suman").performClick()
+            touchIcon("Fuerza: más")
+            touch("Listo")
+            onNodeWithText("Fuerza +1").assertExists()
+            // The project is inside the area, and keeps to it.
+            runOnIdle { assertEquals(mapOf(store.today to Gain(mapOf("f" to 1))), store.newAction("Pintar", "bano").gains) }
+            runOnIdle { assertEquals(emptyMap(), store.newAction("Correr", "salud").gains) }
+        }
+    }
+
     private fun store0() = db.snapshot
 
     @Test fun theMonthGoesOnFromTheWeek() {

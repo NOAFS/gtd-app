@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Direction
+import gtd.core.Gain
 import gtd.core.Importance
 import gtd.core.Pending
 import gtd.core.Status
@@ -155,7 +156,7 @@ fun ActionScreen(ui: Ui, id: String) {
 
     val close = { asking = null }
     when (asking) {
-        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it)) } }
+        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }) } }
         Question.DATE -> DateDialog(action.due, onClose = close, onClear = { change { copy(due = null) } }) { change { copy(due = it) } }
         Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { change { copy(visibleFrom = null) } }) {
             change { copy(visibleFrom = it) }
@@ -183,7 +184,7 @@ fun ActionScreen(ui: Ui, id: String) {
             t("¿A quién o qué esperas?", "Who or what are you waiting for?"), action.waitingFor, canBeEmpty = true, onClose = close,
         ) { store.setStatus(action, Status.WAITING, it) }
         Question.GOALS -> GoalsDialog(ui, action.goals, close) { change { copy(goals = it) } }
-        Question.GAINS -> GainDialog(ui, action, close) { change { copy(gains = gains + (today to it)) } }
+        Question.GAINS -> GainDialog(ui, action.gains.at(today) ?: Gain(), close) { change { copy(gains = gains + (today to it)) } }
         null -> Unit
     }
 }

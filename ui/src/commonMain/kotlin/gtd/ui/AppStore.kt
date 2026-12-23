@@ -12,6 +12,7 @@ import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Done
 import gtd.core.Entity
+import gtd.core.Gain
 import gtd.core.Goal
 import gtd.core.Horizon
 import gtd.core.Origin
@@ -22,6 +23,7 @@ import gtd.core.RecordType
 import gtd.core.Review
 import gtd.core.Status
 import gtd.core.Tag
+import gtd.core.Timeline
 import gtd.core.effectiveDay
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
@@ -212,7 +214,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     fun newAction(name: String, place: String? = null) =
-        Action(Database.newId(), name.trim(), today, place = place, order = nextOrder(place))
+        Action(Database.newId(), name.trim(), today, place = place, order = nextOrder(place), gains = gainsIn(place))
+
+    /** What the nearest area that says something proposes. */
+    fun gainsIn(place: String?): Timeline<Gain> =
+        data.placesAbove(place).firstNotNullOfOrNull { (it as? Area)?.gain }?.takeIf { !it.isEmpty }?.let { mapOf(today to it) }.orEmpty()
 
     fun nextOrder(place: String?) = (data.actions.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
 
@@ -282,7 +288,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             Clarified.DISCARDED -> emptyList()
             Clarified.PROJECT -> listOfNotNull(
                 project,
-                firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id) },
+                firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id).copy(gains = gainsIn(place)) },
             )
             Clarified.GOAL -> listOf(Goal(Database.newId(), name, today, place, note = note))
             Clarified.SOMEDAY -> listOf(action.copy(status = mapOf(today to Status.PAUSED)))
