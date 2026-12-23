@@ -49,9 +49,10 @@ class AndroidPlatform(private val context: Context, override val sync: SyncContr
         val launcher = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
             val write = content
             content = null
-            if (uri != null && write != null) scope.launch {
+            if (uri != null) scope.launch {
                 onSaved(
-                    withContext(Dispatchers.IO) {
+                    // If Android closed the app while choosing, there is nothing to write and it has to be said.
+                    write != null && withContext(Dispatchers.IO) {
                         runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(write()) } }.isSuccess
                     },
                 )

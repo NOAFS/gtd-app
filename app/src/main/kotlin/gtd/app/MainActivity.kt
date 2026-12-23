@@ -126,6 +126,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent) {
+        // Coming back from the list of recent apps repeats what opened it, such as a text already noted.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.isHierarchical && it.scheme == LINK_SCHEME }
         if (link != null) {
             shared = link.takeIf { it.host == "capture" }?.getQueryParameter("text")?.take(MAX_SHARED)

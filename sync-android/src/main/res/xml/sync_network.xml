@@ -8,4 +8,11 @@
             <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <!-- Nobody hosts this one at home, and what is sent to it is a key to all the tasks there. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.todoist.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>
