@@ -65,7 +65,8 @@ class Fields<T : Entity>(private val serializer: KSerializer<T>) {
     private companion object {
         // Unknown fields are ignored only here, to show the entity. The change that brought them
         // stays in the log as it came.
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        // A value that only a newer version knows shows as the default one, and is not lost either.
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
         val brief = Json { encodeDefaults = false }
     }
 }

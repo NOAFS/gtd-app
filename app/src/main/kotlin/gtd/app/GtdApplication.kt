@@ -85,7 +85,7 @@ class GtdApplication : Application(), SyncHost {
     /** The person opens the app or comes back to it. */
     fun comeBack() {
         scope.launch {
-            val now = await()
+            val now = runCatching(::await).getOrNull() ?: return@launch
             now.store.refreshDay()
             if (now.sync.status.account != null) Background.opened(this@GtdApplication)
         }

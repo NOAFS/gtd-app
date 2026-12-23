@@ -46,10 +46,13 @@ class Database(
     @kotlin.concurrent.Volatile
     private var listeners = emptyList<(Snapshot) -> Unit>()
 
-    /** Calls [listener] after every change with the new snapshot, on the thread that made it. */
+    /** Calls [listener] after every change with the latest snapshot, on the thread that made it. */
     fun listen(listener: (Snapshot) -> Unit) = synchronized(lock) { listeners += listener }
 
-    private fun onChange(new: Snapshot) = listeners.forEach { it(new) }
+    private val telling = Any()
+
+    /** One at a time, so that nobody is left with an older snapshot than the last one. */
+    private fun tellListeners() = synchronized(telling) { listeners.forEach { it(snapshot) } }
 
     init {
         db.execSQL("PRAGMA journal_mode = WAL")
@@ -100,7 +103,7 @@ class Database(
 
     /** Saves everything [block] does together, or nothing. */
     fun write(block: Edit.() -> Unit) {
-        val result = synchronized(lock) {
+        synchronized(lock) {
             val edit = Edit(snapshot)
             edit.block()
             val changes = edit.changes()
@@ -108,7 +111,7 @@ class Database(
             transaction { insert(changes) }
             absorb(changes)
         }
-        onChange(result)
+        tellListeners()
     }
 
     /** Several changes that are saved together. */
@@ -117,11 +120,21 @@ class Database(
         val before: Snapshot,
     ) {
         private val entities = LinkedHashMap<Pair<String, String>, Entity?>()
+        private val origins = HashMap<Pair<String, String>, Entity>()
         private val records = ArrayList<Record>()
 
         /** Creates [entity] or saves only what is different in it. */
         fun put(entity: Entity) {
             entities[Kinds.of(entity).name to entity.id] = entity
+        }
+
+        /**
+         * Saves only what goes from [from] to [entity], and leaves the rest as it is now, even if
+         * another phone has changed it in the meantime.
+         */
+        fun put(entity: Entity, from: Entity) {
+            put(entity)
+            origins[Kinds.of(entity).name to entity.id] = from
         }
 
         fun delete(entity: Entity) {
@@ -145,7 +158,7 @@ class Database(
                     add { _, seen -> Body.Delete(key.first, key.second, heads + (device to seen)) }
                 } else {
                     val state = states[key]
-                    for ((field, value) in fields(entity, isKnown = state != null)) {
+                    for ((field, value) in fields(entity, origins[key], isKnown = state != null)) {
                         add { _, _ -> Body.Set(key.first, key.second, field, value, state?.heads(field).orEmpty()) }
                     }
                 }
@@ -154,18 +167,19 @@ class Database(
             return changes
         }
 
-        private fun <T : Entity> fields(entity: T, isKnown: Boolean): Map<String, JsonElement> {
+        @Suppress("UNCHECKED_CAST")
+        private fun <T : Entity> fields(entity: T, from: Entity?, isKnown: Boolean): Map<String, JsonElement> {
             val kind = Kinds.of(entity)
             val old = before.all(kind)[entity.id]
             // Something deleted keeps its old fields, so to bring it back they all have to be said.
-            return if (old == null && isKnown) kind.fields.of(entity) else kind.fields.difference(old, entity)
+            return if (old == null && isKnown) kind.fields.of(entity) else kind.fields.difference(if (old != null && from != null) from as T else old, entity)
         }
     }
 
     // Reading and joining
 
     /** Updates the memory with changes that are already on disk. */
-    private fun absorb(changes: List<Change>): Snapshot {
+    private fun absorb(changes: List<Change>) {
         val touched = LinkedHashSet<Pair<String, String>>()
         val records = ArrayList<Record>()
         for (change in changes) {
@@ -179,8 +193,7 @@ class Database(
                 }
             }
         }
-        return snapshot.with(records).with(touched.associateWith { entity(it, states.getValue(it)) })
-            .also { snapshot = it }
+        snapshot = snapshot.with(records).with(touched.associateWith { entity(it, states.getValue(it)) })
     }
 
     private fun keyOf(body: Body) = when (body) {
@@ -243,7 +256,7 @@ class Database(
     }
 
     override fun receive(changes: List<Change>) {
-        val result = synchronized(lock) {
+        synchronized(lock) {
             val next = HashMap(heads)
             val new = changes.filter { change ->
                 val known = next[change.device] ?: 0
@@ -257,11 +270,11 @@ class Database(
             transaction { insert(new) }
             absorb(new)
         }
-        onChange(result)
+        tellListeners()
     }
 
     override fun renewDevice(keep: Long) {
-        val result = synchronized(lock) {
+        synchronized(lock) {
             val old = device
             val new = newId()
             val later = changes(old, keep, Int.MAX_VALUE)
@@ -291,9 +304,8 @@ class Database(
             }
             device = new
             load()
-            snapshot
         }
-        onChange(result)
+        tellListeners()
     }
 
     // Values that belong to this phone only and are not synchronised

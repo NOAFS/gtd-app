@@ -75,7 +75,12 @@ data class Routine(
 /** Values that hold from a date on, so that changing one never rewrites the past. */
 typealias Timeline<T> = Map<LocalDate, T>
 
-fun <T> Timeline<T>.at(day: LocalDate): T? = keys.filter { it <= day }.maxOrNull()?.let(::getValue)
+fun <T> Timeline<T>.at(day: LocalDate): T? {
+    // Asked for each day of years, so it creates nothing.
+    var from: LocalDate? = null
+    for (key in keys) if (key <= day && (from == null || key > from)) from = key
+    return from?.let(::getValue)
+}
 
 /** A set stored one element at a time, so that two phones can each add their own. */
 typealias Members = Map<String, Boolean>

@@ -134,7 +134,7 @@ class Agenda(
 
     /** Marking it twice on the same day, or on both phones, counts once. */
     private fun doneDays(action: Action, o: Occasion): Set<LocalDate> =
-        of(action).filter { it.type == RecordType.DONE && it.occasion == o.start }.mapTo(HashSet()) { it.day }
+        records.doneDays(action.id)[o.start].orEmpty()
 
     private fun isSkipped(action: Action, o: Occasion) =
         of(action).any { it.type == RecordType.SKIPPED && it.occasion == o.start }
@@ -185,12 +185,15 @@ class Agenda(
         if (cadence is Cadence.AfterLast) {
             return afterLast(action, cadence, rule.window).takeIf { it.start <= day && !isAway(action, it, day) }
         }
-        val started = action.occasions(day.minusDays(LOOK_BACK_DAYS), day)
-        val latest = started.lastOrNull() ?: return null
+        // Nearly always the latest one is near, and looking through a whole year takes long.
+        val latest = action.occasions(day.minusDays(NEAR_DAYS), day).lastOrNull()
+            ?: action.occasions(day.minusDays(LOOK_BACK_DAYS), day).lastOrNull() ?: return null
         val open = latest.takeIf { (rule.ifMissed == IfMissed.WAITS || day in it) && !isResolved(action, it) }
         if (open != null && !isAway(action, open, day)) return open
         // Something that expires can still be moved to a later day, and then it shows only that day.
-        return started.lastOrNull { postponedTo(action, it) == day && !isResolved(action, it) }
+        if (of(action).none { it.postponedTo == day }) return null
+        return action.occasions(day.minusDays(LOOK_BACK_DAYS), day)
+            .lastOrNull { postponedTo(action, it) == day && !isResolved(action, it) }
     }
 
     private fun isAway(action: Action, o: Occasion, day: LocalDate) =
@@ -229,5 +232,6 @@ class Agenda(
 
         /** Something waiting for longer than this belongs in the review, not in today. */
         private const val LOOK_BACK_DAYS = 400
+        private const val NEAR_DAYS = 40
     }
 }

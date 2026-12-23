@@ -65,17 +65,19 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         hasFailed = false
     }
 
-    private fun write(block: Database.Edit.() -> Unit) = trying { db.write(block) }
+    private fun write(block: Database.Edit.() -> Unit): Boolean = trying { db.write(block) }
 
-    private fun setLocal(key: String, value: String?) = trying { db.setLocal(key, value) }
+    private fun setLocal(key: String, value: String?): Boolean = trying { db.setLocal(key, value) }
 
     /** A failed write leaves everything as it was, so the app can go on once the person knows. */
-    private fun trying(work: () -> Unit) {
+    private fun trying(work: () -> Unit): Boolean {
         try {
             work()
+            return true
         } catch (e: Exception) {
             println("Could not be saved: $e")
             hasFailed = true
+            return false
         }
     }
 
@@ -112,13 +114,14 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         val action = data.actions[pending.action.id]
         if (action == null || !action.isRoutine || action.steps.values.none { it.done }) return add(record)
         // The steps of something that repeats start again the next time.
+        val restarted = action.copy(steps = action.steps.mapValues { it.value.copy(done = false) })
         write {
-            put(action.copy(steps = action.steps.mapValues { it.value.copy(done = false) }))
+            put(restarted)
             add(record)
         }
         return {
             undo(action, setOf(record.id), record)
-            save(action)
+            write { put(action, from = restarted) }
         }
     }
 
@@ -177,7 +180,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     fun save(vararg entities: Entity): Undo {
         val before = entities.map { it to current(it) }
         write { entities.forEach(::put) }
-        return { write { for ((new, old) in before) if (old == null) delete(new) else put(old) } }
+        return { write { for ((new, old) in before) if (old == null) delete(new) else put(old, from = new) } }
     }
 
     fun delete(vararg entities: Entity): Undo {
@@ -244,12 +247,16 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     var draft: String
         get() = db.local(DRAFT).orEmpty()
-        set(value) = setLocal(DRAFT, value.ifEmpty { null })
+        set(value) {
+            setLocal(DRAFT, value.ifEmpty { null })
+        }
 
-    fun capture(text: String, origin: Origin = Origin.APP) {
-        draft = ""
+    /** Returns false if it could not be saved. Then it is still in [draft]. */
+    fun capture(text: String, origin: Origin = Origin.APP): Boolean {
         val clean = text.trim()
-        if (clean.isNotEmpty()) save(Capture(Database.newId(), clean, today, origin, db.now()))
+        if (clean.isNotEmpty() && !write { put(Capture(Database.newId(), clean, today, origin, db.now())) }) return false
+        draft = ""
+        return true
     }
 
     val inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))

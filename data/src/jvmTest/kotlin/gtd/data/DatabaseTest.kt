@@ -16,11 +16,14 @@ import gtd.core.RecordType
 import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
+import gtd.core.log.Body
+import gtd.core.log.Change
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.nio.file.Files
 import kotlin.random.Random
@@ -273,6 +276,40 @@ class DatabaseTest {
                 else -> put(entity)
             }
         }
+    }
+
+    @Test fun undoingLeavesWhatTheOtherPhoneChanged() {
+        val a = phone("a")
+        val b = phone("b")
+        val old = Action("x", "Read", DAY)
+        a.write { put(old) }
+        meet(a, b)
+        val new = old.copy(name = "Read more")
+        a.write { put(new) }
+        b.write { put(b.snapshot.actions.getValue("x").copy(minutes = 20)) }
+        meet(a, b)
+        a.write { put(old, from = new) }
+        assertEquals(old.copy(minutes = 20), a.snapshot.actions["x"])
+    }
+
+    @Test fun whatANewerVersionAddsIsKeptAndDoesNotHideTheRest() {
+        val a = phone("a")
+        a.write { put(Action("x", "Read", DAY)) }
+        fun fromNewer(seq: Long, field: String, value: String) =
+            Change("newer", seq, 5_000_000 + seq, Body.Set("action", "x", field, JsonPrimitive(value)))
+        a.receive(listOf(fromNewer(1, "importance", "HUGE"), fromNewer(2, "colour", "red")))
+        assertEquals(Action("x", "Read", DAY), a.snapshot.actions["x"])
+        a.write { put(a.snapshot.actions.getValue("x").copy(minutes = 5)) }
+        assertEquals(listOf("minutes"), a.changes(a.device, 0, 100).drop(2).map { (it.body as Body.Set).field })
+    }
+
+    @Test fun listenersEndUpWithTheLatest() {
+        val a = phone("a", clock = { 1 })
+        var last = 0
+        a.listen { last = it.actions.size }
+        val threads = List(4) { t -> kotlin.concurrent.thread { repeat(50) { n -> a.write { put(Action("$t-$n", "x", DAY)) } } } }
+        threads.forEach { it.join() }
+        assertEquals(200, last)
     }
 
     @Test fun tenYearsOfUse() {

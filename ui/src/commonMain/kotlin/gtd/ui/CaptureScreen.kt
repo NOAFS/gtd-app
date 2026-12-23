@@ -54,13 +54,11 @@ fun CaptureScreen(ui: Ui) {
         )
         val canSave = text.text.isNotBlank()
         MainButton(t("Guardar", "Save"), canSave) {
-            store.capture(text.text, origin)
-            ui.nav.back()
+            if (store.capture(text.text, origin)) ui.nav.back()
         }
         TextButton(
             {
-                store.capture(text.text, origin)
-                text = TextFieldValue("")
+                if (store.capture(text.text, origin)) text = TextFieldValue("")
                 focus.requestFocus()
             },
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp),

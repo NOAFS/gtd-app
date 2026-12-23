@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.core
 
+import kotlinx.datetime.LocalDate
+
 /** The records that count, by action and in order. Cancelled ones are left out. Never changes. */
 class RecordBook private constructor(
     private val byAction: Map<String, List<Record>>,
     private val cancelled: Set<String>,
 ) {
+    private val histories = byAction.mapValues { lazy(LazyThreadSafetyMode.PUBLICATION) { doneByOccasion(it.value) } }
+
     fun of(actionId: String): List<Record> = byAction[actionId].orEmpty()
+
+    /** The days on which it was done, by the first day of the occasion they were for. */
+    fun doneDays(actionId: String): Map<LocalDate?, Set<LocalDate>> = histories[actionId]?.value.orEmpty()
 
     val all: Sequence<Record> get() = byAction.values.asSequence().flatten()
 
@@ -28,6 +35,12 @@ class RecordBook private constructor(
             next[id] = (next[id].orEmpty() + records).distinctBy { it.id }.sortedWith(ORDER)
         }
         return RecordBook(next, allCancelled)
+    }
+
+    private fun doneByOccasion(records: List<Record>): Map<LocalDate?, Set<LocalDate>> {
+        val days = HashMap<LocalDate?, HashSet<LocalDate>>()
+        for (it in records) if (it.type == RecordType.DONE) days.getOrPut(it.occasion) { HashSet() } += it.day
+        return days
     }
 
     companion object {

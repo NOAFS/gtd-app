@@ -83,11 +83,9 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
             val start = startOf(window, day)
             val end = endOf(window, day)
             if (start <= to && end >= from && start !in found) {
-                val active = generateSequence(start) { it.plusDays(1) }.takeWhile { it <= end }
-                    .map { isActive(it) }.toList()
-                if (active.any { it }) {
-                    found[start] = Occasion(start, end, quota?.times ?: 1, excused = active.any { !it })
-                }
+                val length = start.daysUntil(end) + 1
+                val active = (0 until length).count { isActive(start.plusDays(it)) }
+                if (active > 0) found[start] = Occasion(start, end, quota?.times ?: 1, excused = active < length)
             }
         }
         day = day.plusDays(1)

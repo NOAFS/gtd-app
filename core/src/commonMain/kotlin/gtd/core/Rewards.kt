@@ -93,11 +93,13 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
             return if (due < today && !excused && done.none { it.day <= due }) listOf(due) else emptyList()
         }
         val waits = action.routineFor(today)?.ifMissed == IfMissed.WAITS
+        val doneDays = now.records.doneDays(action.id)
+        val postponed = records.filter { it.type == RecordType.POSTPONED }
         var isWaiting = false
         val days = ArrayList<LocalDate>()
         for ((o, result) in results(action)) {
-            val isPostponed = records.any { it.type == RecordType.POSTPONED && it.occasion == o.start && it.day <= o.end }
-            val isLate = done.count { it.occasion == o.start && it.day <= o.end } < o.times
+            val isPostponed = postponed.any { it.occasion == o.start && it.day <= o.end }
+            val isLate = doneDays[o.start].orEmpty().count { it <= o.end } < o.times
             val isMissed = !isPostponed && if (waits) isLate && result != Result.NEUTRAL else result == Result.MISSED
             if (isMissed && !(waits && isWaiting)) days += o.end
             isWaiting = waits && (isMissed || isWaiting && result == Result.MISSED)
