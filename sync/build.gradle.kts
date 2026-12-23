@@ -16,6 +16,10 @@ kotlin {
             implementation(libs.okhttp)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
+        jvmTest.dependencies {
+            implementation(project(":data"))
+            implementation(libs.sqlite.bundled)
+        }
     }
 }
 

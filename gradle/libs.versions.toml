@@ -12,6 +12,7 @@ datetime = "0.8.0"
 serialization = "1.13.0"
 kage = "0.8.0"
 okhttp = "5.5.1"
+work = "2.12.0"
 
 [libraries]
 datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
@@ -24,6 +25,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose" }
 kage = { module = "com.github.android-password-store:kage", version.ref = "kage" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+work = { module = "androidx.work:work-runtime", version.ref = "work" }
 android-test-runner = { module = "androidx.test:runner", version.ref = "test-runner" }
 android-test-junit = { module = "androidx.test.ext:junit", version.ref = "test-junit" }
 android-test-espresso = { module = "androidx.test.espresso:espresso-core", version.ref = "test-espresso" }
@@ -36,3 +38,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }

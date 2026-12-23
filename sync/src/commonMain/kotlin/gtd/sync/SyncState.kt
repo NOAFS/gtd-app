@@ -14,6 +14,8 @@ data class SyncState(
     val key: String,
     /** The locked key as it is in the folder, in base64, to put it back if it disappears. */
     val keyFile: String,
+    /** The device that uploaded [own]. */
+    val device: String = "",
     /** It has just joined, and does not know yet if it had already uploaded something. */
     val isFresh: Boolean = false,
     /** Files this phone has uploaded, by name. */
