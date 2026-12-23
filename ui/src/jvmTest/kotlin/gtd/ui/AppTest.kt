@@ -599,6 +599,20 @@ class AppTest {
         assertEquals(before.captures, store.data.captures, "Notes are left alone")
     }
 
+    @Test fun aProposalAloneShowsTheInbox() {
+        sample()
+        db.write {
+            before.captures.values.forEach { delete(it) }
+            put(Proposal("1", start, ProposalKind.NEW_ACTION, name = "Regar"))
+        }
+        phone {
+            touch("Siguientes")
+            touch("Bandeja")
+            touch("Aceptar")
+            runOnIdle { assertTrue(store.data.actions.values.any { it.name == "Regar" }) }
+        }
+    }
+
     @Test fun acceptingCanBeUndone() {
         sample()
         phone {

@@ -44,7 +44,7 @@ fun NextScreen(ui: Ui) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") { ScreenTitle(nameOf(Tab.NEXT)) }
-        if (data.captures.isNotEmpty()) {
+        if (store.waiting > 0) {
             item(key = "inbox") {
                 ValueRow(t("Bandeja", "Inbox"), t("${store.waiting} por aclarar", "${store.waiting} to clarify")) {
                     ui.nav.open(Route.Inbox)
