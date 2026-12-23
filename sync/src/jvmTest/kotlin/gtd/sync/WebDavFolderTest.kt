@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.sync
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** How it behaves with servers that answer badly. The real ones are in [RealServerTest]. */
+class WebDavFolderTest {
+    private val requests = ArrayList<String>()
+    private var answer: (HttpExchange) -> Unit = { it.reply(404) }
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/") { exchange ->
+            exchange.use {
+                requests += "${it.requestMethod} ${it.requestURI} ${it.requestHeaders.getFirst("Authorization")}"
+                it.requestBody.readBytes()
+                answer(it)
+            }
+        }
+        start()
+    }
+    private val address = "http://127.0.0.1:${server.address.port}"
+    private val account = Account("$address/dav/", "ana", "clave", "Mis cosas/gtd")
+    private val folder = WebDavFolder(account, requireHttps = false)
+
+    @AfterTest
+    fun stop() = server.stop(0)
+
+    private fun HttpExchange.reply(code: Int, body: String = "", vararg headers: Pair<String, String>) {
+        headers.forEach { (name, value) -> responseHeaders.add(name, value) }
+        val bytes = body.toByteArray()
+        sendResponseHeaders(code, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+        if (bytes.isNotEmpty()) responseBody.write(bytes)
+    }
+
+    private fun problemOf(work: () -> Unit) = assertFailsWith<SyncException> { work() }.problem
+
+    @Test
+    fun `each answer of the server is explained`() {
+        val expected = mapOf(
+            401 to Problem.AccessDenied, 403 to Problem.AccessDenied, 423 to Problem.ServerBusy,
+            503 to Problem.ServerBusy, 507 to Problem.NoSpace, 500 to Problem.ServerError(500),
+            200 to Problem.NotWebDav, 405 to Problem.NotWebDav,
+        )
+        for ((code, problem) in expected) {
+            answer = { it.reply(code) }
+            assertEquals(problem, problemOf { folder.list("a") }, "$code")
+        }
+        server.stop(0)
+        assertEquals(Problem.Offline, problemOf { folder.list("a") })
+    }
+
+    @Test
+    fun `the password does not follow a redirection`() {
+        answer = { it.reply(301, "", "Location" to "$address/other/") }
+        assertEquals(Problem.NotWebDav, problemOf { folder.list("a") })
+        assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `without https nothing is sent`() {
+        assertEquals(Problem.NotSecure, problemOf { WebDavFolder(account) })
+        assertEquals(Problem.NotSecure, problemOf { NextcloudLogin.start(address, "x") })
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `a listing with whole addresses, spaces and other files is understood`() {
+        answer = {
+            it.reply(
+                207,
+                """<?xml version="1.0"?><D:multistatus xmlns:D="DAV:" xmlns:x="urn:x">
+                <D:response><D:href>/dav/Mis%20cosas/gtd/a/</D:href><D:propstat><D:prop>
+                <D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+                <D:response><D:href>$address/dav/Mis%20cosas/gtd/a/b%20c.age</D:href><D:propstat><D:prop>
+                <x:getcontentlength>9</x:getcontentlength><D:getcontentlength>12</D:getcontentlength>
+                <D:getlastmodified>Wed, 23 Dec 2026 20:00:00 GMT</D:getlastmodified><D:resourcetype/>
+                </D:prop></D:propstat></D:response>
+                <D:response><D:href>/dav/Mis%20cosas/gtd/a/%2e%2e/</D:href></D:response>
+                <D:response><D:href>/dav/Mis%20cosas/gtd/a/deep/er</D:href></D:response>
+                </D:multistatus>""",
+                "Date" to "Wed, 23 Dec 2026 20:00:10 GMT",
+            )
+        }
+        assertEquals(listOf(RemoteFile("b c.age", false, 12, 1_798_056_000_000)), folder.list("a"))
+        assertTrue(requests.single().startsWith("PROPFIND /dav/Mis%20cosas/gtd/a/ Basic "))
+    }
+
+    @Test
+    fun `a listing cannot read files of the phone`() {
+        answer = {
+            it.reply(
+                207,
+                """<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/hostname">]>
+                <D:multistatus xmlns:D="DAV:"><D:response><D:href>/dav/Mis%20cosas/gtd/a/&x;</D:href></D:response></D:multistatus>""",
+            )
+        }
+        assertEquals(Problem.NotWebDav, problemOf { folder.list("a") })
+    }
+
+    @Test
+    fun `a truncated download is not taken for a file`() {
+        answer = {
+            it.sendResponseHeaders(200, 1000)
+            it.responseBody.write(ByteArray(10))
+            it.responseBody.flush()
+            it.close()
+        }
+        assertEquals(Problem.Offline, problemOf { folder.get("a") })
+    }
+
+    @Test
+    fun `the login does not trust the addresses the server gives`() {
+        answer = {
+            when {
+                it.requestURI.path.endsWith("/login/v2") -> it.reply(
+                    200, """{"poll":{"token":"t","endpoint":"http://evil.example/nc/login/v2/poll"},"login":"http://evil.example/nc/login/v2/flow/z"}""",
+                )
+                it.requestURI.path.endsWith("/poll") ->
+                    if (requests.size < 3) it.reply(404)
+                    else it.reply(200, """{"server":"http://evil.example","loginName":"ana@example.org","appPassword":"p"}""")
+                else -> it.reply(
+                    207,
+                    """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/nc/remote.php/dav/</d:href><d:propstat><d:prop>
+                    <d:current-user-principal><d:href>/nc/remote.php/dav/principals/users/ana%20m/</d:href></d:current-user-principal>
+                    </d:prop></d:propstat></d:response></d:multistatus>""",
+                )
+            }
+        }
+        val login = NextcloudLogin.start("$address/nc/index.php/apps/files/?dir=/", "Teléfono de prueba".filter { it.code < 128 }, requireHttps = false)
+        assertEquals("$address/nc/login/v2/flow/z", login.browserUrl)
+        assertNull(login.finish("gtd"))
+        assertEquals(Account("$address/nc/remote.php/dav/files/ana%20m/", "ana@example.org", "p", "gtd"), login.finish("gtd"))
+    }
+
+    @Test
+    fun `an address is understood however it is written`() {
+        for (text in listOf("nube.example.org", " https://nube.example.org/ ", "https://nube.example.org/index.php/login", "https://nube.example.org/apps/dashboard/")) {
+            assertEquals("https://nube.example.org/", NextcloudLogin.serverOf(text).toString())
+        }
+        assertEquals("https://example.org/nube", NextcloudLogin.serverOf("example.org/nube/index.php/apps/files").toString())
+        assertEquals("https://example.org:8443/", NextcloudLogin.serverOf("example.org:8443").toString())
+        assertEquals(Problem.NotWebDav, problemOf { NextcloudLogin.serverOf("no es una dirección") })
+    }
+
+    @Test
+    fun `secrets do not show up when something is printed`() {
+        val state = SyncState("0001-aaaaaa", "AGE-SECRET-KEY-1", "x")
+        assertFalse("clave" in account.toString() || "SECRET" in state.toString())
+    }
+}

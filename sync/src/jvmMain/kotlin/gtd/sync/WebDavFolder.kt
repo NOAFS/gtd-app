@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.sync
+
+import java.io.IOException
+import java.security.cert.CertificateException
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLPeerUnverifiedException
+import kotlinx.serialization.Serializable
+import okhttp3.Credentials
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+
+/**
+ * How to reach the folder. [url] is the root of the user's files in WebDAV, and [folder] the path
+ * inside it where the app keeps its own.
+ */
+@Serializable
+data class Account(val url: String, val user: String, val password: String, val folder: String) {
+    // Keeps the password out of logs and error messages.
+    override fun toString() = "Account($user, $folder)"
+}
+
+internal val httpClient: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(60, TimeUnit.SECONDS)
+    .writeTimeout(60, TimeUnit.SECONDS)
+    // A redirection could take the password somewhere else.
+    .followRedirects(false)
+    .followSslRedirects(false)
+    .build()
+
+/** A folder in Nextcloud or in any other WebDAV server. */
+class WebDavFolder(account: Account, private val requireHttps: Boolean = true) : RemoteFolder {
+    private val base: HttpUrl = (account.url.toHttpUrlOrNull() ?: throw SyncException(Problem.NotWebDav))
+        .also { if (requireHttps && !it.isHttps) throw SyncException(Problem.NotSecure) }
+    private val root = segments(account.folder)
+    private val credentials = Credentials.basic(account.user, account.password, Charsets.UTF_8)
+
+    override var serverTime: Long? = null
+        private set
+
+    /** Checks that the address, the user and the password are right. Throws if not. */
+    fun check() {
+        send("PROPFIND", urlOf(emptyList(), isFolder = true), PROPERTIES, "Depth" to "0") { response ->
+            if (response.code == 404 || response.code == 200) throw SyncException(Problem.NotWebDav)
+            response.expect(MULTI_STATUS)
+        }
+    }
+
+    override fun list(path: String): List<RemoteFile>? {
+        val url = urlOf(root + segments(path), isFolder = true)
+        return send("PROPFIND", url, PROPERTIES, "Depth" to "1") { response ->
+            if (response.code == 404) return@send null
+            response.expect(MULTI_STATUS)
+            val depth = url.pathSegments.count { it.isNotEmpty() }
+            WebDavXml.parse(response.bytes()).mapNotNull { entry ->
+                // Servers answer with a path or with a whole address, and include the folder itself.
+                val segments = url.resolve(entry.href)?.pathSegments?.filter { it.isNotEmpty() }
+                if (segments == null || segments.size != depth + 1) return@mapNotNull null
+                RemoteFile(segments.last(), entry.isFolder, entry.size, entry.modified?.let(::parseDate))
+            }
+        }
+    }
+
+    override fun get(path: String): ByteArray? = send("GET", urlOf(root + segments(path))) { response ->
+        if (response.code == 404) return@send null
+        response.expect(200)
+        response.bytes()
+    }
+
+    override fun create(path: String, bytes: ByteArray): Boolean {
+        val target = urlOf(root + segments(path))
+        val temporary = urlOf(root + segments(path + UPLOADING))
+        send("PUT", temporary, bytes.toRequestBody()) { it.expect(200, 201, 204) }
+        val created = send("MOVE", temporary, null, "Destination" to target.toString(), "Overwrite" to "F") {
+            if (it.code == 412) false else { it.expect(201, 204); true }
+        }
+        if (!created) delete(path + UPLOADING)
+        return created
+    }
+
+    override fun delete(path: String) {
+        require(segments(path).isNotEmpty()) { "The whole folder is never deleted" }
+        send("DELETE", urlOf(root + segments(path))) { it.expect(200, 202, 204, 404) }
+    }
+
+    override fun makeFolder(path: String) {
+        val segments = root + segments(path)
+        if (makeOne(segments)) return
+        for (n in 1..segments.size) {
+            if (!makeOne(segments.take(n))) throw SyncException(Problem.NotWebDav)
+        }
+    }
+
+    /** False if the folder above does not exist. */
+    private fun makeOne(segments: List<String>): Boolean =
+        send("MKCOL", urlOf(segments, isFolder = true)) { response ->
+            // 405: it already exists.
+            if (response.code == 409 || response.code == 404) return@send false
+            response.expect(201, 405)
+            true
+        }
+
+    private fun urlOf(segments: List<String>, isFolder: Boolean = false): HttpUrl {
+        val builder = base.newBuilder().query(null).fragment(null)
+        if (base.pathSegments.last().isEmpty()) builder.removePathSegment(base.pathSize - 1)
+        segments.forEach { builder.addPathSegment(it) }
+        if (isFolder) builder.addPathSegment("")
+        return builder.build()
+    }
+
+    private fun <T> send(
+        method: String,
+        url: HttpUrl,
+        body: RequestBody? = null,
+        vararg headers: Pair<String, String>,
+        use: (Response) -> T,
+    ): T {
+        val request = Request.Builder().url(url).method(method, body).header("Authorization", credentials)
+        headers.forEach { (name, value) -> request.header(name, value) }
+        return httpClient.exchange(request.build()) { response ->
+            response.header("Date")?.let(::parseDate)?.let { serverTime = it }
+            use(response)
+        }
+    }
+
+    private companion object {
+        const val MULTI_STATUS = 207
+        val PROPERTIES = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop>
+            |<d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>
+        """.trimMargin().toByteArray().toRequestBody()
+
+        fun segments(path: String) = path.split('/').filter { it.isNotEmpty() }
+            .onEach { require(it != "." && it != "..") { "Invalid path" } }
+    }
+}
+
+/** Largest answer that is read, so that a faulty server cannot exhaust the memory. */
+private const val MAX_BYTES = 64L * 1024 * 1024
+
+internal fun Response.bytes(): ByteArray {
+    val source = body.source()
+    if (source.request(MAX_BYTES + 1)) throw SyncException(Problem.ServerAltersFiles)
+    return source.readByteArray()
+}
+
+internal fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): T = try {
+    newCall(request).execute().use(use)
+} catch (e: IOException) {
+    // The other failures of a secure connection are cuts, like those of any other.
+    val isCertificate = e is SSLPeerUnverifiedException ||
+        generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
+    throw SyncException(if (isCertificate) Problem.BadCertificate else Problem.Offline, e)
+}
+
+internal fun Response.expect(vararg codes: Int) {
+    if (code in codes) return
+    throw SyncException(
+        when (code) {
+            401, 403 -> Problem.AccessDenied
+            423, 429, 502, 503, 504 -> Problem.ServerBusy
+            413, 507 -> Problem.NoSpace
+            in 200..399, 405, 501 -> Problem.NotWebDav
+            else -> Problem.ServerError(code)
+        },
+    )
+}
+
+private fun parseDate(text: String): Long? = try {
+    ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+} catch (_: DateTimeParseException) {
+    null
+}

@@ -56,7 +56,6 @@ class PhoneTest {
             compose.onNodeWithText("Meditate").assertIsOff().performClick()
             it.recreate()
             compose.runOnIdle { Language.isSpanish = false }
-            compose.onNodeWithText("Done today").performClick()
             compose.onNodeWithText("Meditate").assertIsOn()
         }
     }
