@@ -130,7 +130,7 @@ class AppTest {
         runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f, fontScale)) {
             store = AppStore(db) { time }
             val nav = Navigator()
-            setContent { AppTheme(dark) { App(store, nav, platform) } }
+            setContent { AppTheme(if (dark) Look.DARK else Look.LIGHT) { App(store, nav, platform) } }
             test()
         }
 

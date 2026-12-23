@@ -284,6 +284,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         }
     }
 
+    /** Each phone has its own, because each screen is different. */
+    var look by mutableStateOf(Look.entries.firstOrNull { it.name == db.local(LOOK) } ?: Look.SYSTEM)
+        private set
+
+    fun changeLook(new: Look) {
+        setLocal(LOOK, new.name)
+        look = new
+    }
+
     // Importing
 
     /** How many things of the last import are still there, to be able to take it back. */
@@ -305,6 +314,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     private companion object {
         const val IMPORTED = "imported"
+        const val LOOK = "look"
         const val DRAFT = "draft"
         const val STARTED = "started"
     }

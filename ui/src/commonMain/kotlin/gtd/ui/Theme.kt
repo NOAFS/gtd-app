@@ -52,6 +52,22 @@ private val Dark = darkColorScheme(
     inversePrimary = Color(0xFF1D6B5B),
 )
 
+/** For screens that switch off the black dots. */
+private val Black = Dark.copy(
+    background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF0D1210), surfaceContainerLow = Color(0xFF0D1210),
+)
+
+enum class Look { SYSTEM, LIGHT, DARK, BLACK }
+
 @Composable
-fun AppTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+fun Look.isDark() = when (this) {
+    Look.SYSTEM -> isSystemInDarkTheme()
+    Look.LIGHT -> false
+    else -> true
+}
+
+@Composable
+fun AppTheme(look: Look = Look.SYSTEM, content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = if (look == Look.BLACK) Black else if (look.isDark()) Dark else Light,
+    content = content,
+)

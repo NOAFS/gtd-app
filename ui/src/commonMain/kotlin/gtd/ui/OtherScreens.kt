@@ -181,6 +181,15 @@ fun SettingsScreen(ui: Ui) {
             ) { limitFor = day }
         }
 
+        GroupHeader(t("Aspecto en este teléfono", "Look on this phone"), null)
+        Choices(
+            listOf(
+                Look.SYSTEM to t("Como el sistema", "Like the system"), Look.LIGHT to t("Claro", "Light"),
+                Look.DARK to t("Oscuro", "Dark"), Look.BLACK to t("Negro puro", "Pure black"),
+            ),
+            { it == store.look }, store::changeLook,
+        )
+
         GroupHeader(t("Funciones opcionales", "Optional features"), null)
         SwitchRow(
             t("Atributos", "Attributes"),
