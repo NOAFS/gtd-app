@@ -6,6 +6,7 @@ import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -295,5 +296,36 @@ class AgendaTest {
         assertEquals(0, shown(3))
         // If it was noted all the same, it has to be possible to see it.
         assertEquals(1, shown(3, record(RecordType.HAPPENED, march(3))))
+    }
+
+    @Test fun remindsOnceOfWhatHasATime() {
+        val monday = LocalDate(2026, 3, 9)
+        val nine = LocalTime(9, 0)
+        fun day(n: Int, hour: Int = 9) = LocalDateTime(monday.plusDays(n), LocalTime(hour, 0))
+        fun agenda(action: Action, vararg records: Record) =
+            Agenda(listOf(action, Action("other", "no time", monday, due = monday)), RecordBook.EMPTY + records.toList())
+        fun all(agenda: Agenda, days: Int = 8) = generateSequence(agenda.nextReminder(day(0, 0), 4)) { agenda.nextReminder(it, 4) }
+            .takeWhile { it < day(days, 0) }.map { it.date.day - 9 to it.hour }.toList()
+
+        val once = Action("a", "a", monday, due = monday.plusDays(1), time = nine)
+        assertEquals(listOf(1 to 9), all(agenda(once)))
+        assertEquals(listOf("a"), agenda(once).reminders(day(1), day(1), 4).map { it.action.id })
+        assertEquals(emptyList(), agenda(once).reminders(day(1, 10), day(2, 20), 4))
+        // Postponed to Thursday, or done.
+        assertEquals(listOf(3 to 9), all(agenda(once, Record("p", "a", RecordType.POSTPONED, monday, 1, postponedTo = monday.plusDays(3)))))
+        assertEquals(emptyList(), all(agenda(once, Record("d", "a", RecordType.DONE, monday, 1))))
+
+        fun routine(cadence: Cadence, window: Period = Period.DAY, ifMissed: IfMissed = IfMissed.EXPIRES, time: LocalTime = nine) =
+            Action("a", "a", monday, time = time, routine = mapOf(monday to Routine(cadence, window, ifMissed)))
+        assertEquals((0..2).map { it to 9 }, all(agenda(routine(Cadence.Every(1, Period.DAY, monday))), days = 3))
+        // Late, it does not insist.
+        assertEquals(listOf(0 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), ifMissed = IfMissed.WAITS))))
+        // With the whole week, the first day and the last chance.
+        assertEquals(listOf(0 to 9, 6 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), Period.WEEK))))
+        // One in the morning still belongs to the day before.
+        val night = agenda(routine(Cadence.Every(1, Period.WEEK, monday), time = LocalTime(1, 0)))
+        assertEquals(day(1, 1), night.nextReminder(day(0, 9), 4))
+        assertEquals(1, night.reminders(day(1, 1), day(1, 2), 4).size)
+        assertEquals(null, agenda(once.copy(time = null)).nextReminder(day(0), 4))
     }
 }

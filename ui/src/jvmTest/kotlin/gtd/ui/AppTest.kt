@@ -94,6 +94,7 @@ class AppTest {
     private var millis = 1_000L
     private var db = Database(BundledSQLiteDriver(), File(folder, "db").path) { millis++ }
     private lateinit var store: AppStore
+    private lateinit var nav: Navigator
 
     @BeforeTest fun spanish() { Language.isSpanish = true }
     @AfterTest fun clean() {
@@ -139,7 +140,7 @@ class AppTest {
     private fun phone(dark: Boolean = false, fontScale: Float = 1f, platform: Platform = Platform.None, test: ComposeUiTest.() -> Unit) =
         runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f, fontScale)) {
             store = AppStore(db) { time }
-            val nav = Navigator()
+            nav = Navigator()
             setContent { AppTheme(if (dark) Look.DARK else Look.LIGHT) { App(store, nav, platform) } }
             test()
         }
@@ -618,6 +619,51 @@ class AppTest {
             onNodeWithText("Cumple de Ana · 17:30 Dentista").assertExists()
             touchIcon("Día anterior")
             onNodeWithText("Cumple de Ana · 8:00 Desayuno · 17:30 Dentista").assertExists()
+        }
+    }
+
+    @Test fun aWeekLeftOutCanBeTakenBackLater() {
+        sample()
+        db.write { put(store0().actions.getValue("Limpiar").copy(routine = mapOf(start to Routine(Cadence.Quota(3, Period.WEEK))))) }
+        phone {
+            fun isPending() = store.data.agenda.today(store.today).pending.any { it.action.id == "Limpiar" }
+            touch("Con más margen")
+            hold("Limpiar el horno")
+            touch("Esta semana no")
+            runOnIdle { assertEquals(false, isPending()) }
+            runOnIdle { nav.open(Route.EditAction("Limpiar")) }
+            onNodeWithText("Esta vez no toca").performClick()
+            runOnIdle { assertTrue(isPending()) }
+            onNodeWithText("Esta vez no toca").assertDoesNotExist()
+        }
+    }
+
+    @Test fun aTimeAsksForPermissionOnlyOnce() {
+        sample()
+        var asked = 0
+        val reminders = object : Reminders {
+            @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { asked++; onAnswer(true) }
+            override val areOnTime = false
+            override fun askToBeOnTime() = Unit
+        }
+        phone(platform = object : Platform.Bare() { override val reminders = reminders }) {
+            runOnIdle { assertEquals(null, store.remindsHere) }
+            repeat(2) {
+                onNodeWithText("Meditar").performTouchInput { longClick() }
+                touch("Ver detalle")
+                onNodeWithText("Hora").performClick()
+                shot("time")
+                touch("Aceptar")
+                touchIcon("Volver")
+                onNodeWithText("9:00", substring = true).assertExists()
+            }
+            runOnIdle { assertEquals(1 to true, asked to store.remindsHere) }
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            onNodeWithText("Permitir la hora exacta").performScrollTo().assertExists()
+            shot("reminders")
+            onNodeWithText("Avisos en este teléfono").performScrollTo().performClick()
+            runOnIdle { assertEquals(false, store.remindsHere) }
         }
     }
 

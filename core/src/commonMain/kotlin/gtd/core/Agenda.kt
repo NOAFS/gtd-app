@@ -2,6 +2,8 @@
 package gtd.core
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.daysUntil
 
 /** Something to do today. */
@@ -111,6 +113,36 @@ class Agenda(
     private fun withSteps(action: Action, o: Occasion?): Action =
         if (action.steps.values.none { it.done && it.occasion != o?.start }) action
         else action.copy(steps = action.steps.mapValues { (_, s) -> s.copy(done = s.done && s.occasion == o?.start) })
+
+    /**
+     * What has to be recalled on [day], with its time. What takes several days is recalled on the
+     * first and on the last chance, and what is late no more: it is in sight, and that is enough.
+     */
+    private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> = today(day).pending.mapNotNull { p ->
+        val first = postponedTo(p.action, p.occasion) ?: p.occasion?.start ?: hiddenUntil(p.action) ?: p.action.due
+        p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || first == day }?.let { it to p }
+    }
+
+    private fun timed() = Agenda(actions.filter { it.time != null }, records, choices, held)
+
+    /** What has to be recalled from one moment to another, both included. */
+    fun reminders(from: LocalDateTime, to: LocalDateTime, changeHour: Int): List<Pending> {
+        val timed = timed()
+        return daysFrom(effectiveDay(from, changeHour)).takeWhile { it <= to.date }.flatMap { day ->
+            timed.remindersOn(day).filter { (time, _) -> momentOf(day, time, changeHour) in from..to }.map { it.second }
+        }.toList()
+    }
+
+    /** When something will have to be recalled after [now], if nothing changes. */
+    fun nextReminder(now: LocalDateTime, changeHour: Int): LocalDateTime? {
+        val timed = timed()
+        if (timed.actions.isEmpty()) return null
+        return daysFrom(effectiveDay(now, changeHour)).take(NEAR_DAYS).firstNotNullOfOrNull { day ->
+            timed.remindersOn(day).map { momentOf(day, it.first, changeHour) }.filter { it > now }.minOrNull()
+        }
+    }
+
+    private fun daysFrom(day: LocalDate) = generateSequence(day) { it.plusDays(1) }
 
     /** Occasions that had already ended by [today], between [from] and [to], and how they came out. */
     fun results(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): List<Pair<Occasion, Result>> {

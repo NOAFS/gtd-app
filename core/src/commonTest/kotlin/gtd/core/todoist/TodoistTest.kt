@@ -127,6 +127,7 @@ class TodoistTest {
         assertEquals("Both beds", sheets.note)
         assertEquals(Period.WEEK, sheets.routine.values.single().window)
         assertEquals(LocalDate(2026, 3, 12), actions.getValue("Bag").due)
+        assertEquals("10:00", actions.getValue("Bag").time.toString())
         assertEquals(listOf("Clothes"), actions.getValue("Bag").steps.values.map { it.name })
         val move = made.first { it is Project && it.name == "Move" }.id
         assertEquals(move, actions.getValue("Call").place)

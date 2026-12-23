@@ -218,12 +218,13 @@ private fun DateHeader(ui: Ui) {
     }
 }
 
-internal fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
+fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
 
 internal fun noteOf(p: Pending, day: LocalDate): String? {
     val times = p.occasion?.times ?: 1
     val steps = p.action.steps.values
     return listOfNotNull(
+        p.action.time?.let(::shortTime),
         (p.occasion?.start ?: p.action.due)?.takeIf { p.late }?.let { since(it, day) },
         t("último día", "last day").takeIf { p.lastChance },
         t("${p.doneTimes} de $times veces", "${p.doneTimes} of $times times").takeIf { times > 1 },

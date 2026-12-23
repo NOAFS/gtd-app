@@ -71,8 +71,8 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
     )
     Hint(
         t(
-            "No se traen las secciones, las horas, los recordatorios, los comentarios ni lo ya completado.",
-            "Sections, times of day, reminders, comments and what is already completed are not brought.",
+            "No se traen las secciones, los recordatorios, los comentarios ni lo ya completado.",
+            "Sections, reminders, comments and what is already completed are not brought.",
         ),
     )
     OutlinedTextField(
