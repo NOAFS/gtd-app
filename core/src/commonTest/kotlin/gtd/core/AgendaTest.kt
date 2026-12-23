@@ -238,4 +238,31 @@ class AgendaTest {
             }
         }
     }
+
+    // Found in the audit before the first version
+
+    @Test fun changingToSeveralTimesAWeekStartsAtOnce() {
+        val before = routine(daily, ifMissed = IfMissed.EXPIRES)
+        // On Thursday the 5th it becomes something to do twice a week.
+        val action = before.copy(routine = before.routine + (march(5) to Routine(Cadence.Quota(2, Period.WEEK), Period.WEEK, IfMissed.EXPIRES)))
+        assertEquals(Occasion(march(5), march(8), 2, excused = true), action.on(march(5))?.occasion)
+        assertEquals(march(9), action.on(march(9))?.occasion?.start)
+        // Those days were never a whole week of the new rule, so they cannot be a miss.
+        val agenda = Agenda(listOf(action), RecordBook.EMPTY)
+        assertEquals(Consistency(0, 3, 1), agenda.consistency(action, MON, march(8), march(20)))
+        // Asking for fewer times does not ask again for what is already done.
+        val less = action.copy(routine = action.routine + (march(12) to Routine(Cadence.Quota(1, Period.WEEK), Period.WEEK, IfMissed.EXPIRES)))
+        assertEquals(march(9), less.on(march(12))?.occasion?.start)
+        // What was done with the old rule stays done.
+        assertEquals(Consistency(3, 0, 1), Agenda(listOf(action), RecordBook.of((2..4).map { done(march(it)) })).consistency(action, MON, march(8), march(20)))
+    }
+
+    @Test fun whatIsAvoidedOnSomeDaysOnlyShowsOnThem() {
+        val action = routine(Cadence.Weekdays(setOf(MONDAY)), ifMissed = IfMissed.EXPIRES, direction = Direction.AVOID)
+        fun shown(day: Int, vararg records: Record) = Agenda(listOf(action), RecordBook.of(records.toList())).today(march(day)).avoid.size
+        assertEquals(1, shown(2))
+        assertEquals(0, shown(3))
+        // If it was noted all the same, it has to be possible to see it.
+        assertEquals(1, shown(3, record(RecordType.HAPPENED, march(3))))
+    }
 }

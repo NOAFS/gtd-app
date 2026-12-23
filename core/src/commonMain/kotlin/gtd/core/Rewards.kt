@@ -43,7 +43,7 @@ data class Earned(val action: Action, val day: LocalDate, val gain: Gain, val ti
  * changing it never touches what was already earned.
  */
 class Rewards(private val now: Snapshot, private val today: LocalDate) {
-    val earned: List<Earned> by lazy { now.actions.values.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) }
+    val earned: List<Earned> by lazy { now.actionsInPlace.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) }
 
     val balance: Int by lazy { earned.sumOf { it.gain.coins * it.times } - now.purchases.values.sumOf { it.price } }
 

@@ -28,6 +28,12 @@ import gtd.data.Database
 
 private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN }
 
+/** Everything that has no place. Otherwise what is paused or not due yet could only be searched for. */
+@Composable
+fun LooseScreen(ui: Ui) = Page(ui, nameOfPlace(null)) { ActionsOf(ui, null) }
+
+internal fun Snapshot.countLoose() = actionsAt(null).count { it.isRoutine || Agenda.isOpen(it, records) }
+
 /** An area or a project, with everything in it. */
 @Composable
 fun PlaceScreen(ui: Ui, id: String) {
@@ -154,10 +160,11 @@ private fun Ui.moveUp(place: Entity) {
     }
 }
 
-private fun Snapshot.actionsAt(place: String) = actions.values.filter { it.place == place }.sortedWith(compareBy({ it.order }, { it.created }))
+/** What is in [place] or, if it is null, in none that still exists. */
+private fun Snapshot.actionsAt(place: String?) = actions.values.filter { if (place == null) place(it.place) == null else it.place == place }.sortedWith(compareBy({ it.order }, { it.created }))
 
 @Composable
-private fun ActionsOf(ui: Ui, place: String) {
+private fun ActionsOf(ui: Ui, place: String?) {
     val store = ui.store
     val data = store.data
     var showDone by rememberSaveable { mutableStateOf(false) }

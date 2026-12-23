@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -129,22 +131,30 @@ fun OptionRow(text: String, onClick: () -> Unit) = Text(
 
 /** Something to avoid. It has no circle to tick: leaving it alone is the good outcome. */
 @Composable
-fun AvoidRow(name: String, times: Int, onClick: () -> Unit) = Column(
+fun AvoidRow(name: String, times: Int, onTakeBack: () -> Unit, onClick: () -> Unit) = Row(
     modifier = Modifier.fillMaxWidth()
         .clickable(role = Role.Button, onClickLabel = t("Anotar que ha ocurrido", "Note that it happened"), onClick = onClick)
-        .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
-    verticalArrangement = Arrangement.Center,
+        .heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(name, style = MaterialTheme.typography.bodyLarge)
-    Text(
-        when (times) {
-            0 -> t("Toca solo si ocurre", "Touch only if it happens")
-            1 -> t("Ha ocurrido 1 vez", "It has happened once")
-            else -> t("Ha ocurrido $times veces", "It has happened $times times")
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        Text(name, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            when (times) {
+                0 -> t("Toca solo si ocurre", "Touch only if it happens")
+                1 -> t("Ha ocurrido 1 vez", "It has happened once")
+                else -> t("Ha ocurrido $times veces", "It has happened $times times")
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (times > 0) {
+        IconButton(
+            onTakeBack,
+            Modifier.semantics { contentDescription = t("$name: quitar una vez", "$name: take one back") },
+        ) { MinusIcon() }
+    }
 }
 
 /** A row that does one thing when touched and another when held. */

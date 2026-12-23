@@ -146,6 +146,8 @@ fun AreasScreen(ui: Ui) {
             }
         }
         items(open, key = { it.place.id }) { PlaceRow(ui, it) }
+        val loose = data.countLoose()
+        if (loose > 0) item(key = "loose") { ValueRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) } }
         item(key = "new") { QuietButton(t("Nueva área", "New area")) { isNaming = true } }
         if (closed.isNotEmpty()) {
             item(key = "closed") { GroupHeader(t("Cerrados", "Closed"), "${closed.size}") }
