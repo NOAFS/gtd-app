@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "gtd-app"
 include(":core", ":ui", ":app")
+include(":sync")

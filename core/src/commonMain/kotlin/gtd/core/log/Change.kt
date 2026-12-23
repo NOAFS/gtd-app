@@ -73,4 +73,10 @@ interface ChangeLog {
      * they must follow on from [heads]; otherwise it throws and stores nothing.
      */
     fun receive(changes: List<Change>)
+
+    /**
+     * For when another installation is using the same [device], after restoring a backup. The
+     * first [keep] changes stay as they are, and those after them pass to a new device.
+     */
+    fun renewDevice(keep: Long)
 }
