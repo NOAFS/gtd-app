@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
-import androidx.compose.material3.TimePickerDialogDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalTime
 
 /** What this phone needs to remind the person of what has a time. */
@@ -51,7 +53,7 @@ fun TimeDialog(initial: LocalTime?, onClose: () -> Unit, onPick: (LocalTime?) ->
     val state = rememberTimePickerState(initial?.hour ?: 9, initial?.minute ?: 0, is24Hour = true)
     TimePickerDialog(
         onDismissRequest = onClose,
-        title = { TimePickerDialogDefaults.Title(displayMode = androidx.compose.material3.TimePickerDisplayMode.Picker) },
+        title = { Text(t("Hora", "Time of day"), Modifier.padding(bottom = 16.dp)) },
         confirmButton = {
             TextButton({
                 onClose()
@@ -63,7 +65,7 @@ fun TimeDialog(initial: LocalTime?, onClose: () -> Unit, onPick: (LocalTime?) ->
                 TextButton({
                     onClose()
                     onPick(null)
-                }) { Text(t("Quitar hora", "Remove time")) }
+                }) { Text(t("Quitar", "Remove")) }
             }
             TextButton(onClose) { Text(t("Cancelar", "Cancel")) }
         },
