@@ -461,6 +461,19 @@ class AppTest {
 
     private fun ComposeUiTest.field(label: String) = onNode(hasText(label) and hasSetTextAction())
 
+    @Test fun saysWhenItCannotSave() {
+        sample()
+        phone {
+            // What happens when the phone is full, as seen from here: the write fails.
+            runOnIdle { db.close() }
+            touch("Meditar")
+            onNodeWithText("No se ha guardado").assertExists()
+            touch("Entendido")
+            onNodeWithText("Meditar").assertIsOff()
+        }
+        reopen()
+    }
+
     @Test fun startSynchronising() {
         val sync = FakeSync(folderHasData = false)
         withSync(sync) {

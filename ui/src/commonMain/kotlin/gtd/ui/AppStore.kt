@@ -54,12 +54,34 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         db.listen { data = db.snapshot }
     }
 
+    /** Whether the last change could not be saved, normally because the phone is full. */
+    var hasFailed by mutableStateOf(false)
+        private set
+
+    fun forgetFailure() {
+        hasFailed = false
+    }
+
+    private fun write(block: Database.Edit.() -> Unit) = trying { db.write(block) }
+
+    private fun setLocal(key: String, value: String?) = trying { db.setLocal(key, value) }
+
+    /** A failed write leaves everything as it was, so the app can go on once the person knows. */
+    private fun trying(work: () -> Unit) {
+        try {
+            work()
+        } catch (e: Exception) {
+            println("Could not be saved: $e")
+            hasFailed = true
+        }
+    }
+
     private fun currentDay() = effectiveDay(now(), db.snapshot.settings.changeHour)
 
     private fun isEmpty(data: Snapshot) = Kinds.all.all { data.all(it).isEmpty() }
 
     fun finishStart() {
-        db.setLocal(STARTED, "yes")
+        setLocal(STARTED, "yes")
         hasStarted = true
     }
 
@@ -103,13 +125,13 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     private fun add(record: Record): Undo {
-        db.write { add(record) }
+        write { add(record) }
         return { undo(data.actions[record.actionId], setOf(record.id), record) }
     }
 
     private fun undo(action: Action?, records: Set<String>, like: Record? = null) {
         val id = action?.id ?: like?.actionId ?: return
-        db.write { add(Record(Database.newId(), id, RecordType.UNDONE, like?.day ?: shownDay, 0, cancels = records)) }
+        write { add(Record(Database.newId(), id, RecordType.UNDONE, like?.day ?: shownDay, 0, cancels = records)) }
     }
 
     private fun record(
@@ -127,12 +149,12 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     /** Saves new versions of things, or new things. */
     fun save(vararg entities: Entity): Undo {
         val before = entities.map { it to current(it) }
-        db.write { entities.forEach(::put) }
-        return { db.write { for ((new, old) in before) if (old == null) delete(new) else put(old) } }
+        write { entities.forEach(::put) }
+        return { write { for ((new, old) in before) if (old == null) delete(new) else put(old) } }
     }
 
     fun delete(vararg entities: Entity): Undo {
-        db.write { entities.forEach(::delete) }
+        write { entities.forEach(::delete) }
         return { save(*entities) }
     }
 
@@ -183,7 +205,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         private set
 
     fun goToReviewStep(step: Int) {
-        db.setLocal(REVIEW_STEP, "$step")
+        setLocal(REVIEW_STEP, "$step")
         reviewStep = step
     }
 
@@ -191,7 +213,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     var draft: String
         get() = db.local(DRAFT).orEmpty()
-        set(value) = db.setLocal(DRAFT, value.ifEmpty { null })
+        set(value) = setLocal(DRAFT, value.ifEmpty { null })
 
     fun capture(text: String, origin: Origin = Origin.APP) {
         draft = ""
@@ -217,13 +239,13 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             Clarified.SOMEDAY -> listOf(action.copy(status = mapOf(today to Status.PAUSED)))
             else -> listOf(action)
         }
-        db.write {
+        write {
             delete(capture)
             created.forEach(::put)
             if (answer == Clarified.ALREADY_DONE) add(record(action, RecordType.DONE, null, day = today))
         }
         return created.firstOrNull() to {
-            db.write {
+            write {
                 created.forEach(::delete)
                 put(capture)
             }
@@ -240,13 +262,13 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         }
 
     fun import(entities: List<Entity>) {
-        db.setLocal(IMPORTED, entities.joinToString(" ") { it.id })
+        setLocal(IMPORTED, entities.joinToString(" ") { it.id })
         save(*entities.toTypedArray())
     }
 
     fun undoImport() {
         delete(*imported.toTypedArray())
-        db.setLocal(IMPORTED, null)
+        setLocal(IMPORTED, null)
     }
 
     private companion object {
