@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -88,9 +89,11 @@ class PhoneTest {
     @Test fun backGoesOneStepUp() = open().use {
         compose.onNodeWithText("Areas").performClick()
         compose.onNodeWithContentDescription("Capture").performClick()
-        Espresso.closeSoftKeyboard()
+        // As anywhere in Android, if the keyboard is open the first one only closes it.
         Espresso.pressBack()
+        if (compose.onAllNodesWithContentDescription("Capture").fetchSemanticsNodes().isEmpty()) Espresso.pressBack()
         compose.onNodeWithContentDescription("Capture").assertExists()
+        compose.onNodeWithText("New area").assertExists()
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         Unit

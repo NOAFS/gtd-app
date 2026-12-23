@@ -46,11 +46,20 @@ echo "== The release build"
 apk=$apks/release/app-release.apk
 "$adb" install -r "$apk"
 start() { "$adb" shell am start -W -n $app/gtd.app.MainActivity "$@" | grep -E 'Status|TotalTime|Error' || true; sleep 5; }
-shows() {
-  "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null
+look() {
+  "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
   "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml"
-  "$adb" exec-out screencap -p > "build/phone/$1.png"
-  if grep -q "$2" "build/phone/$1.xml"; then echo "$1: ok"; return; fi
+}
+# Waits for a text, because these phones are slow.
+shows() {
+  local n
+  for n in 1 2 3 4 5 6; do
+    look "$1"
+    if grep -q "$2" "build/phone/$1.xml"; then echo "$1: ok"; return; fi
+    # A touch can get lost while a slow phone is still drawing.
+    if [ "$n" = 3 ] && [ $# = 4 ]; then echo "$1: touching again"; touch_text "$3" "$4"; fi
+    sleep 2
+  done
   status=1
   echo "$1: \"$2\" is not on screen. What there is:" >&2
   { grep -oP '(text|content-desc|package)="\K[^"]+' "build/phone/$1.xml" || true; } | sort -u | head -30 >&2
@@ -77,12 +86,12 @@ touch_text shared Save
 start
 shows updated 'Next'
 touch_text updated Next
-shows kept 'Inbox'
+shows kept 'Inbox' updated Next
 
 "$adb" logcat -d > build/phone/logcat.txt
 if [ $status != 0 ]; then
   echo "== Errors of the app"
-  grep -E 'AndroidRuntime|E gtd|ANR in' build/phone/logcat.txt | head -80 || true
+  grep -E 'E AndroidRuntime|[EW] gtd|ANR in' build/phone/logcat.txt | head -80 || true
 fi
 "$adb" emu kill || true
 exit $status
