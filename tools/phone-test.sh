@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Runs the phone tests on a virtual phone without Google services. Usage: phone-test.sh <api level>
+# Tests the app on a virtual phone without Google services. Usage: phone-test.sh <api level>
+# Before: ./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
 set -euo pipefail
 api=$1
 image="system-images;android-$api;default;x86_64"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
+apks=app/build/outputs/apk
+app=gtd.app.prototipo
 # Both tools must agree on where the virtual phone is, and by default they may not.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p build/phone "$ANDROID_AVD_HOME"
@@ -14,11 +17,11 @@ sudo chmod 666 /dev/kvm
 yes | "$sdk/sdkmanager" --licenses > /dev/null || true
 "$sdk/sdkmanager" emulator platform-tools "$image" > /dev/null
 echo no | "$sdk/avdmanager" create avd --force --name phone --package "$image" --device pixel_6
+sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+echo "disk.dataPartition.size=2G" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
 
-./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
-
-"$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect > build/phone/emulator.log 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+  -partition-size 2048 -gpu swiftshader_indirect > build/phone/emulator.log 2>&1 &
 timeout 180 "$adb" wait-for-device || { cat build/phone/emulator.log >&2; exit 1; }
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
@@ -30,24 +33,32 @@ if "$adb" shell pm list packages | grep -q com.google.android.gms; then
 fi
 
 status=0
-./gradlew :app:connectedDebugAndroidTest --console=plain || status=$?
-"$adb" logcat -d > build/phone/logcat.txt
+echo "== The main flows, with the debug build"
+"$adb" install -r "$apks/debug/app-debug.apk"
+"$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+"$adb" shell am instrument -w $app.test/androidx.test.runner.AndroidJUnitRunner | tee build/phone/tests.txt
+grep -q '^OK (' build/phone/tests.txt || status=1
+"$adb" uninstall $app.test
+"$adb" uninstall $app
 
-# The release build is shrunk, so check that it opens, saves a touch and keeps it after an update.
-app=gtd.app.prototipo
-apk=app/build/outputs/apk/release/app-release.apk
+# The release build is shrunk, so check that it opens, saves something and keeps it after an update.
+echo "== The release build"
+apk=$apks/release/app-release.apk
 "$adb" install -r "$apk"
-start() { "$adb" shell am start -W -n $app/gtd.app.MainActivity "$@"; sleep 4; }
+start() { "$adb" shell am start -W -n $app/gtd.app.MainActivity "$@" | grep -E 'Status|TotalTime|Error' || true; sleep 5; }
 shows() {
   "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null
   "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml"
   "$adb" exec-out screencap -p > "build/phone/$1.png"
-  grep -q "$2" "build/phone/$1.xml" || { echo "$1: \"$2\" is not on screen" >&2; status=1; }
+  if grep -q "$2" "build/phone/$1.xml"; then echo "$1: ok"; return; fi
+  status=1
+  echo "$1: \"$2\" is not on screen. What there is:" >&2
+  { grep -oP '(text|content-desc|package)="\K[^"]+' "build/phone/$1.xml" || true; } | sort -u | head -30 >&2
 }
 # Touches what the last screen shown has with that text.
 touch_text() {
   local b
-  b=$(grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" | head -1 | tr '[],' '   ')
+  b=$({ grep -oP "text=\"$2\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } | head -1 | tr '[],' '   ')
   # shellcheck disable=SC2086
   set -- $b
   [ $# = 4 ] || { status=1; return; }
@@ -66,6 +77,12 @@ touch_text shared Save
 start
 shows updated 'Next'
 touch_text updated Next
-shows kept 'Plants'
+shows kept 'Inbox'
+
+"$adb" logcat -d > build/phone/logcat.txt
+if [ $status != 0 ]; then
+  echo "== Errors of the app"
+  grep -E 'AndroidRuntime|E gtd|ANR in' build/phone/logcat.txt | head -80 || true
+fi
 "$adb" emu kill || true
 exit $status

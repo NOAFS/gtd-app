@@ -29,24 +29,37 @@ jobs:
       - run: ./gradlew jvmTest :app:assembleRelease --console=plain
 
   # Only on request, to spare the free minutes of the repository.
-  phones:
+  build:
     if: github.event_name == 'workflow_dispatch' && inputs.phones
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk
+          retention-days: 7
+
+  phones:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         api: [33, 36]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: app/build/outputs/apk }
       - run: tools/phone-test.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: phone-${{ matrix.api }}
-          path: |
-            app/build/reports/androidTests
-            build/phone
+          path: build/phone
           retention-days: 7
