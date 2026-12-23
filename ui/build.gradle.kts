@@ -12,7 +12,7 @@ plugins {
 kotlin {
     android {
         namespace = "gtd.ui"
-        compileSdk = 37
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 29
         compilerOptions { jvmTarget = JvmTarget.JVM_17 }
     }
