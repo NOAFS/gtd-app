@@ -56,16 +56,21 @@ look() {
 # Waits for a text, because these phones are slow.
 shows() {
   local n
+  set -- "$1" "$2" "${3:-}" "${4:-}"
   for n in 1 2 3 4 5 6; do
     look "$1"
     if grep -q "$2" "build/phone/$1.xml"; then echo "$1: ok"; return; fi
     # A touch can get lost while a slow phone is still drawing.
-    if [ "$n" = 3 ] && [ $# = 4 ]; then echo "$1: touching again"; touch_text "$3" "$4"; fi
+    if [ "$n" = 3 ] && [ -n "$4" ]; then echo "$1: touching again"; touch_text "$3" "$4"; fi
     sleep 2
   done
   status=1
   echo "$1: \"$2\" is not on screen. What there is:" >&2
   { grep -oP '(text|content-desc|package)="\K[^"]+' "build/phone/$1.xml" || true; } | sort -u | head -30 >&2
+  # Where things are, and what is above that could take the touches.
+  { grep -oP "text=\"$4\"[^>]*bounds=\"\K[^\"]+" "build/phone/$1.xml" || true; } >&2
+  "$adb" shell dumpsys window windows | grep -E 'Window #|mFrame|touchable region|mCurrentFocus' | head -60 >&2 || true
+  "$adb" shell dumpsys input | grep -E "name='|touchableRegion" | head -60 >&2 || true
 }
 # Touches what the last screen shown has with that text.
 touch_text() {

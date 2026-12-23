@@ -9,9 +9,16 @@ on:
         description: Also test on virtual phones
         type: boolean
         default: true
+      apis:
+        description: Versions of Android, by their number
+        default: "[33, 36]"
+      built:
+        description: Run that already built the apps, to repeat only the tests
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: check-${{ github.event_name }}-${{ github.ref }}
@@ -30,7 +37,7 @@ jobs:
 
   # Only on request, to spare the free minutes of the repository.
   build:
-    if: github.event_name == 'workflow_dispatch' && inputs.phones
+    if: github.event_name == 'workflow_dispatch' && inputs.phones && inputs.built == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -46,16 +53,21 @@ jobs:
 
   phones:
     needs: build
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.built != '' || needs.build.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 36]
+        api: ${{ fromJSON(inputs.apis || '[33, 36]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apks, path: app/build/outputs/apk }
+        with:
+          name: apks
+          path: app/build/outputs/apk
+          run-id: ${{ inputs.built || github.run_id }}
+          github-token: ${{ github.token }}
       - run: tools/phone-test.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
