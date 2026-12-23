@@ -113,7 +113,7 @@ class PhoneTest {
 
     @Test fun linksOpenThings() {
         open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://action/$meditate"), context, MainActivity::class.java)).use {
-            compose.onNodeWithText("Repetition", substring = true).assertExists()
+            compose.onNodeWithText("Repeats").assertExists()
         }
         open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://capture?text=Two%20words"), context, MainActivity::class.java)).use {
             compose.onNodeWithText("Two words").assertExists()
