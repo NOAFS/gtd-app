@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core
+
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+/** Something noted without deciding yet what it is. */
+@Serializable
+data class Capture(
+    override val id: String,
+    val text: String,
+    val created: LocalDate,
+    val origin: Origin = Origin.APP,
+) : Entity
+
+@Serializable
+enum class Origin { APP, WIDGET, SHARED, IMPORTED }
+
+/** A part of life that never finishes. */
+@Serializable
+data class Area(
+    override val id: String,
+    val name: String,
+    /** Where the person wants it to go, in one sentence. */
+    val direction: String = "",
+    val parent: String? = null,
+    val status: Timeline<Status> = emptyMap(),
+    val order: Double = 0.0,
+) : Entity
+
+/** Something that takes more than one action and has an end. */
+@Serializable
+data class Project(
+    override val id: String,
+    val name: String,
+    val created: LocalDate,
+    val place: String? = null,
+    val status: Timeline<Status> = emptyMap(),
+    /** Only its first open action can be done next. */
+    val ordered: Boolean = false,
+    /** Where things stand, to pick it up again after a while. */
+    val note: String = "",
+    val noteDate: LocalDate? = null,
+    val goals: Members = emptyMap(),
+    val order: Double = 0.0,
+) : Entity
+
+@Serializable
+data class Tag(override val id: String, val name: String, val order: Double = 0.0) : Entity
+
+/** Settings shared by all the phones of a person. */
+@Serializable
+data class Settings(
+    override val id: String = ID,
+    val changeHour: Int = 4,
+    val reviewDay: Int = DayOfWeek.SUNDAY.ordinal + 1,
+    val outcomesPerPlan: Int = 3,
+    /** Minutes available on each day of the week, from 1 for Monday. Without one there are no warnings. */
+    val minutesPerDay: Map<Int, Int> = emptyMap(),
+) : Entity {
+    companion object { const val ID = "app" }
+}
+
+/** What was planned for a period, kept as it was planned to compare it with what happened. */
+@Serializable
+data class Plan(
+    override val id: String,
+    val outcomes: Map<String, Outcome> = emptyMap(),
+    /** Actions chosen as candidates for the period. */
+    val candidates: Members = emptyMap(),
+    /** What was learned when looking back at it. */
+    val learned: String = "",
+    /** Set when its review is finished. */
+    val reviewed: LocalDate? = null,
+) : Entity {
+    companion object {
+        fun idOf(period: Period, day: LocalDate) = "${period.name.lowercase()}-${startOf(period, day)}"
+    }
+}
+
+@Serializable
+data class Outcome(
+    val text: String,
+    val order: Double = 0.0,
+    /** What it comes from: a project, a goal or an outcome of a wider plan. */
+    val from: String? = null,
+    /** Null until the review. */
+    val achieved: Boolean? = null,
+    val reason: Reason? = null,
+    /** The day it was added, if it was after the period had begun. */
+    val addedLater: LocalDate? = null,
+)
+
+@Serializable
+enum class Reason { NO_TIME, TOO_BIG, PRIORITIES_CHANGED, DEPENDED_ON_OTHERS, DID_NOT_FEEL_LIKE_IT }

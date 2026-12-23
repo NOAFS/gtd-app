@@ -28,10 +28,10 @@ private fun routine(
     variants: Variants? = null,
     direction: Direction = Direction.DO,
     importance: Importance = Importance.IMPORTANT,
-    status: List<Since<Status>> = emptyList(),
+    status: Timeline<Status> = emptyMap(),
 ) = Action(
     id = "a", name = "a", created = from, importance = importance, variants = variants, status = status,
-    routine = listOf(Since(from, Routine(cadence, window, ifMissed, direction))),
+    routine = mapOf(from to Routine(cadence, window, ifMissed, direction)),
 )
 
 private fun record(
@@ -51,7 +51,7 @@ private fun done(day: LocalDate, occasion: LocalDate? = day, variant: String? = 
     record(RecordType.DONE, day, occasion, variant = variant)
 
 private fun Action.on(day: LocalDate, vararg records: Record) =
-    Agenda(listOf(this), records.toList()).today(day).pending.singleOrNull()
+    Agenda(listOf(this), RecordBook.of(records.toList())).today(day).pending.singleOrNull()
 
 private fun Action.dueDays(days: IntRange, vararg records: Record) =
     days.filter { on(march(it), *records) != null }
@@ -142,25 +142,25 @@ class AgendaTest {
     @Test fun aPauseHidesTheRoutineAndIsNotAMiss() {
         val a = routine(
             daily, ifMissed = IfMissed.EXPIRES,
-            status = listOf(Since(march(4), Status.PAUSED), Since(march(7), Status.ACTIVE)),
+            status = mapOf(march(4) to Status.PAUSED, march(7) to Status.ACTIVE),
         )
         assertEquals(listOf(2, 3, 7, 8), a.dueDays(2..8))
-        val c = Agenda(listOf(a), listOf(done(MON))).consistency(a, MON, march(8), march(9))
+        val c = Agenda(listOf(a), RecordBook.of(listOf(done(MON)))).consistency(a, MON, march(8), march(9))
         assertEquals(Consistency(fulfilled = 1, missed = 3, neutral = 0), c)
 
         val weekly = routine(
             Cadence.Quota(1, Period.WEEK), ifMissed = IfMissed.EXPIRES,
-            status = listOf(Since(march(4), Status.PAUSED), Since(march(7), Status.ACTIVE)),
+            status = mapOf(march(4) to Status.PAUSED, march(7) to Status.ACTIVE),
         )
         assertEquals(listOf(2, 3, 7, 8), weekly.dueDays(2..8))
-        assertEquals(Consistency(0, 0, 1), Agenda(listOf(weekly), emptyList()).consistency(weekly, MON, march(8), march(9)))
+        assertEquals(Consistency(0, 0, 1), Agenda(listOf(weekly), RecordBook.of(emptyList())).consistency(weekly, MON, march(8), march(9)))
     }
 
     @Test fun changingTheRoutineDoesNotRewriteThePast() {
         val a = routine(daily, ifMissed = IfMissed.EXPIRES).let {
             it.copy(
                 routine = it.routine +
-                    Since(march(9), Routine(Cadence.Weekdays(setOf(FRIDAY)), ifMissed = IfMissed.EXPIRES)),
+                    (march(9) to Routine(Cadence.Weekdays(setOf(FRIDAY)), ifMissed = IfMissed.EXPIRES)),
             )
         }
         assertEquals((2..8) + 13, a.dueDays(2..15))
@@ -169,7 +169,7 @@ class AgendaTest {
 
     @Test fun avoidingCountsAsOvercomeUnlessMarked() {
         val a = routine(daily, ifMissed = IfMissed.EXPIRES, direction = Direction.AVOID)
-        val agenda = Agenda(listOf(a), listOf(record(RecordType.HAPPENED, march(3))))
+        val agenda = Agenda(listOf(a), RecordBook.of(listOf(record(RecordType.HAPPENED, march(3)))))
         assertEquals(emptyList(), agenda.today(march(3)).pending)
         assertEquals(1, agenda.today(march(3)).avoid.single().records.size)
         assertEquals(Consistency(6, 1, 0), agenda.consistency(a, MON, march(8), march(9)))
@@ -193,7 +193,7 @@ class AgendaTest {
         val essential = routine(daily, importance = Importance.ESSENTIAL)
         val other = routine(daily, ifMissed = IfMissed.EXPIRES).copy(id = "b")
         val chosen = Action("c", "c", MON)
-        val agenda = Agenda(listOf(other, essential, chosen), emptyList(), DaySettings(mapOf(MON to "c"), setOf(MON)))
+        val agenda = Agenda(listOf(other, essential, chosen), RecordBook.of(emptyList()), mapOf(MON.toString() to DayChoice(MON.toString(), "c", minimum = true)))
         assertEquals(listOf("c", "a"), agenda.today(MON).pending.map { it.action.id })
         assertEquals(Consistency(0, 0, 1), agenda.consistency(other, MON, MON, march(3)))
         assertEquals(Consistency(0, 1, 0), agenda.consistency(essential, MON, MON, march(3)))
@@ -203,11 +203,11 @@ class AgendaTest {
         val a = Action("a", "a", MON, due = march(5))
         assertEquals(listOf(5, 6), a.dueDays(2..6))
         assertTrue(a.on(march(6))!!.late)
-        assertEquals(listOf(a), Agenda(listOf(a), emptyList()).next(MON))
-        assertEquals(emptyList(), Agenda(listOf(a), listOf(done(MON, null))).next(march(3)))
+        assertEquals(listOf(a), Agenda(listOf(a), RecordBook.of(emptyList())).next(MON))
+        assertEquals(emptyList(), Agenda(listOf(a), RecordBook.of(listOf(done(MON, null)))).next(march(3)))
         val hidden = a.copy(due = null, visibleFrom = march(4))
-        assertEquals(emptyList(), Agenda(listOf(hidden), emptyList()).next(march(3)))
-        assertEquals(listOf(hidden), Agenda(listOf(hidden), emptyList()).next(march(4)))
+        assertEquals(emptyList(), Agenda(listOf(hidden), RecordBook.of(emptyList())).next(march(3)))
+        assertEquals(listOf(hidden), Agenda(listOf(hidden), RecordBook.of(emptyList())).next(march(4)))
     }
 
     /** Two phones receive the same records in different order, some of them twice. */
@@ -221,7 +221,7 @@ class AgendaTest {
             val records = mutableListOf<Record>()
             repeat(20) {
                 val day = MON.plusDays(random.nextInt(14))
-                val occasion = if (a.routine[0].value.cadence is Cadence.Quota) startOf(Period.WEEK, day) else day
+                val occasion = if (a.routine.values.first().cadence is Cadence.Quota) startOf(Period.WEEK, day) else day
                 val type = RecordType.entries.random(random)
                 records += record(
                     type, day, occasion, to = day.plusDays(2).takeIf { type == RecordType.POSTPONED },
@@ -229,8 +229,8 @@ class AgendaTest {
                     cancels = if (type == RecordType.UNDONE) records.take(2).map { it.id }.toSet() else emptySet(),
                 )
             }
-            val one = Agenda(listOf(a), records)
-            val other = Agenda(listOf(a), (records + records.take(5)).shuffled(random))
+            val one = Agenda(listOf(a), RecordBook.of(records))
+            val other = Agenda(listOf(a), RecordBook.of((records + records.take(5)).shuffled(random)))
             for (n in 0..15) {
                 val day = MON.plusDays(n)
                 assertEquals(one.today(day), other.today(day))

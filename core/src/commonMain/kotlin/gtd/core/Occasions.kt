@@ -98,10 +98,10 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
 /** The routine in force on [day]. The first one also covers the rest of the window it began in. */
 internal fun Action.routineFor(day: LocalDate): Routine? {
     routine.at(day)?.let { return it }
-    val first = routine.minByOrNull { it.from } ?: return null
-    val window = (first.value.cadence as? Cadence.Quota)?.per ?: first.value.window
-    return first.value.takeIf { day >= startOf(window, first.from) }
+    val (from, first) = routine.minByOrNull { it.key } ?: return null
+    val window = (first.cadence as? Cadence.Quota)?.per ?: first.window
+    return first.takeIf { day >= startOf(window, from) }
 }
 
 private fun Action.isActive(day: LocalDate) =
-    day >= routine.minOf { it.from } && statusAt(day) == Status.ACTIVE
+    day >= routine.keys.min() && statusAt(day) == Status.ACTIVE
