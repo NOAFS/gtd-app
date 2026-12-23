@@ -32,6 +32,9 @@ if "$adb" shell pm list packages | grep -q com.google.android.gms; then
   exit 1
 fi
 
+# A slow phone says that some app of the system does not respond, on top of ours.
+"$adb" shell settings put global hide_error_dialogs 1
+
 status=0
 echo "== The main flows, with the debug build"
 "$adb" install -r "$apks/debug/app-debug.apk"

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
@@ -524,7 +525,12 @@ class AppTest {
             // Leaving halfway keeps what was answered.
             touchIcon("Volver")
             touch("Seguir concretando")
-            answer("30")
+            onNode(hasSetTextAction()).performTextInput("30")
+            touchIcon("Volver")
+            runOnIdle { assertEquals("30", store.data.goals.values.single().answers["ACHIEVABLE"]) }
+            touch("Seguir concretando")
+            onNode(hasSetTextAction()).assertTextContains("30")
+            touch("Siguiente")
             shot("concretize")
             touch("Saltar")
             touch("En 6 meses")

@@ -132,6 +132,15 @@ def tap(pattern):
     tap_node(find(pattern))
 
 
+def scroll_to(pattern):
+    """For what may be further down in a long screen."""
+    for _ in range(8):
+        if any(re.search(pattern, n.get("text") or "") for n in look()):
+            return
+        shell("input swipe 500 1500 500 700 400")
+        time.sleep(1)
+
+
 def hide_keyboard():
     if "mInputShown=true" in shell("dumpsys input_method"):
         shell("input keyevent BACK")
@@ -183,6 +192,7 @@ def install():
 run(ADB, "root")
 time.sleep(3)
 run(ADB, "wait-for-device")
+# A slow phone says that some app of the system does not respond, on top of ours.
 shell("settings put global hide_error_dialogs 1")
 make_certificates()
 server = start_server()
@@ -201,6 +211,7 @@ try:
     tap("^Today$")
     tap("^More options$")
     tap("^Settings$")
+    scroll_to("Synchronisation and copies")
     tap("Synchronisation and copies")
     connect()
     password = find(r"^[a-z]+( [a-z]+){5}$").get("text")
