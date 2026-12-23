@@ -141,7 +141,7 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget = TodayWidget()
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == NEW_DAY) (context.applicationContext as GtdApplication).updateWidget()
+        if (intent.action in setOf(NEW_DAY, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) (context.applicationContext as GtdApplication).updateWidget()
         super.onReceive(context, intent)
     }
 

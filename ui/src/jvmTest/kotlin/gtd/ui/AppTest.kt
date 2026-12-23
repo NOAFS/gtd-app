@@ -291,6 +291,53 @@ class AppTest {
         assertEquals(LocalDate(2026, 3, 10), db.snapshot.records.of("Meditar").single().day)
     }
 
+    @Test fun whatWasAvoidedCanBeTakenBackLater() {
+        sample()
+        phone {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Evitar"))
+            touch("Evitar")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Bebidas azucaradas"))
+            touch("Bebidas azucaradas")
+            touch("Bebidas azucaradas")
+            onNodeWithText("Ha ocurrido 2 veces").assertExists()
+            touchIcon("Bebidas azucaradas: quitar una vez")
+            onNodeWithText("Ha ocurrido 1 vez").assertExists()
+            touchIcon("Bebidas azucaradas: quitar una vez")
+            onNodeWithText("Toca solo si ocurre").assertExists()
+        }
+        assertEquals(emptyList(), db.snapshot.records.of("Bebidas azucaradas"))
+    }
+
+    @Test fun aNewDateReplacesWhatWasPostponed() {
+        sample()
+        phone {
+            runOnIdle {
+                store.postpone(store.data.agenda.today(store.today).pending.first { it.action.id == "Pagar" }, LocalDate(2026, 3, 20))
+                store.reschedule(store.data.actions.getValue("Pagar"), due = store.today)
+            }
+            onNodeWithText("Pagar el recibo del agua").assertExists()
+            runOnIdle { store.reschedule(store.data.actions.getValue("Pagar"), due = null) }
+            onNodeWithText("Pagar el recibo del agua").assertDoesNotExist()
+        }
+    }
+
+    @Test fun whatHasNoPlaceCanBeFound() {
+        db.write {
+            put(Area("casa", "Hogar"))
+            put(Action("a", "Aprender a coser", start, status = mapOf(start to Status.PAUSED)))
+            put(Action("b", "Regar", start, place = "casa"))
+            put(Action("c", "De un área borrada", start, place = "gone"))
+        }
+        phone {
+            touch("Áreas")
+            touch("Sin sitio")
+            onNodeWithText("Aprender a coser").assertExists()
+            onNodeWithText("De un área borrada").assertExists()
+            onNodeWithText("Regar").assertDoesNotExist()
+            shot("loose")
+        }
+    }
+
     @Test fun creatingARoutine() {
         sample()
         phone {
@@ -507,6 +554,35 @@ class AppTest {
         }
     }
 
+    @Test fun aTimeAsksForPermissionOnlyOnce() {
+        sample()
+        var asked = 0
+        val reminders = object : Reminders {
+            @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { asked++; onAnswer(true) }
+            override val areOnTime = false
+            override fun askToBeOnTime() = Unit
+        }
+        phone(platform = object : Platform.Bare() { override val reminders = reminders }) {
+            runOnIdle { assertEquals(null, store.remindsHere) }
+            repeat(2) {
+                onNodeWithText("Meditar").performTouchInput { longClick() }
+                touch("Ver detalle")
+                onNodeWithText("Hora").performClick()
+                shot("time")
+                touch("Aceptar")
+                touchIcon("Volver")
+                onNodeWithText("9:00", substring = true).assertExists()
+            }
+            runOnIdle { assertEquals(1 to true, asked to store.remindsHere) }
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            onNodeWithText("Permitir la hora exacta").performScrollTo().assertExists()
+            shot("reminders")
+            onNodeWithText("Avisos en este teléfono").performScrollTo().performClick()
+            runOnIdle { assertEquals(false, store.remindsHere) }
+        }
+    }
+
     @Test fun linksLeadToWhatTheyName() {
         sample()
         val copied = ArrayList<String>()
@@ -705,6 +781,7 @@ class AppTest {
             runOnIdle { sync.view = sync.view.copy(problem = Problem.PasswordChanged) }
             touch("Escribir la nueva contraseña")
             onNode(hasSetTextAction()).performTextInput("otra")
+            onNodeWithText("Ver").assertExists()
             touch("Aceptar")
             waitForIdle()
             assertEquals("otra", sync.used.last())

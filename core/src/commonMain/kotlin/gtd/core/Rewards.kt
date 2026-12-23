@@ -53,7 +53,7 @@ data class Earned(val actionId: String, val name: String, val day: LocalDate, va
  */
 class Rewards(private val now: Snapshot, private val today: LocalDate) {
     val earned: List<Earned> by lazy {
-        now.actions.values.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) +
+        now.actionsInPlace.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) +
             now.kept.values.filter { it.id !in now.actions }
                 .flatMap { k -> k.earned.map { (day, gain) -> Earned(k.id, k.name, day, gain, 1) } }
     }
@@ -78,7 +78,8 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
     /** What has to stay if [action] is deleted. Null if it gave nothing. */
     fun toKeep(action: Action): Kept? {
         if (action.gains.isEmpty()) return null
-        val byDay = earnedBy(action).groupBy { it.day }.mapValues { (_, list) ->
+        val inPlace = now.actionsInPlace.firstOrNull { it.id == action.id } ?: action
+        val byDay = earnedBy(inPlace).groupBy { it.day }.mapValues { (_, list) ->
             Gain(
                 attributes = list.flatMapTo(HashSet()) { it.gain.attributes.keys }
                     .associateWith { id -> list.sumOf { (it.gain.attributes[id] ?: 0) * it.times } }.filterValues { it != 0 },

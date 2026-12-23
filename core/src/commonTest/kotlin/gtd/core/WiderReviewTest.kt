@@ -128,4 +128,12 @@ class WiderReviewTest {
         // The 1st, 3rd and 4th were overcome, and the 2nd it happened twice.
         assertEquals(mapOf("health" to 1), Rewards(now, LocalDate(2026, 3, 5)).totals())
     }
+
+    @Test fun aPausedPlaceTakesNothingAway() {
+        val habit = daily("habit", IfMissed.EXPIRES, gain).copy(place = "area")
+        val area = Area("area", "area", status = mapOf(start to Status.PAUSED))
+        val rewards = Rewards(of(Settings(penalties = true), habit, area), day)
+        assertEquals(0, rewards.balance)
+        assertNull(rewards.toKeep(habit))
+    }
 }

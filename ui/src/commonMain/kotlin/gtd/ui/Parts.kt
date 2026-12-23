@@ -52,7 +52,9 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -232,11 +234,15 @@ fun AskDialog(
     canBeEmpty: Boolean = false,
     suffix: String? = null,
     help: String? = null,
+    isPassword: Boolean = false,
+    /** Whoever is choosing a password has to see it: a slip could never be put right. */
+    startsHidden: Boolean = isPassword,
     accept: (String) -> Boolean = { true },
     onClose: () -> Unit,
     onAnswer: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    var isHidden by remember { mutableStateOf(startsHidden) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val isValid = when {
@@ -259,9 +265,15 @@ fun AskDialog(
                 suffix = suffix?.let { { Text(it) } },
                 supportingText = help?.let { { Text(it) } },
                 shape = MaterialTheme.shapes.medium,
+                visualTransformation = if (isHidden) PasswordVisualTransformation() else VisualTransformation.None,
+                trailingIcon = if (!isPassword) null else ({
+                    TextButton({ isHidden = !isHidden }) { Text(if (isHidden) t("Ver", "Show") else t("Ocultar", "Hide")) }
+                }),
+                // The keyboard must neither learn a password nor give it a capital.
                 keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    keyboardType = if (isNumber) KeyboardType.Decimal else KeyboardType.Text,
+                    capitalization = if (isPassword) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+                    autoCorrectEnabled = !isPassword,
+                    keyboardType = if (isPassword) KeyboardType.Password else if (isNumber) KeyboardType.Decimal else KeyboardType.Text,
                     imeAction = ImeAction.Done,
                 ),
                 keyboardActions = KeyboardActions(onDone = { answer() }),

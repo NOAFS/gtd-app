@@ -138,7 +138,7 @@ fun TodayScreen(ui: Ui) {
             if (AVOID in open) {
                 items(today.avoid.size, key = { "avoid-${today.avoid[it].action.id}" }) { i ->
                     val a = today.avoid[i]
-                    AvoidRow(a.action.name, a.records.size) {
+                    AvoidRow(a.action.name, a.records.size, { store.takeBack(a) }) {
                         ui.offerUndo(t("${a.action.name}, anotado", "${a.action.name}, noted"), store.happened(a))
                     }
                 }

@@ -82,20 +82,34 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
     val last = maxOf(endOf(Period.MONTH, to), endOf(Period.WEEK, to))
     while (day <= last) {
         val rule = routineFor(day)
-        if (rule != null && rule.cadence.fallsOn(day)) {
+        val startsHalfway = rule != null && quotaStartsHalfway(rule, day)
+        if (rule != null && (startsHalfway || rule.cadence.fallsOn(day))) {
             val quota = rule.cadence as? Cadence.Quota
             val window = quota?.per ?: rule.window
-            val start = startOf(window, day)
+            // The days before belong to the rule there was, so this one takes what is left.
+            val start = if (startsHalfway) day else startOf(window, day)
             val end = endOf(window, day)
             if (start <= to && end >= from && start !in found) {
                 val length = start.daysUntil(end) + 1
                 val active = (0 until length).count { isActive(start.plusDays(it)) }
-                if (active > 0) found[start] = Occasion(start, end, quota?.times ?: 1, excused = active < length)
+                if (active > 0) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length)
             }
         }
         day = day.plusDays(1)
     }
     return found.values.sortedBy { it.start }
+}
+
+/**
+ * Whether something begins on [day] to be done several times a week or month, with the period
+ * under way. Without this it would not be seen until the next one. If it already was so many
+ * times in that same period, the new number holds from the next.
+ */
+private fun Action.quotaStartsHalfway(rule: Routine, day: LocalDate): Boolean {
+    val per = (rule.cadence as? Cadence.Quota)?.per ?: return false
+    if (day !in routine || day == startOf(per, day)) return false
+    val before = routine.at(day.minusDays(1)) ?: return false
+    return (before.cadence as? Cadence.Quota)?.per != per
 }
 
 /** The routine in force on [day]. The first one also covers the rest of the window it began in. */

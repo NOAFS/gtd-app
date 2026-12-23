@@ -81,8 +81,9 @@ class Agenda(
                     Done(a, last.occasion, marks.mapTo(LinkedHashSet()) { it.id }, last.variant, a.id == taskOfTheDay)
                 }
             },
-            avoid = avoid.map { a ->
-                Avoided(a, of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id })
+            avoid = avoid.mapNotNull { a ->
+                val happened = of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id }
+                Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
             },
         )
     }

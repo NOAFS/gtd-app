@@ -108,6 +108,7 @@ class GtdApplication : Application(), SyncHost {
         widgetUpdate?.cancel()
         widgetUpdate = scope.launch {
             delay(300)
+            opened?.getOrNull()?.store?.refreshDay()
             TodayWidget().updateAll(this@GtdApplication)
             opened?.getOrNull()?.reminders?.update()
         }

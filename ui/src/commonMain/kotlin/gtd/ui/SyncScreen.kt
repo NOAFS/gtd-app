@@ -263,7 +263,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     OptionRow(t("Dejar de sincronizar", "Stop synchronising")) { isLeaving = true }
 
     if (isEntering) {
-        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), onClose = { isEntering = false }) { password ->
+        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
             ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
         }
     }
@@ -298,12 +298,12 @@ private fun FileCopies(ui: Ui, control: SyncControl) {
     OptionRow(t("Recuperar una copia", "Restore a copy"), pick)
 
     if (isWriting) {
-        AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), accept = control::isAcceptable, onClose = { isWriting = false }) { password ->
+        AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), isPassword = true, startsHidden = false, accept = control::isAcceptable, onClose = { isWriting = false }) { password ->
             save("gtd-${ui.store.today}.gtdcopy") { control.writeCopy(password) }
         }
     }
     toRead?.let { bytes ->
-        AskDialog(t("Contraseña de la copia", "Password of the copy"), help = t("Se sumará a lo que hay. No se borra nada.", "It will be added to what there is. Nothing is deleted."), onClose = { toRead = null }) { password ->
+        AskDialog(t("Contraseña de la copia", "Password of the copy"), help = t("Se sumará a lo que hay. No se borra nada.", "It will be added to what there is. Nothing is deleted."), isPassword = true, onClose = { toRead = null }) { password ->
             ui.launch {
                 val result = control.readCopy(password, bytes)
                 ui.say(result.problem?.let(::explain) ?: t("Recuperados ${result.received} cambios", "${result.received} changes restored"))
