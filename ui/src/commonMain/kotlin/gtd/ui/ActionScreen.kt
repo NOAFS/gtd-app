@@ -32,7 +32,7 @@ import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 
-private enum class Question { PLACE, DATE, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
+private enum class Question { PLACE, DATE, TIME, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
 
 /** Everything about an action. Each change is saved as it is made. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -51,6 +51,8 @@ fun ActionScreen(ui: Ui, id: String) {
     val status = action.statusAt(today)
     val routine = action.routine.at(today) ?: action.routine.values.lastOrNull()
     val isDone = !action.isRoutine && !Agenda.isOpen(action, data.records)
+
+    val turnOnReminders = ui.platform.reminders?.let { rememberTurnOnReminders(ui, it) }
 
     fun change(edit: Action.() -> Action) {
         store.data.actions[id]?.let { store.save(it.edit()) }
@@ -89,6 +91,9 @@ fun ActionScreen(ui: Ui, id: String) {
             ValueRow(t("Fecha", "Date"), action.due?.let { relativeDate(it, today) } ?: t("Sin fecha", "No date")) {
                 asking = Question.DATE
             }
+        }
+        if (action.isRoutine && routine?.direction != Direction.AVOID || action.due != null || action.time != null) {
+            ValueRow(t("Hora", "Time of day"), action.time?.let(::shortTime) ?: t("Sin hora", "None")) { asking = Question.TIME }
         }
         ValueRow(t("Importancia", "Importance"), nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
@@ -158,6 +163,10 @@ fun ActionScreen(ui: Ui, id: String) {
     when (asking) {
         Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }) } }
         Question.DATE -> DateDialog(action.due, onClose = close, onClear = { change { copy(due = null) } }) { change { copy(due = it) } }
+        Question.TIME -> TimeDialog(action.time, close) { time ->
+            change { copy(time = time) }
+            if (time != null && store.remindsHere == null) turnOnReminders?.invoke()
+        }
         Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { change { copy(visibleFrom = null) } }) {
             change { copy(visibleFrom = it) }
         }

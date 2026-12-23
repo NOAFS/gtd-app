@@ -38,7 +38,7 @@ class GtdApplication : Application(), SyncHost {
     var opened by mutableStateOf<Result<Opened>?>(null)
         private set
 
-    class Opened(val store: AppStore, val sync: Sync, val platform: Platform, val recoveredFrom: LocalDate?)
+    class Opened(val store: AppStore, val sync: Sync, val platform: Platform, val reminders: AndroidReminders, val recoveredFrom: LocalDate?)
 
     var hasToldAboutRecovery = false
 
@@ -74,7 +74,11 @@ class GtdApplication : Application(), SyncHost {
         }
         if (sync.status.account != null) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
-        return Opened(store, sync, AndroidPlatform(this, ServerSync(this, sync)), files.recoveredFrom)
+        val reminders = AndroidReminders(this, store)
+        store.onRemindersChanged = { scope.launch { reminders.update() } }
+        // An alarm is lost if the system stops the app by force.
+        reminders.deliver()
+        return Opened(store, sync, AndroidPlatform(this, ServerSync(this, sync), reminders), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -105,6 +109,7 @@ class GtdApplication : Application(), SyncHost {
         widgetUpdate = scope.launch {
             delay(300)
             TodayWidget().updateAll(this@GtdApplication)
+            opened?.getOrNull()?.reminders?.update()
         }
     }
 

@@ -13,6 +13,9 @@ interface Platform {
     /** Null where it is not possible. */
     val calendar: PhoneCalendar?
 
+    /** Null where it is not possible. */
+    val reminders: Reminders?
+
     /** Lets the person choose a file and gives its content, or null if none was chosen. */
     @Composable fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit
 
@@ -34,6 +37,7 @@ interface Platform {
         override val version = "test"
         override val sync: SyncControl? = null
         override val calendar: PhoneCalendar? = null
+        override val reminders: Reminders? = null
         @Composable override fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = {}
         @Composable override fun rememberFileSaver(onSaved: (Boolean) -> Unit): (String, () -> ByteArray) -> Unit = { _, _ -> }
         override fun copy(text: String) = Unit

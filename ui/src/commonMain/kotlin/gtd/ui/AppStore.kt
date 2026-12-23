@@ -327,6 +327,19 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         showsAppointments = on
     }
 
+    /** Whether this phone gives reminders. Null if the person has not said. */
+    var remindsHere by mutableStateOf(db.local(REMINDERS)?.let { it == "yes" })
+        private set
+
+    /** What the system needs to do when [remindsHere] changes. */
+    var onRemindersChanged: () -> Unit = {}
+
+    fun remindHere(on: Boolean) {
+        setLocal(REMINDERS, if (on) "yes" else "no")
+        remindsHere = on
+        onRemindersChanged()
+    }
+
     /** Each phone has its own, because each screen is different. */
     var look by mutableStateOf(Look.entries.firstOrNull { it.name == db.local(LOOK) } ?: Look.SYSTEM)
         private set
@@ -359,6 +372,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         const val IMPORTED = "imported"
         const val LOOK = "look"
         const val APPOINTMENTS = "appointments"
+        const val REMINDERS = "reminders"
         const val DRAFT = "draft"
         const val STARTED = "started"
     }

@@ -3,6 +3,7 @@ package gtd.core
 
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.serializers.DayOfWeekSerializer
 import kotlinx.serialization.Serializable
 
@@ -98,6 +99,8 @@ data class Action(
     val status: Timeline<Status> = emptyMap(),
     val visibleFrom: LocalDate? = null,
     val due: LocalDate? = null,
+    /** When in the day. The phones where the person wants reminders give one then. */
+    val time: LocalTime? = null,
     val minutes: Int? = null,
     val variants: Variants? = null,
     /** The project or area it lives in. */

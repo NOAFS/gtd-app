@@ -202,6 +202,7 @@ fun SettingsScreen(ui: Ui) {
                 store.showsAppointments,
             ) { if (it) ask() else store.showAppointments(false) }
         }
+        ui.platform.reminders?.let { ReminderSettings(ui, it) }
         SwitchRow(
             t("Atributos", "Attributes"),
             t("Lo que haces puede sumar a cosas como Fuerza o Sabiduría. Se ven en Revisión.", "What you do can add to things such as Strength or Wisdom. They are in Review."),

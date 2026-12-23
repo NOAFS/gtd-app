@@ -2,9 +2,14 @@
 package gtd.core.todoist
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 /** What is read from Todoist. Nothing is ever changed there. */
 @Serializable
@@ -40,13 +45,17 @@ data class TodoistTask(
 
 @Serializable
 data class TodoistDue(
-    /** A date, or a date and a time. */
+    /** A date, or a date and a time. With a fixed time zone, it comes in universal time. */
     val date: String,
     /** As it was written, such as «every 3 days». */
     val string: String = "",
     @SerialName("is_recurring") val isRecurring: Boolean = false,
 ) {
-    val day: LocalDate? get() = runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
+    private val moment: LocalDateTime? get() = runCatching {
+        if (date.endsWith('Z')) Instant.parse(date).toLocalDateTime(TimeZone.currentSystemDefault()) else LocalDateTime.parse(date)
+    }.getOrNull()
+    val day: LocalDate? get() = moment?.date ?: runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
+    val time: LocalTime? get() = moment?.time?.let { LocalTime(it.hour, it.minute) }
 }
 
 @Serializable

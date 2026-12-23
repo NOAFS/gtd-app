@@ -4,6 +4,7 @@ package gtd.core
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
@@ -26,6 +27,10 @@ data class Occasion(
 /** The day something counts for. Before [changeHour], it still belongs to the previous day. */
 fun effectiveDay(now: LocalDateTime, changeHour: Int = 4): LocalDate =
     if (now.hour < changeHour) now.date.minusDays(1) else now.date
+
+/** When [time] comes in a day that lasts until [changeHour] of the next date. */
+internal fun momentOf(day: LocalDate, time: LocalTime, changeHour: Int): LocalDateTime =
+    LocalDateTime(if (time.hour < changeHour) day.plusDays(1) else day, time)
 
 internal fun LocalDate.plusDays(n: Int) = plus(n, DateTimeUnit.DAY)
 internal fun LocalDate.minusDays(n: Int) = minus(n, DateTimeUnit.DAY)
