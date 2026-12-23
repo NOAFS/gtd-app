@@ -1,15 +1,27 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
+        google {
+            content {
+                includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google\\.testing.*")
+            }
+        }
         mavenCentral()
-        google { mavenContent { includeGroupAndSubgroups("androidx"); includeGroupAndSubgroups("com.android") } }
+        gradlePluginPortal()
     }
 }
 dependencyResolutionManagement {
     repositories {
+        google {
+            content {
+                includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google\\.testing.*")
+            }
+        }
         mavenCentral()
-        google { mavenContent { includeGroupAndSubgroups("androidx"); includeGroupAndSubgroups("com.android") } }
     }
 }
 rootProject.name = "gtd-app"
-include(":core")
+include(":core", ":ui", ":app")

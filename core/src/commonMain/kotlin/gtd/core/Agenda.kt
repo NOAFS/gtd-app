@@ -17,12 +17,22 @@ data class Pending(
     val isTaskOfTheDay: Boolean = false,
 )
 
-data class Avoided(val action: Action, val happenedToday: Boolean)
+/** Something done today, with the [records] to cancel if the person undoes it. */
+data class Done(
+    val action: Action,
+    val occasion: LocalDate?,
+    val records: Set<String>,
+    val variant: String?,
+    val isTaskOfTheDay: Boolean,
+)
+
+/** Something to avoid, with the times it has happened today. */
+data class Avoided(val action: Action, val records: List<String>)
 
 data class Today(
     val day: LocalDate,
     val pending: List<Pending>,
-    val done: List<Action>,
+    val done: List<Done>,
     val avoid: List<Avoided>,
 ) {
     val minutesLeft: Int get() = pending.sumOf { it.action.minutes ?: 0 }
@@ -66,9 +76,14 @@ class Agenda(
         return Today(
             day = day,
             pending = pending,
-            done = actions.filter { a -> of(a).any { it.type == RecordType.DONE && it.day == day } },
+            done = actions.mapNotNull { a ->
+                val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
+                marks.lastOrNull()?.let { last ->
+                    Done(a, last.occasion, marks.mapTo(LinkedHashSet()) { it.id }, last.variant, a.id == taskOfTheDay)
+                }
+            },
             avoid = avoid.map { a ->
-                Avoided(a, of(a).any { it.type == RecordType.HAPPENED && it.day == day })
+                Avoided(a, of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id })
             },
         )
     }

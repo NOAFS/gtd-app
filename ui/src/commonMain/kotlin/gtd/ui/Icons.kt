@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+
+private fun DrawScope.line(width: Float = 2f) =
+    Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+/** A path on a grid of 24 by 24. */
+private fun DrawScope.path(vararg points: Pair<Float, Float>) = Path().apply {
+    val unit = size.width / 24
+    points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * unit, y * unit) else lineTo(x * unit, y * unit) }
+}
+
+@Composable
+fun CheckCircle(done: Boolean) {
+    val fill = MaterialTheme.colorScheme.primary
+    val mark = MaterialTheme.colorScheme.onPrimary
+    val edge = MaterialTheme.colorScheme.outline
+    Canvas(Modifier.size(24.dp)) {
+        if (done) {
+            drawCircle(fill)
+            drawPath(path(7f to 12.5f, 10.5f to 16f, 17f to 8.5f), mark, style = line())
+        } else {
+            drawCircle(edge, radius = size.minDimension / 2 - 1.dp.toPx(), style = line(1.75f))
+        }
+    }
+}
+
+@Composable
+fun PlusIcon() = Lines(listOf(12f to 5f, 12f to 19f), listOf(5f to 12f, 19f to 12f))
+
+@Composable
+fun BackIcon() = Lines(listOf(15f to 5f, 8f to 12f, 15f to 19f))
+
+@Composable
+fun ForwardIcon() = Lines(listOf(9f to 5f, 16f to 12f, 9f to 19f))
+
+@Composable
+fun CloseIcon() = Lines(listOf(6f to 6f, 18f to 18f), listOf(18f to 6f, 6f to 18f))
+
+@Composable
+fun ExpandIcon(open: Boolean) =
+    if (open) Lines(listOf(6f to 15f, 12f to 9f, 18f to 15f)) else Lines(listOf(6f to 9f, 12f to 15f, 18f to 9f))
+
+@Composable
+fun MoreIcon() {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(24.dp)) {
+        for (y in listOf(6f, 12f, 18f)) drawCircle(color, 1.8f.dp.toPx(), Offset(size.width / 2, size.height * y / 24))
+    }
+}
+
+@Composable
+fun ScreenIcon(screen: Screen) = when (screen) {
+    Screen.TODAY -> {
+        val color = LocalContentColor.current
+        Canvas(Modifier.size(24.dp)) {
+            drawCircle(color, radius = size.minDimension * 0.4f, style = line())
+            drawPath(path(8f to 12.5f, 11f to 15.5f, 16f to 9f), color, style = line())
+        }
+    }
+    Screen.NEXT -> Lines(listOf(4f to 7f, 20f to 7f), listOf(4f to 12f, 20f to 12f), listOf(4f to 17f, 13f to 17f))
+    Screen.INBOX -> {
+        val color = LocalContentColor.current
+        Canvas(Modifier.size(24.dp)) {
+            val u = size.width / 24
+            drawRoundRect(color, Offset(4 * u, 4 * u), Size(16 * u, 16 * u), CornerRadius(3 * u), line())
+            drawPath(path(4f to 13f, 8.5f to 13f, 10f to 16f, 14f to 16f, 15.5f to 13f, 20f to 13f), color, style = line())
+        }
+    }
+}
+
+@Composable
+private fun Lines(vararg lines: List<Pair<Float, Float>>) {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(24.dp)) { for (l in lines) drawPath(path(*l.toTypedArray()), color, style = line()) }
+}

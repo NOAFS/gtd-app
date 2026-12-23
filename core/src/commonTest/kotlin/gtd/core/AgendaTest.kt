@@ -171,7 +171,7 @@ class AgendaTest {
         val a = routine(daily, ifMissed = IfMissed.EXPIRES, direction = Direction.AVOID)
         val agenda = Agenda(listOf(a), listOf(record(RecordType.HAPPENED, march(3))))
         assertEquals(emptyList(), agenda.today(march(3)).pending)
-        assertTrue(agenda.today(march(3)).avoid.single().happenedToday)
+        assertEquals(1, agenda.today(march(3)).avoid.single().records.size)
         assertEquals(Consistency(6, 1, 0), agenda.consistency(a, MON, march(8), march(9)))
     }
 
