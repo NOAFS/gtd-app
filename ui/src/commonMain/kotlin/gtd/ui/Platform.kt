@@ -10,6 +10,9 @@ interface Platform {
     /** Null where it is not possible. */
     val sync: SyncControl?
 
+    /** Null where it is not possible. */
+    val calendar: PhoneCalendar?
+
     /** Lets the person choose a file and gives its content, or null if none was chosen. */
     @Composable fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit
 
@@ -27,6 +30,7 @@ interface Platform {
     open class Bare : Platform {
         override val version = "test"
         override val sync: SyncControl? = null
+        override val calendar: PhoneCalendar? = null
         @Composable override fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = {}
         @Composable override fun rememberFileSaver(onSaved: (Boolean) -> Unit): (String, () -> ByteArray) -> Unit = { _, _ -> }
         override suspend fun fetch(url: String, token: String): String = throw FetchException(null)

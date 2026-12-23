@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -71,6 +72,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
@@ -468,6 +470,28 @@ class AppTest {
         phone(platform = object : Platform.Bare() { override val sync = sync }, test = test)
 
     private fun ComposeUiTest.field(label: String) = onNode(hasText(label) and hasSetTextAction())
+
+    @Test fun appointmentsOnlyWhenAskedFor() {
+        val calendar = object : PhoneCalendar {
+            var isAllowed = false
+            @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { onAnswer(isAllowed) }
+            override suspend fun appointments(day: LocalDate) = listOf(
+                Appointment("Dentista", LocalTime(17, 30), LocalTime(18, 0)),
+                Appointment("Desayuno", LocalTime(8, 0), LocalTime(8, 30)),
+                Appointment("Cumple de Ana", null, null),
+            )
+            override fun open(day: LocalDate) = Unit
+        }
+        sample()
+        phone(platform = object : Platform.Bare() { override val calendar = calendar }) {
+            onNodeWithText("Dentista", substring = true).assertDoesNotExist()
+            runOnIdle { store.showAppointments(true) }
+            // What has already ended goes away.
+            onNodeWithText("Cumple de Ana · 17:30 Dentista").assertExists()
+            touchIcon("Día anterior")
+            onNodeWithText("Cumple de Ana · 8:00 Desayuno · 17:30 Dentista").assertExists()
+        }
+    }
 
     @Test fun saysWhenItCannotSave() {
         sample()

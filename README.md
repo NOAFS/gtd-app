@@ -2,9 +2,14 @@
 
 Provisional name. A free, private personal-management app for Android: tasks, habits, projects and goals.
 
-- `core`: the rules (repetitions, what is due today, records). Plain Kotlin Multiplatform, with no Android code.
+- `core`: the rules (repetitions, what is due today, records, reviews, goals) and the log of changes. No Android code.
+- `data`: the database, which keeps that log in SQLite, and its daily copies.
 - `sync` and `sync-android`: encrypted synchronisation through a WebDAV folder. See [docs/sync.md](docs/sync.md).
+- `ui`: the screens, in Compose Multiplatform. They are tested without a phone and leave pictures in `ui/build/screens`.
+- `app`: what only Android has: the widget, the calendar and the files.
 
-Run the tests with `./gradlew :core:jvmTest` (Java 21).
+Run the tests with `./gradlew jvmTest` (Java 21) and build the app with `./gradlew :app:assembleRelease`.
+`tools/phone-test.sh` tests the main flows on a virtual phone without Google services. GitHub runs it on request,
+from the "Check" workflow.
 
 Licence: GPL-3.0-or-later. See [LICENSE](LICENSE).

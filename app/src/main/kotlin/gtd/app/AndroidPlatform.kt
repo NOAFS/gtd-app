@@ -22,6 +22,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class AndroidPlatform(private val context: Context, override val sync: SyncControl?) : Platform {
+    override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 
     @Composable

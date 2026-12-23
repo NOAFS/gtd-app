@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
@@ -18,7 +19,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,7 +56,7 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     val scope = rememberCoroutineScope()
     val ui = remember(store, nav) { Ui(store, nav, platform, scope) }
     val saved = rememberSaveableStateHolder()
-    LaunchedEffect(store) {
+    WhileVisible(store) {
         while (true) {
             store.refreshDay()
             delay(60_000)
@@ -147,7 +148,8 @@ private fun Tabs(ui: Ui) = NavigationBar(containerColor = MaterialTheme.colorSch
                     }
                 }) { TabIcon(tab) }
             },
-            label = { Text(nameOf(tab)) },
+            // With large text it shrinks to fit instead of breaking the word.
+            label = { Text(nameOf(tab), autoSize = TextAutoSize.StepBased(6.sp, 12.sp), maxLines = 1) },
         )
     }
 }

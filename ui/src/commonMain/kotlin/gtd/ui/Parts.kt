@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +56,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** The bar of a screen one can go back from. */
 @Composable
@@ -68,7 +74,7 @@ fun TopBar(ui: Ui, title: String, actions: @Composable RowScope.() -> Unit = {})
         title,
         Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
         style = MaterialTheme.typography.titleLarge,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
     actions()
@@ -110,16 +116,19 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
-/** The name of a value on the left and the value on the right. Touching it changes it. */
+/**
+ * The name of a value on the left and the value on the right, or below if they do not fit with
+ * large text. Touching it changes it.
+ */
 @Composable
-fun ValueRow(name: String, value: String, onClick: () -> Unit) = Row(
+fun ValueRow(name: String, value: String, onClick: () -> Unit) = FlowRow(
     Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
         .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalArrangement = Arrangement.Center,
 ) {
-    Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End)
+    Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
@@ -295,3 +304,13 @@ fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = But
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit) =
     TextButton(onClick, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text(text) }
+
+/** Runs [work] while the person can see the app, and starts it again on coming back. */
+@Composable
+internal fun WhileVisible(key: Any?, work: suspend () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(key, lifecycle) {
+        lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.STARTED) }.distinctUntilChanged()
+            .collectLatest { isVisible -> if (isVisible) work() }
+    }
+}

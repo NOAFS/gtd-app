@@ -194,6 +194,7 @@ private fun DateHeader(ui: Ui) {
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+        ui.platform.calendar?.takeIf { store.showsAppointments }?.let { AppointmentsLine(ui, it) }
         ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { status ->
             Text(
                 status,

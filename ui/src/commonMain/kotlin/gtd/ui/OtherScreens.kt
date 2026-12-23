@@ -191,6 +191,17 @@ fun SettingsScreen(ui: Ui) {
         )
 
         GroupHeader(t("Funciones opcionales", "Optional features"), null)
+        ui.platform.calendar?.let { calendar ->
+            val ask = calendar.rememberPermission { isAllowed ->
+                store.showAppointments(isAllowed)
+                if (!isAllowed) ui.say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
+            }
+            SwitchRow(
+                t("Citas del día", "Appointments of the day"),
+                t("Se leen del calendario de este teléfono y salen en Hoy. No se guardan ni se envían.", "They are read from the calendar of this phone and appear in Today. They are not stored or sent."),
+                store.showsAppointments,
+            ) { if (it) ask() else store.showAppointments(false) }
+        }
         SwitchRow(
             t("Atributos", "Attributes"),
             t("Lo que haces puede sumar a cosas como Fuerza o Sabiduría. Se ven en Revisión.", "What you do can add to things such as Strength or Wisdom. They are in Review."),
