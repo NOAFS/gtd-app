@@ -391,6 +391,18 @@ class SyncEngineTest {
         assertEquals(700, other.Phone().also { it.engine.join(PASSWORD) }.log.texts().size)
     }
 
+    @Test
+    fun `twenty years of use fit in a phone`() {
+        val world = World()
+        val a = world.connected()
+        // Some fifteen marks a day.
+        repeat(110_000) { a.log.write("record-$it-${world.random.nextLong()}") }
+        a.sync()
+        val full = world.names("f-").sumOf { world.folder.files.getValue(it).bytes.size }
+        assertTrue(full < 6_000_000, "$full bytes")
+        assertEquals(110_000, world.joined().log.heads()[a.log.device])
+    }
+
     // ---- Everything at once -----------------------------------------------------------------
 
     @Test

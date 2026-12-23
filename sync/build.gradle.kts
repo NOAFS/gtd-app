@@ -20,6 +20,7 @@ kotlin {
 }
 
 tasks.withType<Test>().configureEach {
-    // -Plives=5000 for a long run of the random test.
-    listOf("lives", "explain").forEach { name -> findProperty(name)?.let { systemProperty(name, it) } }
+    maxHeapSize = "256m" // What Android gives an app, so that memory problems show up here.
+    // For a long random test, -Plives=5000. For the others, see RealServerTest.
+    listOf("lives", "explain", "webdav", "login").forEach { name -> findProperty(name)?.let { systemProperty(name, it) } }
 }
