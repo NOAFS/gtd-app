@@ -35,15 +35,28 @@ data class Purchase(
     val prize: String? = null,
 ) : Entity
 
+/** What a deleted action had given by each day. Deleting something does not take back what was earned. */
+@Serializable
+data class Kept(
+    /** The one of the action. If it comes back, this no longer counts. */
+    override val id: String,
+    val name: String,
+    val earned: Map<LocalDate, Gain>,
+) : Entity
+
 /** What an action gave, or took away if [times] is negative, by one day. */
-data class Earned(val action: Action, val day: LocalDate, val gain: Gain, val times: Int)
+data class Earned(val actionId: String, val name: String, val day: LocalDate, val gain: Gain, val times: Int)
 
 /**
  * The optional layer. Nothing is stored but how much each action gives from each date on, so that
- * changing it never touches what was already earned.
+ * changing it never touches what was already earned, and what the deleted ones gave.
  */
 class Rewards(private val now: Snapshot, private val today: LocalDate) {
-    val earned: List<Earned> by lazy { now.actionsInPlace.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) }
+    val earned: List<Earned> by lazy {
+        now.actionsInPlace.filter { it.gains.isNotEmpty() }.flatMap(::earnedBy) +
+            now.kept.values.filter { it.id !in now.actions }
+                .flatMap { k -> k.earned.map { (day, gain) -> Earned(k.id, k.name, day, gain, 1) } }
+    }
 
     val balance: Int by lazy { earned.sumOf { it.gain.coins * it.times } - now.purchases.values.sumOf { it.price } }
 
@@ -58,16 +71,30 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
     }
 
     /** Where an attribute comes from, with the actions that gave most first. */
-    fun sources(attribute: String): List<Pair<Action, Int>> = earned.groupBy { it.action.id }.values
-        .map { list -> list.first().action to list.sumOf { (it.gain.attributes[attribute] ?: 0) * it.times } }
-        .filter { it.second != 0 }.sortedWith(compareBy({ -it.second }, { it.first.name }))
+    fun sources(attribute: String): List<Pair<String, Int>> = earned.groupBy { it.actionId }.values
+        .map { list -> list.first().name to list.sumOf { (it.gain.attributes[attribute] ?: 0) * it.times } }
+        .filter { it.second != 0 }.sortedWith(compareBy({ -it.second }, { it.first }))
+
+    /** What has to stay if [action] is deleted. Null if it gave nothing. */
+    fun toKeep(action: Action): Kept? {
+        if (action.gains.isEmpty()) return null
+        val inPlace = now.actionsInPlace.firstOrNull { it.id == action.id } ?: action
+        val byDay = earnedBy(inPlace).groupBy { it.day }.mapValues { (_, list) ->
+            Gain(
+                attributes = list.flatMapTo(HashSet()) { it.gain.attributes.keys }
+                    .associateWith { id -> list.sumOf { (it.gain.attributes[id] ?: 0) * it.times } }.filterValues { it != 0 },
+                coins = list.sumOf { it.gain.coins * it.times },
+            )
+        }.filterValues { !it.isEmpty }
+        return if (byDay.isEmpty()) null else Kept(action.id, action.name, byDay)
+    }
 
     private fun earnedBy(action: Action): List<Earned> {
         val records = now.records.of(action.id)
         val found = ArrayList<Earned>()
         fun add(day: LocalDate, times: Int, onlyPenalty: Boolean = false) {
             val gain = action.gains.at(day) ?: return
-            if (!gain.isEmpty && (!onlyPenalty || gain.penalty)) found += Earned(action, day, gain, times)
+            if (!gain.isEmpty && (!onlyPenalty || gain.penalty)) found += Earned(action.id, action.name, day, gain, times)
         }
         if (action.routineFor(today)?.direction == Direction.AVOID) {
             records.filter { it.type == RecordType.HAPPENED }.forEach { add(it.day, -1) }

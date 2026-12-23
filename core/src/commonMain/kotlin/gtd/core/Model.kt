@@ -121,7 +121,13 @@ data class Action(
 }
 
 @Serializable
-data class Step(val name: String, val order: Double = 0.0, val done: Boolean = false)
+data class Step(
+    val name: String,
+    val order: Double = 0.0,
+    val done: Boolean = false,
+    /** The first day of the occasion it was ticked for. In a routine it says nothing of the others. */
+    val occasion: LocalDate? = null,
+)
 
 @Serializable
 data class Variants(val names: List<String>, val rule: VariantRule) {
