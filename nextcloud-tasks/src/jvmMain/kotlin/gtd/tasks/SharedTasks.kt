@@ -100,7 +100,7 @@ class SharedTasks(
     fun forget() = synchronized(lock) { save(null) }
 
     /** Makes both sides agree. Does nothing if it is off. */
-    fun update(title: String = "GTD"): Problem? = synchronized(lock) {
+    fun update(title: String = "Urdimbre"): Problem? = synchronized(lock) {
         val state = load() ?: return null
         val server = account() ?: return null
         if (state.place != placeOf(server)) {
@@ -284,7 +284,7 @@ class SharedTasks(
 
     private companion object {
         const val KEY = "nextcloudTasks"
-        const val OURS = "@gtd-app"
+        const val OURS = "@urdimbre"
         const val DONE_DAYS = 7
         const val QUIET_SECONDS = 120L
         const val MAX_NEW = 200

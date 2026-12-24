@@ -899,7 +899,7 @@ class AppTest {
             touch("Reformar el baño")
             touchIcon("Más opciones")
             touch("Copiar enlace")
-            runOnIdle { assertEquals(listOf("gtd://place/bano"), copied) }
+            runOnIdle { assertEquals(listOf("urdimbre://place/bano"), copied) }
         }
         val nav = Navigator()
         nav.follow("place", "bano")

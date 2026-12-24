@@ -46,7 +46,7 @@ request.
 
 `:nextcloud-tasks` has no Android code. `VTodo.kt` writes and reads iCalendar, `CalDavList.kt` talks
 to the server and `SharedTasks.kt` decides. The list is
-`remote.php/dav/calendars/<user>/gtd-app-tasks/` and each task has the UID `<action>@gtd-app`.
+`remote.php/dav/calendars/<user>/urdimbre-tasks/` and each task has the UID `<action>@urdimbre`.
 
 - `./gradlew :nextcloud-tasks:jvmTest`: with a list in memory, including 150 invented lives in which
   the network fails halfway.

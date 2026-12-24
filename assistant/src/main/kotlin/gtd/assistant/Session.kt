@@ -96,7 +96,7 @@ class Session(
 
     /** Brings what is new, runs [tool] and sends what it has written. */
     fun call(tool: String, arguments: JsonObject, by: String): JsonObject = use { db, sync ->
-        if (!isConnected) throw ToolException("This computer is not connected. The person has to run: gtd-assistant connect")
+        if (!isConnected) throw ToolException("This computer is not connected. The person has to run: urdimbre-assistant connect")
         val last = sync.status.lastSuccess
         val problem = if (last != null && now() - last in 0 until FRESH_MILLIS) null else sync.sync().problem
         val settings = settings

@@ -9,7 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-APP = "gtd.app.prototipo"
+APP = "io.github.noafs.urdimbre"
 ADB = os.path.join(os.environ["ANDROID_HOME"], "platform-tools", "adb")
 OUT = Path("build/phone")
 NOWHERE = "[0,0][0,0]"

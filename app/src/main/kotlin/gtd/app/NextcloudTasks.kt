@@ -43,7 +43,7 @@ class NextcloudTasks(private val tasks: SharedTasks) : TasksControl {
     }
 
     override suspend fun share(privateAreas: Set<String>, withNotes: Boolean) = withContext(Dispatchers.IO) {
-        tasks.share(Sharing(privateAreas, withNotes), "GTD").also { refresh() }
+        tasks.share(Sharing(privateAreas, withNotes), "Urdimbre").also { refresh() }
     }
 
     override suspend fun stop() = withContext(Dispatchers.IO) { stopNow() }

@@ -14,7 +14,7 @@ import kotlin.system.exitProcess
 
 private const val VERSION = "1"
 
-private const val HELP = """gtd-assistant: lets an assistant on this computer read your data and suggest changes.
+private const val HELP = """urdimbre-assistant: lets an assistant on this computer read your data and suggest changes.
 
   connect [address]        connect with a Nextcloud, through the browser
   connect --webdav ADDRESS USER [FOLDER]
@@ -58,14 +58,14 @@ private fun stop(why: String): Nothing {
 }
 
 private fun home(): File {
-    System.getenv("GTD_ASSISTANT_HOME")?.let { return File(it) }
+    System.getenv("URDIMBRE_ASSISTANT_HOME")?.let { return File(it) }
     val user = System.getProperty("user.home")
     val base = when {
         System.getProperty("os.name").startsWith("Windows") -> System.getenv("APPDATA") ?: "$user/AppData/Roaming"
         System.getProperty("os.name").startsWith("Mac") -> "$user/Library/Application Support"
         else -> System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share"
     }
-    return File(base, "gtd-assistant")
+    return File(base, "urdimbre-assistant")
 }
 
 private fun askSecret(question: String): String {
@@ -83,14 +83,14 @@ private fun connect(session: Session, arguments: List<String>) {
     val account = if (arguments.firstOrNull() == "--webdav") {
         val address = arguments.getOrNull(1) ?: ask("Address of the WebDAV folder")
         val user = arguments.getOrNull(2) ?: ask("User")
-        Account(address, user, askSecret("Password of the server"), arguments.getOrNull(3) ?: "GTD")
+        Account(address, user, askSecret("Password of the server"), arguments.getOrNull(3) ?: "Urdimbre")
     } else {
-        val login = NextcloudLogin.start(arguments.firstOrNull() ?: ask("Address of your Nextcloud"), "GTD assistant")
+        val login = NextcloudLogin.start(arguments.firstOrNull() ?: ask("Address of your Nextcloud"), "Urdimbre assistant")
         println("Open this address in the browser and accept there:\n\n  ${login.browserUrl}\n\nWaiting…")
         var accepted: Account? = null
         while (accepted == null) {
             Thread.sleep(2000)
-            accepted = login.finish("GTD")
+            accepted = login.finish("Urdimbre")
         }
         accepted
     }
@@ -100,7 +100,7 @@ private fun connect(session: Session, arguments: List<String>) {
         if (sync.status.account == null) stop("It did not work: ${problem?.let(::explain)}.")
         println(if (problem == null) "Connected." else "Connected, although ${explain(problem)}.")
     }
-    println("The assistant can now read everything that you do not hide. To hide an area: gtd-assistant hide NAME")
+    println("The assistant can now read everything that you do not hide. To hide an area: urdimbre-assistant hide NAME")
     println("If it can also run commands on this computer or read any file, it could skip that and the need for your approval. See docs/assistant.md.")
 }
 

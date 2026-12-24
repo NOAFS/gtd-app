@@ -36,9 +36,9 @@ class RealNextcloudTest {
         val shared = SharedTasks(db, { account }) { list }
         assertNull(shared.share(Sharing(withNotes = true), "GTD & más"))
         fun tasks() = list.all().map { it to ICalendar.read(it.text, ZoneId.systemDefault())!! }.associateBy { it.second.uid }
-        assertEquals(name, tasks().getValue("a@gtd-app").second.name)
-        assertEquals("uno\ndos", tasks().getValue("a@gtd-app").second.note)
-        assertEquals(java.time.LocalDate.of(2030, 1, 3), tasks().getValue("a@gtd-app").second.due)
+        assertEquals(name, tasks().getValue("a@urdimbre").second.name)
+        assertEquals("uno\ndos", tasks().getValue("a@urdimbre").second.note)
+        assertEquals(java.time.LocalDate.of(2030, 1, 3), tasks().getValue("a@urdimbre").second.due)
 
         assertNull(shared.update())
         val quiet = list.tag()
@@ -46,7 +46,7 @@ class RealNextcloudTest {
         assertEquals(quiet, list.tag(), "With nothing new, nothing is written")
 
         // Someone ticks one there and adds another.
-        val (file, task) = tasks().getValue("b@gtd-app")
+        val (file, task) = tasks().getValue("b@urdimbre")
         assertFalse(list.put(file.name, file.text, null), "It does not write over what it has not seen")
         assertFalse(list.put(file.name, file.text, "\"old\""))
         assertTrue(list.put(file.name, ICalendar.write(task.copy(isDone = true), Instant.now()), file.etag))
@@ -54,24 +54,24 @@ class RealNextcloudTest {
         assertNull(shared.update())
         assertEquals(1, db.snapshot.records.of("b").size)
         assertEquals("Desde Nextcloud", db.snapshot.captures.values.single().text)
-        assertEquals(setOf("a@gtd-app", "b@gtd-app"), tasks().keys)
+        assertEquals(setOf("a@urdimbre", "b@urdimbre"), tasks().keys)
 
         // Turning it off and on again works, although Nextcloud keeps what is deleted for a while.
         assertNull(shared.stop())
         assertNull(list.tag())
         assertNull(shared.share(Sharing(), "GTD"))
         assertNotNull(list.tag())
-        assertEquals(setOf("a@gtd-app"), tasks().keys)
+        assertEquals(setOf("a@urdimbre"), tasks().keys)
 
         // Someone deletes the list from Nextcloud, which leaves it in the trash.
-        val root = account.url.replace("files/$user/", "calendars/$user/gtd-app-tasks/")
+        val root = account.url.replace("files/$user/", "calendars/$user/urdimbre-tasks/")
         val delete = okhttp3.Request.Builder().url(root).delete().header("Authorization", okhttp3.Credentials.basic(user, password)).build()
         assertEquals(204, gtd.sync.httpClient.newCall(delete).execute().use { it.code })
         assertNull(shared.update())
         assertNull(shared.sharing)
         assertNull(list.tag())
         assertNull(shared.share(Sharing(), "GTD"))
-        assertEquals(setOf("a@gtd-app"), tasks().keys)
+        assertEquals(setOf("a@urdimbre"), tasks().keys)
 
         // Something that goes and comes back, with its old version in the trash.
         val action = db.snapshot.actions.getValue("a")
@@ -80,7 +80,7 @@ class RealNextcloudTest {
         assertTrue(tasks().isEmpty())
         db.write { put(action) }
         assertNull(shared.update())
-        assertEquals(setOf("a@gtd-app"), tasks().keys)
+        assertEquals(setOf("a@urdimbre"), tasks().keys)
 
         val wrong = CalDavList(account.copy(password = "no"), requireHttps = false)
         assertEquals(Problem.AccessDenied, assertFailsWith<SyncException> { wrong.tag() }.problem)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GTD prototipo</string>
+    <string name="app_name">Urdimbre</string>
     <string name="capture">Capturar</string>
     <string name="widget_name">Hoy</string>
     <string name="widget_description">Lo que queda hoy, para completarlo con un toque</string>

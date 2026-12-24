@@ -132,7 +132,7 @@ class Mcp(private val version: String, private val call: (tool: String, argument
     }
 
     private val server = buildJsonObject {
-        put("name", "gtd-app")
+        put("name", "urdimbre")
         put("version", version)
     }
 

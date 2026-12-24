@@ -8,6 +8,6 @@
         <intent
             android:action="gtd.app.CAPTURE"
             android:targetClass="gtd.app.MainActivity"
-            android:targetPackage="gtd.app.prototipo" />
+            android:targetPackage="io.github.noafs.urdimbre" />
     </shortcut>
 </shortcuts>

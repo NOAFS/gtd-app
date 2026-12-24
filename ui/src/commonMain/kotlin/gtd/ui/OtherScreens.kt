@@ -266,7 +266,7 @@ fun SettingsScreen(ui: Ui) {
         if (ui.platform.tasks?.view?.isPossible == true) OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud")) { ui.nav.open(Route.Tasks) }
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }
         OptionRow(t("Exportar sin cifrar", "Export without encryption")) {
-            export("gtd-${store.today}.json") { exportText(store.data).encodeToByteArray() }
+            export("urdimbre-${store.today}.json") { exportText(store.data).encodeToByteArray() }
         }
         Hint(
             t(

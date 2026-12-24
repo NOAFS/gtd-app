@@ -117,14 +117,14 @@ class PhoneTest {
     }
 
     @Test fun linksOpenThings() {
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://action/$meditate"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://action/$meditate"), context, MainActivity::class.java)).use {
             compose.onNodeWithText("Repeats").assertExists()
         }
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://capture?text=Two%20words"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://capture?text=Two%20words"), context, MainActivity::class.java)).use {
             compose.onNodeWithText("Two words").assertExists()
             compose.onNodeWithText("Save").performClick()
         }
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("gtd://goal/none"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://goal/none"), context, MainActivity::class.java)).use {
             compose.onNodeWithText("Meditate").assertExists()
         }
     }
