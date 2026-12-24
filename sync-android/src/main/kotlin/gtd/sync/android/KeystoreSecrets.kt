@@ -57,15 +57,7 @@ class KeystoreSecrets(context: Context, private val name: String = "sync") : Sec
             cache = null
             return
         }
-        val cipher = try {
-            encryptor()
-        } catch (e: Exception) {
-            if (!isExpected(e)) throw e
-            // The key is no longer valid: another one takes its place.
-            keyStore().deleteEntry(name)
-            encryptor()
-        }
-        val sealed = cipher.iv + cipher.doFinal(secret.encodeToByteArray())
+        val sealed = sealed(secret.encodeToByteArray())
         val out = file.startWrite()
         try {
             out.write(sealed)
@@ -75,6 +67,25 @@ class KeystoreSecrets(context: Context, private val name: String = "sync") : Sec
             throw e
         }
         cache = secret
+    }
+
+    /**
+     * The system can refuse for a moment, above all the first time, when it makes the key. If it
+     * goes on refusing, the key is no longer valid and another one takes its place.
+     */
+    private fun sealed(plain: ByteArray): ByteArray {
+        for (attempt in 1..ATTEMPTS) {
+            try {
+                val cipher = encryptor()
+                return cipher.iv + cipher.doFinal(plain)
+            } catch (e: Exception) {
+                if (!isExpected(e) || attempt == ATTEMPTS) throw e
+                Log.w("gtd-sync", "The secrets cannot be saved: ${e.javaClass.simpleName}")
+                Thread.sleep(PAUSE * attempt)
+                if (attempt == ATTEMPTS - 1) runCatching { keyStore().deleteEntry(name) }
+            }
+        }
+        error("It has either returned or thrown")
     }
 
     private fun encryptor() = Cipher.getInstance(ALGORITHM).apply { init(Cipher.ENCRYPT_MODE, key()) }
@@ -102,5 +113,7 @@ class KeystoreSecrets(context: Context, private val name: String = "sync") : Sec
         const val ALGORITHM = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128
+        const val ATTEMPTS = 4
+        const val PAUSE = 150L
     }
 }

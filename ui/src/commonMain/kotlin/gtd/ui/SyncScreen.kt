@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -13,10 +16,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -27,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import gtd.sync.Problem
 import gtd.sync.SyncException
 import gtd.sync.SyncResult
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -36,7 +40,7 @@ import kotlin.time.Instant
 
 /** One line for Today, only when the person has to do something or it has been failing for days. */
 fun syncWarning(view: SyncView, now: Long): String? = when (view.problem) {
-    null -> null
+    null -> if (view.connecting == null) null else t("Falta un paso para empezar a sincronizar", "One more step to start synchronising")
     Problem.Offline, Problem.ServerBusy -> view.lastSuccess
         ?.takeIf { now - it > 1.days.inWholeMilliseconds }
         ?.let { t("Sin sincronizar desde el ${moment(it)}", "Not synchronised since ${moment(it)}") }
@@ -71,7 +75,7 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.ServerAltersFiles -> t("El servidor cambia los archivos al guardarlos, y así no se puede usar.", "The server alters the files when saving them, so it cannot be used.")
 }
 
-private fun moment(millis: Long): String {
+internal fun moment(millis: Long): String {
     val time = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault())
     return "${shortDate(time.date)}, ${time.hour}:${time.minute.toString().padStart(2, '0')}"
 }
@@ -79,60 +83,50 @@ private fun moment(millis: Long): String {
 @Composable
 fun SyncScreen(ui: Ui) {
     val control = ui.platform.sync ?: return
-    /** Whether the folder just connected has data, or null if none has been connected. */
-    var found by remember { mutableStateOf<Boolean?>(null) }
     var isReconnecting by remember { mutableStateOf(false) }
+    // It may have been left halfway, here or with the app closed.
+    LaunchedEffect(Unit) { control.resume() }
 
     Page(ui, t("Sincronización y copias", "Synchronisation and copies")) {
-        val hasData = found
+        val view = control.view
+        val connecting = view.connecting
+        LaunchedEffect(connecting == null) { if (connecting != null) isReconnecting = false }
         when {
-            hasData == true -> JoinWithPassword(ui, control) { found = null }
-            hasData == false -> CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { password ->
-                control.start(password, hasData = false).also { if (it.problem == null) found = null }
-            }
-            control.view.place == null || isReconnecting -> {
-                val isLost = control.view.problem == Problem.ConnectionLost
+            connecting != null -> Halfway(ui, control, connecting)
+            view.place == null || isReconnecting -> {
+                val isLost = view.problem == Problem.ConnectionLost
                 if (isLost) {
                     Wrong(explain(Problem.ConnectionLost))
                     if (ui.platform.tasks?.view?.isOn == true) Hint(tasksStay())
                 }
-                Connect(ui, control) { itHasData ->
-                    if (isReconnecting) {
-                        isReconnecting = false
-                        ui.launch { control.reconnect().problem?.let { ui.say(explain(it)) } }
-                    } else {
-                        found = itHasData
-                    }
-                }
+                Connect(ui, control)
+                if (isReconnecting) QuietButton(t("Cancelar", "Cancel")) { isReconnecting = false }
                 if (isLost) QuietButton(t("Dejar de sincronizar", "Stop synchronising")) { ui.launch { control.disconnect(leavingTheTasks = true) } }
             }
             else -> Connected(ui, control) { isReconnecting = true }
         }
-        if (hasData == null) FileCopies(ui, control)
+        if (connecting == null) FileCopies(ui, control)
     }
 }
 
 @Composable
-private fun Connect(ui: Ui, control: SyncControl, onConnected: (hasData: Boolean) -> Unit) {
-    var isOther by remember { mutableStateOf(false) }
-    var address by remember { mutableStateOf("") }
-    var user by remember { mutableStateOf("") }
+private fun Connect(ui: Ui, control: SyncControl) {
+    var isOther by rememberSaveable { mutableStateOf(false) }
+    var address by rememberSaveable { mutableStateOf("") }
+    var user by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var folder by remember { mutableStateOf("Urdimbre") }
+    var folder by rememberSaveable { mutableStateOf("Urdimbre") }
     var problem by remember { mutableStateOf<Problem?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
-    var job by remember { mutableStateOf<Job?>(null) }
     val browser = LocalUriHandler.current
 
     fun connect() {
         problem = null
         isConnecting = true
-        job = ui.launch {
+        ui.launch {
             try {
-                onConnected(
-                    if (isOther) control.connect(address, user, password, folder)
-                    else control.connectNextcloud(address, browser::openUri),
-                )
+                if (isOther) control.connect(address, user, password, folder)
+                else control.connectNextcloud(address, browser::openUri)
             } catch (e: SyncException) {
                 // Nothing was set up yet, so this is about what was just typed.
                 problem = e.problem
@@ -155,15 +149,9 @@ private fun Connect(ui: Ui, control: SyncControl, onConnected: (hasData: Boolean
         Field(t("Carpeta", "Folder"), folder) { folder = it }
     }
     problem?.let { Wrong(if (isOther && it == Problem.AccessDenied) t("El servidor no acepta ese usuario y contraseña.", "The server does not accept that user and password.") else explain(it)) }
-    if (isConnecting) {
-        Hint(
-            if (isOther) t("Conectando", "Connecting")
-            else t("Acepta la conexión en el navegador y vuelve aquí.", "Accept the connection in the browser and come back here."),
-        )
-        LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
-        QuietButton(t("Cancelar", "Cancel")) { job?.cancel() }
-    } else {
-        MainButton(t("Conectar", "Connect"), address.isNotBlank() && (!isOther || user.isNotBlank()), ::connect)
+    if (isConnecting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+    MainButton(t("Conectar", "Connect"), !isConnecting && address.isNotBlank() && (!isOther || user.isNotBlank()), ::connect)
+    if (!isConnecting) {
         QuietButton(if (isOther) t("Usar Nextcloud", "Use Nextcloud") else t("Usar otro servidor WebDAV", "Use another WebDAV server")) {
             isOther = !isOther
             problem = null
@@ -171,8 +159,96 @@ private fun Connect(ui: Ui, control: SyncControl, onConnected: (hasData: Boolean
     }
 }
 
+/** From accepting in the browser to entering the password that encrypts. */
 @Composable
-private fun JoinWithPassword(ui: Ui, control: SyncControl, onDone: () -> Unit) {
+private fun Halfway(ui: Ui, control: SyncControl, connecting: Connecting) {
+    val browser = LocalUriHandler.current
+    var isChoosing by remember { mutableStateOf(false) }
+    if (connecting.isWaiting) {
+        GroupHeader(t("Paso 1 de 2: acepta en el navegador", "Step 1 of 2: accept in the browser"), null)
+        Hint(
+            t(
+                "Entra en tu Nextcloud, acepta la conexión y vuelve aquí. Si la app se cierra mientras tanto, seguirá donde estaba.",
+                "Log in to your Nextcloud, accept the connection and come back here. If the app closes meanwhile, it will go on where it was.",
+            ),
+        )
+        connecting.problem?.let { Wrong(explain(it)) }
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+        QuietButton(t("Abrir otra vez el navegador", "Open the browser again")) { control.openBrowserAgain(browser::openUri) }
+        QuietButton(t("Cancelar", "Cancel"), control::cancelConnecting)
+        return
+    }
+    GroupHeader(t("Paso 2 de 2: carpeta y contraseña de cifrado", "Step 2 of 2: folder and encryption password"), null)
+    ValueRow(t("Carpeta", "Folder"), shownFolder(connecting.folder)) { isChoosing = true }
+    val problem = connecting.problem
+    when {
+        problem != null -> {
+            Wrong(explain(problem))
+            MainButton(t("Reintentar", "Try again")) { ui.launch { control.resume() } }
+        }
+        connecting.hasData == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+        connecting.hasData -> JoinWithPassword(ui, control)
+        else -> {
+            Hint(t("¿Ya usas la app en otro aparato? Elige la misma carpeta que allí.", "Do you already use the app on another device? Choose the same folder as there."))
+            CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { control.start(it) }
+        }
+    }
+    QuietButton(t("Cancelar", "Cancel"), control::cancelConnecting)
+    if (isChoosing) {
+        FolderDialog(control, connecting.folder, { isChoosing = false }) { path ->
+            isChoosing = false
+            ui.launch { control.chooseFolder(path) }
+        }
+    }
+}
+
+private fun shownFolder(folder: String) = folder.ifEmpty { "/" }.replace("/", " / ").trim()
+
+private fun parentOf(folder: String) = folder.substringBeforeLast('/', "")
+
+/** Where the data end up if [path] is chosen: the app makes a folder of its own. */
+private fun insideOf(path: String) = if (path.substringAfterLast('/').equals("Urdimbre", ignoreCase = true)) path else listOf(path, "Urdimbre").filter { it.isNotEmpty() }.joinToString("/")
+
+/** Walks through the folders of the server, from the one that contains [now]. */
+@Composable
+private fun FolderDialog(control: SyncControl, now: String, onClose: () -> Unit, onChoose: (String) -> Unit) {
+    var path by remember { mutableStateOf(parentOf(now)) }
+    var attempt by remember { mutableStateOf(0) }
+    var folders by remember { mutableStateOf<List<String>?>(null) }
+    var problem by remember { mutableStateOf<Problem?>(null) }
+    LaunchedEffect(path, attempt) {
+        folders = null
+        problem = null
+        try {
+            folders = control.folders(path)
+        } catch (e: SyncException) {
+            problem = e.problem
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(t("¿Dónde guardarlo?", "Where to keep it?")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(t("Estará en: ", "It will be in: ") + shownFolder(insideOf(path)), color = MaterialTheme.colorScheme.primary)
+                if (path.isNotEmpty()) OptionRow(t("↑ Subir un nivel", "↑ Up one level")) { path = parentOf(path) }
+                problem?.let {
+                    Text(explain(it), color = MaterialTheme.colorScheme.error)
+                    TextButton({ attempt++ }) { Text(t("Reintentar", "Try again")) }
+                }
+                val inside = folders
+                if (inside == null && problem == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+                if (inside?.isEmpty() == true) Hint(t("No hay más carpetas dentro.", "There are no more folders inside."))
+                for (name in inside.orEmpty()) OptionRow(name) { path = listOf(path, name).filter { it.isNotEmpty() }.joinToString("/") }
+            }
+        },
+        confirmButton = { TextButton({ onChoose(path) }, enabled = folders != null) { Text(t("Elegir esta", "Choose this one")) } },
+        dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+    )
+}
+
+@Composable
+private fun JoinWithPassword(ui: Ui, control: SyncControl) {
     var password by remember { mutableStateOf("") }
     var isWorking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Problem?>(null) }
@@ -188,13 +264,10 @@ private fun JoinWithPassword(ui: Ui, control: SyncControl, onDone: () -> Unit) {
     MainButton(t("Unir este teléfono", "Join this phone"), password.isNotBlank() && !isWorking) {
         isWorking = true
         ui.launch {
-            val result = control.start(password, hasData = true)
+            problem = control.start(password).problem
             isWorking = false
-            problem = result.problem
-            if (control.view.place != null) onDone()
         }
     }
-    QuietButton(t("Cancelar", "Cancel"), onDone)
 }
 
 /** Proposes a password and makes sure that it is written down, because nobody can recover it. */
@@ -250,6 +323,10 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     var isChanging by remember { mutableStateOf(false) }
     var isEntering by remember { mutableStateOf(false) }
     var isLeaving by remember { mutableStateOf(false) }
+    var isChoosing by remember { mutableStateOf(false) }
+    var destination by remember { mutableStateOf<String?>(null) }
+    var isMoving by remember { mutableStateOf(false) }
+    var isDeletingOld by remember { mutableStateOf(false) }
     /** Why the list of tasks could not be deleted when leaving. */
     var obstacle by remember { mutableStateOf<Problem?>(null) }
 
@@ -271,13 +348,86 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     )
     view.problem?.let { Wrong(explain(it)) }
     when (view.problem) {
-        Problem.AccessDenied -> MainButton(t("Conectar otra vez", "Connect again"), onClick = onReconnect)
+        Problem.AccessDenied, Problem.Moved -> MainButton(t("Conectar otra vez", "Connect again"), onClick = onReconnect)
         Problem.PasswordChanged -> MainButton(t("Escribir la nueva contraseña", "Enter the new password")) { isEntering = true }
-        else -> MainButton(t("Sincronizar ahora", "Synchronise now"), !view.running) { ui.launch { control.sync() } }
+        else -> MainButton(t("Sincronizar ahora", "Synchronise now"), !view.running && !isMoving) { ui.launch { control.sync() } }
+    }
+    ValueRow(t("Carpeta", "Folder"), shownFolder(view.folder)) { isChoosing = true }
+    if (isMoving) {
+        Hint(t("Llevando tus datos a la otra carpeta", "Taking your data to the other folder"))
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+    }
+    view.oldFolder?.let { old ->
+        Hint(
+            t(
+                "La carpeta anterior, ${shownFolder(old)}, se borrará sola cuando tus otros aparatos hayan pasado a la nueva. Ábrelos con esta versión de la app o una posterior.",
+                "The previous folder, ${shownFolder(old)}, will be deleted by itself when your other devices have come to the new one. Open them with this version of the app or a later one.",
+            ),
+        )
+        QuietButton(t("Borrarla ya", "Delete it now")) { isDeletingOld = true }
     }
     OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isChanging = true }
     OptionRow(t("Dejar de sincronizar", "Stop synchronising")) { isLeaving = true }
 
+    if (isChoosing) {
+        FolderDialog(control, view.folder, { isChoosing = false }) { path ->
+            isChoosing = false
+            destination = path
+        }
+    }
+    destination?.let { path ->
+        AlertDialog(
+            onDismissRequest = { destination = null },
+            title = { Text(t("¿Llevar tus datos ahí?", "Take your data there?")) },
+            text = {
+                Text(
+                    t(
+                        "Irán a ${shownFolder(insideOf(path))}, con la misma contraseña. Tus otros aparatos cambiarán solos si tienen esta versión de la app o una posterior.",
+                        "They will go to ${shownFolder(insideOf(path))}, with the same password. Your other devices will change by themselves if they have this version of the app or a later one.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    destination = null
+                    isMoving = true
+                    ui.launch {
+                        val problem = control.moveTo(path).problem
+                        isMoving = false
+                        ui.say(
+                            when (problem) {
+                                null -> t("Tus datos están en la nueva carpeta", "Your data are in the new folder")
+                                Problem.AlreadyCreated -> t("Esa carpeta ya tiene otros datos de la app. Elige otra.", "That folder already has other data of the app. Choose another one.")
+                                else -> explain(problem)
+                            },
+                        )
+                    }
+                }) { Text(t("Llevarlos", "Take them")) }
+            },
+            dismissButton = { TextButton({ destination = null }) { Text(t("Cancelar", "Cancel")) } },
+        )
+    }
+    if (isDeletingOld) {
+        AlertDialog(
+            onDismissRequest = { isDeletingOld = false },
+            title = { Text(t("¿Borrar la carpeta anterior?", "Delete the previous folder?")) },
+            text = {
+                Text(
+                    t(
+                        "Si algún aparato no ha pasado todavía a la nueva, habrá que conectarlo otra vez y elegir la carpeta. No perderá lo que tenga.",
+                        "If any device has not come to the new one yet, it will have to be connected again, choosing the folder. It will not lose what it has.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    isDeletingOld = false
+                    ui.launch { control.deleteOldFolder().problem?.let { ui.say(explain(it)) } }
+                }) { Text(t("Borrar", "Delete")) }
+            },
+            dismissButton = { TextButton({ isDeletingOld = false }) { Text(t("Cancelar", "Cancel")) } },
+        )
+    }
     if (isEntering) {
         AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
             ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }

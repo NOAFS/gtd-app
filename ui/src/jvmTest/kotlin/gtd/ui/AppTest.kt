@@ -644,19 +644,33 @@ class AppTest {
     private class FakeSync(val folderHasData: Boolean) : SyncControl {
         override var view by mutableStateOf(SyncView())
         val used = ArrayList<String>()
-        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
+        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
             if ("." !in address) throw SyncException(Problem.NotWebDav)
-            return folderHasData
+            view = view.copy(connecting = Connecting(isWaiting = true))
         }
-        override suspend fun connect(address: String, user: String, password: String, folder: String) = folderHasData
+        fun acceptInTheBrowser() { view = view.copy(connecting = Connecting(isWaiting = false, folder = "Urdimbre", hasData = folderHasData)) }
+        override suspend fun connect(address: String, user: String, password: String, folder: String) = acceptInTheBrowser()
+        override suspend fun resume() = Unit
+        override fun openBrowserAgain(openBrowser: (String) -> Unit) = Unit
+        override fun cancelConnecting() { view = view.copy(connecting = null) }
+        override suspend fun folders(path: String) = if (path.isEmpty()) listOf("Datos", "Fotos") else emptyList()
+        private fun inside(path: String) = if (path.isEmpty()) "Urdimbre" else "$path/Urdimbre"
+        override suspend fun chooseFolder(path: String) { view = view.copy(connecting = view.connecting?.copy(folder = inside(path))) }
+        override suspend fun moveTo(path: String): SyncResult {
+            view = view.copy(folder = inside(path), oldFolder = view.folder)
+            return SyncResult(0, 0)
+        }
+        override suspend fun deleteOldFolder(): SyncResult {
+            view = view.copy(oldFolder = null)
+            return SyncResult(0, 0)
+        }
         private fun finish(password: String): SyncResult {
             used += password
             if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
-            view = SyncView("ana en nube.example.org", lastSuccess = 0)
+            view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = view.connecting?.folder ?: view.folder)
             return SyncResult(0, 0)
         }
-        override suspend fun start(password: String, hasData: Boolean) = finish(password)
-        override suspend fun reconnect() = finish("")
+        override suspend fun start(password: String) = finish(password)
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
@@ -1139,7 +1153,16 @@ class AppTest {
             onNodeWithText("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.").assertExists()
             field("Dirección de tu Nextcloud").performTextReplacement("nube.example.org")
             touch("Conectar")
+            onNodeWithText("Paso 1 de 2", substring = true).assertExists()
+            shot("sync-browser")
+            runOnIdle { sync.acceptInTheBrowser() }
             onNodeWithText("Empezar a sincronizar").assertIsNotEnabled()
+            touch("Carpeta")
+            touch("Datos")
+            onNodeWithText("Estará en: Datos / Urdimbre").assertExists()
+            shot("sync-folder")
+            touch("Elegir esta")
+            onNodeWithText("Datos / Urdimbre").assertExists()
             touch("La he apuntado en papel")
             shot("sync-password")
             touch("Empezar a sincronizar")
@@ -1166,6 +1189,7 @@ class AppTest {
             shot("sync-lost")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
             field("Contraseña de cifrado").performTextInput("right")
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
@@ -1194,12 +1218,63 @@ class AppTest {
             touch("Ya uso la app en otro teléfono")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
             field("Contraseña de cifrado").performTextInput("wrong")
             touch("Unir este teléfono")
             onNodeWithText("Esa contraseña no abre los datos.").assertExists()
             field("Contraseña de cifrado").performTextReplacement("right")
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
+        }
+    }
+
+    @Test fun theDataGoToAnotherFolder() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Carpeta")
+            touch("Datos")
+            touch("Elegir esta")
+            onNodeWithText("Irán a Datos / Urdimbre", substring = true).assertExists()
+            shot("sync-move")
+            touch("Llevarlos")
+            onNodeWithText("Tus datos están en la nueva carpeta").assertExists()
+            onNodeWithText("La carpeta anterior, Urdimbre,", substring = true).assertExists()
+            shot("sync-moved")
+            touch("Borrarla ya")
+            touch("Borrar")
+            onNodeWithText("La carpeta anterior", substring = true).assertDoesNotExist()
+            assertEquals("Datos/Urdimbre", sync.view.folder)
+        }
+    }
+
+    @Test fun whatWasLeftHalfwayGoesOn() {
+        val sync = FakeSync(folderHasData = false)
+        sync.acceptInTheBrowser()
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            touch("Falta un paso para empezar a sincronizar")
+            onNodeWithText("Paso 2 de 2", substring = true).assertExists()
+            touch("Cancelar")
+            field("Dirección de tu Nextcloud").assertExists()
+        }
+    }
+
+    @Test fun theClosingsCanBeCopied() {
+        sample()
+        var copied = ""
+        phone(platform = object : Platform.Bare() {
+            override val keepsClosings = true
+            override suspend fun closings() = listOf(Closing(0, "La app falló", "java.lang.IllegalStateException"))
+            override fun copy(text: String) { copied = text }
+        }) {
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Cierres inesperados").performScrollTo().performClick()
+            onNodeWithText("La app falló").assertExists()
+            shot("closings")
+            touch("Copiar todo")
+            runOnIdle { assertTrue("IllegalStateException" in copied) }
         }
     }
 

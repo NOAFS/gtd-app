@@ -107,6 +107,19 @@ class Sync(
         }
     }
 
+    /** The folder that the person means with [path]: that one if it has data, or one for the app inside it. */
+    fun locate(account: Account, path: String): Result<String> {
+        val chosen = segments(path)
+        val inside = if (chosen.lastOrNull().equals(OWN_FOLDER, ignoreCase = true)) chosen else chosen + OWN_FOLDER
+        if (inside == chosen) return Result.success(chosen.joinToString("/"))
+        return try {
+            val hasData = SyncEngine(log, Store(null), open(account.copy(folder = chosen.joinToString("/"))), crypto, now).hasData()
+            Result.success((if (hasData) chosen else inside).joinToString("/"))
+        } catch (e: SyncException) {
+            Result.failure(e)
+        }
+    }
+
     /** The folders inside [path], to choose where to keep the data. Without those that the app makes. */
     fun folders(account: Account, path: String): Result<List<String>> = try {
         val names = open(account.copy(folder = path)).list().orEmpty().filter { it.isFolder && !Epoch.isName(it.name) }.map { it.name }
@@ -330,8 +343,10 @@ class Sync(
         override fun deleteIfEmpty() = error("There is no folder")
     }
 
-    private companion object {
-        const val MOVES = 10
-        val json = Json { ignoreUnknownKeys = true }
+    companion object {
+        /** The one that the app makes for itself. */
+        const val OWN_FOLDER = "Urdimbre"
+        private const val MOVES = 10
+        private val json = Json { ignoreUnknownKeys = true }
     }
 }

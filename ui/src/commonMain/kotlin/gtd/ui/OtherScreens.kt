@@ -286,6 +286,7 @@ fun SettingsScreen(ui: Ui) {
         GroupHeader(t("Acerca de", "About"), null)
         Hint(t("Versión ", "Version ") + ui.platform.version)
         Hint(t("Software libre, con licencia GPL 3.0 o posterior.", "Free software, under the GPL 3.0 or later."))
+        if (ui.platform.keepsClosings) OptionRow(t("Cierres inesperados", "Unexpected closings")) { ui.nav.open(Route.Closings) }
         for (file in LICENSES.keys) OptionRow(nameOfLicense(file)) { ui.nav.open(Route.License(file)) }
     }
 

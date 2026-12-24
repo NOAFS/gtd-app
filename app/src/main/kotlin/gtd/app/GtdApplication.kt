@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.data.Copies
+import gtd.sync.Connection
 import gtd.sync.Sync
 import gtd.sync.android.Background
 import gtd.sync.android.KeystoreSecrets
@@ -56,6 +57,7 @@ class GtdApplication : Application(), SyncHost {
 
     override fun onCreate() {
         super.onCreate()
+        Closings.watch(this)
         language.read(resources.configuration)
         // Reading years of records takes a moment, so the screen does not wait for it.
         scope.launch {
@@ -85,7 +87,7 @@ class GtdApplication : Application(), SyncHost {
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks, reminders, language), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */

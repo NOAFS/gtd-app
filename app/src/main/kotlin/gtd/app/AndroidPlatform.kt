@@ -73,6 +73,9 @@ class AndroidPlatform(
         }
     }
 
+    override val keepsClosings = true
+    override suspend fun closings() = withContext(Dispatchers.IO) { Closings.read(context) }
+
     override fun license(file: String): String = context.assets.open("licenses/$file.txt").use { it.readBytes().decodeToString() }
 
     override fun copy(text: String) =

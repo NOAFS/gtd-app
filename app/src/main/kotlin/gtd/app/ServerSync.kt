@@ -3,10 +3,12 @@ package gtd.app
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.sync.Account
+import gtd.sync.Connection
 import gtd.sync.NextcloudLogin
 import gtd.sync.Passwords
 import gtd.sync.Problem
@@ -14,73 +16,191 @@ import gtd.sync.Sync
 import gtd.sync.SyncException
 import gtd.sync.SyncStatus
 import gtd.sync.android.Background
+import gtd.sync.SyncResult
+import gtd.ui.Connecting
 import gtd.ui.Language
 import gtd.ui.SyncControl
 import gtd.ui.SyncView
 import gtd.ui.t
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.URI
 import kotlin.time.Duration.Companion.seconds
 
-/** Joins the screens with [sync], whose calls block. */
-class ServerSync(private val context: Context, private val sync: Sync, private val tasks: NextcloudTasks) : SyncControl {
-    override var view by mutableStateOf(viewOf(sync.status))
+/** Joins the screens with [sync] and [connection], whose calls block. */
+class ServerSync(
+    private val context: Context,
+    private val sync: Sync,
+    private val tasks: NextcloudTasks,
+    private val connection: Connection,
+) : SyncControl {
+    override var view by mutableStateOf(viewOf(sync.status, halfway()))
         private set
 
-    /** The folder just connected, until the password is entered. */
-    private var connected: Account? = null
+    /** Only one at a time asks the server whether the person has accepted. */
+    private var isAsking = false
 
     init {
-        sync.onStatus = { view = viewOf(it) }
+        sync.onStatus = { view = viewOf(it, view.connecting) }
     }
 
-    private fun viewOf(status: SyncStatus) = SyncView(
+    private fun halfway(): Connecting? = when {
+        connection.isWaiting -> Connecting(isWaiting = true)
+        else -> connection.account?.let { Connecting(isWaiting = false, folder = it.folder) }
+    }
+
+    private fun viewOf(status: SyncStatus, connecting: Connecting?) = SyncView(
         status.account?.let { account ->
             val host = runCatching { URI(account.server).host }.getOrNull() ?: account.server
             t("${account.user} en $host", "${account.user} at $host")
         },
-        status.running, status.lastSuccess, status.problem,
+        status.running, status.lastSuccess, status.problem, status.account?.folder.orEmpty(), status.oldFolder, connecting,
     )
 
-    private suspend fun <T> blocking(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+    private fun show(connecting: Connecting?) {
+        view = view.copy(connecting = connecting)
+    }
 
-    override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
-        val login = blocking { NextcloudLogin.start(address, "Urdimbre (${Build.MANUFACTURER} ${Build.MODEL})") }
-        openBrowser(login.browserUrl)
-        while (true) {
-            delay(2.seconds)
-            val account = try {
-                blocking { login.finish(FOLDER) }
-            } catch (e: SyncException) {
-                // With the browser in front, the system may leave this app without network for a while.
-                if (e.problem != Problem.Offline) throw e
-                null
-            }
-            if (account != null) return use(account)
+    /** What nobody expected must not close the app: it is said, and kept to be able to look into it. */
+    private suspend fun <T> blocking(block: () -> T): T = withContext(Dispatchers.IO) {
+        try {
+            block()
+        } catch (e: SyncException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw failed(e)
+        } catch (e: OutOfMemoryError) {
+            throw failed(e)
         }
     }
 
-    override suspend fun connect(address: String, user: String, password: String, folder: String) =
-        use(Account(address.trim(), user.trim(), password, folder.trim().trim('/')))
-
-    private suspend fun use(account: Account): Boolean = blocking { sync.hasData(account).getOrThrow() }.also { connected = account }
-
-    override suspend fun start(password: String, hasData: Boolean) = blocking {
-        val account = checkNotNull(connected) { "Nothing has been connected" }
-        val result = if (hasData) sync.join(account, password) else sync.create(account, password)
-        if (sync.status.account != null) Background.start(context)
-        tasks.refresh()
-        result
+    private fun failed(e: Throwable): SyncException {
+        Log.e("gtd-sync", "Something unexpected failed", e)
+        Closings.note(context, e)
+        return SyncException(Problem.PhoneFailed(e.javaClass.simpleName), e)
     }
 
-    override suspend fun reconnect() = blocking { sync.reconnect(checkNotNull(connected) { "Nothing has been connected" }) }
+    private suspend fun trying(block: () -> SyncResult): SyncResult = try {
+        blocking(block)
+    } catch (e: SyncException) {
+        SyncResult(0, 0, e.problem)
+    }
 
-    override suspend fun sync() = blocking { sync.sync().also { tasks.update() } }
-    override suspend fun changePassword(password: String) = blocking { sync.changePassword(password) }
-    override suspend fun enterNewPassword(password: String) = blocking { sync.enterNewPassword(password) }
+    override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
+        val login = blocking { NextcloudLogin.start(address, "Urdimbre (${Build.MANUFACTURER} ${Build.MODEL})").also(connection::begin) }
+        show(halfway())
+        open(login.browserUrl, openBrowser)
+        waitForBrowser()
+    }
+
+    /** Without a browser there is nothing to wait for. */
+    private fun open(url: String, openBrowser: (String) -> Unit) = try {
+        openBrowser(url)
+    } catch (e: Exception) {
+        cancelConnecting()
+        throw failed(e)
+    }
+
+    override fun openBrowserAgain(openBrowser: (String) -> Unit) {
+        connection.browserUrl?.let { runCatching { openBrowser(it) } }
+    }
+
+    private suspend fun waitForBrowser() {
+        if (isAsking) return
+        isAsking = true
+        try {
+            while (connection.isWaiting) {
+                try {
+                    if (blocking { connection.ask(view.folder.ifEmpty { Sync.OWN_FOLDER }) } != null) break
+                    show(halfway())
+                } catch (e: SyncException) {
+                    // With the browser in front, the system may leave this app without network for a while.
+                    show(halfway()?.copy(problem = e.problem.takeIf { it != Problem.Offline }))
+                }
+                delay(2.seconds)
+            }
+        } finally {
+            isAsking = false
+        }
+        look()
+    }
+
+    override suspend fun connect(address: String, user: String, password: String, folder: String) {
+        val account = Account(address.trim(), user.trim(), password, folder.trim().trim('/'))
+        val hasData = blocking { sync.hasData(account).getOrThrow() }
+        blocking { connection.begin(account) }
+        found(account, hasData)
+    }
+
+    override suspend fun resume() = if (connection.isWaiting) waitForBrowser() else look()
+
+    /** Looks at what there is in the folder just connected. */
+    private suspend fun look() {
+        val account = connection.account ?: return show(null)
+        val before = Connecting(isWaiting = false, folder = account.folder)
+        show(before)
+        try {
+            found(account, blocking { sync.hasData(account).getOrThrow() })
+        } catch (e: SyncException) {
+            show(before.copy(problem = e.problem))
+        }
+    }
+
+    private suspend fun found(account: Account, hasData: Boolean) {
+        // Only the password of the server had changed.
+        if (sync.status.account?.folder == account.folder && hasData && sync.status.problem != Problem.Moved) {
+            trying { sync.reconnect(account) }
+            blocking { connection.end() }
+            return show(null)
+        }
+        show(Connecting(isWaiting = false, folder = account.folder, hasData = hasData))
+    }
+
+    override fun cancelConnecting() {
+        connection.end()
+        show(null)
+    }
+
+    override suspend fun folders(path: String): List<String> =
+        blocking { sync.folders(connection.account ?: sync.account ?: throw SyncException(Problem.NothingToJoin), path).getOrThrow() }
+
+    override suspend fun chooseFolder(path: String) {
+        val account = connection.account ?: return
+        try {
+            blocking { connection.choose(sync.locate(account, path).getOrThrow()) }
+        } catch (e: SyncException) {
+            return show(view.connecting?.copy(problem = e.problem))
+        }
+        look()
+    }
+
+    override suspend fun start(password: String) = trying {
+        val account = checkNotNull(connection.account) { "Nothing has been connected" }
+        val result = if (view.connecting?.hasData == true) sync.join(account, password) else sync.create(account, password)
+        if (result.problem == null || sync.account == account) {
+            Background.start(context)
+            connection.end()
+        }
+        tasks.refresh()
+        result
+    }.also { show(halfway()?.copy(hasData = view.connecting?.hasData)) }
+
+    override suspend fun moveTo(path: String) = trying {
+        val account = sync.account ?: throw SyncException(Problem.NothingToJoin)
+        sync.moveTo(sync.locate(account, path).getOrThrow())
+    }
+
+    override suspend fun deleteOldFolder() = trying { sync.deleteOldFolders() }
+
+    override suspend fun sync() = trying { sync.sync().also { tasks.update() } }
+    override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
+    override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
+        connection.end()
         // Without the account, nobody could take away the list that is there without encryption.
         if (leavingTheTasks) tasks.forget() else tasks.stopNow()?.let { return@blocking it }
         Background.stop(context)
@@ -93,9 +213,5 @@ class ServerSync(private val context: Context, private val sync: Sync, private v
     override fun isAcceptable(password: String) = Passwords.isAcceptable(password)
 
     override fun writeCopy(password: String) = sync.writeCopy(password)
-    override suspend fun readCopy(password: String, bytes: ByteArray) = blocking { sync.readCopy(password, bytes) }
-
-    private companion object {
-        const val FOLDER = "Urdimbre"
-    }
+    override suspend fun readCopy(password: String, bytes: ByteArray) = trying { sync.readCopy(password, bytes) }
 }
