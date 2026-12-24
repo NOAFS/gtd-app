@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import gtd.ui.Accent
 import gtd.ui.App
 import gtd.ui.AppTheme
 import gtd.ui.LINK_SCHEME
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 val atFirst = remember { language }
                 LaunchedEffect(language) { if (language != atFirst) recreate() }
             }
-            AppTheme(look) {
+            AppTheme(look, app.opened?.getOrNull()?.store?.accent ?: Accent.GREEN) {
                 when (val opened = app.opened) {
                     null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
                     else -> opened.fold({ Ready(it) }) { Failed(it) }

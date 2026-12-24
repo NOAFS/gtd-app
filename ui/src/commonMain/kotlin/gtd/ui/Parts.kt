@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,29 +65,36 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 /** The bar of a screen one can go back from. */
 @Composable
-fun TopBar(ui: Ui, title: String, actions: @Composable RowScope.() -> Unit = {}) = Row(
+fun TopBar(ui: Ui, title: String, over: String? = null, actions: @Composable RowScope.() -> Unit = {}) = Row(
     Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     IconButton(ui.nav::back, Modifier.semantics { contentDescription = t("Volver", "Back") }) { BackIcon() }
-    Text(
-        title,
-        Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleLarge,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+        if (over != null) Text(over, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            title,
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
     actions()
 }
 
-/** A screen with a bar and content that scrolls and leaves room for the keyboard. */
+/**
+ * A screen with a bar and content that scrolls and leaves room for the keyboard. If it changes one
+ * thing, [title] is its name, and what is changed goes [over] it.
+ */
 @Composable
-fun Page(ui: Ui, title: String, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
+fun Page(ui: Ui, title: String, over: String? = null, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar(ui, title, actions)
+        TopBar(ui, title, over, actions)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content = content)
     }
 
@@ -232,7 +240,7 @@ fun AskDialog(
     initial: String = "",
     isNumber: Boolean = false,
     canBeEmpty: Boolean = false,
-    suffix: String? = null,
+    unit: String = "",
     help: String? = null,
     isPassword: Boolean = false,
     /** Whoever is choosing a password has to see it: a slip could never be put right. */
@@ -262,7 +270,8 @@ fun AskDialog(
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
-                suffix = suffix?.let { { Text(it) } },
+                // At the end of the line it would not be seen until something is written.
+                label = unit.ifBlank { null }?.let { { Text(it) } },
                 supportingText = help?.let { { Text(it) } },
                 shape = MaterialTheme.shapes.medium,
                 visualTransformation = if (isHidden) PasswordVisualTransformation() else VisualTransformation.None,
@@ -279,6 +288,54 @@ fun AskDialog(
                 keyboardActions = KeyboardActions(onDone = { answer() }),
             )
         },
+        confirmButton = { TextButton(::answer, enabled = isValid) { Text(t("Aceptar", "OK")) } },
+        dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+    )
+}
+
+/** Hours and minutes in two fields that say which is which. [onChange] gets the minutes of both, or null if there are none. */
+@Composable
+fun TimeFields(minutes: Int?, modifier: Modifier = Modifier, onDone: () -> Unit = {}, onChange: (Int?) -> Unit) {
+    var hour by remember { mutableStateOf(minutes?.div(60)?.takeIf { it > 0 }?.toString().orEmpty()) }
+    var minute by remember { mutableStateOf(minutes?.rem(60)?.takeIf { it > 0 }?.toString().orEmpty()) }
+    fun total() = ((readNumber(hour) ?: 0.0) * 60 + (readNumber(minute) ?: 0.0)).roundToInt().takeIf { it > 0 }
+
+    @Composable
+    fun RowScope.Field(name: String, text: String, action: ImeAction, write: (String) -> Unit) = OutlinedTextField(
+        text,
+        {
+            if (it.isBlank() || it.length <= 5 && readNumber(it) != null) {
+                write(it.trim())
+                onChange(total())
+            }
+        },
+        Modifier.weight(1f),
+        label = { Text(name) },
+        singleLine = true,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = action),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+    )
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Field(t("Horas", "Hours"), hour, ImeAction.Next) { hour = it }
+        Field(t("Minutos", "Minutes"), minute, ImeAction.Done) { minute = it }
+    }
+}
+
+/** Asks for a time within a day, or none. */
+@Composable
+fun TimeDialog(title: String, initial: Int?, onClose: () -> Unit, onAnswer: (Int?) -> Unit) {
+    var minutes by rememberSaveable { mutableStateOf(initial) }
+    val isValid = (minutes ?: 0) <= 24 * 60
+    fun answer() {
+        if (!isValid) return
+        onClose()
+        onAnswer(minutes)
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = { TimeFields(minutes, onDone = ::answer) { minutes = it } },
         confirmButton = { TextButton(::answer, enabled = isValid) { Text(t("Aceptar", "OK")) } },
         dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
     )

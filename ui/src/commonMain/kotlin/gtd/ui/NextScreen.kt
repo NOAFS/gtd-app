@@ -3,6 +3,7 @@ package gtd.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Pending
@@ -31,14 +36,26 @@ fun NextScreen(ui: Ui) {
     val store = ui.store
     val data = store.data
     var minutes by rememberSaveable { mutableStateOf<Int?>(null) }
-    var tag by rememberSaveable { mutableStateOf<String?>(null) }
+    // Of each tag that filters, whether only those that have it are shown, or they are hidden.
+    var tagFilter by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     var place by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf<Filter?>(null) }
     var options by remember { mutableStateOf<Action?>(null) }
     val all = remember(data, store.today) { data.agenda.next(store.today) }
+    val tags = tagFilter.filterKeys { it in data.tags }
+    fun turn(tag: String) {
+        tagFilter = when (tags[tag]) {
+            null -> tags + (tag to true)
+            true -> tags + (tag to false)
+            false -> tags - tag
+        }
+    }
+    val shown = tags.filterValues { it }.keys
+    val hidden = tags.filterValues { !it }.keys
     val next = all.filter { a ->
         (minutes == null || a.minutes?.let { it <= minutes!! } == true) &&
-            (tag == null || a.tags[tag] == true) &&
+            (shown.isEmpty() || shown.any { a.tags[it] == true }) &&
+            hidden.none { a.tags[it] == true } &&
             (place == null || data.placesAbove(a.place).any { it.id == place })
     }
 
@@ -61,9 +78,8 @@ fun NextScreen(ui: Ui) {
                         Text(minutes?.let { t("Hasta ", "Up to ") + duration(it) } ?: t("Tiempo", "Time"))
                     })
                     if (data.tags.isNotEmpty()) {
-                        FilterChip(tag != null, { if (tag == null) choosing = Filter.TAG else tag = null }, {
-                            Text(tag?.let { "#" + data.tags[it]?.name.orEmpty() } ?: t("Etiqueta", "Tag"))
-                        })
+                        for ((tag, isShown) in tags) TagChip("#" + data.tags.getValue(tag).name, isShown) { turn(tag) }
+                        FilterChip(false, { choosing = Filter.TAG }, { Text(if (tags.isEmpty()) t("Etiquetas", "Tags") else t("Más etiquetas", "More tags")) })
                     }
                     if (data.areas.isNotEmpty() || data.projects.isNotEmpty()) {
                         FilterChip(place != null, { if (place == null) choosing = Filter.PLACE else place = null }, {
@@ -101,18 +117,35 @@ fun NextScreen(ui: Ui) {
                 }
             }
         }
-        Filter.TAG -> ListDialog(t("Etiqueta", "Tag"), close) {
-            for (one in data.tags.values.sortedBy { it.name.lowercase() }) {
-                OptionRow(one.name) {
-                    tag = one.id
-                    close()
-                }
+        Filter.TAG -> ListDialog(t("Etiquetas", "Tags"), close, closeText = t("Listo", "Done")) {
+            Text(
+                t("Un toque muestra solo esas. Otro las oculta. El tercero quita el filtro.", "One touch shows only those. Another hides them. The third removes the filter."),
+                Modifier.padding(bottom = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (one in data.tags.values.sortedBy { it.name.lowercase() }) TagChip(one.name, tags[one.id]) { turn(one.id) }
             }
         }
         Filter.PLACE -> PlaceDialog(ui, withNone = false, onClose = close) { place = it }
         null -> Unit
     }
 }
+
+/** A tag that filters: only those that have it, none of them, or neither. It is told apart without its colour. */
+@Composable
+private fun TagChip(name: String, isShown: Boolean?, onClick: () -> Unit) = FilterChip(
+    isShown == true, onClick,
+    { Text(name, textDecoration = if (isShown == false) TextDecoration.LineThrough else null) },
+    Modifier.semantics {
+        stateDescription = when (isShown) {
+            true -> t("Solo estas", "Only these")
+            false -> t("Ocultas", "Hidden")
+            null -> t("Sin filtro", "No filter")
+        }
+    },
+    leadingIcon = isShown?.let { { if (it) CheckIcon() else MinusIcon() } },
+)
 
 /** Completes an action, or shows its steps if any is left. */
 fun Ui.touch(action: Action) {

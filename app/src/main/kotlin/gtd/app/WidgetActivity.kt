@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import gtd.ui.Accent
 import gtd.ui.App
 import gtd.ui.AppTheme
 import gtd.ui.Look
@@ -35,7 +36,7 @@ class WidgetActivity : ComponentActivity() {
             onLeave = ::finish
         }
         setContent {
-            AppTheme(app.opened?.getOrNull()?.store?.look ?: Look.SYSTEM) {
+            AppTheme(app.opened?.getOrNull()?.store?.look ?: Look.SYSTEM, app.opened?.getOrNull()?.store?.accent ?: Accent.GREEN) {
                 app.opened?.getOrNull()?.let { App(it.store, nav, it.platform) }
             }
         }

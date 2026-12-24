@@ -562,6 +562,19 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         look = new
     }
 
+    var accent by mutableStateOf(Accent.read(db.local(ACCENT)) ?: Accent.GREEN)
+        private set
+
+    /** What the widgets need to do when [accent] changes. */
+    var onAccentChanged: () -> Unit = {}
+
+    fun changeAccent(new: Accent, isFinal: Boolean = true) {
+        accent = new
+        if (!isFinal) return
+        setLocal(ACCENT, "$new")
+        onAccentChanged()
+    }
+
     // Importing
 
     /** How many things of the last import are still there, to be able to take it back. */
@@ -584,6 +597,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private companion object {
         const val IMPORTED = "imported"
         const val LOOK = "look"
+        const val ACCENT = "accent"
         const val OPEN_GROUPS = "openGroups"
         const val APPOINTMENTS = "appointments"
         const val HIDDEN_CALENDARS = "hiddenCalendars"

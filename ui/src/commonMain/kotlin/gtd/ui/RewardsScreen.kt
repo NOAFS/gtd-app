@@ -107,7 +107,7 @@ fun PrizesScreen(ui: Ui) {
         )
     }
     pricing?.let { name ->
-        AskDialog(t("¿Cuántas monedas cuesta?", "How many coins does it cost?"), isNumber = true, onClose = { pricing = null }) { answer ->
+        AskDialog(t("¿Cuántas monedas cuesta?", "How many coins does it cost?"), isNumber = true, unit = t("Monedas", "Coins"), onClose = { pricing = null }) { answer ->
             val price = readNumber(answer)?.toInt() ?: return@AskDialog
             store.save(Prize(Database.newId(), name, price, (store.data.prizes.values.maxOfOrNull { it.order } ?: 0.0) + 1))
         }

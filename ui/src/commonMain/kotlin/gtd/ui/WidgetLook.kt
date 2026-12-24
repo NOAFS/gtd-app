@@ -65,8 +65,10 @@ enum class WidgetBackground(internal val light: Color?, internal val dark: Color
 
 @Serializable
 enum class WidgetAccent(internal val light: Color?, internal val dark: Color?) {
+    /** Turned to the colour that the person chose for the app. */
     APP(Color(0xFF1D6B5B), Color(0xFF86CDB9)),
     WALLPAPER(null, null),
+    GREEN(Color(0xFF1D6B5B), Color(0xFF86CDB9)),
     BLUE(Color(0xFF1F5FB0), Color(0xFF9CC3F5)),
     PURPLE(Color(0xFF6B45A8), Color(0xFFCDB4F2)),
     ORANGE(Color(0xFF9A4B00), Color(0xFFFFB67A)),
@@ -111,7 +113,8 @@ private fun nameOf(background: WidgetBackground) = when (background) {
 }
 
 private fun nameOf(accent: WidgetAccent) = when (accent) {
-    WidgetAccent.APP -> t("Verde", "Green")
+    WidgetAccent.APP -> t("El de la app", "The one of the app")
+    WidgetAccent.GREEN -> t("Verde", "Green")
     WidgetAccent.WALLPAPER -> t("Del fondo de pantalla", "From the wallpaper")
     WidgetAccent.BLUE -> t("Azul", "Blue")
     WidgetAccent.PURPLE -> t("Morado", "Purple")
@@ -130,6 +133,7 @@ data class PhoneColors(
     val darkAccent: Color? = null,
     val lightBackground: Color? = null,
     val darkBackground: Color? = null,
+    val app: Accent = Accent.GREEN,
 )
 
 data class WidgetColors(
@@ -197,9 +201,11 @@ fun WidgetLook.colors(isDark: Boolean, phone: PhoneColors): WidgetColors {
     val behind = if (hasHalo) opposite(ink) else seen
     // Over a picture, greys are lost before the rest.
     val quiet = lerp(ink, seen, 0.3f).takeIf { !hasHalo && part >= 0.7f && contrast(it, seen) >= 4.5f } ?: ink
+    val ofApp = listOf(WidgetAccent.APP.light!!, WidgetAccent.APP.dark!!).map { it.turnedTo(phone.app) }
     val accents = when (accent) {
+        WidgetAccent.APP -> ofApp
         WidgetAccent.PLAIN -> listOf(ink)
-        WidgetAccent.WALLPAPER -> listOfNotNull(phone.lightAccent, phone.darkAccent).ifEmpty { listOf(WidgetAccent.APP.light!!, WidgetAccent.APP.dark!!) }
+        WidgetAccent.WALLPAPER -> listOfNotNull(phone.lightAccent, phone.darkAccent).ifEmpty { ofApp }
         else -> listOf(accent.light!!, accent.dark!!)
     }
     return WidgetColors(
@@ -226,7 +232,7 @@ fun WidgetLookScreen(ui: Ui, id: Int) = Page(ui, t("Aspecto del widget", "Look o
     val control = ui.platform.widgets ?: return@Page
     val look = control.looks[id] ?: WidgetLook()
     fun save(new: WidgetLook) = control.change(id, new)
-    Preview(look, control.phoneColors, ui.store.look.isDark())
+    Preview(look, control.phoneColors.copy(app = ui.store.accent), ui.store.look.isDark())
     SwitchRow(t("Con grupos", "With groups"), t("Con los mismos títulos que Hoy. Toca un título para cerrarlo o abrirlo.", "With the same titles as Today. Touch a title to close it or open it."), look.groups) { save(look.copy(groups = it)) }
     SwitchRow(t("Filas más juntas", "Closer rows"), t("Caben más, pero cuesta más acertar con el dedo.", "More of them fit, but they are harder to touch."), look.isTight) { save(look.copy(isTight = it)) }
     GroupHeader(t("Opacidad del fondo", "Opacity of the background"), "${look.opacity} %")

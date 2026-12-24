@@ -219,6 +219,10 @@ fun SettingsScreen(ui: Ui) {
             { it == store.look }, store::changeLook,
         )
         if (store.look == Look.INK) Hint(t("Blanco y negro, sin efectos al tocar.", "Black and white, with no effects when touching."))
+        else {
+            GroupHeader(t("Color de la app en este teléfono", "Colour of the app on this phone"), null)
+            AccentChoice(store)
+        }
 
         ui.platform.language?.let { language ->
             // In both languages, so that it can be found from the wrong one.
@@ -336,12 +340,10 @@ fun SettingsScreen(ui: Ui) {
         ) { save(settings.copy(importanceNames = if (it.isBlank()) settings.importanceNames - one.name else settings.importanceNames + (one.name to it))) }
     }
     limitFor?.let { day ->
-        AskDialog(
-            if (day == EVERY_DAY) t("Minutos para cada día", "Minutes for each day") else t("Minutos para el ${dayName(day)}", "Minutes for ${dayName(day)}"),
-            settings.minutesPerDay[day]?.toString().orEmpty(), isNumber = true, canBeEmpty = true, suffix = "min",
-            onClose = { limitFor = null },
-        ) { answer ->
-            val minutes = readNumber(answer)?.toInt()?.takeIf { it > 0 }
+        TimeDialog(
+            if (day == EVERY_DAY) t("Tiempo para cada día", "Time for each day") else t("Tiempo para el ${dayName(day)}", "Time for ${dayName(day)}"),
+            settings.minutesPerDay[day], onClose = { limitFor = null },
+        ) { minutes ->
             val days = if (day == EVERY_DAY) (1..7).toList() else listOf(day)
             save(settings.copy(minutesPerDay = if (minutes == null) settings.minutesPerDay - days.toSet() else settings.minutesPerDay + days.associateWith { minutes }))
         }

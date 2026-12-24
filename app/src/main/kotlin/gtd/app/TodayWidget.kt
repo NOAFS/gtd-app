@@ -98,7 +98,7 @@ class TodayWidget : GlanceAppWidget() {
         provideContent {
             val look = widgets.of(widget)
             val isDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            Content(context, look, Palette(look, widgets.phoneColors, isDark), store.widgetGroups())
+            Content(context, look, Palette(look, widgets.phoneColors.copy(app = store.accent), isDark), store.widgetGroups())
         }
     }
 

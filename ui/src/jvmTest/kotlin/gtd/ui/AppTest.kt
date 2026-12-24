@@ -1,34 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
-import gtd.core.log.Kinds
-import kotlin.test.assertFalse
-import kotlin.random.Random
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,6 +39,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -70,28 +70,31 @@ import gtd.core.ProposalKind
 import gtd.core.Rest
 import gtd.core.Routine
 import gtd.core.Status
-import gtd.core.Tag
 import gtd.core.Step
+import gtd.core.Tag
 import gtd.core.VariantRule
 import gtd.core.Variants
+import gtd.core.log.Kinds
 import gtd.data.Database
 import gtd.sync.Problem
 import gtd.sync.SyncException
 import gtd.sync.SyncResult
 import java.io.File
 import java.nio.file.Files
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
@@ -152,7 +155,7 @@ class AppTest {
         runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f, fontScale)) {
             store = AppStore(db) { time }
             nav = Navigator()
-            setContent { AppTheme(look) { App(store, nav, platform) } }
+            setContent { AppTheme(look, store.accent) { App(store, nav, platform) } }
             test()
         }
 
@@ -735,7 +738,7 @@ class AppTest {
             shot("settings")
             onNodeWithText("Cada día por separado").performScrollTo().performClick()
             onNodeWithText("Miércoles").performScrollTo().performClick()
-            onNode(hasSetTextAction()).performTextReplacement("30")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
             touch("Aceptar")
             waitForIdle()
         }
@@ -1162,11 +1165,14 @@ class AppTest {
             // Leaving halfway keeps what was answered.
             touchIcon("Volver")
             touch("Seguir concretando")
-            onNode(hasSetTextAction()).performTextInput("30")
+            onNode(hasSetTextAction() and hasText("Horas")).performTextInput("1,5")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextInput("10")
             touchIcon("Volver")
-            runOnIdle { assertEquals("30", store.data.goals.values.single().answers["ACHIEVABLE"]) }
+            runOnIdle { assertEquals("100", store.data.goals.values.single().answers["ACHIEVABLE"]) }
             touch("Seguir concretando")
-            onNode(hasSetTextAction()).assertTextContains("30")
+            onNode(hasSetTextAction() and hasText("Horas")).assertTextContains("1")
+            onNode(hasSetTextAction() and hasText("Minutos")).assertTextContains("40")
+            shot("concretize-time")
             touch("Siguiente")
             shot("concretize")
             touch("Saltar")
@@ -1177,7 +1183,7 @@ class AppTest {
             onNodeWithText("Que pase el primer invierno").assertExists()
             shot("goal")
             val goal = store.data.goals.values.single()
-            assertEquals(30, goal.current!!.value.minutesPerWeek)
+            assertEquals(100, goal.current!!.value.minutesPerWeek)
             assertEquals(LocalDate(2026, 9, 11), goal.current!!.value.checkOn)
             assertEquals(goal.id, store.data.actions.values.single { it.name == "Elegir el árbol" }.goals.keys.single())
             touch("Cumplida")
@@ -1408,6 +1414,73 @@ class AppTest {
         }
     }
 
+    @Test fun nextCanShowOnlySomeTagsOrHideThem() {
+        sample()
+        db.write {
+            put(Tag("t1", "calle"))
+            put(Tag("t2", "agenda"))
+            put(Action("A", "Echar una carta", start, tags = mapOf("t1" to true)))
+            put(Action("B", "Llamar al dentista", start, tags = mapOf("t2" to true)))
+            put(Action("C", "Pasar por la óptica", start, tags = mapOf("t1" to true, "t2" to true)))
+        }
+        phone {
+            touch("Siguientes")
+            fun shown() = listOf("Echar una carta", "Llamar al dentista", "Pasar por la óptica", "Tomar medidas")
+                .filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }.joinToString("") { it.take(1) }
+            fun state(tag: String, state: String) = onNode(hasText(tag) and hasStateDescription(state)).assertExists()
+            assertEquals("ELPT", shown())
+            touch("Etiquetas")
+            state("calle", "Sin filtro")
+            touch("calle")
+            state("calle", "Solo estas")
+            touch("agenda")
+            touch("agenda")
+            state("agenda", "Ocultas")
+            shot("tags-dialog")
+            touch("Listo")
+            assertEquals("E", shown())
+            shot("tags-next")
+            // The same three turns outside.
+            fun turn(tag: String, state: String) = onNode(hasText(tag) and hasStateDescription(state)).performClick()
+            turn("#calle", "Solo estas")
+            turn("#calle", "Ocultas")
+            assertEquals("ET", shown())
+            turn("#agenda", "Ocultas")
+            assertEquals("ELPT", shown())
+        }
+    }
+
+    @Test fun anyColourOfTheAppIsAsReadableAsTheUsualOne() {
+        for (look in listOf(Look.LIGHT, Look.DARK, Look.BLACK)) for (accent in (0..359 step 5).map(::Accent) + Accent.GREY) {
+            val c = colorsOf(look, look != Look.LIGHT, accent)
+            for ((ink, behind) in listOf(
+                c.primary to c.background, c.onPrimary to c.primary, c.onSecondaryContainer to c.secondaryContainer,
+                c.onSurface to c.background, c.onSurfaceVariant to c.background, c.onSurfaceVariant to c.surfaceContainer, c.inverseOnSurface to c.inverseSurface,
+            )) assertTrue(contrast(ink, behind) >= 4.5f, "$look $accent ${contrast(ink, behind)}")
+        }
+        // Electronic ink has no colours, whatever was chosen.
+        assertEquals(Color.Black, colorsOf(Look.INK, false, Accent.RED).primary)
+    }
+
+    @Test fun theColourOfTheAppCanBeChosen() {
+        sample()
+        phone(dark = true) {
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Rosa").performScrollTo().performClick()
+            runOnIdle { assertEquals("328", db.local("accent")) }
+            onNodeWithContentDescription("Tono del color de la app").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(214f) }
+            runOnIdle { assertEquals(Accent.BLUE to "214", store.accent to db.local("accent")) }
+            onNodeWithText("Azul").performScrollTo().assertIsSelected()
+            shot("accent-dark")
+            runOnIdle { store.changeAccent(Accent.PURPLE) }
+            runOnIdle { nav.open(Route.EditRoutine("Meditar")) }
+            onNodeWithText("Meditar").assertExists()
+            shot("accent-routine")
+            onNodeWithText("Variantes").performScrollTo()
+            onNodeWithText("Meditar").assertIsDisplayed()
+        }
+    }
+
     @Test fun aWidgetCanBeReadOverAnyWallpaper() {
         val pictures = listOf(Color.Black, Color.White, Color.Gray, Color(0xFF2060C0), Color(0xFFE0A030), Color(0xFF708090))
         val shades = listOf(0xFF205080, 0xFFB0D0F0, 0xFFF0F4FA, 0xFF101C28).map { Color(it) }
@@ -1605,7 +1678,7 @@ class AppTest {
             runOnIdle { nav.open(Route.EditAction("Maleta")) }
             onNodeWithText("Con esta", substring = true).assertDoesNotExist()
             touch("Tiempo")
-            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("30")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
             touch("Aceptar")
             onNodeWithText("Con esta, el miércoles, 11 de marzo suma 1 h 25 min. Tu límite es 1 h.").assertExists()
         }
@@ -1628,7 +1701,9 @@ class AppTest {
             runOnIdle { nav.open(Route.Settings) }
             fun limit(row: String, minutes: String) {
                 onNodeWithText(row).performScrollTo().performClick()
-                onNode(hasSetTextAction()).performTextReplacement(minutes)
+                // More than an hour can be written as minutes too.
+                onNode(hasSetTextAction() and hasText("Horas")).performTextReplacement("")
+                onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement(minutes)
                 touch("Aceptar")
                 waitForIdle()
             }

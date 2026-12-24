@@ -95,6 +95,7 @@ class GtdApplication : Application(), SyncHost {
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
+        store.onAccentChanged = ::updateWidget
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
         return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language, widgets), reminders, files.recoveredFrom)

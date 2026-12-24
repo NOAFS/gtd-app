@@ -197,13 +197,10 @@ fun ActionScreen(ui: Ui, id: String) {
                 }
             }
         }
-        Question.MINUTES -> AskDialog(
-            t("¿Cuánto se tarda?", "How long does it take?"), action.minutes?.toString().orEmpty(),
-            isNumber = true, canBeEmpty = true, suffix = "min", onClose = close,
-        ) { change { copy(minutes = readNumber(it)?.toInt()?.takeIf { m -> m in 1..1440 }) } }
+        Question.MINUTES -> TimeDialog(t("¿Cuánto se tarda?", "How long does it take?"), action.minutes, onClose = close) { change { copy(minutes = it) } }
         Question.QUANTITY -> AskDialog(
             t("Cantidad cada vez", "Amount each time"), action.quantity?.let(::number).orEmpty(),
-            isNumber = true, canBeEmpty = true, onClose = close,
+            isNumber = true, canBeEmpty = true, unit = action.unit, onClose = close,
         ) { change { copy(quantity = readNumber(it)) } }
         Question.UNIT -> AskDialog(
             t("Unidad, como páginas o km", "Unit, such as pages or km"), action.unit, canBeEmpty = true, onClose = close,

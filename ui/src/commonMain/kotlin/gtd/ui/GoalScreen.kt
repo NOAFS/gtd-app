@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import gtd.core.Agenda
 import gtd.core.Area
@@ -252,14 +251,13 @@ fun ConcretizeScreen(ui: Ui, id: String) {
                     { it == answer },
                 ) { answer = it }
                 ValueRow(t("Fecha", "Date"), day?.let { relativeDate(it, store.today) } ?: t("Elegir", "Choose")) { isPickingDate = true }
+            } else if (question == Question.ACHIEVABLE) {
+                TimeFields(readNumber(answer)?.toInt(), Modifier.padding(horizontal = 20.dp)) { answer = it?.toString().orEmpty() }
             } else {
-                val isNumber = question == Question.ACHIEVABLE
                 OutlinedTextField(
                     answer, { answer = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    singleLine = isNumber,
-                    suffix = if (isNumber) ({ Text(t("min a la semana", "min a week")) }) else null,
                     shape = MaterialTheme.shapes.medium,
-                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, keyboardType = if (isNumber) KeyboardType.Number else KeyboardType.Text),
+                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
                 )
             }
             Help(ui, goal, question)

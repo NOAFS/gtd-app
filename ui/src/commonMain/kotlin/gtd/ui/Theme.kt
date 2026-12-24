@@ -2,12 +2,14 @@
 package gtd.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
@@ -86,14 +88,16 @@ fun Look.isDark() = when (this) {
     else -> true
 }
 
+internal fun colorsOf(look: Look, isDark: Boolean, accent: Accent): ColorScheme = when {
+    look == Look.INK -> Ink
+    look == Look.BLACK -> Black.turnedTo(accent)
+    isDark -> Dark.turnedTo(accent)
+    else -> Light.turnedTo(accent)
+}
+
 @Composable
-fun AppTheme(look: Look = Look.SYSTEM, content: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = when {
-        look == Look.INK -> Ink
-        look == Look.BLACK -> Black
-        look.isDark() -> Dark
-        else -> Light
-    },
+fun AppTheme(look: Look = Look.SYSTEM, accent: Accent = Accent.GREEN, content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = look.isDark().let { isDark -> remember(look, isDark, accent) { colorsOf(look, isDark, accent) } },
 ) {
     // The wave of a touch leaves marks on electronic ink.
     if (look == Look.INK) CompositionLocalProvider(LocalRippleConfiguration provides null, content = content) else content()
