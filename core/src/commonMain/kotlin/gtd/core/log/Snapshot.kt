@@ -29,6 +29,8 @@ import gtd.core.at
 class Snapshot(
     private val entities: Map<String, Map<String, Entity>> = emptyMap(),
     val records: RecordBook = RecordBook.EMPTY,
+    /** Where the areas and projects that were deleted used to be, by their id. */
+    private val placesOfDeleted: Map<String, String> = emptyMap(),
 ) {
     val actions: Map<String, Action> get() = all(Kinds.ACTION)
     val projects: Map<String, Project> get() = all(Kinds.PROJECT)
@@ -87,16 +89,18 @@ class Snapshot(
         return found
     }
 
-    /** Like [placesAbove], but by their ids, and with the one that is missing if it ends in something deleted. */
+    /** Like [placesAbove], but by their ids, and going also through those that were deleted: what was private inside stays so. */
     fun idsAbove(id: String?): Set<String> {
-        val above = placesAbove(id)
-        val last = when (val place = above.lastOrNull()) {
-            null -> id
-            is Project -> place.place
-            is Area -> place.parent
-            else -> null
+        val found = LinkedHashSet<String>()
+        var next = id
+        while (next != null && found.add(next)) {
+            next = when (val place = place(next)) {
+                is Project -> place.place
+                is Area -> place.parent
+                else -> placesOfDeleted[next]
+            }
         }
-        return above.mapTo(LinkedHashSet()) { it.id }.apply { last?.let(::add) }
+        return found
     }
 
     private fun inherited(own: Timeline<Status>, place: String?, rests: Timeline<Status>): Timeline<Status> {
@@ -109,8 +113,11 @@ class Snapshot(
         }
     }
 
-    /** With these entities, by kind and id, in place of the ones there were. Null takes one away. */
-    fun with(new: Map<Pair<String, String>, Entity?>): Snapshot {
+    /**
+     * With these entities, by kind and id, in place of the ones there were. Null takes one away, and
+     * [deleted] says where it was.
+     */
+    fun with(new: Map<Pair<String, String>, Entity?>, deleted: Map<String, String> = emptyMap()): Snapshot {
         if (new.isEmpty()) return this
         val next = HashMap(entities)
         for ((kind, changes) in new.entries.groupBy { it.key.first }) {
@@ -118,8 +125,8 @@ class Snapshot(
             for ((key, entity) in changes) if (entity == null) ofKind -= key.second else ofKind[key.second] = entity
             next[kind] = ofKind
         }
-        return Snapshot(next, records)
+        return Snapshot(next, records, placesOfDeleted - new.keys.mapTo(HashSet()) { it.second } + deleted)
     }
 
-    fun with(new: Collection<gtd.core.Record>) = if (new.isEmpty()) this else Snapshot(entities, records + new)
+    fun with(new: Collection<gtd.core.Record>) = if (new.isEmpty()) this else Snapshot(entities, records + new, placesOfDeleted)
 }

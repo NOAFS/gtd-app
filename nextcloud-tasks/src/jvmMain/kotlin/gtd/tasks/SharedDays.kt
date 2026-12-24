@@ -7,6 +7,7 @@ import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.Problem
 import gtd.sync.RemoteFolder
+import gtd.sync.UPLOADING
 import gtd.sync.WebDavFolder
 import java.time.ZoneId
 import kotlinx.datetime.DateTimeUnit
@@ -31,7 +32,7 @@ class SharedDays(
         val folder: String,
         /** The account for which the person accepted it. */
         val place: String,
-        /** The files that are there, with what they said, by their day. */
+        /** The files that are there, with what they said, by their day. Empty while one is on its way, because the answer can be lost. */
         val written: Map<String, String> = emptyMap(),
         val problem: Problem? = null,
     )
@@ -97,22 +98,26 @@ class SharedDays(
 
     private fun write(there: RemoteFolder, state: State) {
         val today = today()
-        val changed = recentDays().mapNotNull { day ->
+        val since = today.minus(DAYS_KEPT, DateTimeUnit.DAY)
+        // Something may have been moved to a private area, or deleted, and the older ones cannot go on saying it.
+        val older = state.written.keys.map(LocalDate::parse).filter { it >= since }
+        val changed = (older + recentDays()).distinct().sorted().mapNotNull { day ->
             val text = db.snapshot.reportOf(day, today, state.sharing).text()
             Triple("$day", text, digest(text)).takeIf { it.third != state.written["$day"] }
         }
         if (changed.isNotEmpty()) there.makeFolder()
         for ((day, text, digest) in changed) {
+            load()?.let { save(it.copy(written = it.written + (day to ""))) }
             there.replace("$day.json", text.encodeToByteArray())
             load()?.let { save(it.copy(written = it.written + (day to digest))) }
         }
-        val since = today.minus(DAYS_KEPT, DateTimeUnit.DAY).toString()
-        delete(there, load()?.written.orEmpty().keys.filterTo(HashSet()) { it < since })
+        delete(there, load()?.written.orEmpty().keys.filterTo(HashSet()) { it < "$since" })
     }
 
     private fun delete(there: RemoteFolder, days: Set<String>) {
         for (day in days) {
             there.delete("$day.json")
+            if (load()?.written?.get(day) == "") there.delete("$day.json$UPLOADING")
             load()?.let { save(it.copy(written = it.written - day)) }
         }
     }

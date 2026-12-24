@@ -423,9 +423,10 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     var arrivals by mutableStateOf(0)
         private set
 
-    /** What was being written stays, and [text] goes below it. */
+    /** What was being written stays, and [text] goes below it, as far as it fits: any app or page can send it, many times. */
     fun addToDraft(text: String) {
-        draft = listOf(draft, text).filter { it.isNotBlank() }.joinToString("\n")
+        val before = draft
+        draft = listOf(before, text.take((MAX_DRAFT - before.length).coerceAtLeast(0))).filter { it.isNotBlank() }.joinToString("\n")
         arrivals++
     }
 
@@ -630,6 +631,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     private companion object {
         const val IMPORTED = "imported"
+        const val MAX_DRAFT = 100_000
         const val LOOK = "look"
         const val ACCENT = "accent"
         const val OPEN_GROUPS = "openGroups"

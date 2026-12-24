@@ -5,7 +5,9 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
+import gtd.core.Area
 import gtd.core.Entity
+import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.log.Body
@@ -94,7 +96,7 @@ class Database(
                 else -> state(body).apply(change)
             }
         }
-        snapshot = Snapshot().with(records).with(states.mapValues { (key, state) -> entity(key, state) })
+        snapshot = Snapshot().with(records).with(states.mapValues { (key, state) -> entity(key, state) }, placesOfDeleted(states.keys))
     }
 
     fun now(): Long = clock()
@@ -193,7 +195,7 @@ class Database(
                 }
             }
         }
-        snapshot = snapshot.with(records).with(touched.associateWith { entity(it, states.getValue(it)) })
+        snapshot = snapshot.with(records).with(touched.associateWith { entity(it, states.getValue(it)) }, placesOfDeleted(touched))
     }
 
     private fun keyOf(body: Body) = when (body) {
@@ -207,6 +209,21 @@ class Database(
     private fun entity(key: Pair<String, String>, state: EntityState): Entity? {
         if (state.isDeleted) return null
         return read(key, state)
+    }
+
+    /** What was inside keeps being as private as the places above the deleted one. */
+    private fun placesOfDeleted(keys: Collection<Pair<String, String>>): Map<String, String> = buildMap {
+        for (key in keys) {
+            if (key.first != Kinds.AREA.name && key.first != Kinds.PROJECT.name) continue
+            val state = states.getValue(key)
+            if (!state.isDeleted) continue
+            val above = when (val place = read(key, state)) {
+                is Area -> place.parent
+                is Project -> place.place
+                else -> null
+            }
+            if (above != null) put(key.second, above)
+        }
     }
 
     private fun read(key: Pair<String, String>, state: EntityState): Entity? {
