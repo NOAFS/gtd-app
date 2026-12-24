@@ -54,7 +54,7 @@ class HostileServerTest {
             list.put(file.name, "x", file.etag)
             file.etag?.let { list.delete(file.name, it) }
         }
-        val folder = "/remote.php/dav/calendars/ana/gtd-app-tasks/"
+        val folder = "/remote.php/dav/calendars/ana/urdimbre-tasks/"
         for (one in asked) {
             val path = one.substringAfter(' ')
             assertEquals(folder, path.substring(0, path.lastIndexOf('/') + 1), one)

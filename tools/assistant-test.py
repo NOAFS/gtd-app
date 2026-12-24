@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Uses gtd-assistant from the official MCP client, as Claude and others do, with an invented example.
+"""Uses urdimbre-assistant from the official MCP client, as Claude and others do, with an invented example.
 
 Needs `pip install mcp`. Before it:
   ./gradlew :assistant:installDist :assistant:test --tests '*SessionTest*' -Pexample=<an empty folder>
@@ -12,8 +12,8 @@ from pathlib import Path
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
-PROGRAM = str(Path(__file__).parent.parent / "assistant/build/install/gtd-assistant/bin/gtd-assistant")
-server = StdioServerParameters(command=PROGRAM, args=["mcp"], env={"GTD_ASSISTANT_HOME": sys.argv[1]})
+PROGRAM = str(Path(__file__).parent.parent / "assistant/build/install/urdimbre-assistant/bin/urdimbre-assistant")
+server = StdioServerParameters(command=PROGRAM, args=["mcp"], env={"URDIMBRE_ASSISTANT_HOME": sys.argv[1]})
 
 
 async def use(mode):

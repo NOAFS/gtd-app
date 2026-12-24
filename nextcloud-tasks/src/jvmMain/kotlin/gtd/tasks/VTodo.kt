@@ -30,7 +30,7 @@ internal object ICalendar {
         val lines = buildList {
             add("BEGIN:VCALENDAR")
             add("VERSION:2.0")
-            add("PRODID:-//gtd-app//tasks//EN")
+            add("PRODID:-//urdimbre//tasks//EN")
             add("BEGIN:VTODO")
             add("UID:${escape(task.uid)}")
             add("DTSTAMP:${STAMP.format(now)}")

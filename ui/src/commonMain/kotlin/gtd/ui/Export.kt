@@ -18,7 +18,7 @@ private val readable = Json { prettyPrint = true; encodeDefaults = false }
 fun exportText(data: Snapshot): String {
     fun <T : Entity> list(kind: Kind<T>) = JsonArray(data.all(kind).values.map { readable.encodeToJsonElement(kind.serializer, it) })
     val parts = LinkedHashMap<String, JsonElement>()
-    parts["format"] = JsonPrimitive("gtd-app export 1")
+    parts["format"] = JsonPrimitive("urdimbre export 1")
     for (kind in Kinds.all) parts[kind.name] = list(kind)
     parts["record"] = JsonArray(
         data.records.all.sortedBy { it.sequence }.map { readable.encodeToJsonElement(Record.serializer(), it) }.toList(),

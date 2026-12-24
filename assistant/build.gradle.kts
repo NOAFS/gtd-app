@@ -12,7 +12,7 @@ java { targetCompatibility = JavaVersion.VERSION_17 }
 
 application {
     mainClass = "gtd.assistant.MainKt"
-    applicationName = "gtd-assistant"
+    applicationName = "urdimbre-assistant"
     applicationDefaultJvmArgs = listOf("-Xshare:auto", "-XX:TieredStopAtLevel=1", "--enable-native-access=ALL-UNNAMED")
 }
 

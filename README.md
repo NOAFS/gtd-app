@@ -1,6 +1,9 @@
-# gtd-app
+# Urdimbre
 
-Provisional name. A free, private personal-management app for Android: tasks, habits, projects and goals.
+A free, private personal-management app for Android: tasks, habits, projects and goals.
+
+*Urdimbre* is Spanish for the warp: the fixed threads of a loom, over which each person weaves their own cloth.
+The code keeps the provisional name in its packages (`gtd.*`), which nobody sees in the app.
 
 - `core`: the rules (repetitions, what is due today, records, reviews, goals) and the log of changes. No Android code.
 - `data`: the database, which keeps that log in SQLite, and its daily copies.

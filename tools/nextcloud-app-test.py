@@ -27,8 +27,8 @@ PORT = 8443
 NEXTCLOUD = 8088
 PASSWORD = "ana-prueba-123"
 FILES = "/remote.php/dav/files/ana/"
-LIST = "/remote.php/dav/calendars/ana/gtd-app-tasks/"
-PROGRAM = Path(__file__).parent.parent / "assistant/build/install/gtd-assistant/bin/gtd-assistant"
+LIST = "/remote.php/dav/calendars/ana/urdimbre-tasks/"
+PROGRAM = Path(__file__).parent.parent / "assistant/build/install/urdimbre-assistant/bin/urdimbre-assistant"
 
 
 # The server
@@ -104,7 +104,7 @@ def environment():
     store = work / "trusted.p12"
     if not store.exists():
         run("keytool", "-importcert", "-noprompt", "-file", f"{work}/ca.pem", "-keystore", str(store), "-storetype", "PKCS12", "-storepass", "changeit")
-    return {**os.environ, "GTD_ASSISTANT_HOME": f"{work}/assistant",
+    return {**os.environ, "URDIMBRE_ASSISTANT_HOME": f"{work}/assistant",
             "JAVA_OPTS": f"-Djavax.net.ssl.trustStore={store} -Djavax.net.ssl.trustStorePassword=changeit"}
 
 
@@ -170,8 +170,8 @@ def main(apk):
 
     run(phone.ADB, "install", apk)
     start()
-    tap("I already use the app on another phone")
-    find("Address of your Nextcloud")
+    # Android still settles after starting, opens the app again and can lose the first tap.
+    tap_to_see("I already use the app on another phone", "Address of your Nextcloud")
     tap_to_see("Use another WebDAV server", "Address of the WebDAV folder")
     fill([f"https://10.0.2.2:{PORT}{FILES}", "ana", PASSWORD, None])
     tap("^Connect$")

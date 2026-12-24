@@ -8,13 +8,13 @@ import gtd.core.Goal
 /**
  * Addresses that open something of the app from a note or from another app:
  *
- *     gtd://today, gtd://next, gtd://areas, gtd://review
- *     gtd://capture?text=Buy%20milk
- *     gtd://action/<id>, gtd://place/<id>, gtd://goal/<id>
+ *     urdimbre://today, urdimbre://next, urdimbre://areas, urdimbre://review
+ *     urdimbre://capture?text=Buy%20milk
+ *     urdimbre://action/<id>, urdimbre://place/<id>, urdimbre://goal/<id>
  *
  * Anybody can write one, so they only show things: none of them changes or saves anything.
  */
-const val LINK_SCHEME = "gtd"
+const val LINK_SCHEME = "urdimbre"
 
 fun linkTo(entity: Entity): String {
     val what = when (entity) {
