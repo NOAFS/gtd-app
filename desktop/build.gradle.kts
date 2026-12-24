@@ -1,0 +1,54 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.compose)
+    application
+}
+
+// The app in a window, for Windows and Linux: the same rules, screens and synchronisation.
+kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
+java { targetCompatibility = JavaVersion.VERSION_17 }
+
+dependencies {
+    implementation(project(":ui"))
+    implementation(libs.sqlite.bundled)
+    implementation(libs.jna.platform)
+    testImplementation(kotlin("test"))
+}
+
+application {
+    mainClass = "gtd.desktop.MainKt"
+    applicationName = "gtd"
+}
+
+val appVersion = Regex("versionName = \"(.+)\"").find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
+tasks.processResources {
+    inputs.property("version", appVersion)
+    from(rootProject.file("app/src/main/assets/licenses")) { into("licenses") }
+    filesMatching("version.txt") { expand("version" to appVersion) }
+    from("icon/icon.png")
+}
+
+// The jars of each system, so that both programs can be put together on one computer. Compose brings
+// the drawing library of every system at once, and only one is needed. See tools/desktop-package.sh.
+for ((name, skiko) in listOf("Linux" to libs.skiko.linux, "Windows" to libs.skiko.windows)) {
+    val native = configurations.detachedConfiguration(dependencies.create(skiko.get())).apply { isTransitive = false }
+    val common = configurations.runtimeClasspath.get().incoming.artifacts
+    val version = skiko.get().version
+    tasks.register<Sync>("jars$name") {
+        from(tasks.jar, native)
+        // Two libraries can have files with the same name, so each one takes its number.
+        val wanted = provider { common.artifacts.filter { "skiko-awt-runtime" !in it.file.name }.map { it.file } }
+        inputs.files(common.artifactFiles)
+        wanted.get().forEachIndexed { i, file -> from(file) { rename { "%02d-%s".format(i, it) } } }
+        into(layout.buildDirectory.dir("jars-${name.lowercase()}"))
+        doLast { check(common.artifacts.any { "skiko-awt-$version.jar" == it.file.name }) { "Compose asks for another version of Skiko" } }
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    // -Pnextcloud=url,user,password, only for a server made for testing. See SharedWithPhoneTest.
+    findProperty("nextcloud")?.let { systemProperty("nextcloud", it) }
+}

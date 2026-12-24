@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.desktop
+
+import gtd.core.log.ChangeLog
+import gtd.sync.Account
+import gtd.sync.RemoteFile
+import gtd.sync.RemoteFolder
+import gtd.sync.SecretStore
+import gtd.sync.Sync
+import gtd.sync.SyncException
+import gtd.sync.Problem
+import gtd.sync.UnreadableSecrets
+import gtd.sync.WebDavFolder
+import gtd.ui.Clarified
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DesktopTest {
+    private val root = Files.createTempDirectory("gtd-desktop").toFile()
+    private fun home(name: String) = Home(File(root, name))
+
+    @AfterTest fun clean() { root.deleteRecursively() }
+
+    private class MemorySecrets : SecretStore {
+        private var secret: String? = null
+        override fun load() = secret
+        override fun save(secret: String?) { this.secret = secret }
+    }
+
+    /** A server in memory, that can be switched off. */
+    private class Server : RemoteFolder {
+        val files = ConcurrentHashMap<String, ByteArray>()
+        val folders: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        @Volatile var isOff = false
+        override val serverTime = null
+        private fun <T> on(work: () -> T): T = if (isOff) throw SyncException(Problem.Offline) else work()
+        override fun list(path: String): List<RemoteFile>? = on {
+            val prefix = if (path.isEmpty()) "" else "$path/"
+            if (path !in folders && folders.isEmpty()) return@on null
+            folders.filter { it.isNotEmpty() && it.startsWith(prefix) && '/' !in it.removePrefix(prefix) }.map { RemoteFile(it.removePrefix(prefix), true, 0, null) } +
+                files.filter { it.key.startsWith(prefix) && '/' !in it.key.removePrefix(prefix) }
+                    .map { RemoteFile(it.key.removePrefix(prefix), false, it.value.size.toLong(), null) }
+        }
+        override fun get(path: String) = on { files[path] }
+        override fun create(path: String, bytes: ByteArray) = on { files.putIfAbsent(path, bytes) == null }
+        override fun delete(path: String) { on { files.remove(path) } }
+        override fun makeFolder(path: String) { on { folders += path; folders += "" } }
+    }
+
+    private val account = Account("https://x/", "ana", "server-pass", "GTD")
+    private val password = "una contraseña larga"
+
+    private fun wait(what: String, seconds: Int = 15, until: () -> Boolean) {
+        repeat(seconds * 20) { if (until()) return else Thread.sleep(50) }
+        error("It did not happen: $what")
+    }
+
+    private fun Program.names() = store.data.actions.values.map { it.name }.toSet()
+
+    @Test
+    fun `secrets are kept with what this system offers`() {
+        val home = home("a")
+        val secrets = DesktopSecrets(home)
+        assertNull(secrets.load())
+        secrets.save("contraseña")
+        secrets.save("contraseña 2")
+        assertFalse("contraseña" in home.file("sync.secret").readText())
+        assertEquals("contraseña 2", DesktopSecrets(home).load())
+        println("The key is " + if (isWindows) "protected by Windows" else if (home.file("sync.key").exists()) "in a file" else "in the keyring")
+        if (System.getenv("GTD_EXPECT_KEYRING") != null) assertFalse(home.file("sync.key").exists())
+        secrets.save(null)
+        assertNull(DesktopSecrets(home).load())
+        assertFalse(home.file("sync.key").exists())
+        assertNull(systemKeeper(home).load())
+    }
+
+    @Test
+    fun `losing the key is said, and connecting again works`() {
+        val home = home("a")
+        DesktopSecrets(home, FileKey(home)).save("uno")
+        home.file("sync.key").delete()
+        val secrets = DesktopSecrets(home, FileKey(home))
+        assertFailsWith<UnreadableSecrets> { secrets.load() }
+        secrets.save("dos")
+        assertEquals("dos", DesktopSecrets(home, FileKey(home)).load())
+    }
+
+    @Test
+    fun `a keyring that keeps nothing or fails leaves the key in a file`() {
+        for (kept in listOf(false, true)) {
+            val home = home("k$kept")
+            val broken = object : KeyKeeper {
+                override fun load() = if (kept) error("locked") else null
+                override fun save(key: ByteArray) = Unit
+                override fun delete() = error("locked")
+            }
+            val key = ByteArray(32) { it.toByte() }
+            KeyringOrFile(broken, FileKey(home)).save(key)
+            assertContentEquals(key, KeyringOrFile(broken, FileKey(home)).load())
+        }
+    }
+
+    @Test
+    fun `a copied folder is another device`() {
+        val one = home("a").installation()
+        assertEquals(one, home("a").installation())
+        assertNotEquals(one, home("b").installation())
+        if (!isWindows) assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(File(root, "a").toPath())))
+    }
+
+    @Test
+    fun `only one program at a time`() {
+        val turn = Turn(home("a"))
+        assertTrue(turn.isMine)
+        assertFailsWith<java.nio.channels.OverlappingFileLockException> { Turn(home("a")) }
+        turn.end()
+        Turn(home("a")).run { assertTrue(isMine); end() }
+    }
+
+    @Test
+    fun `changes go and come by themselves, and the last ones on closing`() {
+        val server = Server()
+        val phone = Program(home("phone"), MemorySecrets()) { server }
+        phone.store.capture("Regar las plantas", due = phone.store.today)
+        assertNull(phone.sync.create(account, password).problem)
+
+        val secrets = MemorySecrets()
+        var computer = Program(home("computer"), secrets) { server }
+        assertNull(computer.sync.join(account, password).problem)
+        assertEquals(setOf("Regar las plantas"), computer.names())
+        computer.store.capture("Comprar naranjas", due = computer.store.today)
+        computer.close()
+        phone.sync.sync()
+        assertEquals(setOf("Regar las plantas", "Comprar naranjas"), phone.names())
+
+        // Opening the program brings what the phone did meanwhile.
+        phone.store.capture("Llamar", due = phone.store.today)
+        phone.sync.sync()
+        computer = Program(home("computer"), secrets) { server }
+        wait("the program looks when it opens") { computer.names().size == 3 }
+
+        // Without network it closes in time and loses nothing.
+        server.isOff = true
+        computer.store.capture("Peras", due = computer.store.today)
+        computer.close()
+        server.isOff = false
+        computer = Program(home("computer"), secrets) { server }
+        wait("what was left goes the next time") { phone.sync.sync(); phone.names().size == 4 }
+        computer.close()
+        phone.close()
+    }
+
+    @Test
+    fun `it waits after a change and insists without network`() {
+        val server = Server()
+        val home = home("a")
+        val program = Program(home, MemorySecrets()) { server }
+        program.sync.create(account, password)
+        val log = java.util.concurrent.atomic.AtomicLong(1)
+        var tries = 0
+        val background = Background(program.sync, { log.get() }, afterChange = 200, retry = 100, periodic = 60_000, always = { tries++ })
+        background.start()
+        Thread.sleep(500)
+        val before = tries
+        log.incrementAndGet()
+        background.changed()
+        Thread.sleep(50)
+        assertEquals(before, tries)
+        wait("the change goes") { tries == before + 1 }
+        server.isOff = true
+        log.incrementAndGet()
+        background.changed()
+        wait("it insists") { tries >= before + 4 }
+        server.isOff = false
+        wait("it goes in the end") { program.sync.status.problem == null }
+        background.finish(1_000)
+        program.close()
+    }
+
+    /** With a Nextcloud started for the occasion. See tools/desktop-test.sh. */
+    @Test
+    fun `shares its data with a phone through a real Nextcloud`() {
+        val (url, user, key) = System.getProperty("nextcloud")?.split(",") ?: return
+        val account = Account(url, user, key, "prueba-${System.nanoTime()}")
+        val open = { it: Account -> WebDavFolder(it, requireHttps = false) }
+        val phone = Program(home("phone"), MemorySecrets(), open)
+        val computer = Program(home("computer"), DesktopSecrets(home("computer")), open)
+        phone.store.capture("Regar las plantas")
+        assertNull(phone.sync.create(account, password).problem)
+        assertEquals(Problem.WrongPassword, computer.sync.join(account, "otra que no es").problem)
+        assertNull(computer.sync.join(account, password).problem)
+        val (task, _) = computer.store.clarify(computer.store.inbox.single(), Clarified.ACTION)
+        assertNull(computer.sync.sync().problem)
+        // Both change the same task before knowing about each other.
+        assertNull(phone.sync.sync().problem)
+        val onPhone = phone.store.data.actions.getValue(task!!.id)
+        phone.store.save(onPhone.copy(note = "Las del balcón"))
+        computer.store.save(computer.store.data.actions.getValue(task.id).copy(minutes = 10))
+        repeat(2) { for (one in listOf(phone, computer)) assertNull(one.sync.sync().problem) }
+        for (one in listOf(phone, computer)) {
+            val now = one.store.data.actions.getValue(task.id)
+            assertEquals("Las del balcón" to 10, now.note to now.minutes)
+            assertTrue(one.store.inbox.isEmpty())
+        }
+        phone.close()
+        computer.close()
+        WebDavFolder(account.copy(folder = ""), requireHttps = false).delete(account.folder)
+    }
+}

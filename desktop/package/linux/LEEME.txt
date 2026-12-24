@@ -1,0 +1,16 @@
+GTD para Linux (prueba)
+
+1. Abre una terminal en esta carpeta y ejecuta: ./instalar.sh
+2. Busca GTD en el menú de aplicaciones.
+3. Pulsa «Ya uso la app en otro teléfono», conecta tu Nextcloud y escribe
+   la contraseña de cifrado que apuntaste en el teléfono.
+
+Sin instalar también funciona: ./bin/GTD
+Necesita un Linux de 64 bits para Intel o AMD.
+
+Teclas: Ctrl+N captura, Ctrl+F busca, Ctrl+1 a Ctrl+4 cambian de pestaña
+y Esc vuelve atrás.
+
+Para actualizar, repite el paso 1 con la versión nueva y el programa cerrado.
+Para quitarlo: ./instalar.sh --quitar
+Tus datos están en ~/.local/share/gtd-app

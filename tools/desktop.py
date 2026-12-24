@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Uses the program for the computer with the keyboard, as a person would, on Windows or Linux."""
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.restype = user32.GetForegroundWindow.restype = wintypes.HWND
+    CODES = {"Tab": 9, "Return": 13, "Escape": 27, "space": 32, "ctrl": 17, "alt": 18, "shift": 16, "F4": 115}
+
+    class Key(ctypes.Structure):
+        _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("flags", wintypes.DWORD), ("time", wintypes.DWORD), ("extra", ctypes.c_size_t)]
+
+    class Input(ctypes.Structure):
+        # The union is as big as its largest part, which is the one of the mouse.
+        _fields_ = [("type", wintypes.DWORD), ("key", Key), ("rest", ctypes.c_byte * 8)]
+
+    def send(vk=0, scan=0, flags=0):
+        event = Input(1, Key(vk, scan, flags, 0, 0))
+        assert user32.SendInput(1, ctypes.byref(event), ctypes.sizeof(Input)) == 1, ctypes.get_last_error()
+
+
+class Program:
+    def __init__(self, program, home):
+        self.program, self.home = str(program), Path(home).resolve()
+        self.process = None
+
+    def start(self):
+        environment = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
+        self.log = open(f"{self.home}.log", "ab")
+        begun = time.time()
+        self.process = subprocess.Popen([self.program], env={**environment, "GTD_HOME": str(self.home)}, stdout=self.log, stderr=self.log)
+        self.wait("the window opens", self.window, 60)
+        print(f"ok: the window opens in {time.time() - begun:.1f} s", flush=True)
+        self.wait("the data are ready", lambda: (self.home / "data/gtd.db").exists(), 30)
+        time.sleep(4)
+        self.focus()
+
+    def window(self):
+        if WINDOWS:
+            return user32.FindWindowW(None, "GTD")
+        return subprocess.run(["xdotool", "search", "--name", "^GTD$"], capture_output=True, text=True).stdout.split()
+
+    def focus(self):
+        if WINDOWS:
+            if user32.GetForegroundWindow() != self.window():
+                # Windows only lets a program come to the front after a key.
+                self.key("alt")
+                user32.SetForegroundWindow(self.window())
+            time.sleep(1)
+            assert user32.GetForegroundWindow() == self.window(), "The window is not in front"
+        else:
+            subprocess.run(["xdotool", "windowactivate", "--sync", self.window()[-1]], check=True, timeout=10)
+
+    def key(self, *keys):
+        """Each one can be a combination, such as ctrl+n."""
+        for key in keys:
+            if WINDOWS:
+                codes = [CODES.get(k) or ord(k.upper()) for k in key.split("+")]
+                for code in codes:
+                    send(code)
+                for code in reversed(codes):
+                    send(code, flags=2)
+            else:
+                subprocess.run(["xdotool", "key", key], check=True)
+            time.sleep(0.35)
+
+    def type(self, text):
+        if WINDOWS:
+            for letter in text:
+                send(scan=ord(letter), flags=4)
+                send(scan=ord(letter), flags=4 | 2)
+                time.sleep(0.02)
+        else:
+            subprocess.run(["xdotool", "type", "--delay", "20", text], check=True)
+        time.sleep(0.5)
+
+    def tab(self, times):
+        self.key(*["Tab"] * times)
+
+    def capture(self, text):
+        self.key("ctrl+n")
+        time.sleep(1)
+        self.type(text)
+        # Four dates, and the button to save.
+        self.tab(5)
+        self.key("Return")
+        self.wait(f"«{text}» is saved", lambda: text in self.captures())
+        print(f"ok: «{text}» is saved on the computer", flush=True)
+
+    def captures(self):
+        """What has ever been captured, read from outside while the program is open."""
+        with sqlite3.connect(f"file:{self.home / 'data/gtd.db'}?mode=ro", uri=True) as db:
+            rows = db.execute("select body from change where kind = 'capture'").fetchall()
+        return "\n".join(str(r[0]) for r in rows)
+
+    def wait(self, what, until, seconds=20):
+        end = time.time() + seconds
+        while time.time() < end:
+            if self.process and self.process.poll() is not None:
+                self.fail(f"the program ended by itself with {self.process.returncode}")
+            if until():
+                return
+            time.sleep(0.3)
+        self.fail(what)
+
+    def fail(self, why):
+        log = Path(f"{self.home}.log")
+        print(log.read_text(errors="replace")[-3000:] if log.exists() else "no log")
+        self.picture("failed.png")
+        self.process.kill()
+        sys.exit(f"FAILED: {why}")
+
+    def picture(self, name):
+        from PIL import ImageGrab
+        try:
+            ImageGrab.grab().save(name)
+        except OSError as e:
+            print(f"no picture: {e}")
+
+    def close(self):
+        self.focus()
+        begun = time.time()
+        self.key("alt+F4")
+        try:
+            code = self.process.wait(20)
+        except subprocess.TimeoutExpired:
+            self.fail("it does not close")
+        assert code == 0, code
+        print(f"ok: it closes in {time.time() - begun:.1f} s", flush=True)
+
+    def connect(self, address, user, password):
+        """From the first screen: «I already use the app», another server, and its four fields."""
+        self.tab(10)
+        self.key("Return")
+        time.sleep(1.5)
+        self.tab(3)
+        self.key("Return")
+        time.sleep(0.5)
+        self.key(*["shift+Tab"] * 5)
+        self.type(address)
+        self.tab(1)
+        self.type(user)
+        self.tab(1)
+        self.type(password)
+        self.tab(3)
+        self.key("Return")
+        time.sleep(5)
+
+    def is_connected(self):
+        return (self.home / "sync.secret").exists()
+
+    def join(self, password):
+        """The folder already has data. Its password is asked for."""
+        self.tab(2)
+        self.type(password)
+        self.tab(2)
+        self.key("Return")
+        self.wait("the program joins the folder", self.is_connected, 30)
+
+    def create(self, password):
+        """The folder is empty. One writes a password, and says that it is on paper too."""
+        self.tab(4)
+        self.key("space", "shift+Tab", "shift+Tab")
+        self.type(password)
+        self.tab(3)
+        self.key("space")
+        self.tab(1)
+        self.key("Return")
+        self.wait("the program creates the folder", self.is_connected, 30)
