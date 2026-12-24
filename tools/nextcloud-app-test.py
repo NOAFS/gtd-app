@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 import phone
-from phone import APP, fail, fill, find, open_tab, run, scroll_to, shell, start, tap, tap_to_see, work
+from phone import APP, fail, fill, find, open_tab, run, scroll_to, shell, start, tap, tap_to_see, wake, work
 
 PORT = 8443
 NEXTCLOUD = 8088
@@ -149,6 +149,7 @@ class Assistant:
 def open_app():
     """From the beginning. Opening it synchronises."""
     shell(f"am force-stop {APP}")
+    wake()
     start("-a android.intent.action.MAIN")
 
 

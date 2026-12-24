@@ -29,7 +29,13 @@ def prepare():
     run(ADB, "wait-for-device")
     # A slow phone says that some app of the system does not respond, on top of ours.
     shell("settings put global hide_error_dialogs 1")
+    wake()
     subprocess.run([ADB, "uninstall", APP], capture_output=True)
+
+
+def wake():
+    """With the screen off, what is behind can still be read, but no tap reaches it."""
+    shell("svc power stayon true; settings put system screen_off_timeout 1800000; input keyevent WAKEUP; wm dismiss-keyguard")
 
 
 # The server
@@ -64,6 +70,8 @@ def fail(why):
     look()
     (OUT / "failed.png").write_bytes(subprocess.run([ADB, "exec-out", "screencap", "-p"], capture_output=True).stdout)
     seen = [n.get("text") for n in look() if n.get("text")]
+    print(shell("dumpsys power | grep -E 'mWakefulness=|mStayOn='; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp|isKeyguardShowing'; "
+                "dumpsys input | grep -A12 'RecentQueue' || true"))
     sys.exit(f"FAILED: {why}\nOn screen: {seen}{more_about_a_failure()}")
 
 
