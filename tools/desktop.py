@@ -159,7 +159,7 @@ class Program:
 
     def join(self, password):
         """The folder already has data. Its password is asked for."""
-        self.tab(2)
+        self.tab(3)
         self.type(password)
         self.tab(2)
         self.key("Return")
@@ -167,7 +167,7 @@ class Program:
 
     def create(self, password):
         """The folder is empty. One writes a password, and says that it is on paper too."""
-        self.tab(4)
+        self.tab(5)
         self.key("space", "shift+Tab", "shift+Tab")
         self.type(password)
         self.tab(3)
@@ -175,3 +175,17 @@ class Program:
         self.tab(1)
         self.key("Return")
         self.wait("the program creates the folder", self.is_connected, 30)
+
+    def move(self):
+        """From the screen of synchronisation, to the first folder that the server has."""
+        self.tab(3)
+        self.key("Return")
+        time.sleep(1.5)
+        self.tab(1)
+        self.key("Return")
+        time.sleep(1.5)
+        self.tab(2)
+        self.key("Return")
+        time.sleep(1)
+        self.tab(1)
+        self.key("Return")

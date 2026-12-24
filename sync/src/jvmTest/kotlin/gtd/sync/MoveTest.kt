@@ -303,6 +303,15 @@ class MoveTest {
     }
 
     @Test
+    fun amongSeveralFoldersWithDataItPrefersTheOneOfTheApp() {
+        val old = account.copy(folder = "Antes")
+        assertNull(Phone().sync.create(old, PASSWORD).problem)
+        assertEquals("Antes", Phone().sync.find(account).getOrThrow())
+        assertNull(Phone().sync.create(account.copy(folder = "Datos/Urdimbre"), PASSWORD).problem)
+        assertEquals("Datos/Urdimbre", Phone().sync.find(account).getOrThrow())
+    }
+
+    @Test
     fun itSaysThatThereAreNoDataOrThatItCouldNotLook() {
         server.at("Fotos/2026").makeFolder("Verano")
         assertNull(Phone().sync.find(account).getOrThrow())

@@ -123,11 +123,12 @@ class Sync(
     /**
      * The folder of this server where the app already has data, for whoever took them to another place
      * and now connects one more device. Null if there is none, or if it is too deep to be found soon.
+     * If there are several, the one with the name of the app, which is what it makes when moving.
      */
     fun find(account: Account): Result<String?> = try {
         val root = open(account.copy(folder = ""))
         val end = now() + SEARCH_LASTS
-        // Level by level, and those with the name of the app before the rest.
+        // Level by level.
         var level = listOf(emptyList<String>())
         var found: String? = null
         var looked = 0
@@ -144,9 +145,10 @@ class Sync(
                 }
                 if (inside.any { Epoch.isName(it.name) }) {
                     val folder = path.joinToString("/")
-                    if (engine(null, open(account.copy(folder = folder))).hasData()) {
+                    val isOwn = path.lastOrNull().equals(OWN_FOLDER, ignoreCase = true)
+                    if ((isOwn || found == null) && engine(null, open(account.copy(folder = folder))).hasData()) {
                         found = folder
-                        break@search
+                        if (isOwn) break@search
                     }
                 }
                 inside.filter { !Epoch.isName(it.name) }.mapTo(next) { path + it.name }

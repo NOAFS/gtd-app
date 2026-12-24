@@ -442,9 +442,25 @@ class DesktopTest {
             assertEquals("Las del balcón" to 10, now.note to now.minutes)
             assertTrue(one.store.inbox.isEmpty())
         }
-        phone.close()
-        computer.close()
-        WebDavFolder(account.copy(folder = ""), requireHttps = false).delete(account.folder)
+        // The phone takes everything to another folder: this one follows, and a new one finds it.
+        val moved = "${account.folder}-b"
+        assertNull(phone.sync.moveTo("$moved/Mis cosas/Urdimbre").problem)
+        phone.store.capture("Llamar")
+        assertNull(phone.sync.sync().problem)
+        assertNull(computer.sync.sync().problem)
+        assertEquals("$moved/Mis cosas/Urdimbre", computer.sync.status.account?.folder)
+        assertEquals("Llamar", computer.store.inbox.single().text)
+        assertNull(phone.sync.sync().problem)
+        val root = WebDavFolder(account.copy(folder = ""), requireHttps = false)
+        assertNull(root.list(account.folder), "the old folder is gone")
+        val other = Program(home("other"), MemorySecrets(), open = open)
+        val control = ServerSync(other.sync, other.connection, requireHttps = false)
+        runBlocking { control.connect(account.url, account.user, account.password, "Urdimbre") }
+        assertEquals("$moved/Mis cosas/Urdimbre", control.view.connecting?.folder)
+        assertNull(runBlocking { control.start(password) }.problem)
+        assertEquals("Llamar", other.store.inbox.single().text)
+        for (one in listOf(phone, computer, other)) one.close()
+        root.delete(moved)
     }
 }
 
