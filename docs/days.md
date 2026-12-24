@@ -10,13 +10,14 @@ or any WebDAV server. Turn it on in only one phone: it includes what was marked 
 Everything else that the app sends is encrypted; these files are not. Whoever runs the server, and
 whoever gets into the account, can read them.
 
-- What is noted with numbers, the notes and the reasons for resting stay out unless each is turned
+- What is noted with numbers, quantities included, the notes and the reasons for resting stay out unless each is turned
   on. Whole areas can be kept out.
 - The app asks before sending anything, for one account. If the phone is later connected to another
   server, the option turns itself off.
 - Turning it off, or changing the folder, deletes the files that the app wrote. The server may keep
   them in its trash and in its own copies.
 - When what is shared changes, the last 8 days are written again and the older files are deleted.
+- What is moved to an area that is kept out, or deleted, also goes from the files that are there.
 - If the app is uninstalled without turning it off, the files stay.
 
 ## The files
@@ -24,7 +25,7 @@ whoever gets into the account, can read them.
 They are called `2026-03-04.json` and are in the chosen folder, which cannot be the encrypted one.
 Use a folder only for this: a file there with one of those names would be replaced.
 
-They are brought up to date each time the app synchronises. The last 8 days are written again if
+They are brought up to date each time the app synchronises. Those that are there are written again if
 something in them changed, because a mark can be corrected or arrive late from another phone. Files
 are deleted after 30 days. Today's file is there too, with `complete` as `false`. A day ends at the
 hour chosen in the app, which is not always midnight.

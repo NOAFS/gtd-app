@@ -119,8 +119,8 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         day = record.day,
         at = record.sequence.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it / 1000).toString() },
         variant = record.variant,
-        quantity = record.quantity,
-        unit = action.unit.takeIf { record.quantity != null && it.isNotBlank() },
+        quantity = record.quantity.takeIf { sharing.withMeasures },
+        unit = action.unit.takeIf { sharing.withMeasures && record.quantity != null && it.isNotBlank() },
         measures = if (!sharing.withMeasures) emptyList() else action.measures.entries
             .sortedWith(compareBy({ it.value.order }, { it.key }))
             .mapNotNull { (key, m) -> record.measures[key]?.let { DayMeasure(m.name, it, m.from, m.to) } },

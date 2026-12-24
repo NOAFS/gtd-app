@@ -41,4 +41,4 @@ interface RemoteFolder {
 }
 
 /** Ending of a file that is still being uploaded. */
-internal const val UPLOADING = ".tmp"
+const val UPLOADING = ".tmp"
