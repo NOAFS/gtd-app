@@ -83,6 +83,24 @@ fi
 "$adb" logcat -d | grep -E "LocalTransport|$app.*[Bb]ackup|[Bb]ackup.*$app" | tail -20 || true
 "$adb" shell "ls -l /data/data/$app/files /data/data/$app/databases /data/data/$app/no_backup" 2>&1 | head -20 || true
 
+if [ "$api" -ge 31 ]; then
+  echo "== A failure of a part that is not Kotlin, explained afterwards"
+  start
+  "$adb" shell 'kill -SEGV $(pidof '$app')'
+  sleep 8
+  start
+  shows after 'Today'
+  touch_text after 'More options'
+  shows menu 'Settings'
+  touch_text menu 'Settings'
+  shows settings 'About'
+  touch_text settings 'About'
+  shows about 'Unexpected closings'
+  touch_text about 'Unexpected closings'
+  shows closings 'SIGSEGV'
+  { grep -oP 'text="\K[^"]+' build/phone/closings.xml || true; } | head -20
+fi
+
 echo "== Coming back from the list of recent apps"
 "$adb" uninstall $app
 "$adb" install -r "$apk"

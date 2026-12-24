@@ -42,6 +42,11 @@ import gtd.ui.AppStore
 import gtd.ui.Language
 import gtd.ui.LanguageChoice
 import gtd.data.Database
+import gtd.sync.Account
+import gtd.sync.RemoteFile
+import gtd.sync.RemoteFolder
+import gtd.sync.Sync
+import gtd.sync.android.KeystoreSecrets
 import gtd.ui.Appointment
 import gtd.ui.WidgetAccent
 import gtd.ui.WidgetBackground
@@ -64,6 +69,9 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 /** The main flows on a phone, with the real database. */
 @RunWith(AndroidJUnit4::class)
@@ -272,6 +280,48 @@ class PhoneTest {
         } finally {
             onMain(host::stopListening)
             host.deleteAppWidgetId(id)
+        }
+    }
+
+    /** Once, a phone closed the app here with a failure outside Kotlin. The folder is of memory; the rest is the real thing. */
+    @Test fun connectingManyTimesWhileWriting() {
+        class Memory : RemoteFolder {
+            val files = ConcurrentHashMap<String, ByteArray>()
+            override val serverTime: Long? = null
+            override fun list(path: String): List<RemoteFile>? {
+                val inside = if (path.isEmpty()) "" else "$path/"
+                return files.keys.filter { it.startsWith(inside) }.map { it.removePrefix(inside) }.groupBy { it.substringBefore('/') }
+                    .map { (name, all) -> RemoteFile(name, all.any { '/' in it }, files[inside + name]?.size?.toLong() ?: 0, null) }
+            }
+            override fun get(path: String) = files[path]
+            override fun create(path: String, bytes: ByteArray) = files.putIfAbsent(path, bytes) == null
+            override fun delete(path: String) { files.keys.removeAll { it == path || it.startsWith("$path/") } }
+            override fun makeFolder(path: String) = Unit
+            override fun deleteIfEmpty() = Unit
+        }
+        val isOn = AtomicBoolean(true)
+        open().use {
+            val writing = thread {
+                var n = 0
+                while (isOn.get()) {
+                    store.save(store.data.actions.getValue(meditate).copy(name = "Meditate ${n++}"))
+                    Thread.sleep(20)
+                }
+            }
+            try {
+                repeat(10) {
+                    val folder = Memory()
+                    val sync = Sync(store.db, KeystoreSecrets(context, "test"), open = { folder })
+                    val account = Account("https://example.org", "ana", "x", "Urdimbre")
+                    assertEquals(null, sync.create(account, "four words of a password").problem)
+                    sync.disconnect()
+                    assertEquals(null, sync.join(account, "four words of a password").problem)
+                    sync.disconnect()
+                }
+            } finally {
+                isOn.set(false)
+                writing.join()
+            }
         }
     }
 
