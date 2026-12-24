@@ -8,22 +8,16 @@ import gtd.core.Importance
 import gtd.core.Origin
 import gtd.core.Record
 import gtd.core.RecordType
-import gtd.core.effectiveDay
 import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.Problem
-import gtd.sync.SyncException
-import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.toJavaLocalDate
-import kotlinx.datetime.toKotlinLocalDateTime
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** What the person has chosen to share. */
 @Serializable
@@ -76,8 +70,6 @@ class SharedTasks(
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? get() = load()?.problem
 
-    private fun placeOf(account: Account) = "${account.user} ${account.url}"
-
     /** Turns it on, or changes what is shared. */
     fun share(sharing: Sharing, title: String): Problem? = synchronized(lock) {
         val place = placeOf(account() ?: return Problem.NotWebDav)
@@ -110,13 +102,6 @@ class SharedTasks(
         val after = load() ?: return problem
         if (after.problem != problem) save(after.copy(problem = problem))
         return problem
-    }
-
-    private fun trying(work: () -> Unit): Problem? = try {
-        work()
-        null
-    } catch (e: SyncException) {
-        e.problem
     }
 
     private fun pass(list: TaskList, title: String) {
@@ -181,7 +166,7 @@ class SharedTasks(
                 val marks = this.before.records.of(id).filter { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }
                 if (action.isRoutine || marks.isEmpty() != task.isDone) return@write
                 if (task.isDone) {
-                    val day = task.completed?.let(::dayOf)?.coerceIn(minOf(action.created, today()), today()) ?: today()
+                    val day = task.completed?.let { db.dayOf(it, zone()) }?.coerceIn(minOf(action.created, today()), today()) ?: today()
                     add(Record(Database.newId(), id, RecordType.DONE, day, 0))
                 } else {
                     add(Record(Database.newId(), id, RecordType.UNDONE, today(), 0, cancels = marks.mapTo(HashSet()) { it.id }))
@@ -255,25 +240,13 @@ class SharedTasks(
         )
     }
 
-    private fun today(): LocalDate = dayOf(Instant.ofEpochMilli(db.now()))
-
-    private fun dayOf(moment: Instant): LocalDate =
-        effectiveDay(moment.atZone(zone()).toLocalDateTime().toKotlinLocalDateTime(), db.snapshot.settings.changeHour)
+    private fun today(): LocalDate = db.today(zone())
 
     private fun hashOf(task: VTodo) = digest(task.toString())
 
-    private fun digest(text: String) = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray())
-        .take(12).joinToString("") { "%02x".format(it) }
+    private fun load(): State? = db.remembered(KEY)
 
-    private fun load(): State? = db.local(KEY)?.let {
-        try {
-            json.decodeFromString<State>(it)
-        } catch (_: SerializationException) {
-            null
-        }
-    }
-
-    private fun save(state: State?) = db.setLocal(KEY, state?.let { json.encodeToString(it) })
+    private fun save(state: State?) = db.remember(KEY, state)
 
     private companion object {
         const val KEY = "nextcloudTasks"
@@ -282,6 +255,5 @@ class SharedTasks(
         const val QUIET_SECONDS = 120L
         const val MAX_NEW = 200
         const val MAX_TEXT = 10_000
-        val json = Json { ignoreUnknownKeys = true }
     }
 }
