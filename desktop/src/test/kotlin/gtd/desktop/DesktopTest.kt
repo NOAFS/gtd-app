@@ -354,6 +354,30 @@ class DesktopTest {
     }
 
     @Test
+    fun `another server with a folder of the same name asks for its password`() = runBlocking {
+        val servers = mapOf(account.url to Server(), "https://other.example.org/dav/" to Server())
+        val open = { it: Account -> servers.getValue(it.url).at(it.folder) }
+        val other = account.copy(url = "https://other.example.org/dav/")
+        for ((name, one) in mapOf("a" to account, "b" to other)) {
+            val phone = Program(home(name), MemorySecrets(), open = open)
+            assertNull(phone.sync.create(one, password).problem)
+            phone.close()
+        }
+        val computer = Program(home("computer"), MemorySecrets(), open = open)
+        val control = ServerSync(computer.sync, computer.connection)
+        control.connect(account.url, account.user, account.password, "Urdimbre")
+        assertNull(control.start(password).problem)
+        // The same place only gets the new password of the server.
+        control.connect(account.url, account.user, "new", "Urdimbre")
+        assertNull(control.view.connecting)
+        assertEquals("new", computer.sync.account?.password)
+        control.connect(other.url, other.user, other.password, "Urdimbre")
+        assertEquals(true, control.view.connecting?.hasData)
+        assertEquals(account.url, computer.sync.account?.url)
+        computer.close()
+    }
+
+    @Test
     fun `an empty folder that the person chooses is respected`() = runBlocking {
         val server = Server()
         val open = { it: Account -> server.at(it.folder) }
