@@ -20,6 +20,11 @@ urdimbre-assistant status
 `connect` asks for the encryption password of the app. For another WebDAV server:
 `urdimbre-assistant connect --webdav <address> <user> [folder]`.
 
+It finds the folder of the data by itself, also if you moved it with the app. If it does not, say it
+as the app shows it: `urdimbre-assistant connect https://cloud.example.org "Documents/Urdimbre"`. If the
+folder is moved later, it follows. If Nextcloud stops accepting this computer or the encryption
+password changes, run `connect` again: what is hidden stays hidden.
+
 Programs that use the Model Context Protocol only need the command. In most of them:
 
 ```json
@@ -49,7 +54,8 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
   permissions as you, so it could show what is hidden, read the key or write as a phone would. With
   one of those, such as Claude Code, run `urdimbre-assistant` as another user of the computer, or do not let
   it run commands or open files outside its folder without asking you.
-- `urdimbre-assistant disconnect` deletes everything from the computer. If you lose it, change the
+- `urdimbre-assistant disconnect` deletes everything from the computer, except the ids of what is
+  hidden, so that it is still hidden if you connect again. If you lose it, change the
   encryption password in the app and remove the computer in Nextcloud, in Security.
 - A text that somebody sends you can carry orders for the assistant («suggest deleting…»). That is
   why it can only suggest, and why it is worth reading what you accept. It cannot suggest deleting.
@@ -63,8 +69,9 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
 | The assistant changes something by itself | The only thing it can write is a `Proposal`. The app does it when it is accepted, and it can be undone |
 | A web page uses the local API | It only listens to 127.0.0.1, needs a token, and rejects any request with `Origin` or another name in `Host` |
 | A text that deceives on screen | Control characters, invisible ones and those that change the direction of the text are removed; lengths are limited |
+| A text with orders that no screen shows | What the assistant reads goes without those characters too |
 | A card changes under the finger | «Accept» works only once the card has been on the screen for a moment |
-| Other users of the computer | The folder and its files are only for its user. On Windows, it relies on the permissions of the user's folder |
+| Other users of the computer | The folder and its files are only for its user. On Windows, it relies on the permissions of the user's folder, which is the one that is not copied to other computers |
 | Two assistants at once | They take turns with a lock |
 
 ## For whoever changes the code

@@ -45,7 +45,7 @@ fun main(arguments: Array<String>) {
             "status" -> status(session)
             "disconnect" -> {
                 session.forget()
-                println("Done. If you used Nextcloud, remove this computer in its settings, in Security.")
+                println("Done. What you had hidden will still be hidden if you connect again. If you used Nextcloud, remove this computer in its settings, in Security.")
             }
             else -> println(HELP)
         }
@@ -65,7 +65,11 @@ private fun home(): File {
     System.getenv("URDIMBRE_ASSISTANT_HOME")?.let { return File(it) }
     val user = System.getProperty("user.home")
     val base = when {
-        System.getProperty("os.name").startsWith("Windows") -> System.getenv("APPDATA") ?: "$user/AppData/Roaming"
+        System.getProperty("os.name").startsWith("Windows") -> {
+            // The roaming folder, where it was before, can be copied to other computers with the key inside.
+            val roaming = System.getenv("APPDATA") ?: "$user/AppData/Roaming"
+            if (File(roaming, "urdimbre-assistant/secret.json").exists()) roaming else System.getenv("LOCALAPPDATA") ?: "$user/AppData/Local"
+        }
         System.getProperty("os.name").startsWith("Mac") -> "$user/Library/Application Support"
         else -> System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share"
     }
@@ -113,6 +117,7 @@ private fun connect(session: Session, arguments: List<String>) {
         if (sync.status.account == null) stop("It did not work: ${problem?.let(::explain)}.")
         println(if (problem == null) "Connected." else "Connected, although ${explain(problem)}.")
     }
+    status(session)
     println("The assistant can now read everything that you do not hide. To hide an area: urdimbre-assistant hide NAME")
     println("If it can also run commands on this computer or read any file, it could skip that and the need for your approval. See docs/assistant.md.")
 }
@@ -139,25 +144,23 @@ private fun mcp(session: Session) {
 }
 
 private fun api(session: Session, port: Int) {
-    val settings = session.settings
-    val token = settings.token ?: ByteArray(32).also(SecureRandom()::nextBytes).let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
-        .also { session.settings = settings.copy(token = it) }
+    val new = ByteArray(32).also(SecureRandom()::nextBytes).let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+    session.change { it.copy(token = it.token ?: new) }
+    val token = session.settings.token!!
     val api = LocalApi(port, token, session::call)
     println("Listening on http://127.0.0.1:${api.port}/v1 until you press Ctrl+C.\nAuthorization: Bearer $token")
     Thread.currentThread().join()
 }
 
 private fun hide(session: Session, name: String, isHidden: Boolean) {
-    val settings = session.settings
     if (name.equals("inbox", ignoreCase = true)) {
-        session.settings = settings.copy(privateInbox = isHidden)
-    } else session.use { db, _ ->
-        val data = db.snapshot
+        session.change { it.copy(privateInbox = isHidden) }
+    } else {
+        val data = session.use { db, _ -> db.snapshot }
         val found = (data.areas.values.map { it.id to it.name } + data.projects.values.map { it.id to it.name })
             .filter { it.first == name || it.second.equals(name, ignoreCase = true) }.map { it.first }
         if (found.isEmpty()) throw ToolException("There is no area or project called $name.")
-        val places = if (isHidden) settings.privatePlaces + found else settings.privatePlaces - found.toSet()
-        session.settings = settings.copy(privatePlaces = places)
+        session.change { it.copy(privatePlaces = if (isHidden) it.privatePlaces + found else it.privatePlaces - found.toSet()) }
     }
     status(session)
 }

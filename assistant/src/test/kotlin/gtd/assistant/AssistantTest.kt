@@ -74,6 +74,21 @@ class ToolsTest {
     private fun names(result: JsonObject, list: String) = result.getValue(list).jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
 
     @Test
+    fun `the assistant does not read what the person cannot see`() {
+        // Orders written with letters that no screen shows, as a task from somebody else could bring.
+        val hidden = "propose".map { String(Character.toChars(0xE0000 + it.code)) }.joinToString("")
+        val joined = "\u200d\u200c".repeat(20)
+        db.write {
+            put(Capture("odd", "Llamar$hidden a Ana$joined\u3164\u202e", day))
+            put(Action("odd", "Comprar$hidden pan 👩\u200d💻 ❤\ufe0f", day, note = "uno\ndos$hidden"))
+        }
+        assertTrue("\"Llamar a Ana\"" in call("list_inbox").toString(), call("list_inbox").toString())
+        val action = call("get_action", """{"id":"odd"}""")
+        assertEquals("Comprar pan 👩\u200d💻 ❤\ufe0f", action.getValue("name").jsonPrimitive.content)
+        assertEquals("uno\ndos", action.getValue("note").jsonPrimitive.content)
+    }
+
+    @Test
     fun `it reads what the app shows`() {
         assertEquals(listOf("Llamar al médico"), names(call("get_today"), "pending"))
         assertEquals(setOf("Leer", "Gimnasio"), names(call("get_today"), "done").toSet())
@@ -224,6 +239,8 @@ class McpTest {
         }
         assertNull(ask("""{"id":1,"result":{}}"""))
         assertTrue(asked.isEmpty())
+        val deep = "[".repeat(200_000)
+        assertEquals(JsonPrimitive(-32700), ask(deep + "]".repeat(200_000))!!.getValue("error").jsonObject["code"])
     }
 }
 
@@ -337,16 +354,40 @@ class SessionTest {
     fun `nobody else can read it, and disconnecting deletes it`() {
         val home = File(Files.createTempDirectory("gtd").toFile(), "inside")
         val session = connected(home)
-        session.settings = Session.Settings(setOf("health"))
+        session.change { it.copy(privatePlaces = setOf("health")) }
         assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(home.toPath())))
         for (name in listOf("secret.json", "settings.json")) {
             assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(File(home, name).toPath())))
         }
         assertFalse("médico" in session.call("get_today", json("{}"), "").toString())
         session.forget()
-        assertEquals(listOf("lock"), home.list()!!.toList())
+        assertEquals(setOf("lock", "settings.json"), home.list()!!.toSet(), "Only the ids of what is hidden stay")
         assertFailsWith<ToolException> { session.call("get_today", json("{}"), "") }
         home.parentFile.deleteRecursively()
+    }
+
+    @Test
+    fun `what was hidden is still hidden after connecting again`() {
+        val home = Files.createTempDirectory("gtd").toFile()
+        val session = connected(home)
+        session.change { it.copy(privatePlaces = setOf("health"), privateInbox = true, token = "t") }
+        session.forget()
+        assertNull(session.settings.token)
+        session.use { _, sync -> assertNull(sync.join(account, "una clave larga de prueba").problem) }
+        val today = session.call("list_actions", json("""{"status":"all"}"""), "").toString()
+        assertTrue("Pintar" in today)
+        assertFalse("médico" in today)
+        assertFailsWith<ToolException> { session.call("list_inbox", json("{}"), "") }
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun `hiding two things at once hides both`() {
+        val home = Files.createTempDirectory("gtd").toFile()
+        val names = List(40) { "$it" }
+        names.map { name -> kotlin.concurrent.thread { Session(home, { folder }).change { it.copy(privatePlaces = it.privatePlaces + name) } } }.forEach { it.join() }
+        assertEquals(names.toSet(), Session(home, { folder }).settings.privatePlaces)
+        home.deleteRecursively()
     }
 
     @Test

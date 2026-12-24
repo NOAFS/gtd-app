@@ -108,7 +108,7 @@ class Mcp(private val version: String, private val call: (tool: String, argument
                     buildJsonObject { put("error", e.message) } to true
                 } catch (e: Exception) {
                     // One request that goes wrong does not close the conversation.
-                    System.err.println("$name failed: $e")
+                    System.err.println("$name failed: ${traceOf(e)}")
                     buildJsonObject { put("error", "It failed on this computer") } to true
                 }
                 complete {

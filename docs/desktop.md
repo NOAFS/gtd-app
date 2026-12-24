@@ -29,6 +29,12 @@ and remove the device in Nextcloud, in Security.
 
 It trusts the certificates that the system trusts, for servers at home.
 
+## Which folder it uses
+
+When connecting, it looks for the folder that already has the data, wherever the phone took it: up to four
+folders deep, 150 folders and 20 seconds. If it finds none, it proposes `Urdimbre`, and one can choose another.
+Once connected it follows the folder if it is moved, as the phones do ([sync.md](sync.md)).
+
 ## When it synchronises
 
 When it opens, when one comes back to the window, 20 seconds after a change, every 10 minutes while it is
