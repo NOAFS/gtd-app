@@ -51,6 +51,8 @@ val httpClient: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
+    // The others begin again with each byte, and a server could hold the phone for ever with them.
+    .callTimeout(15, TimeUnit.MINUTES)
     // A redirection could take the password somewhere else.
     .followRedirects(false)
     .followSslRedirects(false)
@@ -92,7 +94,7 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
     override fun get(path: String): ByteArray? = send("GET", urlOf(root + segments(path))) { response ->
         if (response.code == 404) return@send null
         response.expect(200)
-        response.bytes()
+        response.bytes(MAX_FILE)
     }
 
     override fun create(path: String, bytes: ByteArray): Boolean {
@@ -164,12 +166,13 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
     }
 }
 
-/** Largest answer that is read, so that a faulty server cannot exhaust the memory. */
-private const val MAX_BYTES = 64L * 1024 * 1024
+/** Largest file and largest answer of any other kind that are read, so that a faulty server cannot exhaust the memory. */
+private const val MAX_FILE = 64L * 1024 * 1024
+private const val MAX_ANSWER = 16L * 1024 * 1024 // Once understood, a list takes several times more.
 
-fun Response.bytes(): ByteArray {
+fun Response.bytes(max: Long = MAX_ANSWER): ByteArray {
     val source = body.source()
-    if (source.request(MAX_BYTES + 1)) throw SyncException(Problem.ServerAltersFiles)
+    if (source.request(max + 1)) throw SyncException(Problem.ServerAltersFiles)
     return source.readByteArray()
 }
 
