@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
@@ -13,6 +18,10 @@ import gtd.core.Area
 import gtd.core.Project
 import gtd.core.Proposal
 import gtd.core.ProposalKind
+import kotlinx.coroutines.delay
+
+/** How long a proposal has to be on the screen before it can be accepted. */
+internal const val SEEN_MILLIS = 600L
 
 /** Shows exactly what would change, so that accepting has no surprises. */
 @Composable
@@ -21,6 +30,12 @@ fun ProposalCard(ui: Ui, proposal: Proposal) {
     val action = store.data.actions[proposal.action]
     val isPossible = store.isPossible(proposal)
     val left = store.waiting
+    // This card can take the place of another under the finger. Nobody accepts what they have not seen.
+    var isSeen by remember(proposal.id) { mutableStateOf(false) }
+    LaunchedEffect(proposal.id) {
+        delay(SEEN_MILLIS)
+        isSeen = true
+    }
     Column {
         Hint(if (left == 1) t("Queda 1", "1 left") else t("Quedan $left", "$left left"))
         Hint(
@@ -33,7 +48,7 @@ fun ProposalCard(ui: Ui, proposal: Proposal) {
         }
         if (proposal.reason.isNotBlank()) Hint(t("Por qué: ", "Why: ") + proposal.reason)
         if (isPossible) {
-            MainButton(t("Aceptar", "Accept")) {
+            MainButton(t("Aceptar", "Accept"), isSeen) {
                 val (_, undo) = store.accept(proposal)
                 ui.offerUndo(t("Aceptada", "Accepted"), undo)
             }

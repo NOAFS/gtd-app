@@ -86,6 +86,18 @@ class Snapshot(
         return found
     }
 
+    /** Like [placesAbove], but by their ids, and with the one that is missing if it ends in something deleted. */
+    fun idsAbove(id: String?): Set<String> {
+        val above = placesAbove(id)
+        val last = when (val place = above.lastOrNull()) {
+            null -> id
+            is Project -> place.place
+            is Area -> place.parent
+            else -> null
+        }
+        return above.mapTo(LinkedHashSet()) { it.id }.apply { last?.let(::add) }
+    }
+
     private fun inherited(own: Timeline<Status>, place: String?, rests: Timeline<Status>): Timeline<Status> {
         val above = (placesAbove(place).map { if (it is Project) it.status else (it as Area).status } + listOf(rests))
             .filter { it.isNotEmpty() }

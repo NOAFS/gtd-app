@@ -8,8 +8,9 @@ Nextcloud. Turn it on in only one phone.
 
 Everything else that the app sends is encrypted; this list is not, because then nobody else could
 show it. Whoever runs the server, and whoever gets into the account, can read the name, the
-deadline, the importance and the project or area of the actions in it. Notes only go if the person
-chooses it. Areas can be kept out.
+deadline, the importance and the project or area of the actions in it. They can also
+tick those actions and add things to the inbox, as the person would from Nextcloud. Notes only go if
+the person chooses it. Areas can be kept out, and what was in one stays out if it is deleted.
 
 - The app asks before sending anything, for one account. If the phone is later connected to another
   server, the option turns itself off.

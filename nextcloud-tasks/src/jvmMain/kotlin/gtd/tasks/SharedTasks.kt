@@ -233,7 +233,8 @@ class SharedTasks(
                 data.records.of(action.id).any { it.type == RecordType.DONE && it.day >= since }
         }
         return (pending + data.agenda.next(today) + done).distinctBy { it.id }
-            .filter { action -> data.placesAbove(action.place).none { it.id in state.sharing.privateAreas } }
+            // Deleting an area leaves its actions loose, and they are as private as before.
+            .filter { action -> data.idsAbove(action.place).none { it in state.sharing.privateAreas } }
             .associate { it.id to taskOf(it, state.sharing) }
     }
 

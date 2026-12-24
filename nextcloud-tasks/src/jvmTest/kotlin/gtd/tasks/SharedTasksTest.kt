@@ -121,6 +121,35 @@ class SharedTasksTest {
     }
 
     @Test
+    fun `deleting a private area does not share what was in it`() {
+        save(Area("health", "Salud"), Area("mind", "Mente", parent = "health"), Project("clinic", "Clínica", day, place = "mind"))
+        save(action("a").copy(place = "clinic"), action("b").copy(place = "health"), action("c"))
+        shared.share(Sharing(privateAreas = setOf("health")), "GTD")
+        assertEquals(listOf("c"), names())
+        db.write { delete(db.snapshot.areas.getValue("health")) }
+        assertNull(shared.update())
+        assertEquals(listOf("c"), names())
+        // Putting it somewhere else is deciding again.
+        save(Area("home", "Casa"), db.snapshot.actions.getValue("b").copy(place = "home"))
+        assertNull(shared.update())
+        assertEquals(listOf("b", "c"), names())
+    }
+
+    @Test
+    fun `a text cannot become another field, nor another task`() {
+        val evil = "x\r\nSTATUS:COMPLETED\nEND:VTODO\rBEGIN:VTODO\u0000\u2028UID:y\\"
+        save(action("a", evil).copy(note = evil, place = "p"), Project("p", "a,b;c\nRRULE:FREQ=DAILY", day))
+        shared.share(Sharing(withNotes = true), "GTD")
+        val text = list.files.values.single().second
+        val lines = text.replace("\r\n ", "").split("\r\n")
+        assertEquals(1, lines.count { it == "BEGIN:VTODO" })
+        assertTrue(lines.none { it.startsWith("RRULE") || it == "STATUS:COMPLETED" || '\n' in it || '\r' in it })
+        assertFalse(list.tasks().single().isDone)
+        assertNull(shared.update())
+        assertTrue(isOpen("a"))
+    }
+
+    @Test
     fun `it says nothing twice`() {
         save(action("a"), action("b"))
         shared.share(Sharing(), "GTD")

@@ -82,6 +82,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -162,6 +164,11 @@ class AppTest {
     }
 
     private fun ComposeUiTest.touch(text: String) = onNodeWithText(text).performClick()
+    /** Once the proposal has been on the screen for a moment. */
+    private fun ComposeUiTest.accept() {
+        mainClock.advanceTimeBy(SEEN_MILLIS + 100)
+        touch("Aceptar")
+    }
     private fun ComposeUiTest.touchIcon(name: String) = onNodeWithContentDescription(name).performClick()
     private fun ComposeUiTest.hold(text: String) {
         onNodeWithText(text).performTouchInput { longClick() }
@@ -649,15 +656,20 @@ class AppTest {
             onNodeWithText("Por qué: Hay un cumpleaños").assertExists()
             shot("proposal")
             touch("Aceptar")
+            runOnIdle { assertEquals(before, store.data, "Nobody accepts what has only just appeared") }
+            accept()
+            // The second of two quick touches falls on the next proposal, which has not been read.
+            onNodeWithText("Aceptar").performClick()
+            runOnIdle { assertEquals(4, store.data.proposals.size) }
             runOnIdle {
                 val project = store.data.projects.values.single { it.name == "Fiesta" }
                 assertEquals(listOf("Invitar", "Comprar"), store.data.actions.values.filter { it.place == project.id }.sortedBy { it.order }.map { it.name })
             }
             onNodeWithText("Nombre: ${action.name} → Otro nombre").assertExists()
             shot("proposal-change")
-            touch("Aceptar")
+            accept()
             runOnIdle { assertEquals(25, store.data.actions.getValue(action.id).minutes) }
-            touch("Aceptar")
+            accept()
             // Done already with the one before.
             onNodeWithText("Ya no se puede", substring = true).assertExists()
             onNodeWithText("Aceptar").assertDoesNotExist()
@@ -677,8 +689,28 @@ class AppTest {
         phone {
             touch("Siguientes")
             touch("Bandeja")
-            touch("Aceptar")
+            accept()
             runOnIdle { assertTrue(store.data.actions.values.any { it.name == "Regar" }) }
+        }
+    }
+
+    @Test fun acceptingADateReplacesTheDayItWasPutOffTo() {
+        sample()
+        phone {
+            runOnIdle {
+                val today = store.today
+                val action = store.newAction("Llamar").copy(due = today)
+                store.save(action)
+                store.postpone(store.data.agenda.today(today).pending.single { it.action.id == action.id }, today.plus(20, DateTimeUnit.DAY))
+                fun isToday() = store.data.agenda.today(today).pending.any { it.action.id == action.id }
+                assertEquals(false, isToday())
+                val proposal = Proposal("p", today, ProposalKind.CHANGE, action = action.id, due = today, visibleFrom = today)
+                store.save(proposal)
+                val undo = store.accept(proposal).second
+                assertTrue(isToday())
+                undo()
+                assertEquals(false, isToday())
+            }
         }
     }
 

@@ -59,7 +59,8 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
 
     // Reading
 
-    private fun isPrivate(place: String?) = place != null && data.placesAbove(place).any { it.id in privacy.places }
+    /** Also when the private area was deleted, because that leaves loose what was in it. */
+    private fun isPrivate(place: String?) = data.idsAbove(place).any { it in privacy.places }
 
     private fun action(id: String): Action = data.actions[id]?.takeUnless { isPrivate(it.place) }
         ?: throw ToolException("There is no action with the id $id")
@@ -249,6 +250,15 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
         if (data.place(id) == null || isPrivate(id)) throw ToolException("There is no area or project with the id $id")
     }
 
+    /** What is put in something closed is not seen again, and the person would not know why. */
+    private fun checkOpenPlace(id: String) {
+        checkPlace(id)
+        val isClosed = data.placesAbove(id).any { place ->
+            (if (place is Project) place.status else (place as Area).status).at(today) == Status.CLOSED
+        }
+        if (isClosed) throw ToolException("The area or project with the id $id is closed")
+    }
+
     private fun propose(kind: ProposalKind, a: Arguments, by: String): JsonObject {
         if (data.proposals.size >= MAX_PROPOSALS) {
             throw ToolException("$MAX_PROPOSALS proposals are already waiting. The person has to look at them first.")
@@ -268,7 +278,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
             visibleFrom = a.date("visible_from"),
             minutes = a.number("minutes", 1..1440),
             importance = a.choice("importance", Importance.entries.map { it.name.lowercase() })?.let { Importance.valueOf(it.uppercase()) },
-            place = a.text("place", MAX_ID)?.also(::checkPlace),
+            place = a.text("place", MAX_ID)?.also(::checkOpenPlace),
             steps = a.texts("steps", 30, MAX_NAME),
             time = db.now(),
         )
@@ -397,8 +407,16 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     }
 }
 
+private val OTHER_LINES = Regex("[\u2028\u2029]")
+
+/**
+ * Text that nobody sees on the screen, but that another assistant would read. The joiners of some
+ * scripts and of emoji stay.
+ */
+private val INVISIBLE = Regex("[\\u00ad\\u180e\\u200b\\u2060-\\u2065\\u206a-\\u206f\\ufeff\\ufff9-\\ufffb\\x{e0000}-\\x{e0fff}]")
+
 /** Without the characters that could make a text look like something else on the screen. */
-internal fun clean(text: String, limit: Int): String = text.replace("\r\n", "\n").filterNot { c ->
+internal fun clean(text: String, limit: Int): String = text.replace("\r\n", "\n").replace(OTHER_LINES, "\n").replace(INVISIBLE, "").filterNot { c ->
     c.isISOControl() && c != '\n' || c in '\u202a'..'\u202e' || c in '\u2066'..'\u2069' || c in '\u200e'..'\u200f' || c == '\u061c'
 }.trim().take(limit).trimEnd { it.isHighSurrogate() }
 

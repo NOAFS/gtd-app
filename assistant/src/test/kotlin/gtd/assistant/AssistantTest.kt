@@ -149,6 +149,30 @@ class ToolsTest {
         assertFailsWith<ToolException> { call("propose_change", """{"id":"paint","colour":"red"}""") }
         call("withdraw_proposal", """{"proposal_id":"${proposal.id}"}""")
         assertTrue(db.snapshot.proposals.isEmpty())
+        // Letters that nobody sees, which another assistant would read, and lines that are not one.
+        val hidden = String(Character.toChars(0xE0041))
+        call("propose_action", """{"name":"Pan$hidden\u200b\u2028Importancia: baja","note":"👩‍🚀 uno\u2029dos"}""")
+        val clean = db.snapshot.proposals.values.single()
+        assertEquals("Pan Importancia: baja", clean.name)
+        assertEquals("👩‍🚀 uno\ndos", clean.note)
+    }
+
+    @Test
+    fun `deleting a hidden area does not show what was in it`() {
+        val privacy = Privacy(setOf("health"))
+        db.write { delete(db.snapshot.areas.getValue("health")) }
+        for (tool in listOf("get_today", "list_places", "get_history", "list_actions")) {
+            val answer = call(tool, privacy = privacy).toString()
+            for (word in listOf("Clínica", "médico", "Gimnasio", "Correr")) assertFalse(word in answer, "$tool: $word")
+        }
+        assertFailsWith<ToolException> { call("get_action", """{"id":"doctor"}""", privacy) }
+    }
+
+    @Test
+    fun `nothing can be sent to a closed place, where nobody would see it again`() {
+        db.write { put(db.snapshot.projects.getValue("works").copy(status = mapOf(day to Status.CLOSED))) }
+        assertFailsWith<ToolException> { call("propose_change", """{"id":"doctor","place":"works"}""") }
+        assertTrue(db.snapshot.proposals.isEmpty())
     }
 }
 
