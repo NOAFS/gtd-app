@@ -103,7 +103,8 @@ data class DayAvoided(val id: String, val name: String, val times: Int)
 
 /** What [day] was like, seen from [today]. */
 fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): DayReport {
-    val visible = actionsInPlace.filter { action -> idsAbove(action.place).none { it in sharing.privateAreas } }
+    val isPrivate = HashMap<String?, Boolean>()
+    val visible = actionsInPlace.filterNot { action -> isPrivate.getOrPut(action.place) { idsAbove(action.place).any { it in sharing.privateAreas } } }
         .sortedWith(compareBy({ it.order }, { it.created }, { it.id }))
     val choice = days[day.toString()]
 

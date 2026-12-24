@@ -82,19 +82,32 @@ class Database(
     private fun load() {
         states.clear()
         heads.clear()
-        db.each("SELECT device, max(seq), max(time) FROM change GROUP BY device") {
-            heads[it.getText(0)] = it.getLong(1)
-            lastTime = maxOf(lastTime, it.getLong(2))
-        }
         val records = ArrayList<Record>()
-        db.each("SELECT device, seq, time, body FROM change") {
-            val change = it.change()
-            when (val body = change.body) {
-                is Body.Add -> records += body.record
-                else -> state(body).apply(change)
+        // One device at a time, so that its name is not read again for each of its changes.
+        for (device in devices()) {
+            db.prepare("SELECT seq, time, body FROM change WHERE device = ? ORDER BY seq").use {
+                it.bindText(1, device)
+                while (it.step()) {
+                    val change = Change(device, it.getLong(0), it.getLong(1), read(it.getText(2)))
+                    heads[device] = change.seq
+                    lastTime = maxOf(lastTime, change.time)
+                    when (val body = change.body) {
+                        is Body.Add -> records += body.record
+                        else -> state(body).apply(change)
+                    }
+                }
             }
         }
         snapshot = Snapshot().with(records).with(states.mapValues { (key, state) -> entity(key, state) })
+    }
+
+    /** Looks for each one after the last, without going through all the changes. */
+    private fun devices(): List<String> = db.prepare("SELECT min(device) FROM change WHERE device > ?").use {
+        generateSequence("") { last ->
+            it.reset()
+            it.bindText(1, last)
+            if (it.step() && !it.isNull(0)) it.getText(0) else null
+        }.drop(1).toList()
     }
 
     fun now(): Long = clock()
@@ -364,18 +377,33 @@ class Database(
     }
 
     private fun SQLiteStatement.change() =
-        Change(getText(0), getLong(1), getLong(2), json.decodeFromString(Body.serializer(), getText(3)))
+        Change(getText(0), getLong(1), getLong(2), read(getText(3)))
+
+    /**
+     * The same as reading it with [Body.serializer], which takes several times longer to find out
+     * which kind it is. Opening the app reads all there is, so it shows. What does not look as this
+     * app writes it goes the long way.
+     */
+    private fun read(body: String): Body {
+        try {
+            if (body.startsWith(ADD) && body.endsWith("}")) return Body.Add(json.decodeFromString(Record.serializer(), body.substring(ADD.length, body.length - 1)))
+            if (body.startsWith(SET)) return json.decodeFromString(Body.Set.serializer(), "{" + body.substring(SET.length))
+        } catch (_: IllegalArgumentException) {
+            // The long way says what is wrong with it.
+        }
+        return json.decodeFromString(Body.serializer(), body)
+    }
 
     private inline fun <T> SQLiteConnection.one(sql: String, read: (SQLiteStatement) -> T): T? =
         prepare(sql).use { if (it.step()) read(it) else null }
-
-    private inline fun SQLiteConnection.each(sql: String, read: (SQLiteStatement) -> Unit) =
-        prepare(sql).use { while (it.step()) read(it) }
 
     companion object {
         private const val VERSION = 1L
         private const val DEVICE = "device"
         private const val RECORD = "record"
+
+        private const val ADD = """{"type":"record","record":"""
+        private const val SET = """{"type":"set","""
 
         // Strict on purpose: a change that is not fully understood must not be stored half read.
         private val json = Json

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+@file:UseSerializers(DaySerializer::class)
+
 package gtd.core
 
 import kotlinx.datetime.DayOfWeek
@@ -6,6 +8,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.serializers.DayOfWeekSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /** Something with an identity that people create and change. Default values must never change. */
 interface Entity { val id: String }

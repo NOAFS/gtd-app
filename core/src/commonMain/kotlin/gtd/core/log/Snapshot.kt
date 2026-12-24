@@ -28,6 +28,8 @@ import gtd.core.at
 class Snapshot(
     private val entities: Map<String, Map<String, Entity>> = emptyMap(),
     val records: RecordBook = RecordBook.EMPTY,
+    /** One with the same entities, which may already have worked out what depends only on them. */
+    sameEntities: Snapshot? = null,
 ) {
     val actions: Map<String, Action> get() = all(Kinds.ACTION)
     val projects: Map<String, Project> get() = all(Kinds.PROJECT)
@@ -45,11 +47,21 @@ class Snapshot(
     val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
 
     /** Actions as their project and areas leave them: what is paused above pauses them too, and so does a rest. */
-    val actionsInPlace: List<Action> by lazy {
+    val actionsInPlace: List<Action> get() = placing.value
+
+    private val placing: Lazy<List<Action>> = sameEntities?.placing ?: lazy(::placeActions)
+
+    private fun placeActions(): List<Action> {
         val rests = settings.rests
         val forOthers = rests.mapValues { if (it.value == Rest.NONE) Status.ACTIVE else Status.PAUSED }
         val forEssential = rests.mapValues { if (it.value == Rest.EVERYTHING) Status.PAUSED else Status.ACTIVE }
-        actions.values.map { it.copy(status = inherited(it.status, it.place, if (it.importance == Importance.ESSENTIAL) forEssential else forOthers)) }
+        // Many actions share a few places.
+        val above = HashMap<String?, List<Timeline<Status>>>()
+        return actions.values.map { action ->
+            val places = above.getOrPut(action.place) { placesAbove(action.place).map { if (it is Project) it.status else (it as Area).status } }
+            val status = inherited(action.status, places, if (action.importance == Importance.ESSENTIAL) forEssential else forOthers)
+            if (status === action.status) action else action.copy(status = status)
+        }
     }
 
     val agenda: Agenda by lazy {
@@ -98,9 +110,8 @@ class Snapshot(
         return above.mapTo(LinkedHashSet()) { it.id }.apply { last?.let(::add) }
     }
 
-    private fun inherited(own: Timeline<Status>, place: String?, rests: Timeline<Status>): Timeline<Status> {
-        val above = (placesAbove(place).map { if (it is Project) it.status else (it as Area).status } + listOf(rests))
-            .filter { it.isNotEmpty() }
+    private fun inherited(own: Timeline<Status>, places: List<Timeline<Status>>, rests: Timeline<Status>): Timeline<Status> {
+        val above = (places + listOf(rests)).filter { it.isNotEmpty() }
         if (above.isEmpty()) return own
         val lines = listOf(own) + above
         return lines.flatMapTo(HashSet()) { it.keys }.associateWith { day ->
@@ -120,5 +131,5 @@ class Snapshot(
         return Snapshot(next, records)
     }
 
-    fun with(new: Collection<gtd.core.Record>) = if (new.isEmpty()) this else Snapshot(entities, records + new)
+    fun with(new: Collection<gtd.core.Record>) = if (new.isEmpty()) this else Snapshot(entities, records + new, sameEntities = this)
 }
