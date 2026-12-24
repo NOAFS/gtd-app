@@ -46,26 +46,26 @@ fun syncWarning(view: SyncView, now: Long): String? = when (view.problem) {
 fun explain(problem: Problem): String = when (problem) {
     Problem.Offline -> t("No hay conexión con tu servidor. Se volverá a intentar.", "There is no connection with your server. It will be tried again.")
     Problem.ServerBusy -> t("El servidor está ocupado. Se volverá a intentar.", "The server is busy. It will be tried again.")
-    Problem.AccessDenied -> t("El servidor ya no acepta este teléfono. Hay que conectar otra vez.", "The server no longer accepts this phone. Connect again.")
-    Problem.ConnectionLost -> t(
+    Problem.AccessDenied -> here("El servidor ya no acepta este teléfono. Hay que conectar otra vez.", "The server no longer accepts this phone. Connect again.")
+    Problem.ConnectionLost -> here(
         "Este teléfono ha perdido la conexión con tu servidor y ya no sincroniza. Vuelve a conectar. Tus datos siguen aquí.",
         "This phone has lost the connection with your server and no longer synchronises. Connect again. Your data are still here.",
     )
     Problem.NoSpace -> t("No queda espacio en el servidor.", "There is no space left on the server.")
     Problem.NotWebDav -> t("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.", "There is no Nextcloud or WebDAV folder at that address.")
     Problem.NotSecure -> t("La dirección tiene que empezar por https.", "The address has to start with https.")
-    Problem.BadCertificate -> t("El certificado del servidor no es de confianza para este teléfono.", "This phone does not trust the server's certificate.")
+    Problem.BadCertificate -> here("El certificado del servidor no es de confianza para este teléfono.", "This phone does not trust the server's certificate.")
     is Problem.ServerError -> t("El servidor ha respondido con un error (${problem.code}).", "The server answered with an error (${problem.code}).")
     Problem.WrongPassword -> t("Esa contraseña no abre los datos.", "That password does not open the data.")
-    Problem.PasswordChanged -> t("La contraseña de cifrado se cambió en otro teléfono. Escribe la nueva.", "The encryption password was changed on another phone. Enter the new one.")
+    Problem.PasswordChanged -> here("La contraseña de cifrado se cambió en otro teléfono. Escribe la nueva.", "The encryption password was changed on another phone. Enter the new one.")
     Problem.AlreadyCreated -> t("La carpeta ya tiene datos. Conecta otra vez para unirte a ellos.", "The folder already has data. Connect again to join them.")
     Problem.NothingToJoin -> t("La carpeta ya no tiene datos.", "The folder no longer has data.")
-    Problem.UpdateNeeded -> t("Otro teléfono tiene una versión más nueva de la app. Actualiza esta.", "Another phone has a newer version of the app. Update this one.")
+    Problem.UpdateNeeded -> here("Otro teléfono tiene una versión más nueva de la app. Actualiza esta.", "Another phone has a newer version of the app. Update this one.")
     is Problem.Damaged -> t(
         "Hay archivos dañados en el servidor (${problem.files}). Lo demás está al día.",
         "Some files on the server are damaged (${problem.files}). The rest is up to date.",
     )
-    Problem.MissingChanges -> t("Faltan cambios que otro teléfono aún no ha subido.", "Some changes have not been uploaded by another phone yet.")
+    Problem.MissingChanges -> here("Faltan cambios que otro teléfono aún no ha subido.", "Some changes have not been uploaded by another phone yet.")
     Problem.ServerAltersFiles -> t("El servidor cambia los archivos al guardarlos, y así no se puede usar.", "The server alters the files when saving them, so it cannot be used.")
 }
 
@@ -141,7 +141,7 @@ private fun Connect(ui: Ui, control: SyncControl, onConnected: (hasData: Boolean
     }
 
     Hint(
-        t(
+        here(
             "Tus teléfonos se ponen de acuerdo a través de una carpeta de tu servidor. Todo sale cifrado: ni el servidor puede leerlo.",
             "Your phones keep in step through a folder on your server. Everything leaves the phone encrypted: not even the server can read it.",
         ),
@@ -175,7 +175,7 @@ private fun JoinWithPassword(ui: Ui, control: SyncControl, onDone: () -> Unit) {
     var isWorking by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     Hint(
-        t(
+        here(
             "La carpeta ya tiene datos. Escribe la contraseña de cifrado que apuntaste. Lo de este teléfono se sumará a lo que hay.",
             "The folder already has data. Enter the encryption password that you wrote down. What is on this phone will be added to them.",
         ),
@@ -183,7 +183,7 @@ private fun JoinWithPassword(ui: Ui, control: SyncControl, onDone: () -> Unit) {
     Field(t("Contraseña de cifrado", "Encryption password"), password, KeyboardType.Password) { password = it }
     problem?.let { Wrong(explain(it)) }
     if (isWorking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
-    MainButton(t("Unir este teléfono", "Join this phone"), password.isNotBlank() && !isWorking) {
+    MainButton(here("Unir este teléfono", "Join this phone"), password.isNotBlank() && !isWorking) {
         isWorking = true
         ui.launch {
             val result = control.start(password, hasData = true)
@@ -207,7 +207,7 @@ private fun CreatePassword(action: String, control: SyncControl, use: suspend (S
     val scope = rememberCoroutineScope()
 
     Hint(
-        t(
+        here(
             "Esta contraseña cifra tus datos. Hará falta para añadir otro teléfono o para recuperarlos si pierdes este.",
             "This password encrypts your data. You will need it to add another phone, or to get them back if you lose this one.",
         ),
@@ -255,7 +255,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
         CreatePassword(t("Cambiar la contraseña", "Change the password"), control) { password ->
             control.changePassword(password).also { if (it.problem == null) isChanging = false }
         }
-        Hint(t("Tus otros teléfonos te pedirán la nueva.", "Your other phones will ask for the new one."))
+        Hint(here("Tus otros teléfonos te pedirán la nueva.", "Your other phones will ask for the new one."))
         QuietButton(t("Cancelar", "Cancel")) { isChanging = false }
         return
     }
@@ -285,7 +285,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
         AlertDialog(
             onDismissRequest = { isLeaving = false },
             title = { Text(t("¿Dejar de sincronizar?", "Stop synchronising?")) },
-            text = { Text(t("Tus datos se quedan en el teléfono y en la carpeta, sin cambios.", "Your data stay on the phone and in the folder, unchanged.")) },
+            text = { Text(here("Tus datos se quedan en el teléfono y en la carpeta, sin cambios.", "Your data stay on the phone and in the folder, unchanged.")) },
             confirmButton = {
                 TextButton({
                     isLeaving = false

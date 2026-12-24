@@ -23,6 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -46,7 +52,18 @@ fun CaptureScreen(ui: Ui) {
     LaunchedEffect(Unit) { focus.requestFocus() }
     val origin = if ((ui.nav.route as? Route.Capture)?.fromOutside == true) Origin.WIDGET else Origin.APP
 
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+    val canSave = text.text.isNotBlank()
+    fun save() {
+        if (canSave && store.capture(text.text, origin, due)) ui.nav.back()
+    }
+    // On the whole screen, because choosing a date takes the keyboard away from the text.
+    val saveWithKeys = Modifier.onPreviewKeyEvent {
+        val isSaving = it.isCtrlPressed && it.key == Key.Enter
+        if (isSaving && it.type == KeyEventType.KeyDown) save()
+        isSaving
+    }
+
+    Column(Modifier.fillMaxSize().then(saveWithKeys).imePadding().verticalScroll(rememberScrollState())) {
         TopBar(ui, t("Capturar", "Capture"))
         OutlinedTextField(
             text,
@@ -67,10 +84,7 @@ fun CaptureScreen(ui: Ui) {
             { it == due || it == Other && due != null && due!! > tomorrow },
         ) { if (it == Other) isChoosing = true else due = it as LocalDate? }
         if (isChoosing) DateDialog(due, first = store.today, onClose = { isChoosing = false }) { due = it }
-        val canSave = text.text.isNotBlank()
-        MainButton(t("Guardar", "Save"), canSave) {
-            if (store.capture(text.text, origin, due)) ui.nav.back()
-        }
+        MainButton(t("Guardar", "Save"), canSave, ::save)
         TextButton(
             {
                 if (store.capture(text.text, origin, due)) {

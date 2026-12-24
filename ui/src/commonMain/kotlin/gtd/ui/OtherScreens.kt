@@ -206,7 +206,7 @@ fun SettingsScreen(ui: Ui) {
         GroupHeader(t("Cada día por separado", "Each day on its own"), null, showsDays) { showsDays = !showsDays }
         if (showsDays) for (day in 1..7) ValueRow(dayName(day).replaceFirstChar { it.uppercase() }, nameOf(settings.minutesPerDay[day])) { limitFor = day }
 
-        GroupHeader(t("Aspecto en este teléfono", "Look on this phone"), null)
+        GroupHeader(here("Aspecto en este teléfono", "Look on this phone"), null)
         Choices(
             listOf(
                 Look.SYSTEM to t("Como el sistema", "Like the system"), Look.LIGHT to t("Claro", "Light"),
@@ -346,7 +346,7 @@ fun StartScreen(ui: Ui) {
             ui.store.finishStart()
         }
         if (ui.platform.sync != null) {
-            QuietButton(t("Ya uso la app en otro teléfono", "I already use the app on another phone")) {
+            QuietButton(here("Ya uso la app en otro teléfono", "I already use the app on another phone")) {
                 ui.store.finishStart()
                 ui.nav.open(Route.Sync)
             }

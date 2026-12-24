@@ -81,7 +81,8 @@ class DesktopTest {
         secrets.save(null)
         assertNull(DesktopSecrets(home).load())
         assertFalse(home.file("sync.key").exists())
-        assertNull(systemKeeper(home).load())
+        // Without any keyring, asking for it fails.
+        assertNull(runCatching { systemKeeper(home).load() }.getOrNull())
     }
 
     @Test

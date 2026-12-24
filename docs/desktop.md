@@ -46,4 +46,4 @@ is not signed, and is only for 64-bit Intel and AMD computers.
 - `tools/desktop-package.sh` makes both programs on Linux. The Windows one takes the Java and the launcher
   from a Windows JDK, and `tools/exe-icon.py` gives it the icon.
 - `tools/desktop-test.py` uses the packaged program with the keyboard. The workflow "Program for the computer"
-  runs it on Windows, and `tools/desktop-phone-test.py` with the app on a virtual phone.
+  runs it on Windows and, on request, `tools/desktop-phone-test.py` with the app on a virtual phone.

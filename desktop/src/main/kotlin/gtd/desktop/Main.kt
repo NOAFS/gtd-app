@@ -79,6 +79,7 @@ fun main(arguments: Array<String>) {
     if (System.getenv("GTD_HOME") == null) writeLogIn(home.file("log.txt"))
     // Who has the computer in another language of Spain also reads Spanish better than English.
     Language.isSpanish = Locale.getDefault().language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
+    Language.isOnComputer = true
     home.file(SHOW).delete()
     val size = home.file("window").takeIf { it.exists() }?.readText().orEmpty().split(' ').mapNotNull { it.toIntOrNull() }
     val nav = Navigator()

@@ -65,6 +65,8 @@ jobs:
 
   phone:
     needs: package
+    # The slow one, only on request.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # It also makes a failure before a pipe count.

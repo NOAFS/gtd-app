@@ -15,12 +15,13 @@ for name in map(Path, sys.argv[1:]):
         continue
     if name.suffix == ".png":
         small = Image.open(name).convert("RGB")
-        small.thumbnail((1000, 1000))
+        small.thumbnail((900, 900))
         out = io.BytesIO()
         small.quantize(16).save(out, "PNG", optimize=True)
         text = base64.b64encode(out.getvalue()).decode()
-        for i in range(0, min(len(text), 240_000), 60_000):
-            print(f"::notice title={name.name} {i // 60_000}::{text[i:i + 60_000]}")
+        # GitHub keeps ten notices of each step, and 8 KB of each.
+        for i in range(0, min(len(text), 72_000), 8_000):
+            print(f"::notice title={name.name} {i // 8_000}::{text[i:i + 8_000]}")
     else:
-        text = name.read_text(encoding="utf-8", errors="replace")[-20_000:]
+        text = name.read_text(encoding="utf-8", errors="replace")[-6_000:]
         print(f"::notice title={name.name}::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))

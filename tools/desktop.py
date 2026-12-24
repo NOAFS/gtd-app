@@ -89,9 +89,7 @@ class Program:
         self.key("ctrl+n")
         time.sleep(1)
         self.type(text)
-        # Four dates, and the button to save.
-        self.tab(5)
-        self.key("Return")
+        self.key("ctrl+Return")
         self.wait(f"«{text}» is saved", lambda: text in self.captures())
         print(f"ok: «{text}» is saved on the computer", flush=True)
 
