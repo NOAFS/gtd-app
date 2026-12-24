@@ -146,7 +146,7 @@ class GtdApplication : Application(), SyncHost {
         super.onConfigurationChanged(newConfig)
         val wasSpanish = Language.isSpanish
         val wasDark = isDark
-        language.read(newConfig)
+        language.follow(newConfig)
         isDark = isDark(newConfig)
         // The shadow of the letters does not change by itself with the phone.
         if (Language.isSpanish != wasSpanish || isDark != wasDark) updateWidget()

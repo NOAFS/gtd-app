@@ -29,10 +29,21 @@ class AppLanguage(private val context: Context, private val onChosen: () -> Unit
         Language.isSpanish = when (chosen) {
             LanguageChoice.SPANISH -> true
             LanguageChoice.ENGLISH -> false
-            // Who has the phone in another language of Spain also reads Spanish better than English.
-            LanguageChoice.SYSTEM -> configuration.locales[0].language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
+            LanguageChoice.SYSTEM -> isSpanish(configuration)
         }
     }
+
+    /**
+     * The system has changed something. Since Android 13 the language comes in [configuration], and
+     * asking for the chosen one at this moment could still give the one before.
+     */
+    fun follow(configuration: Configuration) {
+        read(configuration)
+        if (SDK_INT >= TIRAMISU) Language.isSpanish = isSpanish(configuration)
+    }
+
+    /** Who has the phone in another language of Spain also reads Spanish better than English. */
+    private fun isSpanish(configuration: Configuration) = configuration.locales[0].language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
 
     override fun choose(new: LanguageChoice) {
         if (SDK_INT >= TIRAMISU) {
