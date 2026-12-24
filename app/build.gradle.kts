@@ -14,7 +14,8 @@ android {
         versionCode = 9
         versionName = "0.3.6"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // With -Pabi=arm64-v8a, an app for one kind only, which takes up a quarter less.
+        ndk { abiFilters += providers.gradleProperty("abi").orNull?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -25,13 +26,20 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+    // The libraries bring their few texts in eighty languages. These are the ones of the app, and
+    // those of the phones on which it is in Spanish. See AppLanguage.
+    androidResources { localeFilters += listOf("en", "es", "ca", "gl", "eu") }
     // A list of dependencies encrypted for Google, which F-Droid does not accept.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
     }
     // They come already stripped. Doing it again would give another file where there is an NDK.
-    packaging { jniLibs { keepDebugSymbols += "**/*.so" } }
+    packaging {
+        jniLibs { keepDebugSymbols += "**/*.so" }
+        // Only for reflection, for debuggers and for certificates that are not used. The licences stay.
+        resources { excludes += listOf("**/*.kotlin_builtins", "DebugProbesKt.bin", "org/bouncycastle/x509/*.properties", "META-INF/*.version") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
