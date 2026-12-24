@@ -4,8 +4,10 @@ package gtd.data
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Cadence
 import gtd.core.Horizon
+import gtd.core.Importance
 import gtd.core.Period
 import gtd.core.Plan
+import gtd.core.ProposalKind
 import gtd.core.Rest
 import gtd.core.Rewards
 import gtd.core.VariantRule
@@ -31,6 +33,15 @@ class OldVersionsTest {
             close()
         }
         folder.deleteRecursively()
+    }
+
+    @Test fun version03() = left("0.3") { db ->
+        val now = db.snapshot
+        assertEquals(Triple(false, false, mapOf("ESSENTIAL" to "Vital")), now.settings.run { Triple(goals, taskOfTheDay, importanceNames) })
+        assertEquals(setOf("once"), now.plans.getValue(Plan.idOf(Horizon.WEEK, day)).candidates.keys)
+        val proposal = now.proposals.values.single()
+        assertEquals(Triple(ProposalKind.CHANGE, "once", 25), Triple(proposal.kind, proposal.action, proposal.minutes))
+        assertEquals(Importance.ESSENTIAL to listOf("Pay"), proposal.importance to proposal.steps)
     }
 
     @Test fun version02() = left("0.2") { db ->
