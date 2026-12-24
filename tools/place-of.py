@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Where to touch a text in what `uiautomator dump` wrote. Usage: place-of.py <file> <text>
+"""Where to touch a text, or what has it as its description, in what `uiautomator dump` wrote. Usage: place-of.py <file> <text>
 
 Some versions of Android leave the lowest strip of the screen out of it. Then a text there has no
 place of its own, but whatever contains it does."""
@@ -13,7 +13,7 @@ try:
 except ET.ParseError:
     sys.exit()  # It could not be read while something moved.
 parents = {child: parent for parent in root.iter() for child in parent}
-node = next((n for n in root.iter("node") if n.get("text") == sys.argv[2]), None)
+node = next((n for n in root.iter("node") if sys.argv[2] in (n.get("text"), n.get("content-desc"))), None)
 while node is not None and node.get("bounds") in ("[0,0][0,0]", None):
     node = parents.get(node)
 if node is not None:

@@ -149,7 +149,7 @@ fun AreasScreen(ui: Ui) {
         }
         // Each area with what is inside it.
         items(open.size, key = { open[it].place.id }) { i ->
-            InBlock(open[i].depth == 0, i == open.lastIndex || open[i + 1].depth == 0) { PlaceRow(ui, open[i]) }
+            InBlock(open[i].depth == 0, i == open.lastIndex || open[i + 1].depth == 0, NO_TITLE_BETWEEN) { PlaceRow(ui, open[i]) }
         }
         val loose = data.countLoose()
         if (loose > 0) item(key = "loose") { InBlock(isFirst = true, isLast = true) { ValueRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) } } }

@@ -121,5 +121,11 @@ class DayReportTest {
         assertNull(offered("deleted"))
         val done = of(*base, Settings(taskOrder = listOf("casa")), records = listOf(done("old", march(9), null)))
         assertEquals("new", done.taskByOrder(march(10))?.id)
+
+        fun told(today: Int, sharing: DaySharing = DaySharing()) = done.reportOf(march(10), march(today), sharing).offeredTask?.id
+        assertEquals("new", told(10))
+        assertNull(told(11))
+        assertNull(told(10, DaySharing(setOf("casa"))))
+        assertNull(done.with(mapOf(("day" to "2026-03-10") to DayChoice("2026-03-10", "loose"))).reportOf(march(10), march(10), DaySharing()).offeredTask)
     }
 }
