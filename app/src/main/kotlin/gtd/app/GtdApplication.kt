@@ -64,6 +64,7 @@ class GtdApplication : Application(), SyncHost {
         super.onCreate()
         Closings.watch(this)
         language.read(resources.configuration)
+        isDark = isDark(resources.configuration)
         // With the colours of the wallpaper, they have to follow it. Some systems do not have any.
         runCatching {
             WallpaperManager.getInstance(this).addOnColorsChangedListener({ _, _ -> updateWidget() }, Handler(Looper.getMainLooper()))
@@ -136,11 +137,18 @@ class GtdApplication : Application(), SyncHost {
         }
     }
 
+    private var isDark = false
+
+    private fun isDark(now: Configuration) = now.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val wasSpanish = Language.isSpanish
+        val wasDark = isDark
         language.read(newConfig)
-        if (Language.isSpanish != wasSpanish) updateWidget()
+        isDark = isDark(newConfig)
+        // The shadow of the letters does not change by itself with the phone.
+        if (Language.isSpanish != wasSpanish || isDark != wasDark) updateWidget()
     }
 
     /** Different on each phone and after installing again, even if the files are copied over. */
