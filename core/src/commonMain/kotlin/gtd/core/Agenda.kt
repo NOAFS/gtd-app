@@ -131,8 +131,18 @@ class Agenda(
      */
     fun upcoming(today: LocalDate, days: Int): List<Pair<LocalDate, List<Pending>>> {
         val others = Agenda(actions.filterNot { it.isRoutine && it.routineFor(today)?.cadence?.isFrequent == true }, records, held = held)
+        // Variants take turns, so each one counts on the ones before being done.
+        var turns = records
+        fun Pending.withTurn(day: LocalDate): Pending {
+            if (variant == null) return this
+            val turn = Agenda(listOf(action), turns).variantFor(action, day)
+            turns += listOf(Record("turn-$day-${action.id}", action.id, RecordType.DONE, day, 0, occasion?.start, variant = turn))
+            return copy(variant = turn)
+        }
+        others.today(today).pending.forEach { it.withTurn(today) }
         return daysFrom(today.plusDays(1)).take(days).map { day ->
-            day to others.today(day).pending.filter { others.firstDayOf(it) == day }.sortedWith(compareBy({ it.action.time == null }, { it.action.time }))
+            day to others.today(day).pending.filter { others.firstDayOf(it) == day }.map { it.withTurn(day) }
+                .sortedWith(compareBy({ it.action.time == null }, { it.action.time }))
         }.toList()
     }
 
