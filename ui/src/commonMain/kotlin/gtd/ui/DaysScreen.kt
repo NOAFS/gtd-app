@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import gtd.core.DaySharing
 import gtd.sync.Problem
 
@@ -44,17 +37,7 @@ fun DaysScreen(ui: Ui) {
     var sharing by remember(view.sharing) { mutableStateOf(view.sharing ?: DaySharing()) }
     var folder by remember(view.folder) { mutableStateOf(view.folder ?: t("Urdimbre-días", "Urdimbre-days")) }
     var isNaming by remember { mutableStateOf(false) }
-    var isWorking by remember { mutableStateOf(false) }
-    fun run(work: suspend () -> Problem?) {
-        isWorking = true
-        ui.launch {
-            try {
-                work()?.let { ui.say(explain(it)) }
-            } finally {
-                isWorking = false
-            }
-        }
-    }
+    val server = remember { ServerWork() }
 
     Page(ui, t("Registro para otros programas", "Record for other programs")) {
         Hint(
@@ -63,42 +46,30 @@ fun DaysScreen(ui: Ui) {
                 "Leaves a file for each day in your server with your routines and how they went, what was done and the task of the day, for another program of yours to read. The last 30 days are kept.",
             ),
         )
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer,
-        ) {
-            Text(
-                t(
-                    "Estos archivos no van cifrados. Quien administre el servidor o entre en tu cuenta podrá leerlos. El resto de tus datos sigue cifrado.",
-                    "These files are not encrypted. Whoever runs the server or gets into your account will be able to read them. The rest of your data stays encrypted.",
-                ),
-                Modifier.padding(16.dp),
-            )
-        }
+        NotEncrypted(
+            t(
+                "Estos archivos no van cifrados. Quien administre el servidor o entre en tu cuenta podrá leerlos. El resto de tus datos sigue cifrado.",
+                "These files are not encrypted. Whoever runs the server or gets into your account will be able to read them. The rest of your data stays encrypted.",
+            ),
+        )
         NewBlock()
         ValueRow(t("Carpeta", "Folder"), folder) { isNaming = true }
         GroupHeader(t("Incluir también", "Include as well"), null)
         SwitchRow(t("Lo que anotas con números", "What you note with numbers"), t("Por ejemplo, energía o peso.", "For example, energy or weight."), sharing.withMeasures) { sharing = sharing.copy(withMeasures = it) }
         SwitchRow(t("Las notas al marcar algo", "The notes when marking something"), null, sharing.withNotes) { sharing = sharing.copy(withNotes = it) }
         SwitchRow(t("El motivo de los descansos", "The reason for the rests"), null, sharing.withReasons) { sharing = sharing.copy(withReasons = it) }
-        val areas = ui.store.data.areas.values.filter { ui.store.data.place(it.parent) == null }.sortedBy { it.order }
-        if (areas.isNotEmpty()) {
-            GroupHeader(t("Áreas que no se comparten", "Areas that are not shared"), null)
-            Choices(areas.map { it.id to it.name }, { it in sharing.privateAreas }) {
-                sharing = sharing.copy(privateAreas = if (it in sharing.privateAreas) sharing.privateAreas - it else sharing.privateAreas + it)
-            }
-        }
+        PrivateAreas(ui, sharing.privateAreas) { sharing = sharing.copy(privateAreas = it) }
         NewBlock()
         view.problem?.let { Hint(explain(it)) }
-        if (isWorking) WorkingBar()
+        if (server.isWorking) WorkingBar()
         if (view.sharing == null) {
             Hint(t("Enciéndelo en un solo teléfono.", "Turn it on in only one phone."))
-            MainButton(t("Compartir sin cifrar", "Share without encryption"), !isWorking) { run { control.share(sharing, folder) } }
+            MainButton(t("Compartir sin cifrar", "Share without encryption"), !server.isWorking) { server.run(ui) { control.share(sharing, folder) } }
         } else {
             if (sharing != view.sharing || folder != view.folder) {
-                MainButton(t("Guardar los cambios", "Save the changes"), !isWorking) { run { control.share(sharing, folder) } }
+                MainButton(t("Guardar los cambios", "Save the changes"), !server.isWorking) { server.run(ui) { control.share(sharing, folder) } }
             }
-            if (!isWorking) OptionRow(t("Dejar de compartir y borrar los archivos", "Stop sharing and delete the files")) { run { control.stop() } }
+            if (!server.isWorking) OptionRow(t("Dejar de compartir y borrar los archivos", "Stop sharing and delete the files")) { server.run(ui) { control.stop() } }
         }
     }
     if (isNaming) {
