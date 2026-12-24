@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -24,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import gtd.ui.Accent
 import gtd.ui.App
 import gtd.ui.AppTheme
 import gtd.ui.LINK_SCHEME
@@ -42,6 +46,11 @@ class MainActivity : ComponentActivity() {
     /** What another app has shared, until the data are ready to receive it. */
     private var shared by mutableStateOf<String?>(null)
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        AppLanguage.override(base)?.let(::applyOverrideConfiguration)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -55,7 +64,12 @@ class MainActivity : ComponentActivity() {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
                 enableEdgeToEdge(bars, bars)
             }
-            AppTheme(look) {
+            if (SDK_INT < TIRAMISU) {
+                val language = app.language.chosen
+                val atFirst = remember { language }
+                LaunchedEffect(language) { if (language != atFirst) recreate() }
+            }
+            AppTheme(look, app.opened?.getOrNull()?.store?.accent ?: Accent.GREEN) {
                 when (val opened = app.opened) {
                     null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
                     else -> opened.fold({ Ready(it) }) { Failed(it) }
@@ -112,6 +126,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.language.read(app.resources.configuration)
         app.comeBack()
     }
 

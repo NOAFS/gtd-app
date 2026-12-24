@@ -75,7 +75,7 @@ fun ActionRow(
 fun GroupHeader(title: String, count: String?, open: Boolean = true, onClick: (() -> Unit)? = null) {
     val click = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
     Row(
-        modifier = Modifier.fillMaxWidth().then(click)
+        modifier = Modifier.blockTitle.fillMaxWidth().padding(top = 12.dp).then(click)
             .semantics {
                 heading()
                 if (onClick != null) stateDescription = if (open) t("abierto", "open") else t("cerrado", "closed")
@@ -84,7 +84,7 @@ fun GroupHeader(title: String, count: String?, open: Boolean = true, onClick: ((
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         if (count != null) {
             Text(
                 count,
@@ -122,12 +122,14 @@ fun Empty(title: String, help: String? = null) = Column(
 
 /** A choice within a list of choices. */
 @Composable
-fun OptionRow(text: String, onClick: () -> Unit) = Text(
-    text,
-    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 20.dp, vertical = 16.dp),
-    style = MaterialTheme.typography.bodyLarge,
-)
+fun OptionRow(text: String, help: String? = null, onClick: () -> Unit) =
+    Column(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 
 /** Something to avoid. It has no circle to tick: leaving it alone is the good outcome. */
 @Composable

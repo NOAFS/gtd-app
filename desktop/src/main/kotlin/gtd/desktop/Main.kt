@@ -56,7 +56,6 @@ import java.awt.event.WindowFocusListener
 import java.io.File
 import java.io.FileOutputStream
 import java.io.PrintStream
-import java.util.Locale
 import kotlin.system.exitProcess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -72,8 +71,7 @@ fun main(arguments: Array<String>) {
     val home = Home.usual()
     val turn = Turn.take(home, arguments.joinToString(" ")) ?: return
     if (System.getenv("URDIMBRE_HOME") == null) writeLogIn(home.file("log.txt"))
-    // Who has the computer in another language of Spain also reads Spanish better than English.
-    Language.isSpanish = Locale.getDefault().language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
+    val language = DesktopLanguage(home)
     Language.isOnComputer = true
     home.file(Turn.SHOW).delete()
     val size = home.file("window").takeIf { it.exists() }?.readText().orEmpty().split(' ').mapNotNull { it.toIntOrNull() }
@@ -155,7 +153,7 @@ fun main(arguments: Array<String>) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), Alignment.TopCenter) {
                     val focus = LocalFocusManager.current
                     Box(Modifier.widthIn(max = WIDEST).fillMaxHeight().onPreviewKeyEvent { goOn(it, focus) }) {
-                        program?.fold({ Ready(it, nav) { frame } }, { Failed(it) })
+                        program?.fold({ Ready(it, nav, language) { frame } }, { Failed(it) })
                     }
                 }
             }
@@ -200,8 +198,8 @@ private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
 }
 
 @Composable
-private fun Ready(program: Program, nav: Navigator, frame: () -> Frame?) {
-    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.background), frame) }
+private fun Ready(program: Program, nav: Navigator, language: DesktopLanguage, frame: () -> Frame?) {
+    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.connection), language, frame) }
     var address by remember { mutableStateOf<String?>(null) }
     val browser = remember { Browser { address = it } }
     CompositionLocalProvider(LocalUriHandler provides browser) { App(program.store, nav, platform) }

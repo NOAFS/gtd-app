@@ -78,6 +78,10 @@ class Session(
 
     val isConnected: Boolean get() = secretFile.exists()
 
+    /** What is only put right by connecting again, which keeps what is hidden. */
+    val needsConnecting: Boolean
+        get() = use { _, sync -> sync.status.problem in setOf(Problem.Moved, Problem.AccessDenied, Problem.PasswordChanged, Problem.ConnectionLost) }
+
     /** Runs [work] with the data, while no other program uses them. */
     fun <T> use(work: (Database, Sync) -> T): T = alone {
         Database(BundledSQLiteDriver(), databaseFile.path, now).use { db -> work(db, Sync(db, secrets, open = open, now = now)) }
@@ -134,5 +138,7 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.UpdateNeeded -> "the phone has a newer version; update this program"
     is Problem.Damaged -> "some files on the server are damaged (${problem.files})"
     Problem.MissingChanges -> "some changes have not been uploaded by another phone yet"
+    Problem.Moved -> "the data were moved to a folder that this user cannot reach; connect again"
+    is Problem.PhoneFailed -> "something failed on this computer (${problem.what})"
     Problem.ServerAltersFiles -> "the server alters the files when saving them"
 }

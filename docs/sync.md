@@ -14,6 +14,8 @@ no Google service takes part.
     r-<device>-<to>-<random>.age                      the same, but others must read it
 ```
 
+After moving to another folder, `moved.age` is also there: where the data are now, encrypted.
+
 - Files are never modified. They are uploaded as `.tmp` and renamed when complete.
 - A phone deletes only its own files, once two newer full copies hold what is in them. The
   exceptions are the files of a device that has been silent for 90 days, when a full copy already
@@ -24,6 +26,16 @@ Each data file is lines of JSON, compressed with gzip and encrypted in the
 [age](https://age-encryption.org/v1) format. The first line repeats the name and the epoch of the
 file, so a file moved or renamed by the server is rejected. The others are changes, as defined in
 [`Change.kt`](../core/src/commonMain/kotlin/gtd/core/log/Change.kt).
+
+## Moving to another folder
+
+The folder is chosen when connecting and can be changed later. The phone that moves it uploads a full
+copy to the new folder, with the same password, checks it, and only then leaves `moved.age` in the
+old one. The other devices read it, upload there what they had pending, and go on in the new folder.
+Each one deletes its own files from the old folder, which disappears when nobody's are left, after 90
+days without news of the rest, or when the person says so. Until the notice is written nothing has
+changed for anybody, so being cut off at any point either leaves everything as it was or is finished
+later. Versions before 0.3.5 do not know the notice: they would put their files back in the old folder.
 
 ## Opening the data without the app
 

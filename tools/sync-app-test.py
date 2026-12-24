@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Uses the app that gets installed as a person would, with a WebDAV server on this computer: it
-connects the folder, deletes the app, installs it again and gets everything back.
+connects the folder, deletes the app, installs it again and gets everything back. Then it does the
+same as with Nextcloud, through the browser and with the app closed halfway, and moves the folder.
 
 Usage: sync-app-test.py <apk>, with a virtual phone running that allows `adb root`."""
+import http.client
+import json
+import ssl
 import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import phone
 from phone import ADB, APP, OUT, fail, fill, find, open_tab, run, shell, scroll_to, start, capture, tap, work
 
 PORT = 8443
+NEXTCLOUD = 8444
 apk = sys.argv[1]
 files = work / "files"
 files.mkdir()
@@ -54,6 +61,128 @@ def wait_for_upload(before, seconds, why):
     fail(f"nothing was uploaded: {why}")
 
 
+class FakeNextcloud(BaseHTTPRequestHandler):
+    """What Nextcloud has and WebDAV does not: giving an account through the browser. The rest goes to the server."""
+    protocol_version = "HTTP/1.1"
+    is_accepted = False
+    pages = 0
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, code, body, kind="application/json"):
+        data = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_any(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        here = f"https://10.0.2.2:{NEXTCLOUD}"
+        if self.path == "/index.php/login/v2":
+            return self.reply(200, json.dumps({"poll": {"token": "t", "endpoint": f"{here}/login/v2/poll"}, "login": f"{here}/login/v2/flow/x"}))
+        if self.path.startswith("/login/v2/flow"):
+            FakeNextcloud.pages += 1
+            return self.reply(200, "<h1>Grant access</h1>", "text/html")
+        if self.path == "/login/v2/poll":
+            if not FakeNextcloud.is_accepted:
+                return self.reply(404, "[]")
+            # As the real one, it says it only once.
+            FakeNextcloud.is_accepted = False
+            return self.reply(200, json.dumps({"server": here, "loginName": "ana", "appPassword": "server-pass"}))
+        server = http.client.HTTPSConnection("127.0.0.1", PORT, context=ssl._create_unverified_context(), timeout=60)
+        server.request(self.command, self.path, body, {k: v for k, v in self.headers.items() if k.lower() != "connection"})
+        answer = server.getresponse()
+        data = answer.read()
+        self.send_response(answer.status)
+        for name, value in answer.getheaders():
+            if name.lower() not in ("transfer-encoding", "connection", "content-length", "date", "server"):
+                self.send_header(name, value)
+        self.send_header("Content-Length", str(len(data) if self.command != "HEAD" else 0))
+        self.end_headers()
+        self.wfile.write(data)
+
+    do_GET = do_PUT = do_POST = do_DELETE = do_PROPFIND = do_MKCOL = do_MOVE = do_HEAD = do_OPTIONS = handle_any
+
+
+def start_nextcloud():
+    server = ThreadingHTTPServer(("127.0.0.1", NEXTCLOUD), FakeNextcloud)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(f"{work}/server.pem", f"{work}/server.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+def wait(what, check, seconds=60):
+    end = time.time() + seconds
+    while not check():
+        if time.time() > end:
+            fail(f"it did not happen: {what}")
+        time.sleep(1)
+    print(f"ok: {what}")
+
+
+def through_the_browser():
+    """As a person would: the app is closed while they are in the browser, and again before the password."""
+    home = files / "remote.php/dav/files/ana"
+    (home / "Data").mkdir(parents=True)
+    start_nextcloud()
+    run(ADB, "uninstall", APP)
+    run(ADB, "install", apk)
+    start()
+    tap("I already use the app on another phone")
+    find("Address of your Nextcloud")
+    fill([f"10.0.2.2:{NEXTCLOUD}"])
+    tap("^Connect$")
+    # With the certificate of the test, the browser may stop at its own warning: having opened it is enough.
+    wait("the browser opens", lambda: APP not in shell("dumpsys window | grep mCurrentFocus"))
+    shell("input keyevent HOME")
+    time.sleep(2)
+    wait("the system closes the app", lambda: not shell(f"am kill {APP}; sleep 1; pidof {APP} || true").strip())
+    FakeNextcloud.is_accepted = True
+    start()
+    find("^Step 2 of 2", 60)
+    print("ok: it goes on where it was, with the app closed meanwhile")
+    tap("^Folder$")
+    find("Data", 60)
+    tap("^Data$")
+    find("It will be in: Data / Urdimbre")
+    tap("^Choose this one$")
+    find("^Data / Urdimbre$", 60)
+    shell(f"am force-stop {APP}")
+    start()
+    tap("^One more step to start synchronising$")
+    find("^Data / Urdimbre$", 60)
+    find(r"^[a-z]+( [a-z]+){5}$")
+    scroll_to("I have written it on paper")
+    tap("I have written it on paper")
+    scroll_to("^Start synchronising$")
+    tap("^Start synchronising$")
+    find("^Up to date", 60)
+    assert list((home / "Data/Urdimbre").rglob("key.age")), uploaded()
+    print("ok: the data are in the folder that was chosen")
+
+    tap("^Folder$")
+    find("Up one level", 60)
+    tap("Up one level")
+    find("^It will be in: Urdimbre$", 60)
+    time.sleep(3)
+    tap("^Choose this one$")
+    tap("^Take them$")
+    find("Your data are in the new folder", 90)
+    assert list((home / "Urdimbre").rglob("key.age")), uploaded()
+    assert not (home / "Data/Urdimbre").exists(), uploaded()
+    print("ok: the data go to another folder and nothing stays behind")
+    capture("Lemons")
+    before = uploaded()
+    shell("input keyevent HOME")
+    wait_for_upload(before, 120, "it goes on synchronising in the new folder")
+    if "gtd.app" in shell("logcat -d -b crash"):
+        fail("the app has closed by itself")
+
+
 def connect():
     find("Address of your Nextcloud")
     tap("Use another WebDAV server")
@@ -86,11 +215,13 @@ try:
     open_tab("Today")
     tap("^More options$")
     tap("^Settings$")
-    scroll_to("Synchronisation and copies")
+    tap("^Data and copies$")
     tap("Synchronisation and copies")
     connect()
     password = find(r"^[a-z]+( [a-z]+){5}$").get("text")
+    scroll_to("I have written it on paper")
     tap("I have written it on paper")
+    scroll_to("^Start synchronising$")
     tap("^Start synchronising$")
     find("^Up to date", 60)
     print("ok: the folder was created")
@@ -136,5 +267,6 @@ try:
     if len(seen) != 3:
         fail(f"only {seen} came back")
     print("ok: everything is back after installing again")
+    through_the_browser()
 finally:
     server.terminate()

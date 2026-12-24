@@ -126,6 +126,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     ): Undo {
         val record = record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant, quantity = quantity)
         val action = data.actions[pending.action.id]
+        if (action != null && !action.isRoutine && choice(day).task == action.id) return markDay(day, record)
         if (action == null || !action.isRoutine || action.steps.values.none { it.done }) return add(record)
         // The steps of something that repeats start again the next time.
         val restarted = action.copy(steps = action.steps.mapValues { it.value.copy(done = false) })
@@ -138,6 +139,58 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             write { put(action, from = restarted) }
         }
     }
+
+    /** What the routine of the task of the day needs to be done on [day], if there is one and it is its turn. */
+    private fun routineMark(day: LocalDate): Record? {
+        val routine = data.settings.taskRoutine?.ifEmpty { null } ?: return null
+        val pending = data.agenda.today(day).pending.firstOrNull { it.action.id == routine } ?: return null
+        return record(pending.action, RecordType.DONE, pending.occasion?.start, day, pending.variant, quantity = pending.action.quantity)
+    }
+
+    /** Adds [record], if any, and does the routine of the task of the day with it. */
+    private fun markDay(day: LocalDate, record: Record?, change: DayChoice.() -> DayChoice = { this }): Undo {
+        val before = data.days[day.toString()]
+        val mark = routineMark(day)
+        val after = choice(day).change().let { if (mark == null) it else it.copy(mark = mark.id) }
+        write {
+            record?.let(::add)
+            mark?.let(::add)
+            if (after != before) put(after)
+        }
+        return {
+            write {
+                listOfNotNull(record, mark).forEach { add(cancelling(it.actionId, setOf(it.id), day)) }
+                if (after != before) if (before == null) delete(after) else put(before, from = after)
+            }
+        }
+    }
+
+    /**
+     * Some progress was made in the task of the day. It stays open for another day, but it asks for
+     * nothing more today, and the routine of working on it is done.
+     */
+    fun advance(action: Action): Undo = markDay(shownDay, null) { copy(advanced = advanced + (action.id to true)) }
+
+    fun takeBackAdvance(action: Action, day: LocalDate = shownDay) = takeBackMark(day) { copy(advanced = advanced - action.id) }
+
+    /** Adds [records] that cancel others. What the routine was done for no longer counts, so neither does the routine. */
+    private fun takeBackMark(day: LocalDate, records: List<Record> = emptyList(), change: DayChoice.() -> DayChoice = { this }) {
+        val before = choice(day)
+        val changed = before.change()
+        val mark = changed.mark?.takeIf { changed.advanced.isEmpty() }
+        val marked = data.records.all.firstOrNull { it.id == mark }
+        val after = if (mark == null) changed else changed.copy(mark = null)
+        write {
+            records.forEach(::add)
+            if (marked != null) add(cancelling(marked.actionId, setOf(marked.id), day))
+            if (after != before) put(after, from = before)
+        }
+    }
+
+    /** The last task that advanced in the days before the one on screen, if it is still open. */
+    val taskToGoOnWith: Action? get() = (1..DAYS_TO_GO_ON).firstNotNullOfOrNull { back ->
+        data.days[shownDay.minus(back, DateTimeUnit.DAY).toString()]?.advanced?.keys?.firstNotNullOfOrNull { data.actions[it] }
+    }?.takeIf { Agenda.isOpen(it, data.records) && it.statusAt(shownDay) == Status.ACTIVE }
 
     /** Ticks a step. The last one completes the action, if it is its turn. */
     fun toggleStep(action: Action, step: String) {
@@ -171,8 +224,9 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     /** Takes back the last time that something to avoid was noted that day. */
     fun takeBack(avoided: Avoided) = undo(avoided.action, setOfNotNull(avoided.records.lastOrNull()))
 
-    fun undo(done: Done) {
-        undo(done.action, done.records)
+    fun undo(done: Done, day: LocalDate = shownDay) {
+        if (!done.action.isRoutine && choice(day).task == done.action.id) takeBackMark(day, listOf(cancelling(done.action.id, done.records, day)))
+        else undo(done.action, done.records)
     }
 
     /** Takes back that a one-off action was done, whenever that was. */
@@ -231,6 +285,17 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             kept.forEach(::put)
         }
         return { save(*entities) }
+    }
+
+    /** The areas where something new can go. */
+    val openAreas: List<Area> get() = data.areas.values.filter { it.status.at(today) != Status.CLOSED }
+
+    /** Puts [actions] in [place], after what there is and in the order given. [created] is the place, if it is new. */
+    fun move(actions: List<Action>, place: String?, created: Area? = null): Undo {
+        val first = nextOrder(place)
+        val gains = gainsIn(place)
+        val moved = actions.mapIndexed { i, a -> a.copy(place = place, order = first + i, gains = a.gains.ifEmpty { gains }) }
+        return save(*(listOfNotNull(created) + moved).toTypedArray())
     }
 
     /** Deletes a project with what is in it. What was in an area stays, without a place. */
@@ -497,6 +562,19 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         look = new
     }
 
+    var accent by mutableStateOf(Accent.read(db.local(ACCENT)) ?: Accent.GREEN)
+        private set
+
+    /** What the widgets need to do when [accent] changes. */
+    var onAccentChanged: () -> Unit = {}
+
+    fun changeAccent(new: Accent, isFinal: Boolean = true) {
+        accent = new
+        if (!isFinal) return
+        setLocal(ACCENT, "$new")
+        onAccentChanged()
+    }
+
     // Importing
 
     /** How many things of the last import are still there, to be able to take it back. */
@@ -519,11 +597,13 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     private companion object {
         const val IMPORTED = "imported"
         const val LOOK = "look"
+        const val ACCENT = "accent"
         const val OPEN_GROUPS = "openGroups"
         const val APPOINTMENTS = "appointments"
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val REMINDERS = "reminders"
         private const val MONTH_DAYS = 31
+        private const val DAYS_TO_GO_ON = 7
         const val DRAFT = "draft"
         const val STARTED = "started"
     }

@@ -1,0 +1,1 @@
+Varias acciones se pueden mover a la vez a un área o un proyecto. Al importar de Todoist, una etiqueta puede ser un área y no se crean áreas vacías. Lo recién importado que vale para cualquier día de la semana sale en «Con más margen».

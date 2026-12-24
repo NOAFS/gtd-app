@@ -14,10 +14,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import gtd.ui.FetchException
+import gtd.ui.LanguageControl
 import gtd.ui.Platform
 import gtd.ui.Reminders
 import gtd.ui.SyncControl
 import gtd.ui.TasksControl
+import gtd.ui.WidgetControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +32,8 @@ class AndroidPlatform(
     override val sync: SyncControl?,
     override val tasks: TasksControl?,
     override val reminders: Reminders,
+    override val language: LanguageControl,
+    override val widgets: WidgetControl,
 ) : Platform {
     override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -70,6 +74,9 @@ class AndroidPlatform(
             launcher.launch(name)
         }
     }
+
+    override val keepsClosings = true
+    override suspend fun closings() = withContext(Dispatchers.IO) { Closings.read(context) }
 
     override fun license(file: String): String = context.assets.open("licenses/$file.txt").use { it.readBytes().decodeToString() }
 

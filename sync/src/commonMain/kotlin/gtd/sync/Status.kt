@@ -67,6 +67,14 @@ sealed interface Problem {
     @Serializable
     data object MissingChanges : Problem
 
+    /** The data went to another folder, which this phone cannot reach by itself. */
+    @Serializable
+    data object Moved : Problem
+
+    /** Something unexpected failed on this phone, such as where the system keeps keys. [what] is only a technical name. */
+    @Serializable
+    data class PhoneFailed(val what: String) : Problem
+
     /** What the server returns is not what was sent. */
     @Serializable
     data object ServerAltersFiles : Problem

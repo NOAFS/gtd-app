@@ -4,6 +4,7 @@ package gtd.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import gtd.ui.FetchException
+import gtd.ui.LanguageControl
 import gtd.ui.Platform
 import gtd.ui.PhoneCalendar
 import gtd.ui.Reminders
@@ -28,7 +29,7 @@ private fun resource(name: String): String =
 
 val appVersion: String by lazy { resource("version.txt").trim() }
 
-class DesktopPlatform(override val sync: SyncControl?, private val window: () -> Frame?) : Platform {
+class DesktopPlatform(override val sync: SyncControl?, override val language: LanguageControl, private val window: () -> Frame?) : Platform {
     override val version = "$appVersion (${if (isWindows) "Windows" else System.getProperty("os.name")})"
 
     // Not in this first version. The phone already reminds, and shows its own calendar.

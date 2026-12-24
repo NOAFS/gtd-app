@@ -6,6 +6,8 @@ import gtd.data.Copies
 import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.RemoteFolder
+import gtd.sync.Connection
+import gtd.sync.SecretStore
 import gtd.sync.Sync
 import gtd.sync.WebDavFolder
 import gtd.ui.AppStore
@@ -51,7 +53,12 @@ class Turn(home: Home) {
 }
 
 /** Everything that is open while the window is. */
-class Program(home: Home, secrets: gtd.sync.SecretStore = DesktopSecrets(home), open: (Account) -> RemoteFolder = { WebDavFolder(it) }) {
+class Program(
+    home: Home,
+    secrets: SecretStore = DesktopSecrets(home),
+    connecting: SecretStore = (secrets as? DesktopSecrets)?.connecting ?: NotKept,
+    open: (Account) -> RemoteFolder = { WebDavFolder(it) },
+) {
     private val copies = Copies(BundledSQLiteDriver(), home.data, System::currentTimeMillis)
     private val opened = copies.open(home.installation())
     private val db: Database = opened.db
@@ -60,6 +67,7 @@ class Program(home: Home, secrets: gtd.sync.SecretStore = DesktopSecrets(home), 
     val recoveredFrom: LocalDate? = opened.recoveredFrom
     val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
     val sync = Sync(db, secrets, open = open)
+    val connection = Connection(connecting)
     val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopy)
 
     init {
@@ -76,4 +84,10 @@ class Program(home: Home, secrets: gtd.sync.SecretStore = DesktopSecrets(home), 
         background.finish(limit = 8_000)
         db.close()
     }
+}
+
+/** Only while the program is open. */
+private object NotKept : SecretStore {
+    override fun load(): String? = null
+    override fun save(secret: String?) = Unit
 }

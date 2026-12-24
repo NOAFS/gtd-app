@@ -28,12 +28,12 @@ version
 start
 shows opened Start
 touch_text opened Start
-for text in Walk Plants Tulips; do note $text; done
+for text in Walk Plants Seeds Tulips; do note $text; done
 start
 touch_text next Next
 shows next Inbox
 touch_text next Inbox
-for text in Walk Plants; do
+for text in Walk Plants Seeds; do
   shows "inbox-$text" "$text"
   touch_text "inbox-$text" "One action"
 done
@@ -74,6 +74,21 @@ if texts next-after | grep -qx Walk; then status=1; echo "What was done is to be
 touch_text next Next
 touch_text next Inbox
 shows inbox-after Tulips
+
+echo "== Moving at once what the old one left without a place"
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 2
+touch_text loose Areas
+touch_text loose "No place"
+touch_text loose "Move several at once"
+touch_text loose "All (2)"
+touch_text loose "Move 2"
+touch_text loose Health
+sleep 2
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 2
+touch_text health Health
+for text in Plants Seeds; do shows health "$text"; done
 
 "$adb" logcat -d > build/phone/logcat.txt
 if grep -E 'E AndroidRuntime|E gtd' build/phone/logcat.txt; then status=1; fi

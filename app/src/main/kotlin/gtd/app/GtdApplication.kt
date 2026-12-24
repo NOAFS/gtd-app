@@ -3,7 +3,10 @@ package gtd.app
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.app.WallpaperManager
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -12,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.data.Copies
+import gtd.sync.Connection
 import gtd.sync.Sync
 import gtd.sync.android.Background
 import gtd.sync.android.KeystoreSecrets
@@ -46,6 +50,10 @@ class GtdApplication : Application(), SyncHost {
 
     var hasToldAboutRecovery = false
 
+    val language = AppLanguage(this, ::updateWidget)
+
+    val widgets by lazy { Widgets(this, ::updateWidget) }
+
     private val opening = CompletableFuture<Opened>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -54,7 +62,13 @@ class GtdApplication : Application(), SyncHost {
 
     override fun onCreate() {
         super.onCreate()
-        readLanguage(resources.configuration)
+        Closings.watch(this)
+        language.read(resources.configuration)
+        isDark = isDark(resources.configuration)
+        // With the colours of the wallpaper, they have to follow it. Some systems do not have any.
+        runCatching {
+            WallpaperManager.getInstance(this).addOnColorsChangedListener({ _, _ -> updateWidget() }, Handler(Looper.getMainLooper()))
+        }
         // Reading years of records takes a moment, so the screen does not wait for it.
         scope.launch {
             val result = runCatching(::open)
@@ -81,9 +95,10 @@ class GtdApplication : Application(), SyncHost {
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
+        store.onAccentChanged = ::updateWidget
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks, reminders), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language, widgets), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -98,6 +113,7 @@ class GtdApplication : Application(), SyncHost {
         scope.launch {
             val now = runCatching(::await).getOrNull() ?: return@launch
             now.store.refreshDay()
+            widgets.refresh()
             if (now.sync.status.isOn) Background.opened(this@GtdApplication)
         }
     }
@@ -116,19 +132,24 @@ class GtdApplication : Application(), SyncHost {
         widgetUpdate = scope.launch {
             delay(300)
             opened?.getOrNull()?.store?.refreshDay()
+            widgets.refresh()
             TodayWidget().updateAll(this@GtdApplication)
             opened?.getOrNull()?.reminders?.update()
         }
     }
 
+    private var isDark = false
+
+    private fun isDark(now: Configuration) = now.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        readLanguage(newConfig)
-    }
-
-    /** Who has the phone in another language of Spain also reads Spanish better than English. */
-    private fun readLanguage(configuration: Configuration) {
-        Language.isSpanish = configuration.locales[0].language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
+        val wasSpanish = Language.isSpanish
+        val wasDark = isDark
+        language.follow(newConfig)
+        isDark = isDark(newConfig)
+        // The shadow of the letters does not change by itself with the phone.
+        if (Language.isSpanish != wasSpanish || isDark != wasDark) updateWidget()
     }
 
     /** Different on each phone and after installing again, even if the files are copied over. */

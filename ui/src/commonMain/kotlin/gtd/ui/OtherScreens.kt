@@ -32,11 +32,8 @@ import gtd.core.Attribute
 import gtd.core.Capture
 import gtd.core.Entity
 import gtd.core.Goal
-import gtd.core.Importance
 import gtd.core.Prize
 import gtd.core.Project
-import gtd.core.Settings
-import gtd.core.Status
 import gtd.core.Tag
 import gtd.data.Database
 
@@ -103,18 +100,15 @@ fun SearchScreen(ui: Ui) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (found.isEmpty() && text.isNotBlank()) item { Empty(t("No hay nada con ese texto", "There is nothing with that text")) }
             items(found, key = { it.id }) { entity ->
-                Column {
-                    OptionRow(nameOf(entity).orEmpty()) {
-                        ui.nav.open(
-                            when (entity) {
-                                is Action -> Route.EditAction(entity.id)
-                                is Capture -> Route.Inbox
-                                is Goal -> Route.ShowGoal(entity.id)
-                                else -> Route.ShowPlace(entity.id)
-                            },
-                        )
-                    }
-                    Hint(kindOf(entity))
+                OptionRow(nameOf(entity).orEmpty(), kindOf(entity)) {
+                    ui.nav.open(
+                        when (entity) {
+                            is Action -> Route.EditAction(entity.id)
+                            is Capture -> Route.Inbox
+                            is Goal -> Route.ShowGoal(entity.id)
+                            else -> Route.ShowPlace(entity.id)
+                        },
+                    )
                 }
             }
         }
@@ -127,6 +121,7 @@ fun TagsScreen(ui: Ui) {
     var renaming by remember { mutableStateOf<Tag?>(null) }
     Page(ui, t("Etiquetas", "Tags")) {
         Hint(t("Toca una para cambiarle el nombre. Mantén pulsado para borrarla.", "Touch one to rename it. Hold it to delete it."))
+        NewBlock()
         for (tag in store.data.tags.values.sortedBy { it.name.lowercase() }) {
             HoldRow(tag.name, t("Borrar", "Delete"), { renaming = tag }) {
                 ui.offerUndo(t("${tag.name}, borrada", "${tag.name}, deleted"), store.delete(tag))
@@ -146,17 +141,18 @@ fun TrashScreen(ui: Ui) {
     Page(ui, t("Papelera", "Trash")) {
         Hint(t("Lo borrado en los últimos 30 días. Toca algo para recuperarlo.", "What was deleted in the last 30 days. Touch something to bring it back."))
         if (deleted.isEmpty()) Empty(t("No hay nada borrado", "Nothing was deleted"))
+        NewBlock()
         for (entity in deleted) {
-            OptionRow("${kindOf(entity)}: ${nameOf(entity)}") {
+            OptionRow(nameOf(entity).orEmpty(), kindOf(entity)) {
                 ui.offerUndo(t("Recuperado", "Brought back"), store.save(entity))
             }
         }
     }
 }
 
-private val LICENSES = mapOf("gpl-3.0" to "GPL 3.0", "apache-2.0" to "Apache 2.0", "others" to null)
+internal val LICENSES = mapOf("gpl-3.0" to "GPL 3.0", "apache-2.0" to "Apache 2.0", "others" to null)
 
-private fun nameOfLicense(file: String) = LICENSES[file]?.let { t("Licencia ", "Licence ") + it } ?: t("Otras licencias", "Other licences")
+internal fun nameOfLicense(file: String) = LICENSES[file]?.let { t("Licencia ", "Licence ") + it } ?: t("Otras licencias", "Other licences")
 
 /** By paragraphs, so that a long one does not have to be laid out whole. They are in English, as they were written. */
 @Composable
@@ -170,166 +166,42 @@ fun LicenseScreen(ui: Ui, file: String) {
     }
 }
 
-private const val EVERY_DAY = 0
+private fun exampleAreas() = listOf(
+    t("Salud", "Health"), t("Hogar", "Home"), t("Trabajo", "Work"), t("Familia y amigos", "Family and friends"),
+    t("Aprender", "Learning"), t("Dinero", "Money"), t("Ocio", "Leisure"),
+)
 
+/** The examples whose name no area has yet. */
+internal fun AppStore.missingAreas(): List<String> {
+    val names = data.areas.values.mapTo(HashSet()) { it.name.trim().lowercase() }
+    return exampleAreas().filter { it.lowercase() !in names }
+}
+
+/** For whoever did not start with them, such as after importing. */
 @Composable
-fun SettingsScreen(ui: Ui) {
+fun ExampleAreasScreen(ui: Ui) = Page(ui, t("Áreas de ejemplo", "Example areas")) {
     val store = ui.store
-    val settings = store.data.settings
-    var isChoosingHour by remember { mutableStateOf(false) }
-    var isChoosingDay by remember { mutableStateOf(false) }
-    var isChoosingCalendars by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<Importance?>(null) }
-    var showsDays by rememberSaveable { mutableStateOf(false) }
-    var limitFor by remember { mutableStateOf<Int?>(null) }
-    fun save(new: Settings) = store.save(new)
-    val export = ui.platform.rememberFileSaver { saved ->
-        ui.say(if (saved) t("Exportado", "Exported") else t("No se ha podido guardar", "It could not be saved"))
+    val missing = store.missingAreas()
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val own = store.openAreas.sortedBy { it.order }.map { it.name }
+    if (own.isNotEmpty()) Hint(t("Ya tienes: ", "You already have: ") + own.joinToString(", ") + ".")
+    if (missing.isEmpty()) return@Page Hint(t("Ya tienes todas las de ejemplo.", "You already have all the examples."))
+    Hint(t("Un área es una parte de tu vida que no se termina. Elige las que quieras añadir.", "An area is a part of your life that never finishes. Choose those you want to add."))
+    Choices(missing.map { it to it }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
+    MainButton(t("Añadir", "Add"), chosen.any { it in missing }) {
+        val first = (store.data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1
+        val areas = missing.filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = first + i) }
+        val undo = store.save(*areas.toTypedArray())
+        ui.nav.open(Tab.AREAS)
+        ui.offerUndo(t("Áreas añadidas", "Areas added"), undo)
     }
-
-    Page(ui, t("Ajustes", "Settings")) {
-        GroupHeader(t("Ritmo", "Rhythm"), null)
-        ValueRow(t("El día cambia a las", "The day changes at"), "${settings.changeHour}:00") { isChoosingHour = true }
-        ValueRow(t("Revisión semanal", "Weekly review"), dayName(settings.reviewDay)) { isChoosingDay = true }
-        Stepper(t("Resultados por plan", "Outcomes per plan"), settings.outcomesPerPlan, 1..7) { save(settings.copy(outcomesPerPlan = it)) }
-
-        GroupHeader(t("Tiempo disponible", "Time available"), null)
-        Hint(
-            t(
-                "Con un límite, la app avisa si un día no cabe: al dar tiempo, fecha o repetición a algo, y en la revisión.",
-                "With a limit, the app tells you if a day does not fit: when giving something a time, a date or a repetition, and in the review.",
-            ),
-        )
-        val limits = (1..7).map { settings.minutesPerDay[it] }.distinct()
-        fun nameOf(limit: Int?) = limit?.let(::duration) ?: t("Sin límite", "No limit")
-        ValueRow(t("Todos los días", "Every day"), limits.singleOrNull().let { if (limits.size > 1) t("Según el día", "Depends on the day") else nameOf(it) }) { limitFor = EVERY_DAY }
-        GroupHeader(t("Cada día por separado", "Each day on its own"), null, showsDays) { showsDays = !showsDays }
-        if (showsDays) for (day in 1..7) ValueRow(dayName(day).replaceFirstChar { it.uppercase() }, nameOf(settings.minutesPerDay[day])) { limitFor = day }
-
-        GroupHeader(here("Aspecto en este teléfono", "Look on this phone"), null)
-        Choices(
-            listOf(
-                Look.SYSTEM to t("Como el sistema", "Like the system"), Look.LIGHT to t("Claro", "Light"),
-                Look.DARK to t("Oscuro", "Dark"), Look.BLACK to t("Negro puro", "Pure black"),
-                Look.INK to t("Tinta electrónica", "Electronic ink"),
-            ),
-            { it == store.look }, store::changeLook,
-        )
-        if (store.look == Look.INK) Hint(t("Blanco y negro, sin efectos al tocar.", "Black and white, with no effects when touching."))
-
-        GroupHeader(t("Nombres de los niveles", "Names of the levels"), null)
-        for (one in Importance.entries) ValueRow(usualName(one), store.nameOf(one)) { renaming = one }
-
-        GroupHeader(t("Funciones opcionales", "Optional features"), null)
-        ui.platform.calendar?.let { calendar ->
-            val ask = calendar.rememberPermission { isAllowed ->
-                store.showAppointments(isAllowed)
-                if (!isAllowed) ui.say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
-            }
-            SwitchRow(
-                t("Citas del día", "Appointments of the day"),
-                t("Se leen del calendario de este teléfono y salen en Hoy. No se guardan ni se envían.", "They are read from the calendar of this phone and appear in Today. They are not stored or sent."),
-                store.showsAppointments,
-            ) { if (it) ask() else store.showAppointments(false) }
-            if (store.showsAppointments) ValueRow(t("Calendarios", "Calendars"), t("Elegir", "Choose")) { isChoosingCalendars = true }
-            if (isChoosingCalendars) CalendarsDialog(ui, calendar) { isChoosingCalendars = false }
-        }
-        ui.platform.reminders?.let { ReminderSettings(ui, it) }
-        SwitchRow(
-            t("Tarea del día", "Task of the day"), t("Hoy propone elegir una.", "Today offers to choose one."), settings.taskOfTheDay,
-        ) { save(settings.copy(taskOfTheDay = it)) }
-        SwitchRow(
-            t("Objetivos", "Goals"),
-            t("Si los apagas dejan de verse, pero no se borran.", "If you turn them off they are hidden, not deleted."),
-            settings.goals,
-        ) { save(settings.copy(goals = it)) }
-        SwitchRow(
-            t("Atributos", "Attributes"),
-            t("Lo que haces puede sumar a cosas como Fuerza o Sabiduría. Se ven en Revisión.", "What you do can add to things such as Strength or Wisdom. They are in Review."),
-            settings.attributes,
-        ) { save(settings.copy(attributes = it)) }
-        SwitchRow(
-            t("Monedas y recompensas", "Coins and rewards"),
-            t("Lo que haces puede dar monedas, para canjearlas por algo que elijas tú.", "What you do can give coins, to exchange for something you choose."),
-            settings.coins,
-        ) { save(settings.copy(coins = it)) }
-        if (settings.attributes || settings.coins) {
-            SwitchRow(
-                t("Penalizaciones", "Penalties"),
-                t("Permite que no hacer algo reste. Se elige en cada acción.", "Lets missing something take away. It is chosen in each action."),
-                settings.penalties,
-            ) { save(settings.copy(penalties = it)) }
-        }
-
-        GroupHeader(t("Datos", "Data"), null)
-        if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
-        if (ui.platform.tasks?.view?.isPossible == true) OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud")) { ui.nav.open(Route.Tasks) }
-        OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }
-        OptionRow(t("Exportar sin cifrar", "Export without encryption")) {
-            export("urdimbre-${store.today}.json") { exportText(store.data).encodeToByteArray() }
-        }
-        Hint(
-            t(
-                "Un archivo legible con todo, para usarlo fuera de la app. Cualquiera que lo abra podrá leerlo.",
-                "A readable file with everything, to use it outside the app. Whoever opens it can read it.",
-            ),
-        )
-        OptionRow(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
-        OptionRow(t("Papelera", "Trash")) { ui.nav.open(Route.Trash) }
-
-        GroupHeader(t("Acerca de", "About"), null)
-        Hint(t("Versión ", "Version ") + ui.platform.version)
-        Hint(t("Software libre, con licencia GPL 3.0 o posterior.", "Free software, under the GPL 3.0 or later."))
-        for (file in LICENSES.keys) OptionRow(nameOfLicense(file)) { ui.nav.open(Route.License(file)) }
-    }
-
-    if (isChoosingHour) {
-        ListDialog(t("El día cambia a las", "The day changes at"), { isChoosingHour = false }) {
-            for (hour in 0..8) {
-                OptionRow("$hour:00") {
-                    save(settings.copy(changeHour = hour))
-                    store.refreshDay()
-                    isChoosingHour = false
-                }
-            }
-        }
-    }
-    if (isChoosingDay) {
-        ListDialog(t("Revisión semanal", "Weekly review"), { isChoosingDay = false }) {
-            for (day in 1..7) {
-                OptionRow(dayName(day)) {
-                    save(settings.copy(reviewDay = day))
-                    isChoosingDay = false
-                }
-            }
-        }
-    }
-    renaming?.let { one ->
-        AskDialog(
-            usualName(one), settings.importanceNames[one.name].orEmpty(), canBeEmpty = true,
-            help = t("Si lo dejas vacío, vuelve el de siempre.", "If you leave it empty, the usual one comes back."), onClose = { renaming = null },
-        ) { save(settings.copy(importanceNames = if (it.isBlank()) settings.importanceNames - one.name else settings.importanceNames + (one.name to it))) }
-    }
-    limitFor?.let { day ->
-        AskDialog(
-            if (day == EVERY_DAY) t("Minutos para cada día", "Minutes for each day") else t("Minutos para el ${dayName(day)}", "Minutes for ${dayName(day)}"),
-            settings.minutesPerDay[day]?.toString().orEmpty(), isNumber = true, canBeEmpty = true, suffix = "min",
-            onClose = { limitFor = null },
-        ) { answer ->
-            val minutes = readNumber(answer)?.toInt()?.takeIf { it > 0 }
-            val days = if (day == EVERY_DAY) (1..7).toList() else listOf(day)
-            save(settings.copy(minutesPerDay = if (minutes == null) settings.minutesPerDay - days.toSet() else settings.minutesPerDay + days.associateWith { minutes }))
-        }
-    }
+    QuietButton(t("Ahora no", "Not now")) { ui.nav.back() }
 }
 
 /** The first thing one sees. One screen, and everything in it can be changed later. */
 @Composable
 fun StartScreen(ui: Ui) {
-    val suggested = listOf(
-        t("Salud", "Health"), t("Hogar", "Home"), t("Trabajo", "Work"), t("Familia y amigos", "Family and friends"),
-        t("Aprender", "Learning"), t("Dinero", "Money"), t("Ocio", "Leisure"),
-    )
+    val suggested = exampleAreas()
     var chosen by rememberSaveable { mutableStateOf(suggested.take(4)) }
     var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 24.dp, bottom = 24.dp)) {

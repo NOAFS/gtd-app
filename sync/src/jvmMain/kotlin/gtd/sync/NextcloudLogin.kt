@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.Credentials
 import okhttp3.FormBody
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -16,25 +17,53 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * Connects to Nextcloud through its own page in the browser (Login Flow v2). The app never sees
  * the user's password: it gets one of its own, which can be withdrawn from Nextcloud's settings.
  */
-class NextcloudLogin private constructor(
-    private val server: HttpUrl,
+class NextcloudLogin(state: State) {
+    /** All that is needed to go on later, even after closing the app. It has to be kept encrypted. */
+    var state = state
+        private set
+
+    @Serializable
+    data class State(
+        val server: String,
+        val browserUrl: String,
+        val poll: String,
+        val token: String,
+        val deviceName: String,
+        /** What the server gave, which it only gives once. */
+        val granted: Granted? = null,
+    ) {
+        override fun toString() = "State($server)"
+    }
+
+    @Serializable
+    data class Granted(val loginName: String, val appPassword: String) {
+        override fun toString() = "Granted($loginName)"
+    }
+
+    private val server = state.server.toHttpUrl()
+
     /** Address to open in the browser. */
-    val browserUrl: String,
-    private val poll: HttpUrl,
-    private val token: String,
-    private val deviceName: String,
-) {
-    /** The account once the user has accepted in the browser, or null if not yet. */
-    fun finish(folder: String): Account? {
-        val request = Request.Builder().url(poll).header("User-Agent", deviceName)
-            .post(FormBody.Builder().add("token", token).build()).build()
+    val browserUrl: String get() = state.browserUrl
+
+    /** Asks whether the user has accepted in the browser. If so, [state] has to be kept again. */
+    fun poll(): Boolean {
+        if (state.granted != null) return true
+        val request = Request.Builder().url(state.poll).header("User-Agent", state.deviceName)
+            .post(FormBody.Builder().add("token", state.token).build()).build()
         val answer = httpClient.exchange(request) { response ->
             if (response.code == 404) return@exchange null
             response.expect(200)
             decode<Granted>(response.bytes())
-        } ?: return null
-        val files = filesOf(answer.loginName, answer.appPassword)
-        return Account(files.toString(), answer.loginName, answer.appPassword, folder)
+        } ?: return false
+        state = state.copy(granted = answer)
+        return true
+    }
+
+    /** The account once the user has accepted in the browser, or null if not yet. It can be repeated if it fails. */
+    fun finish(folder: String): Account? {
+        if (!poll()) return null
+        val (user, password) = state.granted!!
+        return Account(filesOf(user, password).toString(), user, password, folder)
     }
 
     /** The user can log in with an e-mail address, but the path uses their internal name. */
@@ -56,9 +85,6 @@ class NextcloudLogin private constructor(
     @Serializable
     private data class Poll(val token: String, val endpoint: String)
 
-    @Serializable
-    private data class Granted(val loginName: String, val appPassword: String)
-
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
         private val PRINCIPAL = """<d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"""
@@ -77,8 +103,7 @@ class NextcloudLogin private constructor(
                 decode<Start>(response.bytes())
             }
             return NextcloudLogin(
-                server, onServer(server, start.login).toString(), onServer(server, start.poll.endpoint),
-                start.poll.token, name,
+                State(server.toString(), onServer(server, start.login).toString(), onServer(server, start.poll.endpoint).toString(), start.poll.token, name),
             )
         }
 

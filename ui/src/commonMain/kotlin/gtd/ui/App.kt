@@ -81,7 +81,7 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
             // Where one goes on with a button at the bottom, the message must not cover it.
-            val hasButtons = route == Route.WeeklyReview || route is Route.WideReview || route is Route.Concretize
+            val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize
             SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
         },
         floatingActionButton = {
@@ -122,6 +122,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     is Route.License -> LicenseScreen(ui, route.file)
     Route.Upcoming -> UpcomingScreen(ui)
     Route.Loose -> LooseScreen(ui)
+    is Route.MoveSeveral -> MoveScreen(ui, route.from)
     Route.Stats -> StatsScreen(ui)
     is Route.History -> HistoryScreen(ui, route.id)
     Route.WeeklyReview -> WeeklyReviewScreen(ui)
@@ -132,11 +133,15 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Prizes -> PrizesScreen(ui)
     Route.Search -> SearchScreen(ui)
     Route.Settings -> SettingsScreen(ui)
+    is Route.SettingsOf -> SettingsPartScreen(ui, route.part)
     Route.Tags -> TagsScreen(ui)
     Route.Trash -> TrashScreen(ui)
     Route.Import -> ImportScreen(ui)
     Route.Sync -> SyncScreen(ui)
     Route.Tasks -> TasksScreen(ui)
+    Route.Closings -> ClosingsScreen(ui)
+    Route.ExampleAreas -> ExampleAreasScreen(ui)
+    is Route.LookOfWidget -> WidgetLookScreen(ui, route.id)
 }
 
 @Composable

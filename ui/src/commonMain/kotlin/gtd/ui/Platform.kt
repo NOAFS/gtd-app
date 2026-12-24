@@ -19,11 +19,23 @@ interface Platform {
     /** Null where it is not possible. */
     val reminders: Reminders?
 
+    /** Null where it is not possible. */
+    val language: LanguageControl? get() = null
+
+    /** Null where it is not possible. */
+    val widgets: WidgetControl? get() = null
+
     /** Lets the person choose a file and gives its content, or null if none was chosen. */
     @Composable fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit
 
     /** Lets the person choose where to save, and calls [content] only then. */
     @Composable fun rememberFileSaver(onSaved: (Boolean) -> Unit): (name: String, content: () -> ByteArray) -> Unit
+
+    /** Whether it is known when the app closed by itself. */
+    val keepsClosings: Boolean get() = false
+
+    /** When the app closed by itself, and why, the latest first. */
+    suspend fun closings(): List<Closing> = emptyList()
 
     /** One of the files with licences that come with the app. */
     fun license(file: String): String
@@ -54,3 +66,6 @@ interface Platform {
 
 /** [code] is what the server answered, or null if there was no answer. */
 class FetchException(val code: Int?, cause: Throwable? = null) : Exception("Answer: $code", cause)
+
+/** [time] is in milliseconds since 1970, and [details] are for whoever has to put it right. */
+data class Closing(val time: Long, val what: String, val details: String)

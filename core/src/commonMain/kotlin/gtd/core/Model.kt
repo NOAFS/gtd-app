@@ -188,4 +188,8 @@ data class DayChoice(
     val task: String? = null,
     /** A day on which only the essential counts. */
     val minimum: Boolean = false,
+    /** The tasks in which some progress was made that day. They stay open, but ask for nothing more until the next. */
+    val advanced: Members = emptyMap(),
+    /** The record of the routine that was marked with the task of the day, to be able to take it back. */
+    val mark: String? = null,
 ) : Entity

@@ -24,6 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class DesktopTest {
     private val root = Files.createTempDirectory("gtd-desktop").toFile()
@@ -55,6 +56,29 @@ class DesktopTest {
         override fun create(path: String, bytes: ByteArray) = on { files.putIfAbsent(path, bytes) == null }
         override fun delete(path: String) { on { files.remove(path) } }
         override fun makeFolder(path: String) { on { folders += path; folders += "" } }
+        override fun deleteIfEmpty() = Unit
+
+        /** One folder of this server. */
+        fun at(root: String): RemoteFolder = object : RemoteFolder {
+            override val serverTime = null
+            private fun full(path: String) = listOf(root, path).filter { it.isNotEmpty() }.joinToString("/")
+            override fun list(path: String) = full(path).let { if (it.isEmpty() || it in folders) this@Server.list(it) else on { null } }
+            override fun get(path: String) = this@Server.get(full(path))
+            override fun create(path: String, bytes: ByteArray) = this@Server.create(full(path), bytes)
+            override fun delete(path: String) = on {
+                val gone = full(path)
+                files.keys.removeIf { it == gone || it.startsWith("$gone/") }
+                folders.removeIf { it == gone || it.startsWith("$gone/") }
+                Unit
+            }
+            override fun makeFolder(path: String) {
+                val names = full(path).split('/')
+                for (n in 1..names.size) this@Server.makeFolder(names.take(n).joinToString("/"))
+            }
+            override fun deleteIfEmpty() {
+                if (list("")?.isEmpty() == true) on { folders.remove(root) }
+            }
+        }
     }
 
     private val account = Account("https://x/", "ana", "server-pass", "Urdimbre")
@@ -284,6 +308,89 @@ class DesktopTest {
     }
 
     @Test
+    fun `it finds the folder that the phone moved, and follows it if it moves again`() = runBlocking {
+        val server = Server()
+        val open = { it: Account -> server.at(it.folder) }
+        val phone = Program(home("phone"), MemorySecrets(), open = open)
+        phone.store.capture("Regar las plantas", due = phone.store.today)
+        assertNull(phone.sync.create(account, password).problem)
+        assertNull(phone.sync.moveTo("Datos/Mis cosas/Urdimbre").problem)
+
+        val here = home("computer")
+        fun secrets() = DesktopSecrets(here, FileKey(here))
+        var computer = Program(here, secrets(), open = open)
+        var control = ServerSync(computer.sync, computer.connection)
+        control.connect(account.url, account.user, account.password, "Urdimbre")
+        assertEquals(gtd.ui.Connecting(isWaiting = false, folder = "Datos/Mis cosas/Urdimbre", hasData = true), control.view.connecting)
+
+        // Closing the program halfway does not lose the way.
+        computer.close()
+        computer = Program(here, secrets(), open = open)
+        control = ServerSync(computer.sync, computer.connection)
+        control.resume()
+        assertEquals(true, control.view.connecting?.hasData)
+        assertNull(control.start(password).problem)
+        assertNull(control.view.connecting)
+        assertEquals(setOf("Regar las plantas"), computer.names())
+        assertFalse(here.file("connecting.secret").exists())
+        assertEquals("Datos/Mis cosas/Urdimbre", secrets().load()?.let { Regex(""""folder":"([^"]*)"""").find(it) }?.groupValues?.get(1))
+
+        assertNull(phone.sync.moveTo("Otra/Urdimbre").problem)
+        computer.store.capture("Comprar naranjas", due = computer.store.today)
+        assertNull(control.sync().problem)
+        assertEquals("Otra/Urdimbre", control.view.folder)
+        phone.sync.sync()
+        assertEquals(setOf("Regar las plantas", "Comprar naranjas"), phone.names())
+        assertTrue(server.files.keys.all { it.startsWith("Otra/Urdimbre/") }, "nothing goes back to the old folders")
+
+        // And the other way round.
+        assertNull(control.moveTo("").problem)
+        assertNull(phone.sync.sync().problem)
+        assertEquals("Urdimbre", phone.sync.status.account?.folder)
+        control.disconnect()
+        assertFalse(here.file("sync.key").exists())
+        computer.close()
+        phone.close()
+    }
+
+    @Test
+    fun `an empty folder that the person chooses is respected`() = runBlocking {
+        val server = Server()
+        val open = { it: Account -> server.at(it.folder) }
+        val phone = Program(home("phone"), MemorySecrets(), open = open)
+        assertNull(phone.sync.create(account.copy(folder = "Datos/Urdimbre"), password).problem)
+        val computer = Program(home("computer"), MemorySecrets(), open = open)
+        val control = ServerSync(computer.sync, computer.connection)
+        control.connect(account.url, account.user, account.password, "Urdimbre")
+        assertEquals("Datos/Urdimbre", control.view.connecting?.folder)
+        control.chooseFolder("")
+        assertEquals(gtd.ui.Connecting(isWaiting = false, folder = "Urdimbre", hasData = false), control.view.connecting)
+        control.cancelConnecting()
+        computer.close()
+        phone.close()
+    }
+
+    @Test
+    fun `the language is kept on this computer`() {
+        val before = java.util.Locale.getDefault()
+        try {
+            val home = home("a")
+            val english = java.util.Locale.forLanguageTag("en-GB")
+            assertFalse(DesktopLanguage(home, english).run { gtd.ui.Language.isSpanish })
+            DesktopLanguage(home, english).choose(gtd.ui.LanguageChoice.SPANISH)
+            gtd.ui.Language.isSpanish = false
+            assertEquals(gtd.ui.LanguageChoice.SPANISH, DesktopLanguage(home, english).chosen)
+            assertTrue(gtd.ui.Language.isSpanish)
+            assertEquals("es", java.util.Locale.getDefault().language)
+            DesktopLanguage(home, english).choose(gtd.ui.LanguageChoice.SYSTEM)
+            assertEquals(english, java.util.Locale.getDefault())
+        } finally {
+            java.util.Locale.setDefault(before)
+            gtd.ui.Language.isSpanish = true
+        }
+    }
+
+    @Test
     fun `it waits after a change and insists without network`() {
         val server = Server()
         val home = home("a")
@@ -316,8 +423,8 @@ class DesktopTest {
         val (url, user, key) = System.getProperty("nextcloud")?.split(",") ?: return
         val account = Account(url, user, key, "prueba-${System.nanoTime()}")
         val open = { it: Account -> WebDavFolder(it, requireHttps = false) }
-        val phone = Program(home("phone"), MemorySecrets(), open)
-        val computer = Program(home("computer"), DesktopSecrets(home("computer")), open)
+        val phone = Program(home("phone"), MemorySecrets(), open = open)
+        val computer = Program(home("computer"), DesktopSecrets(home("computer")), open = open)
         phone.store.capture("Regar las plantas")
         assertNull(phone.sync.create(account, password).problem)
         assertEquals(Problem.WrongPassword, computer.sync.join(account, "otra que no es").problem)

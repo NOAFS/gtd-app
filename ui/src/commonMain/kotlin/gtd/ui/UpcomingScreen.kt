@@ -44,14 +44,19 @@ fun UpcomingScreen(ui: Ui) {
             if (shown.isEmpty() && later.isEmpty()) item { Empty(t("No hay nada con fecha", "There is nothing with a date")) }
             for ((day, list) in shown) {
                 item(key = "$day") { GroupHeader(longDate(day).replaceFirstChar { it.uppercase() }, null) }
-                appointments[day]?.takeIf { it.isNotEmpty() }?.let { item(key = "$day-appointments") { Hint(it) } }
-                items(list, key = { "$day-${it.action.id}" }) { p ->
-                    ValueRow(titleOf(p.action, p.variant), noteOf(p, day).orEmpty()) { ui.nav.open(Route.EditAction(p.action.id)) }
+                appointments[day]?.takeIf { it.isNotEmpty() }?.let { item(key = "$day-appointments") { InBlock(true, list.isEmpty()) { Hint(it) } } }
+                items(list.size, key = { "$day-${list[it].action.id}" }) { i ->
+                    val p = list[i]
+                    InBlock(i == 0 && appointments[day].isNullOrEmpty(), i == list.lastIndex) {
+                        ValueRow(titleOf(p.action, p.variant), noteOf(p, day).orEmpty()) { ui.nav.open(Route.EditAction(p.action.id)) }
+                    }
                 }
             }
             if (later.isNotEmpty()) {
                 item(key = "later") { GroupHeader(t("Más adelante", "Later"), "${later.size}") }
-                items(later, key = { "later-${it.id}" }) { ValueRow(it.name, relativeDate(it.due!!, today)) { ui.nav.open(Route.EditAction(it.id)) } }
+                items(later.size, key = { "later-${later[it].id}" }) { i ->
+                    InBlock(i == 0, i == later.lastIndex) { ValueRow(later[i].name, relativeDate(later[i].due!!, today)) { ui.nav.open(Route.EditAction(later[i].id)) } }
+                }
             }
         }
     }

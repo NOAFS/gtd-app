@@ -5,6 +5,8 @@ import gtd.core.Area
 import gtd.core.Project
 import gtd.sync.Account
 import gtd.sync.NextcloudLogin
+import gtd.sync.Problem
+import gtd.sync.Sync
 import gtd.sync.SyncException
 import java.io.File
 import java.io.PrintStream
@@ -16,9 +18,11 @@ private const val VERSION = "1"
 
 private const val HELP = """urdimbre-assistant: lets an assistant on this computer read your data and suggest changes.
 
-  connect [address]        connect with a Nextcloud, through the browser
+  connect [address [FOLDER]]
+                           connect with a Nextcloud, through the browser
   connect --webdav ADDRESS USER [FOLDER]
                            connect with another WebDAV server
+                           The folder is found by itself if it is not said.
   mcp                      what the assistant runs (Model Context Protocol)
   api [port]               the same for your own scripts, only inside this computer
   hide NAME | show NAME    keep an area or a project from the assistant, or stop doing it
@@ -79,29 +83,47 @@ private fun ask(question: String): String {
 }
 
 private fun connect(session: Session, arguments: List<String>) {
-    if (session.isConnected) stop("This computer is already connected. To change it, disconnect first.")
+    if (session.isConnected && !session.needsConnecting) stop("This computer is already connected. To change it, disconnect first.")
+    val folder = arguments.getOrNull(if (arguments.firstOrNull() == "--webdav") 3 else 1)?.trim('/')
     val account = if (arguments.firstOrNull() == "--webdav") {
         val address = arguments.getOrNull(1) ?: ask("Address of the WebDAV folder")
         val user = arguments.getOrNull(2) ?: ask("User")
-        Account(address, user, askSecret("Password of the server"), arguments.getOrNull(3) ?: "Urdimbre")
+        Account(address, user, askSecret("Password of the server"), folder ?: Sync.OWN_FOLDER)
     } else {
         val login = NextcloudLogin.start(arguments.firstOrNull() ?: ask("Address of your Nextcloud"), "Urdimbre assistant")
         println("Open this address in the browser and accept there:\n\n  ${login.browserUrl}\n\nWaiting…")
         var accepted: Account? = null
         while (accepted == null) {
             Thread.sleep(2000)
-            accepted = login.finish("Urdimbre")
+            accepted = try {
+                login.finish(folder ?: Sync.OWN_FOLDER)
+            } catch (e: SyncException) {
+                // The person may take a while, and the network come and go.
+                if (e.problem != Problem.Offline) throw e
+                null
+            }
         }
         accepted
     }
     session.use { _, sync ->
-        if (!sync.hasData(account).getOrThrow()) stop("That folder has no data. Connect the phone first.")
-        val problem = sync.join(account, askSecret("Encryption password, the one of the app")).problem
+        val found = whereTheDataAre(sync, account, isSure = folder != null)
+            ?: stop(if (folder == null) "There are no data of the app in that server. Connect the phone first, or say the folder." else "That folder has no data. The app says which one it is, in Synchronisation and copies.")
+        println("The data are in the folder ${found.folder}.")
+        val problem = sync.join(found, askSecret("Encryption password, the one of the app")).problem
         if (sync.status.account == null) stop("It did not work: ${problem?.let(::explain)}.")
         println(if (problem == null) "Connected." else "Connected, although ${explain(problem)}.")
     }
     println("The assistant can now read everything that you do not hide. To hide an area: urdimbre-assistant hide NAME")
     println("If it can also run commands on this computer or read any file, it could skip that and the need for your approval. See docs/assistant.md.")
+}
+
+/** [account], in the folder that has the data. The person may have taken them out of the usual one with the phone. */
+internal fun whereTheDataAre(sync: Sync, account: Account, isSure: Boolean): Account? {
+    if (sync.hasData(account).getOrThrow()) return account
+    // The app makes its own folder inside the one that is chosen, and here it can be said either way.
+    val inside = account.copy(folder = "${account.folder}/${Sync.OWN_FOLDER}")
+    if (isSure) return inside.takeIf { sync.hasData(it).getOrThrow() }
+    return sync.find(account).getOrThrow()?.let { account.copy(folder = it) }
 }
 
 private fun mcp(session: Session) {

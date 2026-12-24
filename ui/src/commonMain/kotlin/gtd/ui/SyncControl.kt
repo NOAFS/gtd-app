@@ -11,6 +11,21 @@ data class SyncView(
     /** Last time everything was up to date, in milliseconds since 1970. */
     val lastSuccess: Long? = null,
     val problem: Problem? = null,
+    /** The folder where the data are, inside the user's files. */
+    val folder: String = "",
+    /** The folder where they were, if some other device may still be using it. */
+    val oldFolder: String? = null,
+    /** A connection that is halfway, even if the app was closed meanwhile. */
+    val connecting: Connecting? = null,
+)
+
+data class Connecting(
+    /** The person still has to accept in the browser. */
+    val isWaiting: Boolean,
+    val folder: String = "",
+    /** Whether the folder already has data. Null if it is not known yet. */
+    val hasData: Boolean? = null,
+    val problem: Problem? = null,
 )
 
 /**
@@ -21,17 +36,37 @@ interface SyncControl {
     /** Readable from the screens, which follow its changes. */
     val view: SyncView
 
-    /** Connects through the browser, and waits until the person accepts there. Then as [connect]. */
-    suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean
+    /**
+     * Connects through the browser. It returns when the person has accepted there, and what comes
+     * next is in [SyncView.connecting]. If there was already a connection, it goes on with the
+     * folder it had and nothing else is needed.
+     */
+    suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit)
 
-    /** Checks the folder and remembers it for [start]. Returns whether it already has data. */
-    suspend fun connect(address: String, user: String, password: String, folder: String): Boolean
+    /** The same, with a user and a password. */
+    suspend fun connect(address: String, user: String, password: String, folder: String)
+
+    /** Goes on with what was halfway. What goes wrong is in [SyncView.connecting]. */
+    suspend fun resume()
+
+    /** Opens the page of the browser again, if it is what is being waited for. */
+    fun openBrowserAgain(openBrowser: (String) -> Unit)
+    fun cancelConnecting()
+
+    /** The folders inside [path], of the account in use or the one being connected. */
+    suspend fun folders(path: String): List<String>
+
+    /** While connecting: the data will be in [path], or in a folder of the app inside it. */
+    suspend fun chooseFolder(path: String)
 
     /** Begins to synchronise with the folder just connected. [password] is the one that encrypts. */
-    suspend fun start(password: String, hasData: Boolean): SyncResult
+    suspend fun start(password: String): SyncResult
 
-    /** After [Problem.AccessDenied]: goes on with the folder just connected, without asking for the password. */
-    suspend fun reconnect(): SyncResult
+    /** Takes the data to [path], or to a folder of the app inside it. The other devices follow. */
+    suspend fun moveTo(path: String): SyncResult
+
+    /** Deletes the folder where the data were, without waiting for the other devices. */
+    suspend fun deleteOldFolder(): SyncResult
 
     suspend fun sync(): SyncResult
     suspend fun changePassword(password: String): SyncResult

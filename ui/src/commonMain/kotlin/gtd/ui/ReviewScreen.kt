@@ -52,7 +52,7 @@ fun ReviewScreen(ui: Ui) {
     val store = ui.store
     val review = remember(store.data, store.today) { store.review }
     val plan = store.plan(review.currentWeek)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
+    Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
         ScreenTitle(nameOf(Tab.REVIEW))
         // The month and the year go on from the weekly review, so they are offered once it is done.
         val wider = listOf(Horizon.MONTH, Horizon.YEAR).firstOrNull(review::isDue)
@@ -94,6 +94,7 @@ fun ReviewScreen(ui: Ui) {
             GroupHeader(t("Resultados de ", "Outcomes of ") + nameOf(horizon, start), null)
             Outcomes(ui, wide, canAdd = false)
         }
+        NewBlock()
         OptionRow(t("Estadísticas", "Statistics")) { ui.nav.open(Route.Stats) }
         if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
         if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
@@ -129,12 +130,13 @@ internal fun Outcomes(ui: Ui, plan: Plan, canAdd: Boolean = true) {
     }
 }
 
-private enum class Step { LAST_WEEK, INBOX, STALLED, WAITING, AREAS, HABITS, NEXT_WEEK }
+private enum class Step { LAST_WEEK, INBOX, STALLED, DRAGGING, WAITING, AREAS, HABITS, NEXT_WEEK }
 
 private fun titleOf(step: Step, isLate: Boolean) = when (step) {
     Step.LAST_WEEK -> if (isLate) t("La semana pasada", "Last week") else t("La semana que termina", "The week that ends")
     Step.INBOX -> t("Bandeja", "Inbox")
     Step.STALLED -> t("Proyectos parados", "Stalled projects")
+    Step.DRAGGING -> t("Tareas que se alargan", "Tasks that take long")
     Step.WAITING -> t("A la espera", "Waiting")
     Step.AREAS -> t("Áreas sin movimiento", "Quiet areas")
     Step.HABITS -> t("Hábitos que no salen", "Habits that are not working")
@@ -145,6 +147,7 @@ private fun isEmpty(step: Step, store: AppStore, review: Review) = when (step) {
     Step.LAST_WEEK, Step.NEXT_WEEK -> false
     Step.INBOX -> store.waiting == 0
     Step.STALLED -> review.stalled.isEmpty()
+    Step.DRAGGING -> review.dragging.isEmpty()
     Step.WAITING -> review.waiting.isEmpty() && review.waitingProjects.isEmpty()
     Step.AREAS -> review.quietAreas.isEmpty()
     Step.HABITS -> review.struggling.isEmpty()
@@ -168,7 +171,7 @@ fun WeeklyReviewScreen(ui: Ui) {
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, t("Revisión semanal", "Weekly review"))
         LinearProgressIndicator({ (step.ordinal + 1f) / Step.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 titleOf(step, review.isLate),
                 Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
@@ -178,6 +181,7 @@ fun WeeklyReviewScreen(ui: Ui) {
                 Step.LAST_WEEK -> LookBack(ui, review, Horizon.WEEK)
                 Step.INBOX -> Clarify(ui)
                 Step.STALLED -> Stalled(ui, review)
+                Step.DRAGGING -> Dragging(ui, review)
                 Step.WAITING -> Waiting(ui, review)
                 Step.AREAS -> QuietAreas(ui, review)
                 Step.HABITS -> Habits(ui, review)
@@ -244,6 +248,28 @@ private fun Stalled(ui: Ui, review: Review) {
         Decisions(ui, project, Status.WAITING, Status.PAUSED, Status.CLOSED)
     }
     if (review.stalled.isEmpty()) AllClear()
+}
+
+@Composable
+private fun Dragging(ui: Ui, review: Review) {
+    val store = ui.store
+    Hint(
+        t(
+            "Has avanzado en ellas varios días y siguen abiertas. Ayuda tener claro qué es lo próximo, o partirlas en algo que se termine.",
+            "They have advanced for several days and are still open. It helps to be clear about what comes next, or to split them into something that finishes.",
+        ),
+    )
+    for (action in review.dragging) {
+        var next by remember(action.id) { mutableStateOf<String?>(null) }
+        GroupHeader(action.name, null)
+        next?.let { Hint(t("Apuntado en Siguientes: ", "Noted in Next: ") + it) }
+        AddField(t("¿Cuál es el siguiente paso concreto?", "What is the next concrete step?")) {
+            store.save(store.newAction(it, action.place).copy(importance = action.importance))
+            next = it
+        }
+        Decisions(ui, action, Status.WAITING, Status.PAUSED)
+    }
+    if (review.dragging.isEmpty()) AllClear()
 }
 
 @Composable

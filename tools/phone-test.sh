@@ -11,7 +11,13 @@ apks=app/build/outputs/apk
 echo "== The main flows, with the debug build"
 "$adb" install -r "$apks/debug/app-debug.apk"
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+# These tests cannot close a warning of the system, and with one on top the app never has the focus.
+for _ in 1 2 3; do
+  look before
+  close_warning before
+done
 "$adb" shell am instrument -w $app.test/androidx.test.runner.AndroidJUnitRunner | tee build/phone/tests.txt
+"$adb" pull /sdcard/Download/widget.png build/phone/widget.png || true
 grep -q '^OK (' build/phone/tests.txt || status=1
 "$adb" uninstall $app.test
 "$adb" uninstall $app
@@ -34,9 +40,31 @@ shows updated 'Next'
 touch_text updated Next
 shows kept 'Inbox' updated Next
 
+if [ "$api" -ge 33 ]; then
+  echo "== Another language only for the app, also after closing it"
+  "$adb" shell cmd locale set-app-locales $app --locales es
+  "$adb" shell am force-stop $app
+  start
+  shows spanish 'Siguientes'
+  # Several times, because what the system says can come in another order.
+  for _ in 1 2 3 4; do
+    "$adb" shell cmd locale set-app-locales $app --locales en
+    shows english 'Next'
+    "$adb" shell cmd locale set-app-locales $app --locales es
+    shows spanish 'Siguientes'
+  done
+  "$adb" shell cmd locale set-app-locales $app --locales en
+  shows english 'Next'
+fi
+
 echo "== What Android would take to another phone"
-"$adb" root > /dev/null
-"$adb" wait-for-device
+# Changing to root restarts what adb talks to, and the answer can get lost on the way.
+for _ in 1 2 3 4 5; do
+  "$adb" root > /dev/null 2>&1 || true
+  sleep 2
+  timeout 60 "$adb" wait-for-device
+  [ "$("$adb" shell id -u || true)" != 0 ] || break
+done
 "$adb" shell bmgr enable true
 "$adb" shell bmgr transport com.android.localtransport/.LocalTransport
 "$adb" shell settings put secure backup_local_transport_parameters is_device_transfer=true

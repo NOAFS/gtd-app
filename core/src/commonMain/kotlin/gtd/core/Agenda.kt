@@ -41,6 +41,8 @@ data class Today(
     val pending: List<Pending>,
     val done: List<Done>,
     val avoid: List<Avoided>,
+    /** What advanced without being finished. */
+    val advanced: List<Action> = emptyList(),
 ) {
     val minutesLeft: Int get() = pending.sumOf { it.action.minutes ?: 0 }
 }
@@ -67,6 +69,7 @@ class Agenda(
         val active = actions.filter { it.created <= day && it.statusAt(day) == Status.ACTIVE }
         val (avoid, toDo) = active.partition { it.routineFor(day)?.direction == Direction.AVOID }
         val pending = toDo
+            .filter { !hasAdvanced(it, day) }
             .mapNotNull { pendingOn(it, day, it.id == taskOfTheDay) }
             .filter {
                 !isMinimum(day) || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
@@ -91,12 +94,13 @@ class Agenda(
                 val happened = of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id }
                 Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
             },
+            advanced = active.filter { hasAdvanced(it, day) },
         )
     }
 
     /** One-off actions that can be done now but are not asked for today. */
     fun next(day: LocalDate): List<Action> {
-        val today = today(day).pending.mapTo(HashSet()) { it.action.id }
+        val today = today(day).run { pending.map { it.action.id } + advanced.map { it.id } }.toHashSet()
         return actions.filter {
             !it.isRoutine && it.id !in held && it.created <= day && it.id !in today && it.statusAt(day) == Status.ACTIVE &&
                 isOpen(it) && (hiddenUntil(it) ?: day) <= day
@@ -197,6 +201,9 @@ class Agenda(
     private fun isMinimum(day: LocalDate) = choices[day.toString()]?.minimum ?: false
 
     private fun isOpen(action: Action) = isOpen(action, records)
+
+    private fun hasAdvanced(action: Action, day: LocalDate) =
+        choices[day.toString()]?.advanced?.get(action.id) == true && !action.isRoutine && isOpen(action)
 
     private fun postponedTo(action: Action, occasion: Occasion?) =
         of(action).lastOrNull { it.type == RecordType.POSTPONED && it.occasion == occasion?.start }?.postponedTo

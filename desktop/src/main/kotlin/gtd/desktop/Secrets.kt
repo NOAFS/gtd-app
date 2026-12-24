@@ -29,11 +29,20 @@ interface KeyKeeper {
  * system keeps: Windows ties it to the user's account, and Linux puts it in the user's keyring.
  */
 class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = systemKeeper(home)) : SecretStore {
-    private val file = home.file(FILE)
     private var key: ByteArray? = null
 
+    /** The connection that is halfway, in a file of its own with the same key. */
+    val connecting = object : SecretStore {
+        override fun load() = read(CONNECTING)
+        override fun save(secret: String?) = write(CONNECTING, secret)
+    }
+
+    override fun load() = read(FILE)
+    override fun save(secret: String?) = write(FILE, secret)
+
     @Synchronized
-    override fun load(): String? {
+    private fun read(name: String): String? {
+        val file = home.file(name)
         if (!file.exists()) return null
         return try {
             val bytes = file.readBytes()
@@ -49,9 +58,10 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
     }
 
     @Synchronized
-    override fun save(secret: String?) {
+    private fun write(name: String, secret: String?) {
         if (secret == null) {
-            file.delete()
+            // The key goes with the last thing that it opens.
+            if (!home.file(name).delete() || listOf(FILE, CONNECTING).any { home.file(it).exists() }) return
             key = null
             attempt { keeper.delete() }
             return
@@ -59,7 +69,7 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
         // If there is something but it cannot be opened, another key takes its place.
         val good = attempt(::knownKey) ?: newKey()
         val cipher = Cipher.getInstance(ALGORITHM).apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(good, "AES")) }
-        home.write(FILE, cipher.iv + cipher.doFinal(secret.encodeToByteArray()))
+        home.write(name, cipher.iv + cipher.doFinal(secret.encodeToByteArray()))
     }
 
     private fun knownKey(): ByteArray? = key ?: keeper.load()?.also { key = it }
@@ -71,6 +81,7 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
 
     private companion object {
         const val FILE = "sync.secret"
+        const val CONNECTING = "connecting.secret"
         const val ALGORITHM = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128

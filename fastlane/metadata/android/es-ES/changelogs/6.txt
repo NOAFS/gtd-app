@@ -1,0 +1,1 @@
+El idioma de la app se puede elegir en Ajustes, sea cual sea el del teléfono.

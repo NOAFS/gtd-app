@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import java.io.File
+import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -17,9 +21,11 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
@@ -30,11 +36,16 @@ import gtd.core.Cadence
 import gtd.core.Importance
 import gtd.core.Period
 import gtd.core.Routine
+import gtd.core.Tag
 import gtd.core.log.Kinds
 import gtd.ui.AppStore
 import gtd.ui.Language
+import gtd.ui.LanguageChoice
 import gtd.data.Database
 import gtd.ui.Appointment
+import gtd.ui.WidgetAccent
+import gtd.ui.WidgetBackground
+import gtd.ui.WidgetLook
 import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
@@ -43,6 +54,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -82,6 +94,7 @@ class PhoneTest {
             compose.onNodeWithText("Meditate").assertIsOff().performClick()
             it.recreate()
             compose.runOnIdle { Language.isSpanish = false }
+            compose.onNodeWithText("Done").performClick()
             compose.onNodeWithText("Meditate").assertIsOn()
         }
     }
@@ -142,6 +155,53 @@ class PhoneTest {
         Unit
     }
 
+    @Test fun severalActionsMoveTogether() = open().use {
+        val names = listOf("Sweep", "Mop")
+        val tag = Database.newId()
+        val actions = names.map { name -> store.newAction(name).copy(tags = mapOf(tag to true)) }
+        onMain { store.save(Tag(tag, "t_home"), *actions.toTypedArray()) }
+        fun places() = compose.runOnIdle { actions.map { store.data.actions.getValue(it.id).place } }
+        compose.onNodeWithText("Areas").performClick()
+        compose.onNodeWithText("No place").performClick()
+        compose.onNodeWithText("Move several at once").performClick()
+        compose.onNodeWithText("#t_home (2)").performClick()
+        // What is chosen stays when the phone turns.
+        it.recreate()
+        compose.runOnIdle { Language.isSpanish = false }
+        compose.onNodeWithText("Move 2").performClick()
+        compose.onNodeWithText("In a new area").performClick()
+        compose.onNodeWithText("OK").performClick()
+        val area = compose.runOnIdle { store.data.areas.values.single { it.name == "Home" }.id }
+        assertEquals(listOf(area, area), places())
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(listOf(null, null), places())
+        compose.runOnIdle { assertTrue(store.data.areas.isEmpty()) }
+    }
+
+    @Test fun theLanguageCanBeChosen() = open().use {
+        fun shows(text: String) = compose.waitUntil(20_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        fun languageOfAndroid(): String {
+            var language = ""
+            it.onActivity { activity -> language = activity.resources.configuration.locales[0].language }
+            return language
+        }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Look and language (Idioma)").performClick()
+        try {
+            compose.onNodeWithText("Español").performScrollTo().performClick()
+            shows("Aspecto e idioma (Language)")
+            waitFor(20) { languageOfAndroid() == "es" }
+            it.recreate()
+            shows("Aspecto e idioma (Language)")
+            assertEquals(LanguageChoice.SPANISH, app.language.chosen)
+        } finally {
+            onMain { app.language.choose(LanguageChoice.SYSTEM) }
+        }
+        shows("Look and language (Idioma)")
+        waitFor(20) { languageOfAndroid() == "en" }
+    }
+
     @Test fun theLicencesComeWithTheApp() {
         for (file in listOf("gpl-3.0", "apache-2.0", "others")) assertTrue(file, app.await().platform.license(file).length > 1000)
     }
@@ -199,12 +259,29 @@ class PhoneTest {
                 throw AssertionError("\"$text\" is not in the widget, but $shown")
             }
             waitFor("Today · 1")
+            waitFor("Essential · 1")
             store.touchWidgetRow(meditate, wasDone = false)
             waitFor("Today")
+            // What is done is there, in a closed group.
+            waitFor("Done · 1")
+            onMain { assertFalse("Meditate" in textsIn(view)) }
+            val widgets = (context.applicationContext as GtdApplication).widgets
+            widgets.change(id, WidgetLook(opacity = 30, background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, isTight = true, closed = emptySet()))
+            waitFor("Meditate")
+            keepPicture(view)
         } finally {
             onMain(host::stopListening)
             host.deleteAppWidgetId(id)
         }
+    }
+
+    /** For a person to look at it afterwards. */
+    private fun keepPicture(view: View) {
+        val picture = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+        onMain { Canvas(picture).apply { drawColor(Color.rgb(40, 80, 130)) }.let(view::draw) }
+        val file = File(context.getExternalFilesDir(null), "widget.png")
+        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        shell("cp $file /sdcard/Download/widget.png")
     }
 
     private fun onMain(work: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(work)

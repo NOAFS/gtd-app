@@ -11,6 +11,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 enum class Tab { TODAY, NEXT, AREAS, REVIEW }
 
+@Serializable
+enum class SettingsPart { PLANNING, LOOK, FEATURES, DATA, ABOUT }
+
 /** Where one can be, on top of a tab. */
 @Serializable
 sealed interface Route {
@@ -22,6 +25,7 @@ sealed interface Route {
     @Serializable data class License(val file: String) : Route
     @Serializable data object Upcoming : Route
     @Serializable data object Loose : Route
+    @Serializable data class MoveSeveral(val from: String?) : Route
     @Serializable data object Stats : Route
     @Serializable data class History(val id: String) : Route
     @Serializable data object WeeklyReview : Route
@@ -32,11 +36,15 @@ sealed interface Route {
     @Serializable data object Prizes : Route
     @Serializable data object Search : Route
     @Serializable data object Settings : Route
+    @Serializable data class SettingsOf(val part: SettingsPart) : Route
     @Serializable data object Tags : Route
     @Serializable data object Trash : Route
     @Serializable data object Import : Route
     @Serializable data object Sync : Route
     @Serializable data object Tasks : Route
+    @Serializable data object Closings : Route
+    @Serializable data object ExampleAreas : Route
+    @Serializable data class LookOfWidget(val id: Int, val fromOutside: Boolean = false) : Route
 }
 
 /** Remembers where one is and how one got there. */
@@ -64,7 +72,7 @@ class Navigator {
     fun back() {
         val leaving = route
         place = if (place.stack.isNotEmpty()) place.copy(stack = place.stack.dropLast(1)) else Place()
-        if (leaving is Route.Capture && leaving.fromOutside) onLeave()
+        if (leaving is Route.Capture && leaving.fromOutside || leaving is Route.LookOfWidget && leaving.fromOutside) onLeave()
     }
 
     fun save(): String = Json.encodeToString(place)

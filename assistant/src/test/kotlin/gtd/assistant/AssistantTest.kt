@@ -290,6 +290,7 @@ private class MemoryFolder : RemoteFolder {
     override fun get(path: String): ByteArray? { check(); return files[path] }
     override fun create(path: String, bytes: ByteArray): Boolean { check(); return files.putIfAbsent(path, bytes) == null }
     override fun delete(path: String) { check(); files.remove(path) }
+    override fun deleteIfEmpty() = Unit
     override fun makeFolder(path: String) = check()
 }
 
@@ -361,6 +362,46 @@ class SessionTest {
         threads.forEach { it.join() }
         phoneSync.sync()
         assertEquals(20, phone.snapshot.proposals.size)
+        home.deleteRecursively()
+    }
+
+    /** The folder [root] of the shared one. */
+    private fun at(root: String) = object : RemoteFolder by folder {
+        private fun full(path: String) = listOf(root, path).filter { it.isNotEmpty() }.joinToString("/")
+        override fun list(path: String) = folder.list(full(path))
+        override fun get(path: String) = folder.get(full(path))
+        override fun create(path: String, bytes: ByteArray) = folder.create(full(path), bytes)
+        override fun delete(path: String) = folder.files.keys.filter { it == full(path) || it.startsWith(full(path) + "/") }.forEach(folder::delete)
+    }
+
+    @Test
+    fun `it finds the folder that the phone moved, and follows it if it moves again`() {
+        val home = Files.createTempDirectory("gtd").toFile()
+        val sync = Sync(phone, object : SecretStore {
+            var secret: String? = null
+            override fun load() = secret
+            override fun save(secret: String?) { this.secret = secret }
+        }, open = { at(it.folder) })
+        val usual = account.copy(folder = Sync.OWN_FOLDER)
+        assertNull(sync.create(usual, "una clave larga de prueba").problem)
+        assertNull(sync.moveTo("Datos/Urdimbre").problem)
+        var later = 0L
+        val session = Session(home, { at(it.folder) }) { System.currentTimeMillis() + later }
+        session.use { _, own ->
+            assertEquals("Datos/Urdimbre", whereTheDataAre(own, usual, isSure = false)?.folder)
+            // Said as the folder that was chosen on the phone, or whole.
+            assertEquals("Datos/Urdimbre", whereTheDataAre(own, usual.copy(folder = "Datos"), isSure = true)?.folder)
+            assertEquals("Datos/Urdimbre", whereTheDataAre(own, usual.copy(folder = "Datos/Urdimbre"), isSure = true)?.folder)
+            assertNull(whereTheDataAre(own, usual.copy(folder = "Fotos"), isSure = true))
+            assertNull(own.join(usual.copy(folder = "Datos/Urdimbre"), "una clave larga de prueba").problem)
+        }
+        assertFalse(session.needsConnecting)
+        assertNull(sync.moveTo("Otra/Urdimbre").problem)
+        later = 120_000
+        assertFalse("warning" in session.call("propose_action", json("""{"name":"Comprar pintura"}"""), "Claude"))
+        assertEquals("Otra/Urdimbre", session.use { _, own -> own.status.account?.folder })
+        assertNull(sync.sync().problem)
+        assertEquals("Comprar pintura", phone.snapshot.proposals.values.single().name)
         home.deleteRecursively()
     }
 

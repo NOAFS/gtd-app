@@ -6,26 +6,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
-import gtd.core.log.Kinds
-import kotlin.test.assertFalse
-import kotlin.random.Random
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,6 +43,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -53,6 +56,7 @@ import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Capture
+import gtd.core.DayChoice
 import gtd.core.Direction
 import gtd.core.Gain
 import gtd.core.Goal
@@ -71,26 +75,30 @@ import gtd.core.Rest
 import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
+import gtd.core.Tag
 import gtd.core.VariantRule
 import gtd.core.Variants
+import gtd.core.log.Kinds
 import gtd.data.Database
 import gtd.sync.Problem
 import gtd.sync.SyncException
 import gtd.sync.SyncResult
 import java.io.File
 import java.nio.file.Files
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 
@@ -151,7 +159,7 @@ class AppTest {
         runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f, fontScale)) {
             store = AppStore(db) { time }
             nav = Navigator()
-            setContent { AppTheme(look) { App(store, nav, platform) } }
+            setContent { AppTheme(look, store.accent) { App(store, nav, platform) } }
             test()
         }
 
@@ -183,11 +191,16 @@ class AppTest {
         onNode(hasText(text) and hasSetTextAction()).performImeAction()
     }
 
+    /** What is done is in a closed group. */
+    private fun ComposeUiTest.openDone() = onNodeWithText("Hechas").performScrollTo().performClick()
+
     @Test fun oneTouchCompletesAndAnotherUndoes() {
         sample()
         phone {
             shot("today")
             onNodeWithText("Meditar").assertIsOff().performClick()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            openDone()
             onNodeWithText("Meditar").assertIsOn()
             onNodeWithText("Meditar, hecho").assertExists()
             touch("Meditar")
@@ -195,9 +208,9 @@ class AppTest {
             touch("Meditar")
         }
         reopen()
-        phone { onNodeWithText("Meditar").assertIsOn() }
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 3, 0)
-        phone { onNodeWithText("Meditar").assertIsOn() }
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 5, 0)
         phone { onNodeWithText("Meditar").assertIsOff() }
     }
@@ -222,6 +235,7 @@ class AppTest {
             hold("Ejercicio de fuerza · piernas")
             touch("Hacer «brazos»")
             waitForIdle()
+            openDone()
             onNodeWithText("Ejercicio de fuerza · brazos").assertIsOn()
         }
     }
@@ -272,7 +286,22 @@ class AppTest {
         time = LocalDateTime(2026, 3, 15, 9, 0)
         phone {
             touch("Cambiar las sábanas")
+            openDone()
             onNodeWithText("Cambiar las sábanas").assertIsOn()
+        }
+    }
+
+    /** As it comes from Todoist, with the date of the end of the week. */
+    @Test fun whatBeginsLaterThisWeekHasMargin() {
+        val sunday = LocalDate(2026, 3, 15)
+        db.write { put(Action("Peinar", "Peinar al gato", start, Importance.ESSENTIAL, routine = mapOf(sunday to Routine(Cadence.Every(1, Period.WEEK, sunday), Period.WEEK)))) }
+        phone {
+            onNodeWithText("Peinar al gato").assertDoesNotExist()
+            touch("Con más margen")
+            touch("Peinar al gato")
+            openDone()
+            onNodeWithText("Peinar al gato").assertIsOn()
+            onNodeWithText("Esencial").assertDoesNotExist()
         }
     }
 
@@ -327,7 +356,7 @@ class AppTest {
             touch("Bandeja")
             shot("inbox")
             touch("Una acción")
-            touch("Varias acciones")
+            touch("Un proyecto, con varias acciones")
             onNode(hasSetTextAction()).performTextInput("Buscar una receta")
             touch("Aceptar")
             waitForIdle()
@@ -416,6 +445,52 @@ class AppTest {
             onNodeWithText("De un área borrada").assertExists()
             onNodeWithText("Regar").assertDoesNotExist()
             shot("loose")
+        }
+    }
+
+    @Test fun severalActionsMoveAtOnce() {
+        db.write {
+            put(Tag("t", "t_casa"))
+            put(Area("salud", "Salud"))
+            put(Action("viejo", "Caminar", start, place = "salud", order = 7.0))
+            for ((i, name) in listOf("Barrer", "Fregar").withIndex()) put(daily(name, Importance.IMPORTANT) { copy(tags = mapOf("t" to true), order = i.toDouble()) })
+            put(daily("Meditar", Importance.ESSENTIAL))
+            put(daily("Estirar", Importance.ESSENTIAL) { copy(order = 1.0) })
+        }
+        fun placeOf(name: String) = store.data.actions.getValue(name).place
+        phone {
+            touch("Áreas")
+            touch("Sin sitio")
+            touch("Mover varias a la vez")
+            onNodeWithText("Elige qué mover").assertIsNotEnabled()
+            touch("#t_casa (2)")
+            shot("move")
+            touch("Mover 2")
+            touch("En un área nueva")
+            // The name comes from the tag.
+            touch("Aceptar")
+            waitForIdle()
+            val area = store.data.areas.values.single { it.name == "Casa" }
+            assertEquals(listOf(area.id, area.id, null), listOf(placeOf("Barrer"), placeOf("Fregar"), placeOf("Meditar")))
+            touch("Deshacer")
+            waitForIdle()
+            assertEquals(listOf(null, null), listOf(placeOf("Barrer"), placeOf("Fregar")))
+            assertTrue(store.data.areas.keys == setOf("salud"))
+
+            touch("Meditar")
+            touch("Estirar")
+            touch("Mover 2")
+            touch("Salud")
+            waitForIdle()
+            assertEquals(listOf("viejo", "Meditar", "Estirar"), store.data.actions.values.filter { it.place == "salud" }.sortedBy { it.order }.map { it.id })
+            onNodeWithText("Meditar").assertDoesNotExist()
+
+            // With nothing left to move, it goes back.
+            touch("Todas (2)")
+            touch("Mover 2")
+            touch("Salud")
+            waitForIdle()
+            onNodeWithText("Mover varias").assertDoesNotExist()
         }
     }
 
@@ -515,6 +590,131 @@ class AppTest {
         assertEquals(4, db.snapshot.areas.size)
     }
 
+    @Test fun theExampleAreasCanComeLater() {
+        db.write { put(Area("s", "Salud")) }
+        phone {
+            touch("Áreas")
+            touchIcon("Más opciones")
+            touch("Áreas de ejemplo")
+            touch("Hogar")
+            touch("Dinero")
+            touch("Añadir")
+            waitForIdle()
+            assertEquals(listOf("Salud", "Hogar", "Dinero"), store.data.areas.values.sortedBy { it.order }.map { it.name })
+            onNodeWithText("Dinero").assertExists()
+            touch("Deshacer")
+            assertEquals(1, store.data.areas.size)
+        }
+    }
+
+    @Test fun projectsAndGoalsAlsoStartFromTheAreas() {
+        sample()
+        phone {
+            touch("Áreas")
+            onNodeWithText("Proyecto: Tomar medidas").assertExists()
+            shot("areas-menu")
+            touchIcon("Más opciones")
+            touch("Nuevo proyecto")
+            onNodeWithText("¿En qué área va el proyecto?").assertExists()
+            onAllNodesWithText("Salud").onLast().performClick()
+            onNode(hasSetTextAction()).performTextInput("Correr diez kilómetros")
+            touch("Aceptar")
+            waitForIdle()
+            assertEquals("salud", store.data.projects.values.single { it.name == "Correr diez kilómetros" }.place)
+            touchIcon("Volver")
+            touchIcon("Más opciones")
+            touch("Nuevo objetivo")
+            onAllNodesWithText("Sin sitio").onLast().performClick()
+            onNode(hasSetTextAction()).performTextInput("Dormir mejor")
+            touch("Aceptar")
+            waitForIdle()
+            assertNull(store.data.goals.values.single().place)
+        }
+    }
+
+    @Test fun advancingIsEnoughForToday() {
+        sample()
+        db.write { put(daily("Tarea diaria", Importance.IMPORTANT)) }
+        phone {
+            touch("Elegir la tarea del día")
+            touch("Pedir cita en la peluquería")
+            shot("task-of-the-day")
+            touch("He avanzado")
+            shot("task-routine")
+            onAllNodesWithText("Tarea diaria").onLast().performClick()
+            waitForIdle()
+            assertEquals("Tarea diaria", store.data.settings.taskRoutine)
+            onNodeWithText("He avanzado").assertDoesNotExist()
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            onNodeWithText("Tarea diaria").assertDoesNotExist()
+            onNodeWithText("Hechas").performScrollTo().performClick()
+            shot("today-done")
+            onNodeWithText("Tarea diaria").performScrollTo().assertIsOn()
+            onNodeWithText("Pedir cita en la peluquería").performScrollTo().assertIsOn()
+            assertTrue(gtd.core.Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records))
+            assertTrue(store.data.agenda.next(store.today).none { it.id == "Cita" })
+
+            // A touch takes both back. The message with Undo is over the row for a few seconds.
+            onNodeWithText("Pedir cita en la peluquería").performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("He avanzado").performScrollTo().assertExists()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("Tarea diaria"), store.data.agenda.today(store.today).done.map { it.action.id })
+        }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        phone {
+            touch("Seguir con «Pedir cita en la peluquería»")
+            touch("Pedir cita en la peluquería")
+            waitForIdle()
+            // Finishing it also counts as having worked on it.
+            assertEquals(setOf("Tarea diaria", "Cita"), store.data.agenda.today(store.today).done.map { it.action.id }.toSet())
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            onNodeWithText("He avanzado").assertExists()
+        }
+    }
+
+    @Test fun advancingWithoutARoutine() {
+        db.write { put(Action("x", "Escribir el informe", start)) }
+        phone {
+            runOnIdle { store.chooseTaskOfTheDay(store.data.actions.getValue("x")) }
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("x"), store.data.agenda.today(store.today).advanced.map { it.id })
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).advanced.isEmpty())
+            // From the widget, too.
+            runOnIdle {
+                store.advance(store.data.actions.getValue("x"))
+                assertTrue(store.widgetRows().single().isDone)
+                store.touchWidgetRow("x", wasDone = true)
+                assertFalse(store.widgetRows().single().isDone)
+            }
+        }
+    }
+
+    @Test fun whatAdvancesForDaysAsksForTheNextStep() {
+        db.write {
+            put(Action("x", "Escribir el informe", start))
+            for (day in 9..11) put(DayChoice("2026-03-$day".replace("-9", "-09"), task = "x", advanced = mapOf("x" to true)))
+        }
+        phone {
+            runOnIdle {
+                assertEquals(listOf("x"), store.review.dragging.map { it.id })
+                nav.open(Route.WeeklyReview)
+                store.goToReviewStep(Horizon.WEEK, 3)
+            }
+            onNodeWithText("Tareas que se alargan").assertExists()
+            write("¿Cuál es el siguiente paso concreto?", "Hacer el índice")
+            onNodeWithText("Apuntado en Siguientes: Hacer el índice").assertExists()
+            shot("review-dragging")
+        }
+    }
+
     @Test fun searchingAndTheTrash() {
         sample()
         phone {
@@ -529,7 +729,7 @@ class AppTest {
             touchIcon("Más opciones")
             touch("Papelera")
             shot("trash")
-            touch("Área: Jardín")
+            touch("Jardín")
             assertEquals("Jardín", db.snapshot.areas.getValue("jardin").name)
         }
     }
@@ -540,9 +740,10 @@ class AppTest {
             touchIcon("Más opciones")
             touch("Ajustes")
             shot("settings")
+            touch("Planificación")
             onNodeWithText("Cada día por separado").performScrollTo().performClick()
             onNodeWithText("Miércoles").performScrollTo().performClick()
-            onNode(hasSetTextAction()).performTextReplacement("30")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
             touch("Aceptar")
             waitForIdle()
         }
@@ -575,7 +776,17 @@ class AppTest {
             onNode(hasSetTextAction()).performTextReplacement("good")
             touch("Leer mis tareas")
             shot("import")
+            touch("Hogar (2)")
+            onNodeWithText("Tu proyecto «Hogar» se convertirá en").assertExists()
+            shot("import-project")
+            onAllNodesWithText("Un área").onLast().performClick()
             onNodeWithText("Importar").performScrollTo().performClick()
+            // The examples, without the one there is already.
+            onNodeWithText("Ya tienes: Hogar.").assertExists()
+            shot("example-areas")
+            onNodeWithText("Hogar").assertDoesNotExist()
+            onNodeWithText("Añadir").assertIsNotEnabled()
+            touch("Ahora no")
             onNodeWithText("Meditar").assertExists()
             assertEquals(setOf("jardin"), store.data.tags.values.map { it.name }.toSet())
             assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
@@ -588,19 +799,33 @@ class AppTest {
     private class FakeSync(val folderHasData: Boolean) : SyncControl {
         override var view by mutableStateOf(SyncView())
         val used = ArrayList<String>()
-        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
+        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
             if ("." !in address) throw SyncException(Problem.NotWebDav)
-            return folderHasData
+            view = view.copy(connecting = Connecting(isWaiting = true))
         }
-        override suspend fun connect(address: String, user: String, password: String, folder: String) = folderHasData
+        fun acceptInTheBrowser() { view = view.copy(connecting = Connecting(isWaiting = false, folder = "Urdimbre", hasData = folderHasData)) }
+        override suspend fun connect(address: String, user: String, password: String, folder: String) = acceptInTheBrowser()
+        override suspend fun resume() = Unit
+        override fun openBrowserAgain(openBrowser: (String) -> Unit) = Unit
+        override fun cancelConnecting() { view = view.copy(connecting = null) }
+        override suspend fun folders(path: String) = if (path.isEmpty()) listOf("Datos", "Fotos") else emptyList()
+        private fun inside(path: String) = if (path.isEmpty()) "Urdimbre" else "$path/Urdimbre"
+        override suspend fun chooseFolder(path: String) { view = view.copy(connecting = view.connecting?.copy(folder = inside(path))) }
+        override suspend fun moveTo(path: String): SyncResult {
+            view = view.copy(folder = inside(path), oldFolder = view.folder)
+            return SyncResult(0, 0)
+        }
+        override suspend fun deleteOldFolder(): SyncResult {
+            view = view.copy(oldFolder = null)
+            return SyncResult(0, 0)
+        }
         private fun finish(password: String): SyncResult {
             used += password
             if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
-            view = SyncView("ana en nube.example.org", lastSuccess = 0)
+            view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = view.connecting?.folder ?: view.folder)
             return SyncResult(0, 0)
         }
-        override suspend fun start(password: String, hasData: Boolean) = finish(password)
-        override suspend fun reconnect() = finish("")
+        override suspend fun start(password: String) = finish(password)
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
@@ -642,7 +867,7 @@ class AppTest {
             onNodeWithText("Cumple de Ana · 17:30 Dentista").assertExists()
             touchIcon("Día anterior")
             onNodeWithText("Cumple de Ana · 8:00 Desayuno · 17:30 Dentista").assertExists()
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
             onNodeWithText("Calendarios").performScrollTo().performClick()
             shot("calendars")
             touch("Cumpleaños")
@@ -854,6 +1079,7 @@ class AppTest {
         phone(platform = object : Platform.Bare() { override val tasks = tasks }) {
             touchIcon("Más opciones")
             touch("Ajustes")
+            touch("Datos y copias")
             onNodeWithText("Tareas en Nextcloud").performScrollTo().performClick()
             onNodeWithText("no va cifrada", substring = true).assertExists()
             touch("Salud")
@@ -888,6 +1114,7 @@ class AppTest {
             runOnIdle { assertEquals(1 to true, asked to store.remindsHere) }
             touchIcon("Más opciones")
             touch("Ajustes")
+            touch("Funciones")
             onNodeWithText("Permitir la hora exacta").performScrollTo().assertExists()
             shot("reminders")
             onNodeWithText("Avisos en este teléfono").performScrollTo().performClick()
@@ -945,11 +1172,14 @@ class AppTest {
             // Leaving halfway keeps what was answered.
             touchIcon("Volver")
             touch("Seguir concretando")
-            onNode(hasSetTextAction()).performTextInput("30")
+            onNode(hasSetTextAction() and hasText("Horas")).performTextInput("1,5")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextInput("10")
             touchIcon("Volver")
-            runOnIdle { assertEquals("30", store.data.goals.values.single().answers["ACHIEVABLE"]) }
+            runOnIdle { assertEquals("100", store.data.goals.values.single().answers["ACHIEVABLE"]) }
             touch("Seguir concretando")
-            onNode(hasSetTextAction()).assertTextContains("30")
+            onNode(hasSetTextAction() and hasText("Horas")).assertTextContains("1")
+            onNode(hasSetTextAction() and hasText("Minutos")).assertTextContains("40")
+            shot("concretize-time")
             touch("Siguiente")
             shot("concretize")
             touch("Saltar")
@@ -960,7 +1190,7 @@ class AppTest {
             onNodeWithText("Que pase el primer invierno").assertExists()
             shot("goal")
             val goal = store.data.goals.values.single()
-            assertEquals(30, goal.current!!.value.minutesPerWeek)
+            assertEquals(100, goal.current!!.value.minutesPerWeek)
             assertEquals(LocalDate(2026, 9, 11), goal.current!!.value.checkOn)
             assertEquals(goal.id, store.data.actions.values.single { it.name == "Elegir el árbol" }.goals.keys.single())
             touch("Cumplida")
@@ -1091,13 +1321,15 @@ class AppTest {
         assertEquals("Unir este teléfono", here("Unir este teléfono", "Join this phone"))
         Language.isOnComputer = true
         try {
-            withSync(FakeSync(folderHasData = true)) {
+            val sync = FakeSync(folderHasData = true)
+            withSync(sync) {
                 touch("Ya uso la app en otro dispositivo")
                 field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
                 touch("Conectar")
+                runOnIdle { sync.acceptInTheBrowser() }
                 onNodeWithText("Unir este ordenador").assertExists()
             }
-            val all = listOf(Problem.AccessDenied, Problem.ConnectionLost, Problem.BadCertificate, Problem.PasswordChanged, Problem.UpdateNeeded, Problem.MissingChanges)
+            val all = listOf(Problem.AccessDenied, Problem.ConnectionLost, Problem.BadCertificate, Problem.PasswordChanged, Problem.UpdateNeeded, Problem.MissingChanges, Problem.Moved, Problem.PhoneFailed("x"))
             for (isSpanish in listOf(true, false)) {
                 Language.isSpanish = isSpanish
                 for (problem in all) explain(problem).let { assertFalse("fono" in it || "phone" in it, it) }
@@ -1118,7 +1350,16 @@ class AppTest {
             onNodeWithText("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.").assertExists()
             field("Dirección de tu Nextcloud").performTextReplacement("nube.example.org")
             touch("Conectar")
+            onNodeWithText("Paso 1 de 2", substring = true).assertExists()
+            shot("sync-browser")
+            runOnIdle { sync.acceptInTheBrowser() }
             onNodeWithText("Empezar a sincronizar").assertIsNotEnabled()
+            touch("Carpeta")
+            touch("Datos")
+            onNodeWithText("Estará en: Datos / Urdimbre").assertExists()
+            shot("sync-folder")
+            touch("Elegir esta")
+            onNodeWithText("Datos / Urdimbre").assertExists()
             touch("La he apuntado en papel")
             shot("sync-password")
             touch("Empezar a sincronizar")
@@ -1145,6 +1386,7 @@ class AppTest {
             shot("sync-lost")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
             field("Contraseña de cifrado").performTextInput("right")
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
@@ -1173,12 +1415,194 @@ class AppTest {
             touch("Ya uso la app en otro teléfono")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
             field("Contraseña de cifrado").performTextInput("wrong")
             touch("Unir este teléfono")
             onNodeWithText("Esa contraseña no abre los datos.").assertExists()
             field("Contraseña de cifrado").performTextReplacement("right")
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
+        }
+    }
+
+    @Test fun theDataGoToAnotherFolder() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Carpeta")
+            touch("Datos")
+            touch("Elegir esta")
+            onNodeWithText("Irán a Datos / Urdimbre", substring = true).assertExists()
+            shot("sync-move")
+            touch("Llevarlos")
+            onNodeWithText("Tus datos están en la nueva carpeta").assertExists()
+            onNodeWithText("La carpeta anterior, Urdimbre,", substring = true).assertExists()
+            shot("sync-moved")
+            touch("Borrarla ya")
+            touch("Borrar")
+            onNodeWithText("La carpeta anterior", substring = true).assertDoesNotExist()
+            assertEquals("Datos/Urdimbre", sync.view.folder)
+        }
+    }
+
+    @Test fun whatWasLeftHalfwayGoesOn() {
+        val sync = FakeSync(folderHasData = false)
+        sync.acceptInTheBrowser()
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            touch("Falta un paso para empezar a sincronizar")
+            onNodeWithText("Paso 2 de 2", substring = true).assertExists()
+            touch("Cancelar")
+            field("Dirección de tu Nextcloud").assertExists()
+        }
+    }
+
+    @Test fun nextCanShowOnlySomeTagsOrHideThem() {
+        sample()
+        db.write {
+            put(Tag("t1", "calle"))
+            put(Tag("t2", "agenda"))
+            put(Action("A", "Echar una carta", start, tags = mapOf("t1" to true)))
+            put(Action("B", "Llamar al dentista", start, tags = mapOf("t2" to true)))
+            put(Action("C", "Pasar por la óptica", start, tags = mapOf("t1" to true, "t2" to true)))
+        }
+        phone {
+            touch("Siguientes")
+            fun shown() = listOf("Echar una carta", "Llamar al dentista", "Pasar por la óptica", "Tomar medidas")
+                .filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }.joinToString("") { it.take(1) }
+            fun state(tag: String, state: String) = onNode(hasText(tag) and hasStateDescription(state)).assertExists()
+            assertEquals("ELPT", shown())
+            touch("Etiquetas")
+            state("calle", "Sin filtro")
+            touch("calle")
+            state("calle", "Solo estas")
+            touch("agenda")
+            touch("agenda")
+            state("agenda", "Ocultas")
+            shot("tags-dialog")
+            touch("Listo")
+            assertEquals("E", shown())
+            shot("tags-next")
+            // The same three turns outside.
+            fun turn(tag: String, state: String) = onNode(hasText(tag) and hasStateDescription(state)).performClick()
+            turn("#calle", "Solo estas")
+            turn("#calle", "Ocultas")
+            assertEquals("ET", shown())
+            turn("#agenda", "Ocultas")
+            assertEquals("ELPT", shown())
+        }
+    }
+
+    @Test fun anyColourOfTheAppIsAsReadableAsTheUsualOne() {
+        for (look in listOf(Look.LIGHT, Look.DARK, Look.BLACK)) for (accent in (0..359 step 5).map(::Accent) + Accent.GREY) {
+            val c = colorsOf(look, look != Look.LIGHT, accent)
+            for ((ink, behind) in listOf(
+                c.primary to c.background, c.onPrimary to c.primary, c.onSecondaryContainer to c.secondaryContainer,
+                c.onSurface to c.background, c.onSurfaceVariant to c.background, c.onSurfaceVariant to c.surfaceContainer, c.inverseOnSurface to c.inverseSurface,
+            )) assertTrue(contrast(ink, behind) >= 4.5f, "$look $accent ${contrast(ink, behind)}")
+        }
+        // Electronic ink has no colours, whatever was chosen.
+        assertEquals(Color.Black, colorsOf(Look.INK, false, Accent.RED).primary)
+    }
+
+    @Test fun theColourOfTheAppCanBeChosen() {
+        sample()
+        phone(dark = true) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            onNodeWithText("Rosa").performScrollTo().performClick()
+            runOnIdle { assertEquals("328", db.local("accent")) }
+            onNodeWithContentDescription("Tono del color de la app").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(214f) }
+            runOnIdle { assertEquals(Accent.BLUE to "214", store.accent to db.local("accent")) }
+            onNodeWithText("Azul").performScrollTo().assertIsSelected()
+            shot("accent-dark")
+            runOnIdle { store.changeAccent(Accent.PURPLE) }
+            runOnIdle { nav.open(Route.EditRoutine("Meditar")) }
+            onNodeWithText("Meditar").assertExists()
+            shot("accent-routine")
+            onNodeWithText("Variantes").performScrollTo()
+            onNodeWithText("Meditar").assertIsDisplayed()
+        }
+    }
+
+    @Test fun aWidgetCanBeReadOverAnyWallpaper() {
+        val pictures = listOf(Color.Black, Color.White, Color.Gray, Color(0xFF2060C0), Color(0xFFE0A030), Color(0xFF708090))
+        val shades = listOf(0xFF205080, 0xFFB0D0F0, 0xFFF0F4FA, 0xFF101C28).map { Color(it) }
+        for (picture in pictures) for (isDark in listOf(true, false)) for (background in WidgetBackground.entries) for (accent in WidgetAccent.entries) for (text in WidgetText.entries) {
+            for (opacity in 0..100 step 10) for (isLight in listOf(null, true, false)) {
+                val phone = PhoneColors(picture, isLight, shades[0], shades[1], shades[2], shades[3])
+                val colors = WidgetLook(opacity = opacity, background = background, accent = accent, text = text).colors(isDark, phone)
+                val case = "$picture $isDark $background $accent $text $opacity $isLight"
+                // Any part of the picture can be behind, whatever its main colour.
+                if (opacity < 60) assertNotNull(colors.halo, case)
+                val behind = colors.halo ?: colors.background.compositeOver(picture)
+                val least = if (text == WidgetText.AUTO || colors.halo != null) 4.5f else 3f
+                assertTrue(contrast(colors.ink, behind) >= least, case)
+                assertTrue(contrast(colors.quiet, behind) >= least, case)
+                assertTrue(contrast(colors.accent, behind) >= 3f, case)
+            }
+        }
+        // Without knowing anything of the wallpaper there are colours all the same.
+        WidgetLook(background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, text = WidgetText.WALLPAPER).colors(true, PhoneColors())
+        // A picture with a bit of everything has white letters, and one that is all light has them black.
+        fun ink(isLight: Boolean) = WidgetLook(opacity = 0).colors(false, PhoneColors(Color.Gray, isLight)).ink
+        assertEquals(Color.White to Color.Black, ink(false) to ink(true))
+    }
+
+    @Test fun eachWidgetHasItsOwnLook() {
+        sample()
+        val control = object : WidgetControl {
+            override var looks by mutableStateOf(mapOf(7 to WidgetLook(), 9 to WidgetLook()))
+            override fun change(id: Int, look: WidgetLook) { looks = looks + (id to look) }
+            override val phoneColors = PhoneColors(Color(0xFF2A4B7C))
+        }
+        phone(platform = object : Platform.Bare() { override val widgets = control }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
+            touch("Filas más juntas")
+            onNodeWithText("Oscuro").performScrollTo().performClick()
+            onNodeWithText("Blanco").performScrollTo().performClick()
+            onAllNodesWithText("Naranja").onLast().performScrollTo().performClick()
+            onNode(hasContentDescription("Opacidad del fondo")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+            waitForIdle()
+            shot("widget-look")
+            assertEquals(WidgetLook(), control.looks[7])
+            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, text = WidgetText.WHITE, isTight = true), control.looks[9])
+            assertEquals(listOf("ESSENTIAL", "IMPORTANT", "IMPROVEMENT", "WIDE"), store.widgetGroups().map { it.name })
+        }
+    }
+
+    @Test fun eachLookShowsWhatBelongsTogether() {
+        sample()
+        db.write {
+            put(Area("mente", "Mente", parent = "salud", order = 1.0))
+            put(Goal("g", "Dormir mejor", start, "salud"))
+        }
+        for (look in listOf(Look.LIGHT, Look.DARK, Look.BLACK, Look.INK)) {
+            for ((name, route) in listOf("today" to null, "place" to Route.ShowPlace("salud"), "settings" to Route.Settings, "features" to Route.SettingsOf(SettingsPart.FEATURES), "areas" to Tab.AREAS)) {
+                phone(look = look) {
+                    runOnIdle { if (route is Route) nav.open(route) else if (route is Tab) nav.open(route) }
+                    waitForIdle()
+                    shot("blocks-$name-$look")
+                }
+            }
+        }
+    }
+
+    @Test fun theClosingsCanBeCopied() {
+        sample()
+        var copied = ""
+        phone(platform = object : Platform.Bare() {
+            override val keepsClosings = true
+            override suspend fun closings() = listOf(Closing(0, "La app falló", "java.lang.IllegalStateException"))
+            override fun copy(text: String) { copied = text }
+        }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.ABOUT)) }
+            onNodeWithText("Cierres inesperados").performScrollTo().performClick()
+            onNodeWithText("La app falló").assertExists()
+            shot("closings")
+            touch("Copiar todo")
+            runOnIdle { assertTrue("IllegalStateException" in copied) }
         }
     }
 
@@ -1222,7 +1646,7 @@ class AppTest {
             onNodeWithText("3 veces · 60 páginas").assertExists()
             touch("Jueves, 5 de marzo")
             onNodeWithText("Jueves, 5 de marzo").assertExists()
-            touch("Importante")
+            openDone()
             onNodeWithText("Leer").assertIsOn()
         }
     }
@@ -1244,10 +1668,12 @@ class AppTest {
         phone {
             touch("Áreas")
             onNodeWithText("Tocar la guitarra").assertExists()
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
             onNodeWithText("Objetivos").performScrollTo().performClick()
             onNodeWithText("Tarea del día").performScrollTo().performClick()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             onNodeWithText("Tinta electrónica").performScrollTo().performClick()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
             onAllNodesWithText("Esencial").onFirst().performScrollTo().performClick()
             onNode(hasSetTextAction()).performTextReplacement("Sin falta")
             touch("Aceptar")
@@ -1261,6 +1687,28 @@ class AppTest {
             assertEquals(Look.INK, store.look)
         }
         assertEquals(1, db.snapshot.goals.size)
+    }
+
+    @Test fun theLanguageCanBeChosenAndFoundFromTheWrongOne() {
+        val control = object : LanguageControl {
+            override var chosen by mutableStateOf(LanguageChoice.SYSTEM)
+            override fun choose(new: LanguageChoice) {
+                chosen = new
+                Language.isSpanish = new == LanguageChoice.SPANISH
+            }
+        }
+        Language.isSpanish = false
+        phone(platform = object : Platform.Bare() { override val language = control }) {
+            runOnIdle { nav.open(Route.Settings) }
+            touch("Look and language (Idioma)")
+            onNodeWithText("Language (Idioma)").performScrollTo()
+            onNodeWithText("Español").performScrollTo().performClick()
+            onNodeWithText("Aspecto e idioma (Language)").assertExists()
+            shot("settings-language")
+            onNodeWithText("English").performScrollTo().performClick()
+            onNodeWithText("Look and language (Idioma)").assertExists()
+            assertEquals(LanguageChoice.ENGLISH, control.chosen)
+        }
     }
 
     @Test fun stepsAndActionsCanBeMovedAndRenamed() {
@@ -1294,7 +1742,7 @@ class AppTest {
             runOnIdle { nav.open(Route.EditAction("Maleta")) }
             onNodeWithText("Con esta", substring = true).assertDoesNotExist()
             touch("Tiempo")
-            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("30")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
             touch("Aceptar")
             onNodeWithText("Con esta, el miércoles, 11 de marzo suma 1 h 25 min. Tu límite es 1 h.").assertExists()
         }
@@ -1314,10 +1762,12 @@ class AppTest {
     @Test fun oneLimitForEveryDayOrOneForEach() {
         sample()
         phone {
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
             fun limit(row: String, minutes: String) {
                 onNodeWithText(row).performScrollTo().performClick()
-                onNode(hasSetTextAction()).performTextReplacement(minutes)
+                // More than an hour can be written as minutes too.
+                onNode(hasSetTextAction() and hasText("Horas")).performTextReplacement("")
+                onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement(minutes)
                 touch("Aceptar")
                 waitForIdle()
             }
@@ -1337,7 +1787,7 @@ class AppTest {
         phone {
             runOnIdle {
                 nav.open(Route.WeeklyReview)
-                store.goToReviewStep(Horizon.WEEK, 6)
+                store.goToReviewStep(Horizon.WEEK, 7)
             }
             onNodeWithText("Elegir candidatas").performScrollTo().performClick()
             onNodeWithText("Tomar medidas").performClick()
