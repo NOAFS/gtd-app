@@ -22,7 +22,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
@@ -39,7 +38,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -652,11 +650,9 @@ class AppTest {
             assertTrue(gtd.core.Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records))
             assertTrue(store.data.agenda.next(store.today).none { it.id == "Cita" })
 
-            // A touch takes both back.
-            touch("Pedir cita en la peluquería")
-            // The list was further down.
-            onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-            onNodeWithText("He avanzado").assertExists()
+            // A touch takes both back. The message with Undo is over the row for a few seconds.
+            onNodeWithText("Pedir cita en la peluquería").performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("He avanzado").performScrollTo().assertExists()
             assertTrue(store.data.agenda.today(store.today).done.isEmpty())
             touch("He avanzado")
             waitForIdle()
