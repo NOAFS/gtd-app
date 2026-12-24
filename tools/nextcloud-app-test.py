@@ -170,8 +170,8 @@ def main(apk):
 
     run(phone.ADB, "install", apk)
     start()
-    tap("I already use the app on another phone")
-    find("Address of your Nextcloud")
+    # Android still settles after starting, opens the app again and can lose the first tap.
+    tap_to_see("I already use the app on another phone", "Address of your Nextcloud")
     tap_to_see("Use another WebDAV server", "Address of the WebDAV folder")
     fill([f"https://10.0.2.2:{PORT}{FILES}", "ana", PASSWORD, None])
     tap("^Connect$")
