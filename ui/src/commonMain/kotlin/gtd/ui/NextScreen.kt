@@ -148,11 +148,12 @@ private fun TagChip(name: String, isShown: Boolean?, onClick: () -> Unit) = Filt
     leadingIcon = isShown?.let { { if (it) CheckIcon() else MinusIcon() } },
 )
 
-/** Completes an action, or shows its steps if any is left. */
-fun Ui.touch(action: Action) {
-    if (action.steps.values.any { !it.done }) return nav.open(Route.EditAction(action.id))
-    complete(Pending(action, null))
+/** Completes something, or shows its steps if any is left. */
+fun Ui.touch(pending: Pending) {
+    if (pending.action.steps.values.any { !it.done }) nav.open(Route.EditAction(pending.action.id)) else complete(pending)
 }
+
+fun Ui.touch(action: Action) = touch(Pending(action, null))
 
 private fun noteOf(ui: Ui, action: Action): String? = listOfNotNull(
     ui.store.data.place(action.place)?.let(::nameOfPlace),

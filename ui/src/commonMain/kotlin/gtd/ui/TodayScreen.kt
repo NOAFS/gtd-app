@@ -81,12 +81,6 @@ fun TodayScreen(ui: Ui) {
     var isAskingRoutine by remember { mutableStateOf<Action?>(null) }
     var options by remember { mutableStateOf<Pending?>(null) }
 
-    fun touch(p: Pending) {
-        // With steps left, the touch shows them instead.
-        if (p.action.steps.values.any { !it.done }) return ui.nav.open(Route.EditAction(p.action.id))
-        ui.complete(p)
-    }
-
     fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
 
     fun LazyListScope.rows(group: Group, goesOn: Boolean = false) {
@@ -94,7 +88,7 @@ fun TodayScreen(ui: Ui) {
         items(left.size, key = { "${group.name}-${left[it].action.id}" }) { i ->
             val p = left[i]
             InBlock(i == 0, i == left.lastIndex && !goesOn) {
-                ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { touch(p) }, { options = p })
+                ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { ui.touch(p) }, { options = p })
             }
         }
     }
