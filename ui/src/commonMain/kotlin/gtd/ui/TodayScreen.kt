@@ -32,6 +32,8 @@ import gtd.core.Action
 import gtd.core.Done
 import gtd.core.Importance
 import gtd.core.Pending
+import gtd.core.startOf
+import gtd.core.Period
 import gtd.core.Rest
 import gtd.core.at
 import kotlinx.datetime.DateTimeUnit
@@ -147,7 +149,9 @@ fun TodayScreen(ui: Ui) {
 
     options?.let { p -> OptionsSheet(ui, p, onClose = { options = null }) }
     if (isChoosingTask) {
-        TaskOfTheDayDialog(ui, today.pending.map { it.action }.filter { !it.isRoutine } + store.data.agenda.next(day)) { isChoosingTask = false }
+        val possible = today.pending.map { it.action }.filter { !it.isRoutine } + store.data.agenda.next(day)
+        val first = store.data.candidates(store.plan(startOf(Period.WEEK, day))).mapTo(HashSet()) { it.id }
+        TaskOfTheDayDialog(ui, possible.sortedBy { it.id !in first }) { isChoosingTask = false }
     }
 }
 
@@ -163,7 +167,7 @@ private fun TaskOfTheDayDialog(ui: Ui, actions: List<Action>, onClose: () -> Uni
     if (actions.size > MANY_TASKS) Hint(t("Para elegir otra, mantenla pulsada en Siguientes.", "To choose another one, hold it in Next."))
 }
 
-private const val MANY_TASKS = 40
+internal const val MANY_TASKS = 40
 
 /** Holidays or a bad week. What is paused does not count as missed. */
 @Composable

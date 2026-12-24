@@ -6,6 +6,7 @@ import gtd.core.Cadence
 import gtd.core.Horizon
 import gtd.core.Period
 import gtd.core.Plan
+import gtd.core.Rest
 import gtd.core.Rewards
 import gtd.core.VariantRule
 import gtd.core.at
@@ -19,13 +20,32 @@ import kotlin.test.assertEquals
 
 /** What each version that somebody has used left on the phone can still be read. The files never change. */
 class OldVersionsTest {
-    @Test fun version01() {
+    private val day = LocalDate(2026, 3, 9)
+
+    private fun left(version: String, check: (Database) -> Unit) {
         val folder = createTempDirectory().toFile()
         val file = File(folder, "gtd.db")
-        javaClass.getResourceAsStream("/version-0.1.db")!!.use { from -> file.outputStream().use(from::copyTo) }
-        val db = Database(BundledSQLiteDriver(), file.path) { 2000L }
+        javaClass.getResourceAsStream("/version-$version.db")!!.use { from -> file.outputStream().use(from::copyTo) }
+        Database(BundledSQLiteDriver(), file.path) { 2000L }.run {
+            check(this)
+            close()
+        }
+        folder.deleteRecursively()
+    }
+
+    @Test fun version02() = left("0.2") { db ->
         val now = db.snapshot
-        val day = LocalDate(2026, 3, 9)
+        assertEquals(setOf("once", "routine", "quota", "after", "walk"), now.actions.keys)
+        assertEquals(LocalDate(2026, 3, 9), now.actions.getValue("walk").steps.getValue("s").occasion)
+        assertEquals(listOf(LocalDate(2026, 3, 12) to Rest.EVERYTHING, LocalDate(2026, 3, 15) to Rest.NONE), now.settings.rests.toList().sortedBy { it.first })
+        assertEquals(true, now.plans.getValue(Plan.idOf(Horizon.WEEK, day)).early)
+        // Two from the exercise and seven from something that was deleted.
+        assertEquals(mapOf("strength" to 9) to 2, Rewards(now, day).run { totals() to balance })
+        assertEquals(Triple(true, true, emptyMap<String, String>()), now.settings.run { Triple(goals, taskOfTheDay, importanceNames) })
+    }
+
+    @Test fun version01() = left("0.1") { db ->
+        val now = db.snapshot
         assertEquals(setOf("once", "routine", "quota", "after"), now.actions.keys)
         val counts = Kinds.all.associate { it.name to now.all(it).size }.filterValues { it > 0 }
         assertEquals(
@@ -45,7 +65,5 @@ class OldVersionsTest {
         assertEquals("legs", now.agenda.today(day).done.single().variant)
         assertEquals(60, now.settings.minutesPerDay[1])
         assertEquals(listOf("deleted"), db.deletedInLastDays(30).map { it.id })
-        db.close()
-        folder.deleteRecursively()
     }
 }

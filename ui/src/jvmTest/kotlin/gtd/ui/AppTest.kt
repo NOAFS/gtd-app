@@ -1145,6 +1145,30 @@ class AppTest {
         }
     }
 
+    @Test fun theCandidatesOfTheWeekAreOfferedFirst() {
+        sample()
+        time = LocalDateTime(2026, 3, 15, 19, 0)
+        phone {
+            runOnIdle {
+                nav.open(Route.WeeklyReview)
+                store.goToReviewStep(Horizon.WEEK, 6)
+            }
+            onNodeWithText("Elegir candidatas").performScrollTo().performClick()
+            onNodeWithText("Tomar medidas").performClick()
+            shot("candidates")
+            touch("Listo")
+            onNodeWithText("Tomar medidas").assertExists()
+            touch("Terminar")
+            waitForIdle()
+        }
+        time = LocalDateTime(2026, 3, 16, 9, 0)
+        phone {
+            touch("Elegir la tarea del día")
+            val tops = listOf("Tomar medidas", "Pedir cita en la peluquería").map { onNode(hasText(it) and hasAnyAncestor(isDialog())).fetchSemanticsNode().boundsInRoot.top }
+            assertTrue(tops[0] < tops[1])
+        }
+    }
+
     @Test fun electronicInk() {
         sample()
         phone(look = Look.INK) {
