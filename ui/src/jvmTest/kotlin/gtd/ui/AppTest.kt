@@ -526,6 +526,7 @@ class AppTest {
             touchIcon("Más opciones")
             touch("Ajustes")
             shot("settings")
+            onNodeWithText("Cada día por separado").performScrollTo().performClick()
             onNodeWithText("Miércoles").performScrollTo().performClick()
             onNode(hasSetTextAction()).performTextReplacement("30")
             touch("Aceptar")
@@ -1110,6 +1111,37 @@ class AppTest {
             onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("30")
             touch("Aceptar")
             onNodeWithText("Con esta, el miércoles, 11 de marzo suma 1 h 25 min. Tu límite es 1 h.").assertExists()
+        }
+    }
+
+    @Test fun theStartTakesAreasOfOnesOwn() {
+        phone {
+            write("Otra", "Plantas")
+            touch("Trabajo")
+            shot("start-own")
+            touch("Empezar")
+            waitForIdle()
+            assertEquals(listOf("Salud", "Hogar", "Familia y amigos", "Plantas"), store.data.areas.values.sortedBy { it.order }.map { it.name })
+        }
+    }
+
+    @Test fun oneLimitForEveryDayOrOneForEach() {
+        sample()
+        phone {
+            runOnIdle { nav.open(Route.Settings) }
+            fun limit(row: String, minutes: String) {
+                onNodeWithText(row).performScrollTo().performClick()
+                onNode(hasSetTextAction()).performTextReplacement(minutes)
+                touch("Aceptar")
+                waitForIdle()
+            }
+            limit("Todos los días", "120")
+            onNodeWithText("Cada día por separado").performScrollTo().performClick()
+            limit("Sábado", "240")
+            onNodeWithText("Según el día").assertExists()
+            assertEquals(listOf(120, 120, 120, 120, 120, 240, 120), (1..7).map { store.data.settings.minutesPerDay[it] })
+            limit("Todos los días", "")
+            assertEquals(emptyMap(), store.data.settings.minutesPerDay)
         }
     }
 

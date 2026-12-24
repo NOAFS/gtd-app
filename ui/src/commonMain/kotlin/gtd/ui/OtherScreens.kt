@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -168,6 +170,8 @@ fun LicenseScreen(ui: Ui, file: String) {
     }
 }
 
+private const val EVERY_DAY = 0
+
 @Composable
 fun SettingsScreen(ui: Ui) {
     val store = ui.store
@@ -176,6 +180,7 @@ fun SettingsScreen(ui: Ui) {
     var isChoosingDay by remember { mutableStateOf(false) }
     var isChoosingCalendars by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Importance?>(null) }
+    var showsDays by rememberSaveable { mutableStateOf(false) }
     var limitFor by remember { mutableStateOf<Int?>(null) }
     fun save(new: Settings) = store.save(new)
     val export = ui.platform.rememberFileSaver { saved ->
@@ -191,16 +196,15 @@ fun SettingsScreen(ui: Ui) {
         GroupHeader(t("Tiempo disponible", "Time available"), null)
         Hint(
             t(
-                "Con un límite, la app avisa al crear una rutina y en la revisión si un día no cabe. Nunca a mitad del día.",
-                "With a limit, the app tells you when creating a routine and in the review if a day does not fit. Never in the middle of the day.",
+                "Con un límite, la app avisa si un día no cabe: al dar tiempo, fecha o repetición a algo, y en la revisión.",
+                "With a limit, the app tells you if a day does not fit: when giving something a time, a date or a repetition, and in the review.",
             ),
         )
-        for (day in 1..7) {
-            ValueRow(
-                dayName(day).replaceFirstChar { it.uppercase() },
-                settings.minutesPerDay[day]?.let(::duration) ?: t("Sin límite", "No limit"),
-            ) { limitFor = day }
-        }
+        val limits = (1..7).map { settings.minutesPerDay[it] }.distinct()
+        fun nameOf(limit: Int?) = limit?.let(::duration) ?: t("Sin límite", "No limit")
+        ValueRow(t("Todos los días", "Every day"), limits.singleOrNull().let { if (limits.size > 1) t("Según el día", "Depends on the day") else nameOf(it) }) { limitFor = EVERY_DAY }
+        GroupHeader(t("Cada día por separado", "Each day on its own"), null, showsDays) { showsDays = !showsDays }
+        if (showsDays) for (day in 1..7) ValueRow(dayName(day).replaceFirstChar { it.uppercase() }, nameOf(settings.minutesPerDay[day])) { limitFor = day }
 
         GroupHeader(t("Aspecto en este teléfono", "Look on this phone"), null)
         Choices(
@@ -307,12 +311,13 @@ fun SettingsScreen(ui: Ui) {
     }
     limitFor?.let { day ->
         AskDialog(
-            t("Minutos para el ${dayName(day)}", "Minutes for ${dayName(day)}"),
+            if (day == EVERY_DAY) t("Minutos para cada día", "Minutes for each day") else t("Minutos para el ${dayName(day)}", "Minutes for ${dayName(day)}"),
             settings.minutesPerDay[day]?.toString().orEmpty(), isNumber = true, canBeEmpty = true, suffix = "min",
             onClose = { limitFor = null },
         ) { answer ->
             val minutes = readNumber(answer)?.toInt()?.takeIf { it > 0 }
-            save(settings.copy(minutesPerDay = if (minutes == null) settings.minutesPerDay - day else settings.minutesPerDay + (day to minutes)))
+            val days = if (day == EVERY_DAY) (1..7).toList() else listOf(day)
+            save(settings.copy(minutesPerDay = if (minutes == null) settings.minutesPerDay - days.toSet() else settings.minutesPerDay + days.associateWith { minutes }))
         }
     }
 }
@@ -325,12 +330,17 @@ fun StartScreen(ui: Ui) {
         t("Aprender", "Learning"), t("Dinero", "Money"), t("Ocio", "Leisure"),
     )
     var chosen by rememberSaveable { mutableStateOf(suggested.take(4)) }
-    Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
+    var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 24.dp, bottom = 24.dp)) {
         ScreenTitle(t("¿Qué partes de tu vida quieres cuidar?", "Which parts of your life do you want to look after?"))
         Hint(t("Son un punto de partida. Podrás cambiarlas, borrarlas o añadir otras.", "They are a starting point. You can change them, delete them or add others."))
-        Choices(suggested.map { it to it }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
+        Choices((suggested + own).map { it to it }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
+        AddField(t("Otra", "Another one"), Modifier.padding(bottom = 16.dp)) {
+            if (it !in suggested + own) own = own + it
+            if (it !in chosen) chosen = chosen + it
+        }
         MainButton(t("Empezar", "Start")) {
-            val areas = suggested.filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = i + 1.0) }
+            val areas = (suggested + own).filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = i + 1.0) }
             if (areas.isNotEmpty()) ui.store.save(*areas.toTypedArray())
             ui.store.finishStart()
         }
