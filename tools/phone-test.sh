@@ -17,6 +17,7 @@ for _ in 1 2 3; do
   close_warning before
 done
 "$adb" shell am instrument -w $app.test/androidx.test.runner.AndroidJUnitRunner | tee build/phone/tests.txt
+"$adb" pull /sdcard/Download/widget.png build/phone/widget.png || true
 grep -q '^OK (' build/phone/tests.txt || status=1
 "$adb" uninstall $app.test
 "$adb" uninstall $app

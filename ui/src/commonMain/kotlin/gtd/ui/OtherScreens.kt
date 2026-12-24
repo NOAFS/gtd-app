@@ -276,6 +276,11 @@ fun SettingsScreen(ui: Ui) {
             ) { save(settings.copy(penalties = it)) }
         }
 
+        val widgets = ui.platform.widgets?.looks?.keys.orEmpty().toList()
+        widgets.forEachIndexed { i, id ->
+            OptionRow(t("Aspecto del widget", "Look of the widget") + if (widgets.size > 1) " ${i + 1}" else "") { ui.nav.open(Route.LookOfWidget(id)) }
+        }
+
         GroupHeader(t("Datos", "Data"), null)
         if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
         if (ui.platform.tasks?.view?.isPossible == true) OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud")) { ui.nav.open(Route.Tasks) }

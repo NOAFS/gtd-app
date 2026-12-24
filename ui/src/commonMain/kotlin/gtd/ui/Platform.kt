@@ -22,6 +22,9 @@ interface Platform {
     /** Null where it is not possible. */
     val language: LanguageControl? get() = null
 
+    /** Null where it is not possible. */
+    val widgets: WidgetControl? get() = null
+
     /** Lets the person choose a file and gives its content, or null if none was chosen. */
     @Composable fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit
 

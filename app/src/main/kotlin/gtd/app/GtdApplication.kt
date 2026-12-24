@@ -3,7 +3,10 @@ package gtd.app
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.app.WallpaperManager
 import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -49,6 +52,8 @@ class GtdApplication : Application(), SyncHost {
 
     val language = AppLanguage(this, ::updateWidget)
 
+    val widgets by lazy { Widgets(this, ::updateWidget) }
+
     private val opening = CompletableFuture<Opened>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -59,6 +64,10 @@ class GtdApplication : Application(), SyncHost {
         super.onCreate()
         Closings.watch(this)
         language.read(resources.configuration)
+        // With the colours of the wallpaper, they have to follow it. Some systems do not have any.
+        runCatching {
+            WallpaperManager.getInstance(this).addOnColorsChangedListener({ _, _ -> updateWidget() }, Handler(Looper.getMainLooper()))
+        }
         // Reading years of records takes a moment, so the screen does not wait for it.
         scope.launch {
             val result = runCatching(::open)
@@ -87,7 +96,7 @@ class GtdApplication : Application(), SyncHost {
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language, widgets), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -102,6 +111,7 @@ class GtdApplication : Application(), SyncHost {
         scope.launch {
             val now = runCatching(::await).getOrNull() ?: return@launch
             now.store.refreshDay()
+            widgets.refresh()
             if (now.sync.status.isOn) Background.opened(this@GtdApplication)
         }
     }
@@ -120,6 +130,7 @@ class GtdApplication : Application(), SyncHost {
         widgetUpdate = scope.launch {
             delay(300)
             opened?.getOrNull()?.store?.refreshDay()
+            widgets.refresh()
             TodayWidget().updateAll(this@GtdApplication)
             opened?.getOrNull()?.reminders?.update()
         }

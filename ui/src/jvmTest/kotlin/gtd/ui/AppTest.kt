@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1402,6 +1405,44 @@ class AppTest {
             onNodeWithText("Paso 2 de 2", substring = true).assertExists()
             touch("Cancelar")
             field("Dirección de tu Nextcloud").assertExists()
+        }
+    }
+
+    @Test fun aWidgetCanBeReadOverAnyWallpaper() {
+        val pictures = listOf(Color.Black, Color.White, Color.Gray, Color(0xFF2060C0), Color(0xFFE0A030), Color(0xFF708090))
+        val shades = listOf(0xFF205080, 0xFFB0D0F0, 0xFFF0F4FA, 0xFF101C28).map { Color(it) }
+        for (picture in pictures) for (isDark in listOf(true, false)) for (background in WidgetBackground.entries) for (accent in WidgetAccent.entries) for (opacity in 0..100 step 10) {
+            val phone = PhoneColors(picture, shades[0], shades[1], shades[2], shades[3])
+            val colors = WidgetLook(opacity = opacity, background = background, accent = accent).colors(isDark, phone)
+            val seen = colors.background.compositeOver(picture)
+            val case = "$picture $isDark $background $accent $opacity"
+            assertTrue(contrast(colors.ink, seen) >= 4.5f, case)
+            assertTrue(contrast(colors.quiet, seen) >= 4.5f, case)
+            assertTrue(contrast(colors.accent, seen) >= 3f, case)
+        }
+        // Without knowing anything of the wallpaper there are colours all the same.
+        WidgetLook(background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER).colors(true, PhoneColors())
+    }
+
+    @Test fun eachWidgetHasItsOwnLook() {
+        sample()
+        val control = object : WidgetControl {
+            override var looks by mutableStateOf(mapOf(7 to WidgetLook(), 9 to WidgetLook()))
+            override fun change(id: Int, look: WidgetLook) { looks = looks + (id to look) }
+            override val phoneColors = PhoneColors(Color(0xFF2A4B7C))
+        }
+        phone(platform = object : Platform.Bare() { override val widgets = control }) {
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
+            touch("Filas más juntas")
+            onNodeWithText("Oscuro").performScrollTo().performClick()
+            onNodeWithText("Naranja").performScrollTo().performClick()
+            onNode(hasContentDescription("Opacidad del fondo")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+            waitForIdle()
+            shot("widget-look")
+            assertEquals(WidgetLook(), control.looks[7])
+            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, isTight = true), control.looks[9])
+            assertEquals(listOf("ESSENTIAL", "IMPORTANT", "IMPROVEMENT", "WIDE"), store.widgetGroups().map { it.name })
         }
     }
 

@@ -43,7 +43,7 @@ import kotlinx.datetime.plus
 
 internal enum class Group { TASK, ESSENTIAL, IMPORTANT, IMPROVEMENT, WIDE }
 
-private fun AppStore.titleOf(group: Group) = when (group) {
+internal fun AppStore.titleOf(group: Group) = when (group) {
     Group.TASK -> t("Tarea del día", "Task of the day")
     Group.ESSENTIAL -> nameOf(Importance.ESSENTIAL)
     Group.IMPORTANT -> nameOf(Importance.IMPORTANT)

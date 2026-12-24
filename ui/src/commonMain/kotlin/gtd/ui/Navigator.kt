@@ -40,6 +40,7 @@ sealed interface Route {
     @Serializable data object Tasks : Route
     @Serializable data object Closings : Route
     @Serializable data object ExampleAreas : Route
+    @Serializable data class LookOfWidget(val id: Int, val fromOutside: Boolean = false) : Route
 }
 
 /** Remembers where one is and how one got there. */
@@ -67,7 +68,7 @@ class Navigator {
     fun back() {
         val leaving = route
         place = if (place.stack.isNotEmpty()) place.copy(stack = place.stack.dropLast(1)) else Place()
-        if (leaving is Route.Capture && leaving.fromOutside) onLeave()
+        if (leaving is Route.Capture && leaving.fromOutside || leaving is Route.LookOfWidget && leaving.fromOutside) onLeave()
     }
 
     fun save(): String = Json.encodeToString(place)

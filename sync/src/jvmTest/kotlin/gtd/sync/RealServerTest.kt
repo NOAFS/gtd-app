@@ -72,6 +72,36 @@ class RealServerTest {
         WebDavFolder(account.copy(folder = ""), requireHttps = false).delete("prueba gtd ñ")
     }
 
+    @Test
+    fun `the data move to another folder of the server`() {
+        account ?: return
+        val base = "prueba traslado ñ/${System.nanoTime()}"
+        val inRoot = account.copy(folder = "$base/Urdimbre")
+        WebDavFolder(account.copy(folder = base), requireHttps = false).makeFolder("Mis datos & más")
+        val one = Phone()
+        val two = Phone()
+        one.log.write("a")
+        one.works(one.sync.create(inRoot, "una contraseña larga"))
+        two.works(two.sync.join(inRoot, "una contraseña larga"))
+        assertEquals(setOf("Mis datos & más", "Urdimbre"), one.sync.folders(inRoot, base).getOrThrow().toSet())
+        val target = one.sync.locate(inRoot, "$base/Mis datos & más").getOrThrow()
+        assertEquals("$base/Mis datos & más/Urdimbre", target)
+        one.works(one.sync.moveTo(target))
+        two.log.write("b")
+        two.works(two.sync.sync())
+        assertEquals(target, two.sync.account?.folder)
+        one.works(one.sync.sync())
+        assertEquals(listOf("a", "b"), one.log.texts().sorted())
+        assertEquals(one.log.all, two.log.all)
+        assertNull(one.sync.status.oldFolder)
+        assertNull(WebDavFolder(inRoot, requireHttps = false).list())
+        // And back to where it was.
+        one.works(one.sync.moveTo("$base/Urdimbre"))
+        two.works(two.sync.sync())
+        assertEquals("$base/Urdimbre", two.sync.account?.folder)
+        WebDavFolder(account.copy(folder = ""), requireHttps = false).delete("prueba traslado ñ")
+    }
+
     /** -Plogin=file: writes there the address to open, and waits for somebody to accept. */
     @Test
     fun `Nextcloud gives an account through the browser`() {

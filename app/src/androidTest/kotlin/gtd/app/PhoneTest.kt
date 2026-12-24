@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import java.io.File
+import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Bitmap
 import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -39,6 +43,9 @@ import gtd.ui.Language
 import gtd.ui.LanguageChoice
 import gtd.data.Database
 import gtd.ui.Appointment
+import gtd.ui.WidgetAccent
+import gtd.ui.WidgetBackground
+import gtd.ui.WidgetLook
 import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
@@ -47,6 +54,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -86,6 +94,7 @@ class PhoneTest {
             compose.onNodeWithText("Meditate").assertIsOff().performClick()
             it.recreate()
             compose.runOnIdle { Language.isSpanish = false }
+            compose.onNodeWithText("Done").performClick()
             compose.onNodeWithText("Meditate").assertIsOn()
         }
     }
@@ -249,12 +258,29 @@ class PhoneTest {
                 throw AssertionError("\"$text\" is not in the widget, but $shown")
             }
             waitFor("Today · 1")
+            waitFor("Essential · 1")
             store.touchWidgetRow(meditate, wasDone = false)
             waitFor("Today")
+            // What is done is there, in a closed group.
+            waitFor("Done · 1")
+            onMain { assertFalse("Meditate" in textsIn(view)) }
+            val widgets = (context.applicationContext as GtdApplication).widgets
+            widgets.change(id, WidgetLook(opacity = 30, background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, isTight = true, closed = emptySet()))
+            waitFor("Meditate")
+            keepPicture(view)
         } finally {
             onMain(host::stopListening)
             host.deleteAppWidgetId(id)
         }
+    }
+
+    /** For a person to look at it afterwards. */
+    private fun keepPicture(view: View) {
+        val picture = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+        onMain { Canvas(picture).apply { drawColor(Color.rgb(40, 80, 130)) }.let(view::draw) }
+        val file = File(context.getExternalFilesDir(null), "widget.png")
+        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        shell("cp $file /sdcard/Download/widget.png")
     }
 
     private fun onMain(work: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(work)

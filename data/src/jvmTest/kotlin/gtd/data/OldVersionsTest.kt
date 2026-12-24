@@ -35,6 +35,13 @@ class OldVersionsTest {
         folder.deleteRecursively()
     }
 
+    @Test fun version035() = left("0.3.5") { db ->
+        val today = db.snapshot.agenda.today(day)
+        assertEquals(listOf("task") to listOf("daily"), today.advanced.map { it.id } to today.done.map { it.action.id })
+        assertEquals("mark", db.snapshot.days.getValue("$day").mark)
+        assertEquals("daily", db.snapshot.settings.taskRoutine)
+    }
+
     @Test fun version03() = left("0.3") { db ->
         val now = db.snapshot
         assertEquals(Triple(false, false, mapOf("ESSENTIAL" to "Vital")), now.settings.run { Triple(goals, taskOfTheDay, importanceNames) })

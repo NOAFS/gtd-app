@@ -19,6 +19,7 @@ import gtd.ui.Platform
 import gtd.ui.Reminders
 import gtd.ui.SyncControl
 import gtd.ui.TasksControl
+import gtd.ui.WidgetControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +33,7 @@ class AndroidPlatform(
     override val tasks: TasksControl?,
     override val reminders: Reminders,
     override val language: LanguageControl,
+    override val widgets: WidgetControl,
 ) : Platform {
     override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
