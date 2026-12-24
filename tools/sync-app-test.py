@@ -9,7 +9,7 @@ import sys
 import time
 
 import phone
-from phone import ADB, APP, OUT, fail, fill, find, run, shell, scroll_to, start, capture, tap, work
+from phone import ADB, APP, OUT, fail, fill, find, open_tab, run, shell, scroll_to, start, capture, tap, work
 
 PORT = 8443
 apk = sys.argv[1]
@@ -83,7 +83,7 @@ try:
     shell(f"am force-stop {APP}")
     capture("Plants")
     start("-a android.intent.action.MAIN")
-    tap("^Today$")
+    open_tab("Today")
     tap("^More options$")
     tap("^Settings$")
     scroll_to("Synchronisation and copies")
@@ -127,7 +127,7 @@ try:
     find("^Up to date", 60)
     shell(f"am force-stop {APP}")
     start()
-    tap("^Next$")
+    open_tab("Next")
     tap("Inbox")
     words, seen = "^(Plants|Oranges|Pears)$", set()
     for _ in range(3):

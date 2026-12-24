@@ -118,6 +118,19 @@ def tap_to_see(pattern, result):
     fail(f"\"{pattern}\" does not lead to \"{result}\"")
 
 
+def open_tab(name):
+    """The bar is below everything else, and the screen that opens has the same name as title."""
+    find(f"^{name}$")
+    for _ in range(4):
+        found = [n for n in look() if n.get("text") == name]
+        if len(found) > 1:
+            return
+        if found:
+            tap_node(found[-1])
+        time.sleep(2)
+    fail(f"the tab {name} does not open")
+
+
 def scroll_to(pattern):
     """For what may be further down in a long screen. Not at its very end, where the buttons of the system are."""
     for _ in range(12):

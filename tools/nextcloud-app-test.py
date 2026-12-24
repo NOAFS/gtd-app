@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 import phone
-from phone import APP, fail, fill, find, run, scroll_to, shell, start, tap, tap_to_see, work
+from phone import APP, fail, fill, find, open_tab, run, scroll_to, shell, start, tap, tap_to_see, work
 
 PORT = 8443
 NEXTCLOUD = 8088
@@ -153,7 +153,7 @@ def open_app():
 
 
 def open_tasks_screen():
-    tap("^Today$")
+    open_tab("Today")
     tap_to_see("^More options$", "^Settings$")
     tap("^Settings$")
     scroll_to("Tasks in Nextcloud")
@@ -188,7 +188,7 @@ def main(apk):
         assistant("propose_action", name="Water the plants", reason="They are dry", minutes=5)
         assert assistant("list_actions", status="all")["actions"] == [], "It has to wait for the person"
         open_app()
-        tap("^Next$")
+        open_tab("Next")
         # It arrives when the app, just opened, has synchronised.
         find("^Inbox", 90)
         tap("^Inbox")
