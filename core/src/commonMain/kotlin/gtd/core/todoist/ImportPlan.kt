@@ -24,6 +24,8 @@ enum class RoutineAs { HABIT, WAITS, AVOID }
 /** What a label of Todoist becomes. */
 sealed interface LabelAs {
     data object ATag : LabelAs
+    /** Where a task lives when its list does not say it. */
+    data object AnArea : LabelAs
     data object Nothing : LabelAs
     data object WeekWindow : LabelAs
     data class Level(val importance: Importance) : LabelAs
@@ -37,8 +39,8 @@ data class ImportPlan(
     val labels: Map<String, LabelAs>,
     val routines: Map<String, RoutineAs>,
 ) {
-    /** Creates everything on [today]. [existing] are the tags there already are. */
-    fun build(today: LocalDate, existing: Collection<Tag>, newId: () -> String): List<Entity> {
+    /** Creates everything on [today]. [existing] and [areas] are the tags and areas there already are. */
+    fun build(today: LocalDate, existing: Collection<Tag>, areas: Collection<Area> = emptyList(), newId: () -> String): List<Entity> {
         val made = ArrayList<Entity>()
         val places = HashMap<String, String>()
         for (p in data.projects.sortedBy { it.order }) {
@@ -54,24 +56,37 @@ data class ImportPlan(
             val parent = source.parentId?.takeIf { projects[it] == ProjectAs.AREA }?.let(places::get) ?: continue
             made[i] = if (one is Area) one.copy(parent = parent) else (one as Project).copy(place = parent)
         }
-        val tags = HashMap<String, Tag>()
-        for ((label, meaning) in labels) {
-            if (meaning != LabelAs.ATag) continue
-            tags[label] = existing.firstOrNull { it.name.equals(label, ignoreCase = true) } ?: Tag(newId(), label).also { made += it }
+        // Only what something uses is created.
+        val tags = HashMap<String, String>()
+        fun tagOf(label: String): String = tags.getOrPut(label) {
+            (existing.firstOrNull { it.name.equals(label, ignoreCase = true) } ?: Tag(newId(), label).also { made += it }).id
+        }
+        fun areaOf(label: String): String {
+            val name = areaName(label)
+            val known = areas + made.filterIsInstance<Area>()
+            return (known.firstOrNull { plain(it.name) == plain(name) }
+                ?: Area(newId(), name, order = (known.maxOfOrNull { it.order } ?: 0.0) + 1).also { made += it }).id
         }
 
         val children = data.tasks.groupBy { it.parentId }
         val ids = data.tasks.mapTo(HashSet()) { it.id }
 
         fun add(task: TodoistTask, place: String?, steps: List<TodoistTask>) {
-            made += actionOf(task, place, steps, today, newId)
+            val action = actionOf(task, place, steps, today, newId)
+            // A label that would be an area, but was not needed to give a place, stays as a tag.
+            made += action.copy(tags = task.labels.filter { labels[it] == LabelAs.ATag || labels[it] == LabelAs.AnArea }.associate { tagOf(it) to true })
         }
 
-        fun add(task: TodoistTask, place: String?) {
+        fun add(whole: TodoistTask, list: String?) {
+            val label = whole.labels.firstOrNull { list == null && labels[it] == LabelAs.AnArea }
+            val task = if (label == null) whole else whole.copy(labels = whole.labels - label)
             val below = descendants(task, children)
             val due = task.due?.day
             val cadence = cadenceOf(task)
-            if (task.due?.isRecurring == true && cadence == null) {
+            val isUnclear = task.due?.isRecurring == true && cadence == null
+            // What only goes to the inbox has no place, so it needs no area.
+            val place = if (label == null || isUnclear && below.isEmpty()) list else areaOf(label)
+            if (isUnclear) {
                 val text = listOf(task.content, task.due.string, task.description).filter { it.isNotBlank() }.joinToString("\n")
                 made += Capture(newId(), text, today, Origin.IMPORTED, time = task.order.toLong())
                 below.forEach { add(it.copy(parentId = null), place) }
@@ -93,9 +108,7 @@ data class ImportPlan(
             if (projects[task.projectId] == ProjectAs.NOTHING) continue
             add(task, places[task.projectId])
         }
-        return made.map { entity ->
-            if (entity !is Action) entity else entity.copy(tags = entity.tags.entries.associate { tags.getValue(it.key).id to true })
-        }
+        return made
     }
 
     private fun descendants(task: TodoistTask, children: Map<String?, List<TodoistTask>>): List<TodoistTask> =
@@ -121,7 +134,6 @@ data class ImportPlan(
                 ?: meanings.firstNotNullOfOrNull { (it as? LabelAs.Minutes)?.minutes },
             place = place,
             note = task.description,
-            tags = task.labels.filter { labels[it] == LabelAs.ATag }.associateWith { true },
             steps = below.withIndex().associate { (i, step) -> newId() to Step(step.content, i + 1.0) },
             order = task.order.toDouble(),
         )
@@ -151,25 +163,40 @@ data class ImportPlan(
     private fun importance(priority: Int) = if (priority == 4) Importance.ESSENTIAL else Importance.IMPORTANT
 
     companion object {
-        fun guess(data: TodoistData): ImportPlan {
+        /** [areas] are the ones there already are. */
+        fun guess(data: TodoistData, areas: Collection<Area> = emptyList()): ImportPlan {
             val parents = data.tasks.mapNotNullTo(HashSet()) { it.parentId }
+            val byId = data.projects.associateBy { it.id }
+            // The projects with some task, in them or further inside.
+            val used = HashSet<String>()
+            for (task in data.tasks) {
+                var project = task.projectId
+                while (project != null && used.add(project)) project = byId[project]?.parentId
+            }
+            val projects = data.projects.associate { p ->
+                val tasks = data.tasks.filter { it.projectId == p.id }
+                p.id to when {
+                    p.isInbox -> ProjectAs.ONLY_TASKS
+                    p.id !in used -> ProjectAs.NOTHING
+                    // A list of routines is a list, not a part of life.
+                    tasks.isNotEmpty() && tasks.all { it.due?.isRecurring == true } -> ProjectAs.ONLY_TASKS
+                    else -> ProjectAs.AREA
+                }
+            }
+            val names = areas.map { it.name } + data.projects.filter { projects[it.id] == ProjectAs.AREA }.map { it.name }
             return ImportPlan(
                 data,
-                projects = data.projects.associate { p ->
-                    val tasks = data.tasks.filter { it.projectId == p.id }
-                    p.id to when {
-                        p.isInbox -> ProjectAs.ONLY_TASKS
-                        // A list of routines is a list, not a part of life.
-                        tasks.isNotEmpty() && tasks.all { it.due?.isRecurring == true } -> ProjectAs.ONLY_TASKS
-                        else -> ProjectAs.AREA
-                    }
-                },
-                labels = data.tasks.flatMap { it.labels }.distinct().sorted().associateWith(::guessLabel),
+                projects,
+                labels = data.tasks.flatMap { it.labels }.distinct().sorted().associateWith { guessLabel(it, names) },
                 routines = data.tasks.filter { it.due?.isRecurring == true && it.id !in parents }.associate { it.id to guessRoutine(it) },
             )
         }
 
-        fun guessLabel(label: String): LabelAs {
+        /** What an area made from [label] is called: «t_casa» gives «Casa». */
+        fun areaName(label: String): String = label.replace(Regex("""^\p{L}{1,4}[_:]\s*(?=\p{L})"""), "").replace('_', ' ').trim()
+            .replaceFirstChar { it.uppercase() }.ifEmpty { label }
+
+        fun guessLabel(label: String, areas: Collection<String> = emptyList()): LabelAs {
             val text = plain(label)
             Regex("""(\d+)\s*(?:min|m)\b""").findAll(text).lastOrNull()?.let { return LabelAs.Minutes(it.groupValues[1].toInt().coerceIn(1, 1440)) }
             return when {
@@ -180,6 +207,7 @@ data class ImportPlan(
                 "ventana" in text || "window" in text -> LabelAs.WeekWindow
                 // How often it repeats is already in the repetition.
                 Regex("diari|semanal|laborable|varias|mensual|daily|weekly|monthly").containsMatchIn(text) -> LabelAs.Nothing
+                areas.any { plain(it) == plain(areaName(label)) } -> LabelAs.AnArea
                 else -> LabelAs.ATag
             }
         }

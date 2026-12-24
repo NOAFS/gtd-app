@@ -82,6 +82,44 @@ class TodoistTest {
         assertEquals(LabelAs.ATag, ImportPlan.guessLabel("ejercicio"))
     }
 
+    @Test fun labelsCanBeAreas() {
+        assertEquals(listOf("Casa", "Mis-amigos", "B1-Esencial", "Tarea dia", "T"), listOf("t_casa", "t_mis-amigos", "B1-Esencial", "tarea_dia", "t_").map(ImportPlan::areaName))
+        val every = """"due":{"date":"2026-03-12","string":"every day","is_recurring":true}"""
+        val data = readTodoist(
+            """{"projects":[
+                {"id":"routines","name":"Rutinas"},{"id":"home","name":"Casa"},{"id":"empty","name":"Avisos"},
+                {"id":"outer","name":"Fuera"},{"id":"inner","name":"Dentro","parent_id":"outer"}],
+            "tasks":[
+                {"id":"1","content":"Barrer","project_id":"routines","labels":["t_casa","rato"],$every},
+                {"id":"2","content":"Actualizar","project_id":"routines","labels":["t_tecnologia"],$every},
+                {"id":"3","content":"Router","project_id":"home","labels":["t_tecnologia"]},
+                {"id":"4","content":"Correr","project_id":"routines","labels":["t_salud"],$every},
+                {"id":"5","content":"Hondo","project_id":"inner","labels":["t_nada"]}]}""",
+        )
+        val guess = ImportPlan.guess(data, listOf(Area("s", "Salud")))
+        assertEquals(ProjectAs.NOTHING, guess.projects["empty"])
+        assertEquals(ProjectAs.AREA, guess.projects["outer"])
+        // Those that are called like an area. The person chooses the others.
+        assertEquals(setOf("t_casa", "t_salud"), guess.labels.filterValues { it == LabelAs.AnArea }.keys)
+
+        var n = 0
+        val made = guess.copy(labels = guess.labels + ("t_tecnologia" to LabelAs.AnArea) + ("t_nada" to LabelAs.AnArea))
+            .build(today, emptyList(), listOf(Area("s", "Salud"))) { "id${n++}" }
+        val areas = made.filterIsInstance<Area>().associate { it.id to it.name } + ("s" to "Salud")
+        val tags = made.filterIsInstance<Tag>().associate { it.id to it.name }
+        val actions = made.filterIsInstance<Action>()
+        assertEquals(
+            mapOf("Barrer" to "Casa", "Actualizar" to "Tecnologia", "Router" to "Casa", "Correr" to "Salud", "Hondo" to "Dentro"),
+            actions.associate { it.name to areas[it.place] },
+        )
+        // An area that is not needed is not created, and the label stays as a tag.
+        assertEquals(listOf("Casa", "Dentro", "Fuera", "Salud", "Tecnologia"), areas.values.sorted())
+        assertEquals(
+            mapOf("Barrer" to listOf("rato"), "Actualizar" to emptyList(), "Router" to listOf("t_tecnologia"), "Correr" to emptyList(), "Hondo" to listOf("t_nada")),
+            actions.associate { a -> a.name to a.tags.keys.map { tags[it] } },
+        )
+    }
+
     private val answers = mapOf(
         "projects" to """{"results":[
             {"id":"inbox","name":"Inbox","inbox_project":true,"child_order":0,"color":"grey"},

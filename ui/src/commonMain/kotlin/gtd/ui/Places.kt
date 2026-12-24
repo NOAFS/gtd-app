@@ -83,6 +83,7 @@ fun PlaceDialog(
     withNone: Boolean = true,
     withProjects: Boolean = true,
     without: String? = null,
+    onNew: (() -> Unit)? = null,
     onClose: () -> Unit,
     onChoose: (String?) -> Unit,
 ) = ListDialog(t("Sitio", "Place"), onClose) {
@@ -91,6 +92,12 @@ fun PlaceDialog(
         onChoose(id)
     }
     if (withNone) OptionRow(t("Sin sitio", "No place")) { choose(null) }
+    if (onNew != null) {
+        OptionRow(t("En un área nueva", "In a new area")) {
+            onClose()
+            onNew()
+        }
+    }
     val data = ui.store.data
     for (n in data.tree(withProjects)) {
         if (n.place is Goal || statusOf(n.place, ui) == Status.CLOSED || data.placesAbove(n.place.id).any { it.id == without }) continue

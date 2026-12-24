@@ -91,7 +91,7 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
         problem = null
         ui.launch {
             try {
-                onRead(ImportPlan.guess(fetchTodoist { ui.platform.fetch(it, token) }))
+                onRead(ImportPlan.guess(fetchTodoist { ui.platform.fetch(it, token) }, ui.store.openAreas))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FetchException) {
@@ -113,7 +113,7 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
 @Composable
 private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
     val store = ui.store
-    val made = remember(plan) { plan.build(store.today, store.data.tags.values, Database::newId) }
+    val made = remember(plan) { plan.build(store.today, store.data.tags.values, store.openAreas, Database::newId) }
     val actions = made.filterIsInstance<Action>()
 
     GroupHeader(t("Se van a crear", "What will be created"), null)
@@ -137,6 +137,14 @@ private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
 
     if (plan.labels.isNotEmpty()) {
         GroupHeader(t("Qué significan tus etiquetas", "What your labels mean"), null)
+        if (plan.labels.values.any { it == LabelAs.AnArea }) {
+            Hint(
+                t(
+                    "Una etiqueta que es un área solo decide el sitio si el proyecto de la tarea no lo da. Si no, queda como etiqueta.",
+                    "A label that is an area only decides the place if the project of the task does not give one. Otherwise it stays as a tag.",
+                ),
+            )
+        }
         for ((label, meaning) in plan.labels) {
             val options = if (meaning is LabelAs.Minutes && meaning !in LABELS) LABELS + meaning else LABELS
             ChoiceRow(label, meaning, options, ::nameOf) { onChange(plan.copy(labels = plan.labels + (label to it))) }
@@ -182,7 +190,7 @@ private fun <T> ChoiceRow(name: String, value: T, options: List<T>, nameOf: (T) 
 
 private val PROJECTS = ProjectAs.entries
 
-private val LABELS = listOf(LabelAs.ATag, LabelAs.Nothing) + Importance.entries.map(LabelAs::Level) +
+private val LABELS = listOf(LabelAs.ATag, LabelAs.AnArea, LabelAs.Nothing) + Importance.entries.map(LabelAs::Level) +
     listOf(5, 15, 30, 60).map(LabelAs::Minutes) + LabelAs.WeekWindow
 
 private fun nameOf(what: ProjectAs) = when (what) {
@@ -200,6 +208,7 @@ private fun nameOf(what: RoutineAs) = when (what) {
 
 private fun nameOf(what: LabelAs) = when (what) {
     LabelAs.ATag -> t("Una etiqueta", "A tag")
+    LabelAs.AnArea -> t("Un área", "An area")
     LabelAs.Nothing -> t("Nada, no importar", "Nothing, do not import")
     LabelAs.WeekWindow -> t("Cualquier día de la semana", "Any day of the week")
     is LabelAs.Level -> usualName(what.importance)

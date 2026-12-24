@@ -128,7 +128,7 @@ private val Routine.outlastsAPause: Boolean
     }
 
 /** The routine in force on [day]. The first one also covers the rest of the window it began in. */
-internal fun Action.routineFor(day: LocalDate): Routine? {
+fun Action.routineFor(day: LocalDate): Routine? {
     routine.at(day)?.let { return it }
     val (from, first) = routine.minByOrNull { it.key } ?: return null
     val window = (first.cadence as? Cadence.Quota)?.per ?: first.window

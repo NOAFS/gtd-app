@@ -1,0 +1,1 @@
+Several actions can be moved at once to an area or a project. When importing from Todoist, a label can be an area, and empty areas are not created. What was just imported and can be done on any day of the week appears under “With more time”.
