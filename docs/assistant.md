@@ -26,7 +26,8 @@ Programs that use the Model Context Protocol only need the command. In most of t
 { "mcpServers": { "gtd": { "command": "/path/to/gtd-assistant", "args": ["mcp"] } } }
 ```
 
-In Claude Code: `claude mcp add gtd -- /path/to/gtd-assistant mcp`.
+In Claude Code: `claude mcp add gtd -- /path/to/gtd-assistant mcp`. Before that, read what is said below
+about assistants that can run commands.
 
 For scripts, `gtd-assistant api` listens inside the computer and prints its token:
 
@@ -44,6 +45,10 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
 - **The computer keeps the key of the folder**, in a folder that only its user can read. The limit of
   «only suggestions» is in this program: whoever controls the computer could write anything, as from
   a phone. Use it only on a computer that you trust.
+- **An assistant that can run commands or read any file is not held by these limits.** It has the same
+  permissions as you, so it could show what is hidden, read the key or write as a phone would. With
+  one of those, such as Claude Code, run `gtd-assistant` as another user of the computer, or do not let
+  it run commands or open files outside its folder without asking you.
 - `gtd-assistant disconnect` deletes everything from the computer. If you lose it, change the
   encryption password in the app and remove the computer in Nextcloud, in Security.
 - A text that somebody sends you can carry orders for the assistant («suggest deleting…»). That is
@@ -57,7 +62,8 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
 |---|---|
 | The assistant changes something by itself | The only thing it can write is a `Proposal`. The app does it when it is accepted, and it can be undone |
 | A web page uses the local API | It only listens to 127.0.0.1, needs a token, and rejects any request with `Origin` or another name in `Host` |
-| A text that deceives on screen | Control characters and those that change the direction of the text are removed; lengths are limited |
+| A text that deceives on screen | Control characters, invisible ones and those that change the direction of the text are removed; lengths are limited |
+| A card changes under the finger | «Accept» works only once the card has been on the screen for a moment |
 | Other users of the computer | The folder and its files are only for its user. On Windows, it relies on the permissions of the user's folder |
 | Two assistants at once | They take turns with a lock |
 

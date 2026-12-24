@@ -69,8 +69,8 @@ fun TasksScreen(ui: Ui) {
         ) {
             Text(
                 t(
-                    "Esta lista no va cifrada. Quien administre el servidor podrá leer el nombre, la fecha y el proyecto o área de esas acciones. El resto de tus datos sigue cifrado.",
-                    "This list is not encrypted. Whoever runs the server will be able to read the name, date and project or area of those actions. The rest of your data stays encrypted.",
+                    "Esta lista no va cifrada. Quien administre el servidor podrá leer el nombre, la fecha, la importancia y el proyecto o área de esas acciones, y marcarlas como hechas. El resto de tus datos sigue cifrado.",
+                    "This list is not encrypted. Whoever runs the server will be able to read the name, date, importance and project or area of those actions, and to tick them. The rest of your data stays encrypted.",
                 ),
                 Modifier.padding(16.dp),
             )
@@ -79,6 +79,12 @@ fun TasksScreen(ui: Ui) {
         if (areas.isNotEmpty()) {
             GroupHeader(t("Áreas que no se comparten", "Areas that are not shared"), null)
             Choices(areas.map { it.id to it.name }, { it in hidden }) { hidden = if (it in hidden) hidden - it else hidden + it }
+            if (view.isOn && !view.privateAreas.containsAll(hidden)) Hint(
+                t(
+                    "Lo que quites ahora pasa a la papelera de Nextcloud, que se vacía sola en unos 30 días. Puedes vaciarla tú allí.",
+                    "What you take out now goes to the trash of Nextcloud, which empties itself in about 30 days. You can empty it there.",
+                ),
+            )
         }
         SwitchRow(t("Incluir las notas", "Include the notes"), t("También sin cifrar.", "Also without encryption."), withNotes) { withNotes = it }
         view.problem?.let { Hint(explain(it)) }

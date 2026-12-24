@@ -26,7 +26,8 @@ private const val HELP = """gtd-assistant: lets an assistant on this computer re
   status                   what is connected and what is hidden
   disconnect               delete everything from this computer
 
-What the assistant reads goes to whoever runs it, without encryption."""
+What the assistant reads goes to whoever runs it, without encryption.
+An assistant that can run commands or read any file on this computer is not held by these limits."""
 
 fun main(arguments: Array<String>) {
     val session = Session(home())
@@ -100,6 +101,7 @@ private fun connect(session: Session, arguments: List<String>) {
         println(if (problem == null) "Connected." else "Connected, although ${explain(problem)}.")
     }
     println("The assistant can now read everything that you do not hide. To hide an area: gtd-assistant hide NAME")
+    println("If it can also run commands on this computer or read any file, it could skip that and the need for your approval. See docs/assistant.md.")
 }
 
 private fun mcp(session: Session) {

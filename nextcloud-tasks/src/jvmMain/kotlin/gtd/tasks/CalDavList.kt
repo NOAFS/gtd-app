@@ -69,9 +69,12 @@ class CalDavList(account: Account, private val requireHttps: Boolean = true) : T
         WebDavXml.parse(response.bytes()).mapNotNull { entry ->
             val name = url.resolve(entry.href)?.pathSegments?.lastOrNull { it.isNotEmpty() }
             val data = entry.calendarData
-            if (name == null || data == null) null else TaskList.File(name, entry.etag, data)
+            if (name == null || data == null) null else TaskList.File(name, entry.etag?.takeIf(::canBeSent), data)
         }
     }
+
+    /** One with other characters could not go back in a header, and the attempt would close the app. */
+    private fun canBeSent(etag: String) = etag.all { it in ' '..'~' }
 
     override fun put(name: String, text: String, etag: String?): Boolean {
         val condition = if (etag == null) "If-None-Match" to "*" else "If-Match" to etag

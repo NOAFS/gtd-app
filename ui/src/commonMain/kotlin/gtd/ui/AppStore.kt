@@ -422,15 +422,20 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
             ProposalKind.SOMEDAY -> listOf(before!!.copy(status = before.status + (today to Status.PAUSED)))
             ProposalKind.DONE -> emptyList()
         }
+        // As in reschedule, new dates replace the day to which it had been postponed.
+        val hasDates = proposal.kind == ProposalKind.CHANGE && (proposal.due != null || proposal.visibleFrom != null)
+        val postponed = if (!hasDates) emptyList() else data.records.of(before!!.id).filter { it.type == RecordType.POSTPONED }
         val done = if (proposal.kind == ProposalKind.DONE) complete(pendingToday(before!!)!!, day = today) else null
         write {
             delete(proposal)
             for (entity in new) if (before == null) put(entity) else put(entity, from = before)
+            if (postponed.isNotEmpty()) add(cancelling(before!!.id, postponed.mapTo(HashSet()) { it.id }, today))
         }
         return (new.firstOrNull() ?: before) to {
             done?.invoke()
             write {
                 for (entity in new) if (before == null) delete(entity) else put(before, from = entity)
+                postponed.forEach { add(it.copy(id = Database.newId())) }
                 put(proposal)
             }
         }
