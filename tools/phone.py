@@ -77,6 +77,10 @@ def look():
         return []
 
 
+def bounds(node):
+    return list(map(int, re.findall(r"\d+", node.get("bounds"))))
+
+
 def find(pattern, seconds=40):
     end = time.time() + seconds
     while True:
@@ -94,7 +98,7 @@ def find(pattern, seconds=40):
 
 
 def tap_node(node):
-    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+    left, top, right, bottom = bounds(node)
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
     time.sleep(1)
 
@@ -115,9 +119,11 @@ def tap_to_see(pattern, result):
 
 
 def scroll_to(pattern):
-    """For what may be further down in a long screen."""
-    for _ in range(8):
-        if any(re.search(pattern, n.get("text") or "") for n in look()):
+    """For what may be further down in a long screen. Not at its very end, where the buttons of the system are."""
+    for _ in range(12):
+        nodes = look()
+        height = bounds(nodes[1])[3] if len(nodes) > 1 else 0
+        if any(re.search(pattern, n.get("text") or "") and bounds(n)[3] < height * 0.88 for n in nodes):
             return
         shell("input swipe 500 1500 500 700 400")
         time.sleep(1)

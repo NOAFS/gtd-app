@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Uses an old version on a virtual phone, installs the new one on top and checks that nothing is lost.
+# Usage: update-test.sh <api level> <old.apk> <new.apk>
+set -euo pipefail
+api=$1
+# shellcheck source=tools/phone.sh
+. tools/phone.sh
+
+# Android only updates an app signed with the same key, and each machine that builds has its own.
+signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+keytool -genkeypair -keystore build/phone/key -storepass android -alias key -keyalg RSA -dname CN=test 2> /dev/null
+"$signer" sign --ks build/phone/key --ks-pass pass:android --out build/phone/old.apk "$2"
+"$signer" sign --ks build/phone/key --ks-pass pass:android --out build/phone/new.apk "$3"
+
+version() { "$adb" shell dumpsys package $app | grep -m1 versionName | tr -d ' \r'; }
+# Everything written on a screen of the app.
+texts() { grep -oP "text=\"\K[^\"]+(?=\"[^>]*package=\"$app\")" "build/phone/$1.xml" | sort -u; }
+note() {
+  start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$1"
+  shows "noted-$1" "$1"
+  touch_text "noted-$1" Save
+}
+
+echo "== The old one"
+"$adb" install build/phone/old.apk
+version
+start
+shows opened Start
+touch_text opened Start
+for text in Walk Plants Tulips; do note $text; done
+start
+touch_text next Next
+shows next Inbox
+touch_text next Inbox
+for text in Walk Plants; do
+  shows "inbox-$text" "$text"
+  touch_text "inbox-$text" "One action"
+done
+shows left Tulips
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 2
+shows walk Walk
+touch_text walk Walk
+sleep 5
+look next-before
+touch_text areas Areas
+sleep 2
+look areas-before
+
+echo "== The new one on top"
+"$adb" logcat -c
+"$adb" install -r build/phone/new.apk
+version
+start
+shows today-after Today
+touch_text today-after Next
+sleep 2
+look next-after
+touch_text areas Areas
+sleep 2
+look areas-after
+for screen in next areas; do
+  # The notice that offers to undo goes away by itself.
+  if diff <(texts $screen-before | grep -vE 'Undo|, done') <(texts $screen-after); then
+    echo "$screen: the same ($(texts $screen-after | wc -l) texts)"
+  else
+    status=1
+    echo "$screen: it has changed" >&2
+  fi
+done
+texts next-after | grep -qx Plants || { status=1; echo "The action is lost" >&2; }
+if texts next-after | grep -qx Walk; then status=1; echo "What was done is to be done again" >&2; fi
+touch_text next Next
+touch_text next Inbox
+shows inbox-after Tulips
+
+"$adb" logcat -d > build/phone/logcat.txt
+if grep -E 'E AndroidRuntime|E gtd' build/phone/logcat.txt; then status=1; fi
+"$adb" emu kill || true
+exit $status
