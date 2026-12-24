@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -42,6 +45,11 @@ class MainActivity : ComponentActivity() {
     /** What another app has shared, until the data are ready to receive it. */
     private var shared by mutableStateOf<String?>(null)
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        AppLanguage.override(base)?.let(::applyOverrideConfiguration)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -54,6 +62,11 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(isDark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
                 enableEdgeToEdge(bars, bars)
+            }
+            if (SDK_INT < TIRAMISU) {
+                val language = app.language.chosen
+                val atFirst = remember { language }
+                LaunchedEffect(language) { if (language != atFirst) recreate() }
             }
             AppTheme(look) {
                 when (val opened = app.opened) {

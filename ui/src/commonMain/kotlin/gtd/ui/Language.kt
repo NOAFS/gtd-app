@@ -24,6 +24,21 @@ object Language {
     var isSpanish by mutableStateOf(true)
 }
 
+/** Each language says its own name, for who does not understand the one in use. */
+enum class LanguageChoice { SYSTEM, SPANISH, ENGLISH }
+
+/** Lets the person use the app in another language than the rest of the system. */
+interface LanguageControl {
+    val chosen: LanguageChoice
+    fun choose(new: LanguageChoice)
+}
+
+fun nameOf(choice: LanguageChoice) = when (choice) {
+    LanguageChoice.SYSTEM -> t("Como el sistema", "Like the system")
+    LanguageChoice.SPANISH -> "Español"
+    LanguageChoice.ENGLISH -> "English"
+}
+
 /** Each text next to its translation, so that neither is left behind. */
 fun t(es: String, en: String) = if (Language.isSpanish) es else en
 

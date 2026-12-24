@@ -1224,6 +1224,27 @@ class AppTest {
         assertEquals(1, db.snapshot.goals.size)
     }
 
+    @Test fun theLanguageCanBeChosenAndFoundFromTheWrongOne() {
+        val control = object : LanguageControl {
+            override var chosen by mutableStateOf(LanguageChoice.SYSTEM)
+            override fun choose(new: LanguageChoice) {
+                chosen = new
+                Language.isSpanish = new == LanguageChoice.SPANISH
+            }
+        }
+        Language.isSpanish = false
+        phone(platform = object : Platform.Bare() { override val language = control }) {
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Language on this phone (Idioma)").performScrollTo()
+            onNodeWithText("Español").performScrollTo().performClick()
+            onNodeWithText("Ajustes").assertExists()
+            shot("settings-language")
+            onNodeWithText("English").performScrollTo().performClick()
+            onNodeWithText("Settings").assertExists()
+            assertEquals(LanguageChoice.ENGLISH, control.chosen)
+        }
+    }
+
     @Test fun stepsAndActionsCanBeMovedAndRenamed() {
         sample()
         db.write { for (i in 1..3) put(Action("t$i", "Tarea $i", start, place = "bano", order = i + 1.0)) }

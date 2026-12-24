@@ -39,6 +39,16 @@ shows updated 'Next'
 touch_text updated Next
 shows kept 'Inbox' updated Next
 
+if [ "$api" -ge 33 ]; then
+  echo "== Another language only for the app, also after closing it"
+  "$adb" shell cmd locale set-app-locales $app --locales es
+  "$adb" shell am force-stop $app
+  start
+  shows spanish 'Siguientes'
+  "$adb" shell cmd locale set-app-locales $app --locales en
+  shows english 'Next'
+fi
+
 echo "== What Android would take to another phone"
 "$adb" root > /dev/null
 "$adb" wait-for-device

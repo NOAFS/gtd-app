@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import gtd.ui.FetchException
+import gtd.ui.LanguageControl
 import gtd.ui.Platform
 import gtd.ui.Reminders
 import gtd.ui.SyncControl
@@ -30,6 +31,7 @@ class AndroidPlatform(
     override val sync: SyncControl?,
     override val tasks: TasksControl?,
     override val reminders: Reminders,
+    override val language: LanguageControl,
 ) : Platform {
     override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
