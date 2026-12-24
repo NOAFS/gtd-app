@@ -46,6 +46,8 @@ class GtdApplication : Application(), SyncHost {
 
     var hasToldAboutRecovery = false
 
+    val language = AppLanguage(this, ::updateWidget)
+
     private val opening = CompletableFuture<Opened>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -54,7 +56,7 @@ class GtdApplication : Application(), SyncHost {
 
     override fun onCreate() {
         super.onCreate()
-        readLanguage(resources.configuration)
+        language.read(resources.configuration)
         // Reading years of records takes a moment, so the screen does not wait for it.
         scope.launch {
             val result = runCatching(::open)
@@ -83,7 +85,7 @@ class GtdApplication : Application(), SyncHost {
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks, reminders), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks), tasks, reminders, language), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -123,12 +125,9 @@ class GtdApplication : Application(), SyncHost {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        readLanguage(newConfig)
-    }
-
-    /** Who has the phone in another language of Spain also reads Spanish better than English. */
-    private fun readLanguage(configuration: Configuration) {
-        Language.isSpanish = configuration.locales[0].language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
+        val wasSpanish = Language.isSpanish
+        language.read(newConfig)
+        if (Language.isSpanish != wasSpanish) updateWidget()
     }
 
     /** Different on each phone and after installing again, even if the files are copied over. */

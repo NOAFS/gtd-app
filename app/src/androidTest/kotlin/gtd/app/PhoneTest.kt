@@ -17,9 +17,11 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
@@ -33,6 +35,7 @@ import gtd.core.Routine
 import gtd.core.log.Kinds
 import gtd.ui.AppStore
 import gtd.ui.Language
+import gtd.ui.LanguageChoice
 import gtd.data.Database
 import gtd.ui.Appointment
 import gtd.ui.touchWidgetRow
@@ -140,6 +143,29 @@ class PhoneTest {
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         Unit
+    }
+
+    @Test fun theLanguageCanBeChosen() = open().use {
+        fun shows(text: String) = compose.waitUntil(20_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        fun languageOfAndroid(): String {
+            var language = ""
+            it.onActivity { activity -> language = activity.resources.configuration.locales[0].language }
+            return language
+        }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        try {
+            compose.onNodeWithText("Español").performScrollTo().performClick()
+            shows("Ajustes")
+            waitFor(20) { languageOfAndroid() == "es" }
+            it.recreate()
+            shows("Ajustes")
+            assertEquals(LanguageChoice.SPANISH, app.language.chosen)
+        } finally {
+            onMain { app.language.choose(LanguageChoice.SYSTEM) }
+        }
+        shows("Settings")
+        waitFor(20) { languageOfAndroid() == "en" }
     }
 
     @Test fun theLicencesComeWithTheApp() {

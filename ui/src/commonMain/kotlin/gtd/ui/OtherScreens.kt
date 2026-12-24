@@ -217,6 +217,12 @@ fun SettingsScreen(ui: Ui) {
         )
         if (store.look == Look.INK) Hint(t("Blanco y negro, sin efectos al tocar.", "Black and white, with no effects when touching."))
 
+        ui.platform.language?.let { language ->
+            // In both languages, so that it can be found from the wrong one.
+            GroupHeader(t("Idioma en este teléfono (Language)", "Language on this phone (Idioma)"), null)
+            Choices(LanguageChoice.entries.map { it to nameOf(it) }, { it == language.chosen }, language::choose)
+        }
+
         GroupHeader(t("Nombres de los niveles", "Names of the levels"), null)
         for (one in Importance.entries) ValueRow(usualName(one), store.nameOf(one)) { renaming = one }
 
