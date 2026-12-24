@@ -44,7 +44,12 @@ close_warning() {
   [ -z "$place" ] || "$adb" shell input tap $place
   sleep 3
 }
-look first
+# Just started, it can be too slow even to say what is on the screen.
+for _ in $(seq 20); do
+  look first
+  ! grep -q "<node" build/phone/first.xml || break
+  sleep 3
+done
 close_warning first
 
 status=0

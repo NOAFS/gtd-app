@@ -1,1 +1,1 @@
-Statistics for each week, month and year, and the history of each action. A look for electronic ink. Choose which calendars appear. Your own names for the levels. Candidate tasks in the review.
+Statistics for each week, month and year, and the history of each action. A look for electronic ink. Choose which calendars appear. Your own names for the levels. Candidate tasks in the review. If you turn it on, tasks in Nextcloud for other apps, and an assistant that suggests while you decide.
