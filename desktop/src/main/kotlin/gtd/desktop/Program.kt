@@ -23,6 +23,31 @@ class Turn(home: Home) {
     private val lock: FileLock? = channel.tryLock()
     val isMine get() = lock != null
     fun end() = channel.close()
+
+    companion object {
+        /**
+         * The turn, or null if another window is open and has taken care of [request]. A window that
+         * is closing may still be sending its last changes: it does not answer, and is waited for.
+         */
+        fun take(home: Home, request: String, patience: Long = 30_000): Turn? {
+            val first = Turn(home)
+            if (first.isMine) return first
+            first.end()
+            home.write(SHOW, request.encodeToByteArray())
+            val end = System.nanoTime() + patience * 1_000_000
+            while (System.nanoTime() < end) {
+                Thread.sleep(100)
+                val turn = Turn(home)
+                if (turn.isMine) return turn
+                turn.end()
+                if (!home.file(SHOW).exists()) return null
+            }
+            return null
+        }
+
+        /** What another window is asked to do, in a file that it deletes when it has seen it. */
+        const val SHOW = "show"
+    }
 }
 
 /** Everything that is open while the window is. */

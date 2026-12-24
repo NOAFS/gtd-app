@@ -37,6 +37,9 @@ class Background(
 
     /** When the person comes back to the window, to see what the phone has done. */
     fun opened() {
+        // Reading the access again may make the keyring ask for its password. Whoever closes that
+        // question comes back to the window, and it would be asked for ever.
+        if (sync.status.problem == Problem.ConnectionLost) return
         val last = sync.status.lastSuccess
         val isFresh = sync.status.problem == null && last != null && now() - last in 0 until FRESH
         if (!isFresh) plan(0)
