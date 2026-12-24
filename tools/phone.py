@@ -12,6 +12,7 @@ from pathlib import Path
 APP = "gtd.app.prototipo"
 ADB = os.path.join(os.environ["ANDROID_HOME"], "platform-tools", "adb")
 OUT = Path("build/phone")
+NOWHERE = "[0,0][0,0]"
 work = Path(tempfile.mkdtemp())
 
 
@@ -80,13 +81,21 @@ def look():
     shell("uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || rm -f /sdcard/ui.xml")
     text = shell("cat /sdcard/ui.xml 2> /dev/null || true")
     try:
-        return list(ET.fromstring(text).iter("node"))
+        nodes = list(ET.fromstring(text).iter("node"))
     except ET.ParseError:
         return []
+    # Android 13 leaves the lowest strip of the screen out. A text there has no place of its own, but
+    # whatever contains it does.
+    for node in nodes:
+        place = node.get("bounds") if node.get("bounds") != NOWHERE else node.get("container", NOWHERE)
+        node.set("place", place)
+        for child in node:
+            child.set("container", place)
+    return nodes
 
 
-def bounds(node):
-    return list(map(int, re.findall(r"\d+", node.get("bounds"))))
+def bounds(node, name="bounds"):
+    return list(map(int, re.findall(r"\d+", node.get(name))))
 
 
 def find(pattern, seconds=40):
@@ -106,7 +115,7 @@ def find(pattern, seconds=40):
 
 
 def tap_node(node):
-    left, top, right, bottom = bounds(node)
+    left, top, right, bottom = bounds(node, "place")
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
     time.sleep(1)
 
@@ -144,7 +153,7 @@ def scroll_to(pattern):
     for _ in range(12):
         nodes = look()
         height = bounds(nodes[1])[3] if len(nodes) > 1 else 0
-        if any(re.search(pattern, n.get("text") or "") and bounds(n)[3] < height * 0.88 for n in nodes):
+        if any(re.search(pattern, n.get("text") or "") and 0 < bounds(n)[3] < height * 0.88 for n in nodes):
             return
         shell("input swipe 500 1500 500 700 400")
         time.sleep(1)
