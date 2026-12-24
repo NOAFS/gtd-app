@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.noafs.urdimbre"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.3.6"
+        versionCode = 10
+        versionName = "0.3.7"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
