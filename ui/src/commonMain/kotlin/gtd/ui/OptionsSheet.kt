@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import gtd.core.Cadence
 import gtd.core.Pending
 import gtd.core.Period
-import gtd.core.at
+import gtd.core.routineFor
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
@@ -68,7 +68,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             // Moving something that comes back tomorrow anyway makes no sense.
-            val isDaily = (action.routine.at(today)?.cadence as? Cadence.Every)
+            val isDaily = (action.routineFor(today)?.cadence as? Cadence.Every)
                 ?.let { it.n == 1 && it.unit == Period.DAY } ?: false
             if (!isDaily) {
                 OptionRow(t("Mañana", "Tomorrow")) { postpone(today.plus(1, DateTimeUnit.DAY)) }
@@ -82,7 +82,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
                 // Something for several times a week is left as a whole, so it says so.
                 val skip = when {
                     (pending.occasion?.times ?: 1) == 1 -> t("Esta vez no", "Not this time")
-                    (action.routine.at(today)?.cadence as? Cadence.Quota)?.per == Period.MONTH -> t("Este mes no", "Not this month")
+                    (action.routineFor(today)?.cadence as? Cadence.Quota)?.per == Period.MONTH -> t("Este mes no", "Not this month")
                     else -> t("Esta semana no", "Not this week")
                 }
                 OptionRow(skip) {

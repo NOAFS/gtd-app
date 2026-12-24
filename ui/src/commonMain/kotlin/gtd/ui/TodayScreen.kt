@@ -35,7 +35,7 @@ import gtd.core.Pending
 import gtd.core.startOf
 import gtd.core.Period
 import gtd.core.Rest
-import gtd.core.at
+import gtd.core.routineFor
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -58,7 +58,7 @@ private fun groupOf(d: Done, day: LocalDate) = groupOf(d.action, day, d.isTaskOf
 /** What had margin goes with the rest once it has none, so that it is not left behind in a closed group. */
 private fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean, isPressing: Boolean) = when {
     isTaskOfTheDay -> Group.TASK
-    !isPressing && action.routine.at(day)?.isWide == true -> Group.WIDE
+    !isPressing && action.routineFor(day)?.isWide == true -> Group.WIDE
     action.importance == Importance.ESSENTIAL -> Group.ESSENTIAL
     action.importance == Importance.IMPORTANT -> Group.IMPORTANT
     else -> Group.IMPROVEMENT

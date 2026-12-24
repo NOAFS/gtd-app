@@ -24,15 +24,25 @@ import gtd.core.Project
 import gtd.core.Status
 import gtd.core.at
 import gtd.core.log.Snapshot
+import gtd.core.routineFor
 import gtd.data.Database
 
 private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN }
 
 /** Everything that has no place. Otherwise what is paused or not due yet could only be searched for. */
 @Composable
-fun LooseScreen(ui: Ui) = Page(ui, nameOfPlace(null)) { ActionsOf(ui, null) }
+fun LooseScreen(ui: Ui) = Page(ui, nameOfPlace(null)) {
+    if (ui.store.data.movableFrom(null).size > 1) {
+        QuietButton(t("Mover varias a la vez", "Move several at once")) { ui.nav.open(Route.MoveSeveral(null)) }
+    }
+    ActionsOf(ui, null)
+}
 
-internal fun Snapshot.countLoose() = actionsAt(null).count { it.isRoutine || Agenda.isOpen(it, records) }
+/** What is still to be done in [place], or in none, in the order of its screen. */
+internal fun Snapshot.movableFrom(place: String?) =
+    actionsAt(place).filter { it.isRoutine || Agenda.isOpen(it, records) }.sortedBy { it.isRoutine }
+
+internal fun Snapshot.countLoose() = movableFrom(null).size
 
 /** An area or a project, with everything in it. */
 @Composable
@@ -54,6 +64,9 @@ fun PlaceScreen(ui: Ui, id: String) {
             Item(t("Cambiar el nombre", "Rename")) { asking = PlaceQuestion.NAME }
             Item(t("Mover", "Move")) { asking = PlaceQuestion.PLACE }
             Item(t("Subir en la lista", "Move up")) { ui.moveUp(place) }
+            if (data.movableFrom(id).size > 1) {
+                Item(t("Mover varias acciones", "Move several actions")) { ui.nav.open(Route.MoveSeveral(id)) }
+            }
             if (status != Status.ACTIVE) Item(t("Activar", "Activate")) { change(Status.ACTIVE) }
             if (status != Status.PAUSED) Item(t("Pausar", "Pause")) { change(Status.PAUSED) }
             if (place is Project && status != Status.WAITING) Item(t("Poner a la espera", "Set as waiting")) { change(Status.WAITING) }
@@ -180,14 +193,14 @@ private fun ActionsOf(ui: Ui, place: String?) {
 
     GroupHeader(t("Acciones", "Actions"), "${open.size}")
     for (action in open) {
-        ActionRow(action.name, noteOf(ui, action), false, { ui.touch(action) }, { ui.nav.open(Route.EditAction(action.id)) })
+        ActionRow(action.name, noteInPlace(ui, action), false, { ui.touch(action) }, { ui.nav.open(Route.EditAction(action.id)) })
     }
     AddField(t("Añadir una acción", "Add an action")) { store.save(store.newAction(it, place)) }
     if (routines.isNotEmpty()) GroupHeader(t("Rutinas", "Routines"), "${routines.size}")
     for (action in routines) {
         Column {
             OptionRow(action.name) { ui.nav.open(Route.EditAction(action.id)) }
-            Hint(noteOf(ui, action).orEmpty())
+            Hint(noteInPlace(ui, action).orEmpty())
         }
     }
     if (done.isNotEmpty()) {
@@ -196,12 +209,12 @@ private fun ActionsOf(ui: Ui, place: String?) {
     }
 }
 
-private fun noteOf(ui: Ui, action: Action): String? {
+internal fun noteInPlace(ui: Ui, action: Action): String? {
     val status = action.statusAt(ui.store.today)
     return listOfNotNull(
         nameOf(status).takeIf { status != Status.ACTIVE },
         action.waitingFor.takeIf { status == Status.WAITING && it.isNotBlank() },
-        action.routine.at(ui.store.today)?.let(::describe),
+        (action.routineFor(ui.store.today) ?: action.routine.values.firstOrNull())?.let(::describe),
         action.due?.let { relativeDate(it, ui.store.today) },
         action.minutes?.let(::duration),
     ).joinToString(" · ").ifEmpty { null }

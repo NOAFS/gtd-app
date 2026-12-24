@@ -66,6 +66,7 @@ import gtd.core.ProposalKind
 import gtd.core.Rest
 import gtd.core.Routine
 import gtd.core.Status
+import gtd.core.Tag
 import gtd.core.Step
 import gtd.core.VariantRule
 import gtd.core.Variants
@@ -272,6 +273,19 @@ class AppTest {
         }
     }
 
+    /** As it comes from Todoist, with the date of the end of the week. */
+    @Test fun whatBeginsLaterThisWeekHasMargin() {
+        val sunday = LocalDate(2026, 3, 15)
+        db.write { put(Action("Peinar", "Peinar al gato", start, Importance.ESSENTIAL, routine = mapOf(sunday to Routine(Cadence.Every(1, Period.WEEK, sunday), Period.WEEK)))) }
+        phone {
+            onNodeWithText("Peinar al gato").assertDoesNotExist()
+            touch("Con más margen")
+            touch("Peinar al gato")
+            onNodeWithText("Peinar al gato").assertIsOn()
+            onNodeWithText("Esencial").assertDoesNotExist()
+        }
+    }
+
     @Test fun whatIsPlannedTheFirstDaysIsForThisWeek() = phone {
         touch("Empezar")
         touch("Revisión")
@@ -412,6 +426,52 @@ class AppTest {
             onNodeWithText("De un área borrada").assertExists()
             onNodeWithText("Regar").assertDoesNotExist()
             shot("loose")
+        }
+    }
+
+    @Test fun severalActionsMoveAtOnce() {
+        db.write {
+            put(Tag("t", "t_casa"))
+            put(Area("salud", "Salud"))
+            put(Action("viejo", "Caminar", start, place = "salud", order = 7.0))
+            for ((i, name) in listOf("Barrer", "Fregar").withIndex()) put(daily(name, Importance.IMPORTANT) { copy(tags = mapOf("t" to true), order = i.toDouble()) })
+            put(daily("Meditar", Importance.ESSENTIAL))
+            put(daily("Estirar", Importance.ESSENTIAL) { copy(order = 1.0) })
+        }
+        fun placeOf(name: String) = store.data.actions.getValue(name).place
+        phone {
+            touch("Áreas")
+            touch("Sin sitio")
+            touch("Mover varias a la vez")
+            onNodeWithText("Elige qué mover").assertIsNotEnabled()
+            touch("#t_casa (2)")
+            shot("move")
+            touch("Mover 2")
+            touch("En un área nueva")
+            // The name comes from the tag.
+            touch("Aceptar")
+            waitForIdle()
+            val area = store.data.areas.values.single { it.name == "Casa" }
+            assertEquals(listOf(area.id, area.id, null), listOf(placeOf("Barrer"), placeOf("Fregar"), placeOf("Meditar")))
+            touch("Deshacer")
+            waitForIdle()
+            assertEquals(listOf(null, null), listOf(placeOf("Barrer"), placeOf("Fregar")))
+            assertTrue(store.data.areas.keys == setOf("salud"))
+
+            touch("Meditar")
+            touch("Estirar")
+            touch("Mover 2")
+            touch("Salud")
+            waitForIdle()
+            assertEquals(listOf("viejo", "Meditar", "Estirar"), store.data.actions.values.filter { it.place == "salud" }.sortedBy { it.order }.map { it.id })
+            onNodeWithText("Meditar").assertDoesNotExist()
+
+            // With nothing left to move, it goes back.
+            touch("Todas (2)")
+            touch("Mover 2")
+            touch("Salud")
+            waitForIdle()
+            onNodeWithText("Mover varias").assertDoesNotExist()
         }
     }
 

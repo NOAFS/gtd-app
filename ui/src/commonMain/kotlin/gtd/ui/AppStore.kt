@@ -233,6 +233,17 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         return { save(*entities) }
     }
 
+    /** The areas where something new can go. */
+    val openAreas: List<Area> get() = data.areas.values.filter { it.status.at(today) != Status.CLOSED }
+
+    /** Puts [actions] in [place], after what there is and in the order given. [created] is the place, if it is new. */
+    fun move(actions: List<Action>, place: String?, created: Area? = null): Undo {
+        val first = nextOrder(place)
+        val gains = gainsIn(place)
+        val moved = actions.mapIndexed { i, a -> a.copy(place = place, order = first + i, gains = a.gains.ifEmpty { gains }) }
+        return save(*(listOfNotNull(created) + moved).toTypedArray())
+    }
+
     /** Deletes a project with what is in it. What was in an area stays, without a place. */
     fun deletePlace(place: Entity): Undo {
         val inside = if (place is Project) data.actions.values.filter { it.place == place.id } else emptyList()
