@@ -2,7 +2,7 @@ name: Nextcloud and assistant on a phone
 # Only when something of this changes, to spare the free minutes.
 on:
   push:
-    paths: ["nextcloud-tasks/**", "assistant/**", "tools/nextcloud-*", ".github/workflows/nextcloud-phone.yml"]
+    paths: ["nextcloud-tasks/**", "assistant/**", "tools/nextcloud-*", "tools/phone.py", ".github/workflows/nextcloud-phone.yml"]
   workflow_dispatch:
 
 permissions:
