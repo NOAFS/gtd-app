@@ -3,7 +3,6 @@ package gtd.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,7 +88,7 @@ fun TasksScreen(ui: Ui) {
         NewBlock()
         SwitchRow(t("Incluir las notas", "Include the notes"), t("También sin cifrar.", "Also without encryption."), withNotes) { withNotes = it }
         view.problem?.let { Hint(explain(it)) }
-        if (isWorking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+        if (isWorking) WorkingBar()
         if (!view.isOn) {
             Hint(t("Enciéndelo en un solo teléfono.", "Turn it on in only one phone."))
             MainButton(t("Compartir sin cifrar", "Share without encryption"), !isWorking) { run { control.share(hidden, withNotes) } }

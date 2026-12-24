@@ -3,7 +3,6 @@ package gtd.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,7 +90,7 @@ fun DaysScreen(ui: Ui) {
         }
         NewBlock()
         view.problem?.let { Hint(explain(it)) }
-        if (isWorking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+        if (isWorking) WorkingBar()
         if (view.sharing == null) {
             Hint(t("Enciéndelo en un solo teléfono.", "Turn it on in only one phone."))
             MainButton(t("Compartir sin cifrar", "Share without encryption"), !isWorking) { run { control.share(sharing, folder) } }

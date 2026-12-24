@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +26,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -360,6 +360,25 @@ fun Notice(title: String, text: String, onClose: () -> Unit) = AlertDialog(
     text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
     confirmButton = { TextButton(onClose) { Text(t("Entendido", "Got it")) } },
 )
+
+/** Asks before doing something. The button that does it says what it is: [action]. */
+@Composable
+fun ConfirmDialog(title: String, text: String, action: String, onClose: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = {
+        TextButton({
+            onClose()
+            onConfirm()
+        }) { Text(action) }
+    },
+    dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+)
+
+/** Something is being done, and nobody knows how long it will take. */
+@Composable
+fun WorkingBar() = LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
 
 @Composable
 fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
