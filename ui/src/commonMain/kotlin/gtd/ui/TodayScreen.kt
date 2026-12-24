@@ -83,7 +83,7 @@ fun TodayScreen(ui: Ui) {
     fun touch(p: Pending) {
         // With steps left, the touch shows them instead.
         if (p.action.steps.values.any { !it.done }) return ui.nav.open(Route.EditAction(p.action.id))
-        ui.offerUndo(t("${p.action.name}, hecho", "${p.action.name}, done"), store.complete(p))
+        ui.complete(p)
     }
 
     fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
@@ -172,7 +172,15 @@ fun TodayScreen(ui: Ui) {
                 items(finished.size, key = { "done-${finished[it].action.id}" }) { i ->
                     val d = finished[i]
                     InBlock(i == 0 && today.advanced.isEmpty(), i == finished.lastIndex) {
-                        ActionRow(titleOf(d.action, d.variant), null, true, { store.undo(d) }, { ui.nav.open(Route.EditAction(d.action.id)) })
+                        val asks = d.action.measuresAsked.isNotEmpty()
+                        ActionRow(
+                            titleOf(d.action, d.variant),
+                            noted(d.action, d.measures, d.note) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks },
+                            true,
+                            { if (asks) ui.changeNoted(d) else store.undo(d) },
+                            { ui.nav.open(Route.EditAction(d.action.id)) },
+                            clickLabel = if (asks) t("Cambiar lo anotado", "Change what was noted") else t("Deshacer", "Undo"),
+                        )
                     }
                 }
             }
@@ -225,20 +233,43 @@ private fun TaskOfTheDayDialog(ui: Ui, actions: List<Action>, onClose: () -> Uni
 
 internal const val MANY_TASKS = 40
 
+private enum class RestQuestion { FROM, REASON, OWN_REASON }
+
+private const val MANY_REASONS = 6
+
 /** Holidays or a bad week. What is paused does not count as missed. */
 @Composable
 private fun RestDialog(ui: Ui, onClose: () -> Unit) {
     val store = ui.store
     var rest by remember { mutableStateOf<Rest?>(null) }
+    var from by remember { mutableStateOf(store.today) }
+    var reason by remember { mutableStateOf("") }
+    var asking by remember { mutableStateOf<RestQuestion?>(null) }
     val chosen = rest
-    if (chosen != null) {
-        DateDialog(null, first = store.today.plus(1, DateTimeUnit.DAY), onClose = onClose) { store.rest(chosen, it) }
-        return
-    }
-    ListDialog(t("Descansar", "Rest"), onClose) {
-        Hint(t("Lo que quede en pausa no cuenta como fallo. Elige qué pausar y luego el día en que vuelves.", "What is paused does not count as missed. Choose what to pause, and then the day you come back."))
-        OptionRow(t("Dejar solo lo esencial", "Keep only the essential")) { rest = Rest.ONLY_ESSENTIAL }
-        OptionRow(t("Pausarlo todo", "Pause everything")) { rest = Rest.EVERYTHING }
+    val back = { asking = null }
+    when {
+        chosen != null -> DateDialog(null, first = from.plus(1, DateTimeUnit.DAY), onClose = onClose) { store.rest(chosen, it, from, reason) }
+        asking == RestQuestion.FROM -> DateDialog(from, last = store.today, onClose = back) { from = it }
+        asking == RestQuestion.REASON -> ListDialog(t("Motivo", "Reason"), back) {
+            val usual = listOf(t("Vacaciones", "Holidays"), t("Enfermedad", "Illness"))
+            for (one in (store.pastRestReasons.take(MANY_REASONS) + usual).distinct()) OptionRow(one) {
+                reason = one
+                back()
+            }
+            OptionRow(t("Otro", "Another")) { asking = RestQuestion.OWN_REASON }
+            if (reason.isNotEmpty()) OptionRow(t("Ninguno", "None")) {
+                reason = ""
+                back()
+            }
+        }
+        asking == RestQuestion.OWN_REASON -> AskDialog(t("Motivo", "Reason"), onClose = back) { reason = it }
+        else -> ListDialog(t("Descansar", "Rest"), onClose) {
+            Hint(t("Lo que quede en pausa no cuenta como fallo. Elige qué pausar y luego el día en que vuelves.", "What is paused does not count as missed. Choose what to pause, and then the day you come back."))
+            ValueRow(t("Desde", "From"), relativeDate(from, store.today)) { asking = RestQuestion.FROM }
+            ValueRow(t("Motivo", "Reason"), reason.ifEmpty { t("Ninguno", "None") }) { asking = RestQuestion.REASON }
+            OptionRow(t("Dejar solo lo esencial", "Keep only the essential")) { rest = Rest.ONLY_ESSENTIAL }
+            OptionRow(t("Pausarlo todo", "Pause everything")) { rest = Rest.EVERYTHING }
+        }
     }
 }
 
@@ -289,7 +320,8 @@ private fun DateHeader(ui: Ui) {
         store.resting?.let { (rest, back) ->
             val until = back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()
             Text(
-                (if (rest == Rest.EVERYTHING) t("Todo en pausa", "Everything paused") else t("Solo lo esencial", "Only the essential")) + until,
+                (if (rest == Rest.EVERYTHING) t("Todo en pausa", "Everything paused") else t("Solo lo esencial", "Only the essential")) + until +
+                    store.restReason.let { if (it.isEmpty()) "" else " · $it" },
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,

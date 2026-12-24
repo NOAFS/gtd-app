@@ -59,6 +59,7 @@ import gtd.core.Goal
 import gtd.core.Horizon
 import gtd.core.IfMissed
 import gtd.core.Importance
+import gtd.core.Measure
 import gtd.core.Milestone
 import gtd.core.Outcome
 import gtd.core.Period
@@ -69,6 +70,7 @@ import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.Rest
 import gtd.core.Routine
+import gtd.core.Settings
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.Tag
@@ -1029,6 +1031,138 @@ class AppTest {
                 assertEquals(0, store.data.agenda.consistency(meditate, LocalDate(2026, 3, 12), LocalDate(2026, 3, 15), store.today).missed)
             }
         }
+    }
+
+    @Test fun aRestCanBeginInThePastAndSayWhy() {
+        sample()
+        phone {
+            fun missed() = store.data.agenda.consistency(store.data.actionsInPlace.first { it.id == "Meditar" }, start, LocalDate(2026, 3, 10), store.today).missed
+            runOnIdle { assertEquals(9, missed()) }
+            // An older rest, which a new one must not take away.
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 9), LocalDate(2026, 3, 8), "Viaje") }
+            runOnIdle { assertEquals(8, missed()) }
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            touch("Motivo")
+            onNodeWithText("Viaje").assertExists()
+            touch("Otro")
+            onNode(hasSetTextAction()).performTextInput("Mudanza")
+            touch("Aceptar")
+            onNodeWithText("Mudanza").assertExists()
+            shot("rest-reason")
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 5), LocalDate(2026, 3, 3), "Mudanza") }
+            touch("Cancelar")
+            // It is over, so today is a normal day, and the older one is still there.
+            onNodeWithText("Volver ya").assertDoesNotExist()
+            runOnIdle { assertEquals(6, missed()) }
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16), LocalDate(2026, 3, 10), "Enfermedad") }
+            onNodeWithText("· Enfermedad", substring = true).assertExists()
+            runOnIdle { assertEquals(listOf("Enfermedad", "Viaje", "Mudanza"), store.pastRestReasons) }
+            touch("Volver ya")
+            runOnIdle {
+                assertEquals("", store.restReason)
+                assertEquals(5, missed())
+            }
+        }
+    }
+
+    @Test fun whatIsNotedWhenDoingSomething() {
+        db.write {
+            put(daily("Mañana", Importance.ESSENTIAL))
+            put(daily("Tarde", Importance.ESSENTIAL))
+        }
+        phone {
+            fun marks(id: String) = store.data.records.of(id)
+            hold("Mañana")
+            touch("Ver detalle")
+            touch("Más opciones")
+            write("Añadir algo que anotar", "Energía")
+            write("Añadir algo que anotar", "Pasos")
+            onNodeWithText("Pasos").performScrollTo().performClick()
+            onNode(hasText("Hasta") and hasSetTextAction()).performTextReplacement("30000")
+            onNode(hasText("Desde") and hasSetTextAction()).performTextReplacement("40000")
+            onNodeWithText("Guardar").assertIsNotEnabled()
+            onNode(hasText("Desde") and hasSetTextAction()).performTextReplacement("0")
+            shot("measure-dialog")
+            touch("Guardar")
+            onNodeWithText("de 0 a 30000").assertExists()
+            shot("measures-of-action")
+            runOnIdle { nav.back() }
+
+            // The other one takes the same ones, with the same keys.
+            hold("Tarde")
+            touch("Ver detalle")
+            touch("Más opciones")
+            onNodeWithText("Lo mismo que «Mañana»").performScrollTo().performClick()
+            runOnIdle {
+                assertEquals(store.data.actions["Mañana"]!!.measures, store.data.actions["Tarde"]!!.measures)
+                nav.back()
+            }
+
+            // Closing it does nothing.
+            touch("Mañana")
+            touch("Cancelar")
+            runOnIdle { assertEquals(0, marks("Mañana").size) }
+            touch("Mañana")
+            touchIcon("Energía: 4")
+            onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextInput("40000")
+            onNodeWithText("Hecho").assertIsNotEnabled()
+            onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextReplacement("")
+            onNode(hasText("Nota") and hasSetTextAction()).performTextInput("He dormido bien")
+            shot("noting")
+            touch("Hecho")
+            val energy = store.data.actions["Mañana"]!!.measuresAsked.first().first
+            runOnIdle {
+                val mark = marks("Mañana").single()
+                assertEquals(mapOf(energy to 4), mark.measures) // What is blank is missing, not zero.
+                assertEquals("He dormido bien", mark.note)
+            }
+
+            // What was noted can be changed afterwards, or taken back.
+            touch("Hechas")
+            onNodeWithText("Energía 4 · He dormido bien").assertExists()
+            shot("noted")
+            touch("Mañana")
+            touchIcon("Energía: 2")
+            touch("Guardar")
+            onNodeWithText("Deshacer").assertDoesNotExist()
+            runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            runOnIdle { nav.open(Route.History("Mañana")) }
+            onNodeWithText("Energía, media de 28 días").assertExists()
+            onNodeWithText("Energía 2 · He dormido bien").assertExists()
+            shot("noted-history")
+
+            // What is no longer asked for keeps its name in what was noted.
+            runOnIdle { nav.open(Route.EditAction("Mañana")) }
+            onNodeWithText("Energía").performScrollTo().performClick()
+            touch("Dejar de anotarlo")
+            onNodeWithText("Energía").assertDoesNotExist()
+            runOnIdle { nav.open(Route.History("Mañana")) }
+            onNodeWithText("Energía 2 · He dormido bien").assertExists()
+            runOnIdle { nav.open(Tab.TODAY) }
+            touch("Mañana")
+            touch("Quitar de hechas")
+            runOnIdle { assertEquals(0, marks("Mañana").size) }
+        }
+        // Everything is as it was after opening the app again.
+        reopen()
+        assertEquals(2, db.snapshot.actions["Mañana"]!!.measures.size)
+    }
+
+    @Test fun changingWhatWasNotedKeepsTheMarkOfTheTaskOfTheDay() {
+        db.write {
+            put(daily("Diaria", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure("Energía"))) })
+            put(Action("Informe", "Informe", start))
+            put(Settings(taskRoutine = "Diaria"))
+        }
+        store = AppStore(db) { time }
+        val report = store.data.actions["Informe"]!!
+        store.chooseTaskOfTheDay(report)
+        store.advance(report)
+        store.note(store.data.agenda.today(store.today).done.single(), mapOf("e" to 3), "")
+        assertEquals(mapOf("e" to 3), store.data.records.of("Diaria").single().measures)
+        store.takeBackAdvance(report)
+        assertEquals(0, store.data.records.of("Diaria").size)
     }
 
     @Test fun theComingDaysLeaveOutTheDailyOnes() {

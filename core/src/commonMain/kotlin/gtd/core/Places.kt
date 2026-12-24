@@ -71,6 +71,8 @@ data class Settings(
     val penalties: Boolean = false,
     /** Rests, such as holidays: what stays from each day on. */
     val rests: Timeline<Rest> = emptyMap(),
+    /** Why, in the words of the person, from each day on. */
+    val restReasons: Timeline<String> = emptyMap(),
     /** Whether goals are offered. The ones there are stay, out of sight. */
     val goals: Boolean = true,
     /** Whether choosing a task of the day is offered. */

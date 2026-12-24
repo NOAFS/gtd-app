@@ -31,6 +31,8 @@ data class Done(
     val isTaskOfTheDay: Boolean,
     /** Whether it had no margin left before it was done. */
     val wasPressing: Boolean = false,
+    val measures: Map<String, Int> = emptyMap(),
+    val note: String = "",
 )
 
 /** Something to avoid, with the times it has happened today. */
@@ -87,7 +89,7 @@ class Agenda(
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
                     val ids = marks.mapTo(LinkedHashSet()) { it.id }
-                    Done(a, last.occasion, ids, last.variant, a.id == taskOfTheDay, wasPressing(a, day, ids))
+                    Done(a, last.occasion, ids, last.variant, a.id == taskOfTheDay, wasPressing(a, day, ids), last.measures, last.note)
                 }
             },
             avoid = avoid.mapNotNull { a ->
