@@ -246,6 +246,33 @@ try:
             assert content.startswith(b"age-encryption.org/v1\n") and b"Plants" not in content, file
     print("ok: only encrypted files are on the server")
 
+    # The record for other programs, the only thing that goes without encryption, and only if asked.
+    days = files / "Urdimbre-days"
+    assert not days.exists()
+    shell(f"am force-stop {APP}")
+    start()
+    open_tab("Today")
+    tap("^More options$")
+    tap("^Settings$")
+    tap("^Data and copies$")
+    scroll_to("^Record for other programs$")
+    tap("^Record for other programs$")
+    find("These files are not encrypted")
+    scroll_to("^Share without encryption$")
+    tap("^Share without encryption$")
+    scroll_to("^Stop sharing and delete the files$")
+    written = sorted(days.glob("*.json"))
+    if len(written) != 8 or json.loads(written[-1].read_text())["format"] != "urdimbre day 1":
+        fail(f"the files of the days are {written}")
+    tap("^Stop sharing and delete the files$")
+    for _ in range(30):
+        if not days.exists():
+            break
+        time.sleep(1)
+    else:
+        fail("the files of the days are still there")
+    print("ok: a file for each day, and none after turning it off")
+
     run(ADB, "uninstall", APP)
     install()
     connect()

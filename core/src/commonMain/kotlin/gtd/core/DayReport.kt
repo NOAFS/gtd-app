@@ -33,6 +33,8 @@ data class DayReport(
     val rest: DayRest? = null,
     @SerialName("minimum_day") val minimumDay: Boolean = false,
     @SerialName("task_of_the_day") val taskOfTheDay: DayTask? = null,
+    /** The one that the app offers, while the day lasts and none has been chosen. */
+    @SerialName("offered_task") val offeredTask: DayOffer? = null,
     val routines: List<DayRoutine> = emptyList(),
     /** One-off actions done that day. */
     val done: List<DayAction> = emptyList(),
@@ -55,6 +57,9 @@ data class DayRest(val paused: String, val reason: String? = null)
 /** [advanced] says that it was worked on, without finishing it. */
 @Serializable
 data class DayTask(val id: String, val name: String, val done: Boolean, val advanced: Boolean)
+
+@Serializable
+data class DayOffer(val id: String, val name: String)
 
 @Serializable
 data class DayRoutine(
@@ -167,6 +172,8 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         taskOfTheDay = task?.let { t ->
             DayTask(t.id, t.name, records.of(t.id).any { it.type == RecordType.DONE && it.day == day }, choice?.advanced?.get(t.id) == true)
         },
+        offeredTask = taskByOrder(day)?.takeIf { day == today && choice?.task == null && visible.any { v -> v.id == it.id } }
+            ?.let { DayOffer(it.id, it.name) },
         routines = toDo.filter { it.isRoutine }.flatMap(::routines),
         done = toDo.filter { !it.isRoutine }.flatMap { action ->
             marks(action) { it.day == day }.map { DayAction(action.id, action.name, areaOf(action), tagsOf(action), it) }
