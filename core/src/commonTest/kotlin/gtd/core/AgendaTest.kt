@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.core
 
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.DayOfWeek.FRIDAY
 import kotlinx.datetime.DayOfWeek.MONDAY
 import kotlinx.datetime.DayOfWeek.WEDNESDAY
@@ -212,6 +213,17 @@ class AgendaTest {
             a.on(day, *records.toTypedArray())!!.variant!!.also { records += done(day, variant = it) }
         }
         assertEquals(List(7) { names[it % 3] } + List(7) { "light" } + listOf("arms", "back"), seen)
+    }
+
+    @Test fun theComingDaysTakeTurnsWithTheVariants() {
+        val names = listOf("legs", "arms", "back", "light")
+        val twice = Cadence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY))
+        fun coming(rule: VariantRule, vararg records: Record) =
+            Agenda(listOf(routine(twice, variants = Variants(names, rule))), RecordBook.of(records.toList()))
+                .upcoming(MON, 14).flatMap { (_, list) -> list.map { it.variant } }
+        // Monday is still to be done, so Thursday is already the next one.
+        assertEquals(listOf("arms", "light", "light", "back"), coming(VariantRule.EveryWeeks(2, MON)))
+        assertEquals(listOf("arms", "back", "light", "legs"), coming(VariantRule.InOrder, done(MON, variant = "legs")))
     }
 
     @Test fun whatHasNoMarginLeftSaysSoEvenOnceDone() {
