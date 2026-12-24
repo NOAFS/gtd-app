@@ -76,6 +76,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
         placeName(action.place)?.let { put("place", it) }
         put("importance", action.importance.name.lowercase())
         action.due?.let { put("due", it.toString()) }
+        action.time?.let { put("time", it.toString()) }
         action.minutes?.let { put("minutes", it) }
         if (action.isRoutine) put("repeats", true)
         val status = data.actionsInPlace.first { it.id == action.id }.statusAt(today)

@@ -16,16 +16,21 @@ jobs:
   phone:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Those of the phones it is used on.
+        api: [33, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
       # What the machine brings for others leaves no room for the phone next to a Nextcloud.
       - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-      - run: tools/nextcloud-phone-test.sh 36
+      - run: tools/nextcloud-phone-test.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: nextcloud-phone
+          name: nextcloud-phone-${{ matrix.api }}
           path: build/phone
           retention-days: 7

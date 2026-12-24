@@ -24,7 +24,7 @@ chooses it. Areas can be kept out.
 
 | In the app | In Nextcloud |
 |---|---|
-| One-off action that can be done now | A task |
+| One-off action that can be done now | A task, with its day but not its time |
 | Routine, or action that waits, is set aside or is not visible yet | Nothing |
 | Done | Ticked, during a week |
 
