@@ -120,7 +120,7 @@ class MemoryFolder(private val clock: () -> Long) : RemoteFolder {
         }
     }
 
-    fun replace(path: String, bytes: ByteArray) { files[path] = Stored(bytes, files.getValue(path).modified) }
+    override fun replace(path: String, bytes: ByteArray) { files[path] = Stored(bytes, files.getValue(path).modified) }
     fun snapshot(): () -> Unit {
         val oldFiles = files.toMap()
         val oldFolders = folders.toSet()

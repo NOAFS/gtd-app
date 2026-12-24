@@ -53,6 +53,7 @@ import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Capture
 import gtd.core.DayChoice
+import gtd.core.DaySharing
 import gtd.core.Direction
 import gtd.core.Gain
 import gtd.core.Goal
@@ -76,6 +77,7 @@ import gtd.core.Step
 import gtd.core.Tag
 import gtd.core.VariantRule
 import gtd.core.Variants
+import gtd.core.taskByOrder
 import gtd.core.log.Kinds
 import gtd.data.Database
 import gtd.sync.Problem
@@ -1196,6 +1198,62 @@ class AppTest {
         }
     }
 
+    @Test fun daysAreLeftForOtherProgramsOnlyAfterTheWarning() {
+        sample()
+        val days = object : DaysControl {
+            override var view by mutableStateOf(DaysView(isPossible = true))
+            override suspend fun share(sharing: DaySharing, folder: String): Problem? {
+                view = view.copy(sharing = sharing, folder = folder)
+                return null
+            }
+            override suspend fun stop(): Problem? = Problem.Offline
+        }
+        phone(platform = object : Platform.Bare() { override val days = days }) {
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Datos y copias")
+            onNodeWithText("Registro para otros programas").performScrollTo().performClick()
+            onNodeWithText("no van cifrados", substring = true).assertExists()
+            shot("days")
+            touch("Lo que anotas con números")
+            onNodeWithText("Salud").performScrollTo().performClick()
+            touch("Carpeta")
+            onNode(hasSetTextAction()).performTextReplacement("../x")
+            onNodeWithText("Aceptar").assertIsNotEnabled()
+            onNode(hasSetTextAction()).performTextReplacement("Datos/días")
+            touch("Aceptar")
+            onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
+            runOnIdle { assertEquals(DaysView(true, DaySharing(setOf("salud"), withMeasures = true), "Datos/días"), days.view) }
+            onNodeWithText("Guardar los cambios").assertDoesNotExist()
+            onNodeWithText("Dejar de compartir y borrar los archivos").performScrollTo().performClick()
+            onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
+        }
+    }
+
+    @Test fun aTaskIsOfferedByTheOrderOfThePerson() {
+        sample()
+        db.write { put(Tag("t", "recados")); put(Action("Zapatos", "Recoger los zapatos", start, tags = mapOf("t" to true))) }
+        phone {
+            onNodeWithText("Tarea del día: ¿", substring = true).assertDoesNotExist()
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Funciones")
+            onNodeWithText("Proponer una según un orden").performScrollTo().performClick()
+            touch("Añadir un área o una etiqueta")
+            touch("Hogar")
+            touch("Añadir un área o una etiqueta")
+            touch("#recados")
+            shot("task-order")
+            runOnIdle { assertEquals("Medidas", store.data.taskByOrder(store.today)?.id) }
+            touchIcon("Subir #recados")
+            runOnIdle { assertEquals(listOf("t", "casa"), store.data.settings.taskOrder) }
+            repeat(3) { runOnIdle { nav.back() } }
+            shot("task-offered")
+            onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").performScrollTo().performClick()
+            runOnIdle { assertEquals("Zapatos", store.data.days[store.today.toString()]?.task) }
+        }
+    }
+
     @Test fun tasksAreSharedOnlyAfterTheWarning() {
         sample()
         val tasks = object : TasksControl {
@@ -1495,7 +1553,7 @@ class AppTest {
             touch("Ya uso la app en otro teléfono")
             touch("Dejar de sincronizar")
             onAllNodesWithText("Dejar de sincronizar").onLast().performClick()
-            onNodeWithText("seguirá en tu Nextcloud", substring = true).assertExists()
+            onNodeWithText("seguirán en tu servidor sin cifrar", substring = true).assertExists()
             runOnIdle { assertNotNull(sync.view.place) }
             touch("Dejar de sincronizar igualmente")
             runOnIdle { assertNull(sync.view.place) }

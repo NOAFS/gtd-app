@@ -20,6 +20,7 @@ import gtd.sync.Sync
 import gtd.sync.android.Background
 import gtd.sync.android.KeystoreSecrets
 import gtd.sync.android.SyncHost
+import gtd.tasks.SharedDays
 import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
 import gtd.ui.Language
@@ -44,7 +45,7 @@ class GtdApplication : Application(), SyncHost {
         private set
 
     class Opened(
-        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val platform: Platform,
+        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val platform: Platform,
         val reminders: AndroidReminders, val recoveredFrom: LocalDate?,
     )
 
@@ -93,12 +94,13 @@ class GtdApplication : Application(), SyncHost {
         if (sync.status.isOn) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
+        val days = ServerDays(SharedDays(db, { sync.account }))
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         store.onAccentChanged = ::updateWidget
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language, widgets), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, days, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, reminders, language, widgets), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -106,7 +108,10 @@ class GtdApplication : Application(), SyncHost {
 
     override val sync: Sync get() = await().sync
 
-    override fun afterSync() = await().tasks.update()
+    override fun afterSync() = await().run {
+        tasks.update()
+        days.update()
+    }
 
     /** The person opens the app or comes back to it. */
     fun comeBack() {

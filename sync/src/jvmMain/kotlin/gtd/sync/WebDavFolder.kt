@@ -95,11 +95,18 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
         response.bytes()
     }
 
-    override fun create(path: String, bytes: ByteArray): Boolean {
+    override fun create(path: String, bytes: ByteArray): Boolean = put(path, bytes, overwrite = false)
+
+    override fun replace(path: String, bytes: ByteArray) {
+        put(path, bytes, overwrite = true)
+    }
+
+    /** Whoever reads it finds the old one or the new one, but never half of it. */
+    private fun put(path: String, bytes: ByteArray, overwrite: Boolean): Boolean {
         val target = urlOf(root + segments(path))
         val temporary = urlOf(root + segments(path + UPLOADING))
         send("PUT", temporary, bytes.toRequestBody()) { it.expect(200, 201, 204) }
-        val created = send("MOVE", temporary, null, "Destination" to target.toString(), "Overwrite" to "F") {
+        val created = send("MOVE", temporary, null, "Destination" to target.toString(), "Overwrite" to if (overwrite) "T" else "F") {
             if (it.code == 412) false else { it.expect(201, 204); true }
         }
         if (!created) delete(path + UPLOADING)

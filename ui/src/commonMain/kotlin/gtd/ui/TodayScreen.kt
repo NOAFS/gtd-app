@@ -32,6 +32,7 @@ import gtd.core.Done
 import gtd.core.Importance
 import gtd.core.Pending
 import gtd.core.startOf
+import gtd.core.taskByOrder
 import gtd.core.Period
 import gtd.core.Rest
 import gtd.core.routineFor
@@ -111,11 +112,16 @@ fun TodayScreen(ui: Ui) {
                 }
             }
         } else if (day == store.today && store.data.settings.taskOfTheDay && store.data.agenda.next(day).isNotEmpty() && done[Group.TASK] == null && today.advanced.isEmpty()) {
-            store.taskToGoOnWith?.let { last ->
-                item(key = "go-on") { QuietButton(t("Seguir con «${last.name}»", "Go on with “${last.name}”")) { store.chooseTaskOfTheDay(last) } }
+            val last = store.taskToGoOnWith
+            val next = if (last == null) store.data.taskByOrder(day) else null
+            if (last != null) item(key = "go-on") {
+                QuietButton(t("Seguir con «${last.name}»", "Go on with “${last.name}”")) { store.chooseTaskOfTheDay(last) }
+            }
+            if (next != null) item(key = "by-order") {
+                QuietButton(t("Tarea del día: ¿«${next.name}»?", "Task of the day: “${next.name}”?")) { store.chooseTaskOfTheDay(next) }
             }
             item(key = "choose") {
-                QuietButton(t("Elegir la tarea del día", "Choose the task of the day")) { isChoosingTask = true }
+                QuietButton(if (next == null) t("Elegir la tarea del día", "Choose the task of the day") else t("Elegir otra", "Choose another")) { isChoosingTask = true }
             }
         }
 

@@ -167,6 +167,8 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Import -> ImportScreen(ui)
     Route.Sync -> SyncScreen(ui)
     Route.Tasks -> TasksScreen(ui)
+    Route.Days -> DaysScreen(ui)
+    Route.TaskOrder -> TaskOrderScreen(ui)
     Route.Closings -> ClosingsScreen(ui)
     Route.ExampleAreas -> ExampleAreasScreen(ui)
     is Route.LookOfWidget -> WidgetLookScreen(ui, route.id)

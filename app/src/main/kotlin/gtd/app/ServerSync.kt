@@ -34,6 +34,7 @@ class ServerSync(
     private val context: Context,
     private val sync: Sync,
     private val tasks: NextcloudTasks,
+    private val days: ServerDays,
     private val connection: Connection,
 ) : SyncControl {
     override var view by mutableStateOf(viewOf(sync.status, halfway()))
@@ -186,6 +187,7 @@ class ServerSync(
             connection.end()
         }
         tasks.refresh()
+        days.refresh()
         result
     }.also { show(halfway()?.copy(hasData = view.connecting?.hasData)) }
 
@@ -196,16 +198,23 @@ class ServerSync(
 
     override suspend fun deleteOldFolder() = trying { sync.deleteOldFolders() }
 
-    override suspend fun sync() = trying { sync.sync().also { tasks.update() } }
+    override suspend fun sync() = trying { sync.sync().also { tasks.update(); days.update() } }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
         connection.end()
         // Without the account, nobody could take away the list that is there without encryption.
-        if (leavingTheTasks) tasks.forget() else tasks.stopNow()?.let { return@blocking it }
+        if (leavingTheTasks) {
+            tasks.forget()
+            days.forget()
+        } else {
+            tasks.stopNow()?.let { return@blocking it }
+            days.stopNow()?.let { return@blocking it }
+        }
         Background.stop(context)
         sync.disconnect()
         tasks.refresh()
+        days.refresh()
         null
     }
 
