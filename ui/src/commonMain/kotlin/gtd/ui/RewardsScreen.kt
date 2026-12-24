@@ -23,6 +23,7 @@ import gtd.core.Gain
 import gtd.core.Prize
 import gtd.core.Purchase
 import gtd.core.Rewards
+import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
@@ -63,7 +64,7 @@ fun AttributesScreen(ui: Ui) {
                 QuietButton(t("Borrar", "Delete")) { ui.offerUndo(t("${one.name}, borrado", "${one.name}, deleted"), store.delete(one)) }
             }
         }
-        AddField(t("Nuevo atributo", "New attribute")) { store.save(Attribute(Database.newId(), it, (attributes.maxOfOrNull { a -> a.order } ?: 0.0) + 1)) }
+        AddField(t("Nuevo atributo", "New attribute")) { store.save(Attribute(Database.newId(), it, attributes.orderAfter { a -> a.order })) }
     }
     renaming?.let { one -> AskDialog(t("Nombre", "Name"), one.name, onClose = { renaming = null }) { store.save(one.copy(name = it)) } }
 }
@@ -99,7 +100,7 @@ fun PrizesScreen(ui: Ui) {
     pricing?.let { name ->
         AskDialog(t("¿Cuántas monedas cuesta?", "How many coins does it cost?"), isNumber = true, unit = t("Monedas", "Coins"), onClose = { pricing = null }) { answer ->
             val price = readNumber(answer)?.toInt() ?: return@AskDialog
-            store.save(Prize(Database.newId(), name, price, (store.data.prizes.values.maxOfOrNull { it.order } ?: 0.0) + 1))
+            store.save(Prize(Database.newId(), name, price, store.data.prizes.values.orderAfter { it.order }))
         }
     }
 }

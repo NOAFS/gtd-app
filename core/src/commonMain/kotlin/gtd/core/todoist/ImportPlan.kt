@@ -16,6 +16,7 @@ import gtd.core.Routine
 import gtd.core.Step
 import gtd.core.Tag
 import kotlinx.datetime.LocalDate
+import gtd.core.orderAfter
 
 enum class ProjectAs { AREA, PROJECT, ONLY_TASKS, NOTHING }
 
@@ -66,7 +67,7 @@ data class ImportPlan(
             val name = areaName(label)
             val known = areas + made.filterIsInstance<Area>()
             return (known.firstOrNull { plain(it.name) == plain(name) }
-                ?: Area(newId(), name, order = (known.maxOfOrNull { it.order } ?: 0.0) + 1).also { made += it }).id
+                ?: Area(newId(), name, order = known.orderAfter { it.order }).also { made += it }).id
         }
 
         val children = data.tasks.groupBy { it.parentId }

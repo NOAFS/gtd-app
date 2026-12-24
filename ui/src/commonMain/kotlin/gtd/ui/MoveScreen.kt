@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import gtd.core.Area
 import gtd.core.todoist.ImportPlan
-import gtd.data.Database
 
 private enum class MoveQuestion { PLACE, NEW_AREA }
 
@@ -106,7 +105,7 @@ fun MoveScreen(ui: Ui, from: String?) {
                 t("Nombre del área", "Name of the area"),
                 shared?.let { data.tags[it] }?.let { ImportPlan.areaName(it.name) }.orEmpty(), onClose = close,
             ) { name ->
-                val area = Area(Database.newId(), name, order = (data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1)
+                val area = store.newArea(name)
                 move(area.id, area)
             }
         }

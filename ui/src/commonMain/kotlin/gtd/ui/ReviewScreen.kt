@@ -22,6 +22,7 @@ import gtd.core.Reason
 import gtd.core.Review
 import gtd.core.Status
 import gtd.core.log.Snapshot
+import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -116,7 +117,7 @@ internal fun Outcomes(ui: Ui, plan: Plan, canAdd: Boolean = true) {
     }
     if (canAdd && outcomes.size < store.data.settings.outcomesPerPlan) {
         AddField(t("Qué quieres haber conseguido", "What you want to have achieved")) { text ->
-            val order = (plan.outcomes.values.maxOfOrNull { it.order } ?: 0.0) + 1
+            val order = plan.outcomes.values.orderAfter { it.order }
             save(plan.outcomes + (Database.newId() to Outcome(text, order)))
         }
     }

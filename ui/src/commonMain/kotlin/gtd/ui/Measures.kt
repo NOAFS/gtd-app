@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Measure
+import gtd.core.orderAfter
 import gtd.data.Database
 
 /** What is being noted about [action], with what it had if it was already done. */
@@ -127,7 +128,7 @@ internal fun Measures(store: AppStore, action: Action, change: (Action.() -> Act
             }
     }
     AddField(t("Añadir algo que anotar", "Add something to note")) { name ->
-        change { copy(measures = measures + (Database.newId() to Measure(name, order = (measures.values.maxOfOrNull { it.order } ?: 0.0) + 1))) }
+        change { copy(measures = measures + (Database.newId() to Measure(name, order = measures.values.orderAfter { it.order }))) }
     }
     changing?.let { key ->
         // Another phone may have removed it.

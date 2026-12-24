@@ -3,11 +3,9 @@ package gtd.tasks
 
 import gtd.core.Action
 import gtd.core.Agenda
-import gtd.core.Area
 import gtd.core.Capture
 import gtd.core.Importance
 import gtd.core.Origin
-import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.effectiveDay
@@ -241,11 +239,6 @@ class SharedTasks(
     private fun taskOf(action: Action, sharing: Sharing): VTodo {
         val data = db.snapshot
         val done = data.records.of(action.id).lastOrNull { it.type == RecordType.DONE }
-        val place = when (val place = data.place(action.place)) {
-            is Project -> place.name
-            is Area -> place.name
-            else -> null
-        }
         return VTodo(
             uid = action.id + OURS,
             name = action.name,
@@ -256,7 +249,7 @@ class SharedTasks(
                 Importance.IMPORTANT -> 5
                 Importance.IMPROVEMENT -> 9
             },
-            categories = listOfNotNull(place),
+            categories = listOfNotNull(data.place(action.place)?.name),
             isDone = done != null,
             completed = done?.day?.toJavaLocalDate()?.atTime(12, 0)?.atZone(zone())?.toInstant(),
         )

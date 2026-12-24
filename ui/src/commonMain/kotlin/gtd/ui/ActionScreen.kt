@@ -29,6 +29,7 @@ import gtd.core.Pending
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
+import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
@@ -227,7 +228,7 @@ private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.()
     for ((id, step) in steps) ActionRow(step.name, null, step.done, onClick = { onToggle(id) }, onLongClick = { held = id })
     if (steps.isNotEmpty()) Hint(t("Mantén pulsado un paso para cambiarlo o borrarlo.", "Hold a step to change it or delete it."))
     AddField(t("Añadir un paso", "Add a step")) { name ->
-        change { copy(steps = this.steps + (Database.newId() to Step(name, (this.steps.values.maxOfOrNull { it.order } ?: 0.0) + 1))) }
+        change { copy(steps = this.steps + (Database.newId() to Step(name, this.steps.values.orderAfter { it.order }))) }
     }
     held?.let { id ->
         val at = steps.indexOfFirst { it.key == id }

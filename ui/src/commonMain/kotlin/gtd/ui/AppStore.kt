@@ -33,6 +33,7 @@ import gtd.core.Tag
 import gtd.core.Timeline
 import gtd.core.at
 import gtd.core.effectiveDay
+import gtd.core.orderAfter
 import gtd.core.startOf
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
@@ -304,7 +305,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     }
 
     /** The areas where something new can go. */
-    val openAreas: List<Area> get() = data.areas.values.filter { it.status.at(today) != Status.CLOSED }
+    val openAreas: List<Area> get() = data.areas.values.filter { it.statusAt(today) != Status.CLOSED }
 
     /** Puts [actions] in [place], after what there is and in the order given. [created] is the place, if it is new. */
     fun move(actions: List<Action>, place: String?, created: Area? = null): Undo {
@@ -340,11 +341,14 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     fun newAction(name: String, place: String? = null) =
         Action(Database.newId(), name.trim(), today, place = place, order = nextOrder(place), gains = gainsIn(place))
 
+    fun newArea(name: String, parent: String? = null) =
+        Area(Database.newId(), name, parent = parent, order = data.areas.values.orderAfter { it.order })
+
     /** What the nearest area that says something proposes. */
     fun gainsIn(place: String?): Timeline<Gain> =
         data.placesAbove(place).firstNotNullOfOrNull { (it as? Area)?.gain }?.takeIf { !it.isEmpty }?.let { mapOf(today to it) }.orEmpty()
 
-    fun nextOrder(place: String?) = (data.actions.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
+    fun nextOrder(place: String?) = data.actions.values.filter { it.place == place }.orderAfter { it.order }
 
     private fun choice(day: LocalDate) = data.days[day.toString()] ?: DayChoice(day.toString())
 

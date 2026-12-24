@@ -11,6 +11,7 @@ import gtd.core.Entity
 import gtd.core.Goal
 import gtd.core.Kept
 import gtd.core.Importance
+import gtd.core.Place
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
@@ -68,11 +69,11 @@ class Snapshot(
         goal in action.goals || projects[action.place]?.goals?.containsKey(goal) == true
 
     /** A place that still exists. What lived in something deleted is loose, not lost. */
-    fun place(id: String?): Entity? = id?.let { projects[it] ?: areas[it] }
+    fun place(id: String?): Place? = id?.let { projects[it] ?: areas[it] }
 
     /** From the nearest place outwards. */
-    fun placesAbove(id: String?): List<Entity> {
-        val found = ArrayList<Entity>()
+    fun placesAbove(id: String?): List<Place> {
+        val found = ArrayList<Place>()
         var next = place(id)
         // Two phones can put two areas inside each other, so stop at the first repeated one.
         while (next != null && found.none { it.id == next.id }) {

@@ -30,7 +30,6 @@ import gtd.core.Members
 import gtd.core.Project
 import gtd.core.Question
 import gtd.core.Status
-import gtd.core.at
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -47,7 +46,7 @@ fun GoalScreen(ui: Ui, id: String) {
     LaunchedEffect(goal == null) { if (goal == null) ui.nav.back() }
     if (goal == null) return
     var asking by remember { mutableStateOf<Ask?>(null) }
-    val status = goal.status.at(store.today) ?: Status.ACTIVE
+    val status = goal.statusAt(store.today)
     fun change(edit: Goal.() -> Goal): Undo = store.data.goals[id]?.let { store.save(it.edit()) } ?: {}
 
     Page(ui, t("Objetivo", "Goal"), actions = {
@@ -166,7 +165,7 @@ private fun WhatHelps(ui: Ui, goal: Goal) {
 fun GoalsDialog(ui: Ui, chosen: Members, onClose: () -> Unit, onChange: (Members) -> Unit) = ListDialog(
     t("Ayuda a", "It helps"), onClose, closeText = t("Listo", "Done"),
 ) {
-    val goals = ui.store.data.goals.values.filter { (it.status.at(ui.store.today) ?: Status.ACTIVE) != Status.CLOSED || it.id in chosen }
+    val goals = ui.store.data.goals.values.filter { it.statusAt(ui.store.today) != Status.CLOSED || it.id in chosen }
     for (goal in goals.sortedBy { it.order }) {
         val isOn = goal.id in chosen
         SwitchRow(goal.name, null, isOn) { onChange(if (isOn) chosen - goal.id else chosen + (goal.id to true)) }

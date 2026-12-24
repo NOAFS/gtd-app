@@ -35,6 +35,7 @@ import gtd.core.Goal
 import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Tag
+import gtd.core.orderAfter
 import gtd.data.Database
 
 private fun nameOf(entity: Entity): String? = when (entity) {
@@ -189,7 +190,7 @@ fun ExampleAreasScreen(ui: Ui) = Page(ui, t("Áreas de ejemplo", "Example areas"
     Hint(t("Un área es una parte de tu vida que no se termina. Elige las que quieras añadir.", "An area is a part of your life that never finishes. Choose those you want to add."))
     Choices(missing.map { it to it }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
     MainButton(t("Añadir", "Add"), chosen.any { it in missing }) {
-        val first = (store.data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1
+        val first = store.data.areas.values.orderAfter { it.order }
         val areas = missing.filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = first + i) }
         val undo = store.save(*areas.toTypedArray())
         ui.nav.open(Tab.AREAS)
