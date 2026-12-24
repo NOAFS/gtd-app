@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Uses the program for the computer with the keyboard, as a person would, on Windows or Linux."""
 import os
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -131,7 +132,8 @@ class Program:
             code = self.process.wait(20)
         except subprocess.TimeoutExpired:
             self.fail("it does not close")
-        assert code == 0, code
+        # On Linux it can also be the alarm of endWithin, in Main.kt.
+        assert code == 0 or not WINDOWS and code == -signal.SIGALRM, code
         print(f"ok: it closes in {time.time() - begun:.1f} s", flush=True)
 
     def connect(self, address, user, password):

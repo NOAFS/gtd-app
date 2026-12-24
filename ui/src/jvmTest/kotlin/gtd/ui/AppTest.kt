@@ -1079,7 +1079,7 @@ class AppTest {
             touchIcon("Capturar")
             onNode(hasSetTextAction()).performTextInput("Regar")
             touch("Hoy")
-            onNode(hasSetTextAction()).performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Enter) } }
+            onNode(hasSetTextAction()).performKeyInput { withKeyDown(Key.CtrlLeft) { repeat(3) { pressKey(Key.Enter) } } }
             waitForIdle()
             val saved = store.data.actions.values.single { it.name == "Regar" }
             assertEquals(store.today, saved.due)
@@ -1104,6 +1104,7 @@ class AppTest {
             }
         } finally {
             Language.isOnComputer = false
+            Language.isSpanish = true
         }
     }
 
