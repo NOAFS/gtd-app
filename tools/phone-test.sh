@@ -11,6 +11,11 @@ apks=app/build/outputs/apk
 echo "== The main flows, with the debug build"
 "$adb" install -r "$apks/debug/app-debug.apk"
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+# These tests cannot close a warning of the system, and with one on top the app never has the focus.
+for _ in 1 2 3; do
+  look before
+  close_warning before
+done
 "$adb" shell am instrument -w $app.test/androidx.test.runner.AndroidJUnitRunner | tee build/phone/tests.txt
 grep -q '^OK (' build/phone/tests.txt || status=1
 "$adb" uninstall $app.test
