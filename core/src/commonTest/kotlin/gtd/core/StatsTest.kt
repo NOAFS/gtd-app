@@ -45,6 +45,19 @@ class StatsTest {
         assertEquals(80, areas.first().minutes)
     }
 
+    @Test fun deletingWhatWasDoneChangesNothing() {
+        fun seen(now: Snapshot) = Stats(now, monday, sunday, sunday.plusDays(1)).run { listOf(times, finished, minutes, withoutEstimate, areas) }
+        fun Snapshot.without(vararg ids: String): Snapshot {
+            val kept = ids.map { Rewards(this, sunday).toKeep(actions.getValue(it))!! }
+            return with(ids.associate { ("action" to it) to null } + kept.associateBy { "kept" to it.id })
+        }
+        assertEquals(seen(sample), seen(sample.without("paint", "water")))
+        // The name of what gave nothing is not needed, so it goes away with it.
+        assertEquals("", Rewards(sample, sunday).toKeep(sample.actions.getValue("paint"))!!.name)
+        // Its project can go too.
+        assertEquals(seen(sample), seen(sample.without("paint").with(mapOf(("project" to "shed") to null))))
+    }
+
     @Test fun whatWasLeftOutOrIsStillToComeDoesNotCountAgainst() {
         val water = Stats(sample, monday, sunday, monday.plusDays(4)).routines.single { it.action.id == "water" }
         assertEquals(2 to 3, water.consistency.fulfilled to water.total)

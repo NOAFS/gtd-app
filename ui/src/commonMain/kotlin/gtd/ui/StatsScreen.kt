@@ -32,8 +32,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
+import gtd.core.Cadence
 import gtd.core.Direction
 import gtd.core.Horizon
+import gtd.core.Period
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Stats
@@ -133,7 +135,9 @@ fun StatsScreen(ui: Ui) {
             if (list.isEmpty()) continue
             GroupHeader(title, null)
             for (one in list) {
-                ValueRow(one.action.name, t("${one.consistency.fulfilled} de ${one.total}", "${one.consistency.fulfilled} of ${one.total}")) {
+                // «Twice a week» is counted by weeks, not by times.
+                val unit = (one.action.routine.at(end)?.cadence as? Cadence.Quota)?.let { " " + periods(it.per, one.total) }.orEmpty()
+                ValueRow(one.action.name, t("${one.consistency.fulfilled} de ${one.total}", "${one.consistency.fulfilled} of ${one.total}") + unit) {
                     ui.nav.open(Route.History(one.action.id))
                 }
             }
@@ -142,6 +146,12 @@ fun StatsScreen(ui: Ui) {
             Hint(t("Lo que saltaste, aplazaste o tenías en pausa no cuenta en contra.", "What you skipped, postponed or had paused does not count against you."))
         }
     }
+}
+
+private fun periods(period: Period, n: Int) = when (period) {
+    Period.DAY -> if (n == 1) t("día", "day") else t("días", "days")
+    Period.WEEK -> if (n == 1) t("semana", "week") else t("semanas", "weeks")
+    Period.MONTH -> if (n == 1) t("mes", "month") else t("meses", "months")
 }
 
 private fun timesOf(n: Int) = if (n == 1) t("1 vez", "once") else t("$n veces", "$n times")

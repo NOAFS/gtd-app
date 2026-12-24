@@ -35,13 +35,22 @@ data class Purchase(
     val prize: String? = null,
 ) : Entity
 
-/** What a deleted action had given by each day. Deleting something does not take back what was earned. */
+/**
+ * What stays of a deleted action that was done: what it had given by each day, and what the
+ * statistics need. Deleting something does not take back what was earned or done.
+ */
 @Serializable
 data class Kept(
     /** The one of the action. If it comes back, this no longer counts. */
     override val id: String,
+    /** Empty if it gave nothing, because then nothing shows it. */
     val name: String,
     val earned: Map<LocalDate, Gain>,
+    /** Whether it was a one-off action. */
+    val once: Boolean = false,
+    val minutes: Int? = null,
+    /** The nearest one it was in. */
+    val area: String? = null,
 ) : Entity
 
 /** What an action gave, or took away if [times] is negative, by one day. */
@@ -75,18 +84,20 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
         .map { list -> list.first().name to list.sumOf { (it.gain.attributes[attribute] ?: 0) * it.times } }
         .filter { it.second != 0 }.sortedWith(compareBy({ -it.second }, { it.first }))
 
-    /** What has to stay if [action] is deleted. Null if it gave nothing. */
+    /** What has to stay if [action] is deleted. Null if it was never done and gave nothing. */
     fun toKeep(action: Action): Kept? {
-        if (action.gains.isEmpty()) return null
+        val wasDone = now.records.of(action.id).any { it.type == RecordType.DONE }
         val inPlace = now.actionsInPlace.firstOrNull { it.id == action.id } ?: action
-        val byDay = earnedBy(inPlace).groupBy { it.day }.mapValues { (_, list) ->
+        val byDay = if (action.gains.isEmpty()) emptyMap() else earnedBy(inPlace).groupBy { it.day }.mapValues { (_, list) ->
             Gain(
                 attributes = list.flatMapTo(HashSet()) { it.gain.attributes.keys }
                     .associateWith { id -> list.sumOf { (it.gain.attributes[id] ?: 0) * it.times } }.filterValues { it != 0 },
                 coins = list.sumOf { it.gain.coins * it.times },
             )
         }.filterValues { !it.isEmpty }
-        return if (byDay.isEmpty()) null else Kept(action.id, action.name, byDay)
+        if (byDay.isEmpty() && !wasDone) return null
+        val area = now.placesAbove(action.place).firstOrNull { it is Area }
+        return Kept(action.id, if (byDay.isEmpty()) "" else action.name, byDay, !action.isRoutine, action.minutes, area?.id)
     }
 
     private fun earnedBy(action: Action): List<Earned> {

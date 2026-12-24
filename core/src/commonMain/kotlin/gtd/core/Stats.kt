@@ -21,14 +21,14 @@ class Stats(private val now: Snapshot, private val from: LocalDate, private val 
     val times: Int get() = done.size
 
     /** One-off actions that were finished. */
-    val finished: Int = done.count { now.actions[it.actionId]?.isRoutine == false }
+    val finished: Int = done.count { r -> now.actions[r.actionId]?.let { !it.isRoutine } ?: (now.kept[r.actionId]?.once == true) }
 
     /** According to the estimates, because the app does not time anything. */
     val minutes: Int = done.sumOf { minutesOf(it) ?: 0 }
     val withoutEstimate: Int = done.count { minutesOf(it) == null }
 
     /** By the area on top of everything, from more to less. */
-    val areas: List<AreaShare> = done.groupBy { mainArea(now.actions[it.actionId]) }
+    val areas: List<AreaShare> = done.groupBy(::mainArea)
         .map { (area, records) -> AreaShare(area, records.size, records.sumOf { minutesOf(it) ?: 0 }) }
         .sortedWith(compareBy({ it.area == null }, { -it.times }, { it.area?.name }))
 
@@ -39,7 +39,11 @@ class Stats(private val now: Snapshot, private val from: LocalDate, private val 
             .sortedWith(compareBy({ it.action.importance }, { it.action.order }, { it.action.name }))
     }
 
-    private fun minutesOf(record: Record): Int? = now.actions[record.actionId]?.minutes
+    private fun minutesOf(record: Record): Int? = (now.actions[record.actionId] ?: return now.kept[record.actionId]?.minutes).minutes
 
-    private fun mainArea(action: Action?): Area? = now.placesAbove(action?.place).lastOrNull { it is Area } as Area?
+    private fun mainArea(record: Record): Area? {
+        val action = now.actions[record.actionId]
+        val place = if (action != null) action.place else now.kept[record.actionId]?.area
+        return now.placesAbove(place).lastOrNull { it is Area } as Area?
+    }
 }
