@@ -32,6 +32,8 @@ data class SyncStatus(
     val lastSuccess: Long? = null,
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? = null,
+    /** A folder left behind that some phone may still be using. */
+    val oldFolder: String? = null,
 ) {
     /** Whether there is anything to do in the background. With the connection lost, to try to read it again. */
     val isOn get() = account != null || problem == Problem.ConnectionLost
@@ -59,7 +61,19 @@ class Sync(
         val state: SyncState,
         val lastSuccess: Long? = null,
         val problem: Problem? = null,
+        /** A change of folder that has started. It counts once it is announced in the old one. */
+        val moving: Moving? = null,
+        /** Folders left behind, the oldest first. */
+        val old: List<Left> = emptyList(),
     )
+
+    /** [state] is the one for the new [folder]. */
+    @Serializable
+    private data class Moving(val folder: String, val state: SyncState)
+
+    /** Without the user, whose password may change. */
+    @Serializable
+    private data class Left(val url: String, val folder: String, val state: SyncState)
 
     private val lock = ReentrantLock()
 
@@ -92,6 +106,46 @@ class Sync(
             Result.failure(e)
         }
     }
+
+    /** The folders inside [path], to choose where to keep the data. Without those that the app makes. */
+    fun folders(account: Account, path: String): Result<List<String>> = try {
+        val names = open(account.copy(folder = path)).list().orEmpty().filter { it.isFolder && !Epoch.isName(it.name) }.map { it.name }
+        Result.success(names.sortedBy { it.lowercase() })
+    } catch (e: SyncException) {
+        Result.failure(e)
+    }
+
+    /**
+     * Takes everything to another [folder] of the same server, with the same password. The other
+     * phones follow by themselves, and the old folder is deleted when all of them have. If it is
+     * cut off, the next synchronisation either finishes it or leaves everything where it was.
+     */
+    fun moveTo(folder: String): SyncResult = lock.withLock {
+        val before = sync()
+        if (before.problem != null && before.problem != Problem.MissingChanges && before.problem !is Problem.Damaged) return before
+        val saved = load() ?: return withoutAccount()
+        val from = saved.account
+        try {
+            val to = from.copy(folder = segments(folder).joinToString("/"))
+            if (to.path() == from.path()) return before
+            status = savedStatus().copy(running = true)
+            val here = engine(from, open(from))
+            val there = engine(null, open(to))
+            if (there.hasData()) throw SyncException(Problem.AlreadyCreated)
+            val departure = here.prepareDeparture()
+            store(load()!!.copy(moving = Moving(to.folder, departure.state)))
+            there.arrive(departure)
+            here.announceMove(to.path())
+        } catch (e: SyncException) {
+            status = savedStatus()
+            return SyncResult(0, 0, e.problem)
+        }
+        // It sees whether the announcement is there, and goes on in the new folder.
+        sync()
+    }
+
+    /** Deletes the folders left behind without waiting for the phones that have not come. */
+    fun deleteOldFolders(): SyncResult = run(null, isSure = true) { it.sync() }
 
     /** Starts using an empty folder, with a new password. */
     fun create(account: Account, password: String): SyncResult = run(account) { it.create(password) }
@@ -131,17 +185,25 @@ class Sync(
         }
     }
 
-    private fun run(account: Account?, work: (SyncEngine) -> SyncResult): SyncResult = lock.withLock {
-        val target = account ?: load()?.account ?: return withoutAccount()
+    private fun run(account: Account?, isSure: Boolean = false, work: (SyncEngine) -> SyncResult): SyncResult = lock.withLock {
+        var target = account ?: load()?.account ?: return withoutAccount()
         status = savedStatus().copy(running = true)
         try {
-            val folder = open(target)
-            val result = try {
-                work(engine(target, folder))
-            } finally {
-                folder.serverTime?.let { clockOffset = it - now() }
+            target = finishMove(target)
+            // Somebody may have moved the folder more than once while this phone was away.
+            repeat(MOVES) {
+                val folder = open(target)
+                val engine = engine(target, folder)
+                try {
+                    val result = work(engine)
+                    return finish(target, result.copy(received = result.received + tidyUp(engine, target, isSure)))
+                } catch (e: FolderMoved) {
+                    target = follow(target, e.to)
+                } finally {
+                    folder.serverTime?.let { clockOffset = it - now() }
+                }
             }
-            finish(target, result)
+            finish(target, SyncResult(0, 0, Problem.Moved))
         } catch (e: SyncException) {
             finish(target, SyncResult(0, 0, e.problem))
         } finally {
@@ -149,10 +211,63 @@ class Sync(
         }
     }
 
+    private fun savedFor(account: Account) = load()?.takeIf { it.account == account }
+
+    /** Goes on with a change of folder that was cut off, or takes it back. Returns where the data are. */
+    private fun finishMove(target: Account): Account {
+        val saved = savedFor(target) ?: return target
+        val moving = saved.moving ?: return target
+        val to = target.copy(folder = moving.folder)
+        val here = engine(target, open(target))
+        val there = engine(null, open(to))
+        val path = here.movedTo()
+        if (path == to.path() || path == null && here.isDeserted() && there.hasData()) {
+            leave(saved, to, moving.state.copy(published = maxOf(moving.state.published, saved.state.published), known = saved.state.known))
+            return to
+        }
+        there.abandon(moving.state.epoch)
+        store(saved.copy(moving = null))
+        return target
+    }
+
+    /** Another phone moved the data to [path]. */
+    private fun follow(target: Account, path: List<String>): Account {
+        val saved = savedFor(target) ?: throw SyncException(Problem.Moved)
+        val to = target.at(path)
+        // Under the same root it can be put back if it is missing. Another one may be of another user.
+        if (to.url != target.url && !engine(null, open(to)).hasData()) throw SyncException(Problem.Moved)
+        leave(saved, to, saved.state.elsewhere())
+        return to
+    }
+
+    private fun leave(saved: Saved, to: Account, state: SyncState) {
+        val left = Left(saved.account.url, saved.account.folder, saved.state.elsewhere())
+        store(saved.copy(account = to, state = state, moving = null, old = saved.old.filter { it.url != to.url || it.folder != to.folder } + left))
+    }
+
+    /** Returns how many changes there were still in the folders left behind. */
+    private fun tidyUp(engine: SyncEngine, target: Account, isSure: Boolean): Int {
+        var received = 0
+        try {
+            while (true) {
+                val left = savedFor(target)?.old?.firstOrNull() ?: break
+                val (memory, more) = engine.tidyUp(open(target.copy(url = left.url, folder = left.folder)), left.state, isSure)
+                received += more
+                val now = savedFor(target) ?: break
+                store(now.copy(old = listOfNotNull(memory?.let { left.copy(state = it) }) + now.old.drop(1)))
+                // The next one is not deleted before: this one says how to get there.
+                if (memory != null) break
+            }
+        } catch (_: SyncException) {
+            // It does not matter today: the good folder is up to date, and it is tried every time.
+        }
+        return received
+    }
+
     private fun finish(target: Account, result: SyncResult): SyncResult {
         // If connecting failed, what there was before is still in use. A wrong password is said
         // once: what is still pending is whatever made the app ask for it.
-        val saved = load()?.takeIf { it.account == target && result.problem != Problem.WrongPassword }
+        val saved = savedFor(target)?.takeIf { result.problem != Problem.WrongPassword }
         if (saved != null) {
             store(saved.copy(problem = result.problem, lastSuccess = if (result.problem == null) now() else saved.lastSuccess))
         }
@@ -198,6 +313,7 @@ class Sync(
             account = saved?.account?.let { AccountInfo(it.url, it.user, it.folder) },
             lastSuccess = saved?.lastSuccess,
             problem = saved?.problem,
+            oldFolder = saved?.old?.firstOrNull()?.folder,
         )
     } catch (_: UnreadableSecrets) {
         SyncStatus(null, problem = Problem.ConnectionLost)
@@ -211,9 +327,11 @@ class Sync(
         override fun create(path: String, bytes: ByteArray) = error("There is no folder")
         override fun delete(path: String) = error("There is no folder")
         override fun makeFolder(path: String) = error("There is no folder")
+        override fun deleteIfEmpty() = error("There is no folder")
     }
 
     private companion object {
+        const val MOVES = 10
         val json = Json { ignoreUnknownKeys = true }
     }
 }

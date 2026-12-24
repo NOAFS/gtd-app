@@ -290,6 +290,7 @@ private class MemoryFolder : RemoteFolder {
     override fun get(path: String): ByteArray? { check(); return files[path] }
     override fun create(path: String, bytes: ByteArray): Boolean { check(); return files.putIfAbsent(path, bytes) == null }
     override fun delete(path: String) { check(); files.remove(path) }
+    override fun deleteIfEmpty() = Unit
     override fun makeFolder(path: String) = check()
 }
 

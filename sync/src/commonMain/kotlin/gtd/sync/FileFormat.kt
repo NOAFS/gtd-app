@@ -36,7 +36,27 @@ private data class Identity(val device: String, val seq: Long)
 private val strict = Json
 private val lenient = Json { ignoreUnknownKeys = true }
 
+/** The only line of the file that says where the data went, after its header. */
+@Serializable
+private data class Destination(val path: List<String>)
+
 internal class FileFormat(private val crypto: Crypto) {
+    /** [path] is the whole one in the server. */
+    fun writeMoved(key: String, epoch: String, path: List<String>): ByteArray = crypto.seal(
+        key, sequenceOf(strict.encodeToString(Header(FORMAT, epoch, MOVED_FILE, emptyMap())), strict.encodeToString(Destination(path))),
+    )
+
+    fun readMoved(key: String, epoch: String, bytes: ByteArray): List<String> {
+        val lines = crypto.open(key, bytes).toList()
+        parse(lines.asSequence(), epoch, MOVED_FILE)
+        return try {
+            lenient.decodeFromString<Destination>(lines.getOrNull(1) ?: throw DamagedFileException("It does not say where")).path
+        } catch (e: SerializationException) {
+            throw DamagedFileException("It does not say where", e)
+        }
+    }
+
+
     fun write(key: String, epoch: String, name: String, heads: Heads, changes: Sequence<Change>): ByteArray =
         crypto.seal(key, lines(epoch, name, heads, changes))
 

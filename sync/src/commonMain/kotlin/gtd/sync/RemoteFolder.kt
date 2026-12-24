@@ -27,6 +27,9 @@ interface RemoteFolder {
     /** Creates the folder and those above it. It is fine if it already exists. */
     fun makeFolder(path: String = "")
 
+    /** Deletes the whole folder, but only if there is nothing at all inside. */
+    fun deleteIfEmpty()
+
     /** The server's clock at the last answer, or null if it is not known. */
     val serverTime: Long?
 }

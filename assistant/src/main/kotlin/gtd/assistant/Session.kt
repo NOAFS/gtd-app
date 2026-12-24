@@ -134,5 +134,7 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.UpdateNeeded -> "the phone has a newer version; update this program"
     is Problem.Damaged -> "some files on the server are damaged (${problem.files})"
     Problem.MissingChanges -> "some changes have not been uploaded by another phone yet"
+    Problem.Moved -> "the data were moved to a folder that this user cannot reach; connect again"
+    is Problem.PhoneFailed -> "something failed on this computer (${problem.what})"
     Problem.ServerAltersFiles -> "the server alters the files when saving them"
 }

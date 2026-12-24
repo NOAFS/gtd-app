@@ -66,6 +66,8 @@ fun explain(problem: Problem): String = when (problem) {
         "Some files on the server are damaged (${problem.files}). The rest is up to date.",
     )
     Problem.MissingChanges -> t("Faltan cambios que otro teléfono aún no ha subido.", "Some changes have not been uploaded by another phone yet.")
+    Problem.Moved -> t("Los datos se han llevado a otra carpeta y este aparato no la encuentra. Conecta otra vez y elígela.", "The data were moved to another folder and this device cannot find it. Connect again and choose it.")
+    is Problem.PhoneFailed -> t("Algo ha fallado en este teléfono (${problem.what}). Vuelve a intentarlo.", "Something failed on this phone (${problem.what}). Try again.")
     Problem.ServerAltersFiles -> t("El servidor cambia los archivos al guardarlos, y así no se puede usar.", "The server alters the files when saving them, so it cannot be used.")
 }
 
