@@ -17,7 +17,7 @@ class ICalendarTest {
     @Test
     fun `what is written is read the same`() {
         for (name in listOf("Llamar", "a, b; c \\ d: \"e\"", "ñ".repeat(200), "🙂".repeat(60), "\\n no es un salto", "BEGIN:VTODO")) {
-            val task = VTodo("x@gtd-app", name, "uno\ndos, tres\n\nEND:VTODO", LocalDate.of(2027, 1, 3), 5, listOf("Casa, y más"), true, now)
+            val task = VTodo("x@urdimbre", name, "uno\ndos, tres\n\nEND:VTODO", LocalDate.of(2027, 1, 3), 5, listOf("Casa, y más"), true, now)
             val text = ICalendar.write(task, now)
             assertTrue(text.split("\r\n").all { it.toByteArray().size <= 75 }, name)
             assertEquals(task.copy(categories = emptyList(), changed = now), ICalendar.read(text, zone))

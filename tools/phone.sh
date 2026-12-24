@@ -4,7 +4,7 @@
 image="system-images;android-$api;default;x86_64"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
-app=gtd.app.prototipo
+app=io.github.noafs.urdimbre
 # Both tools must agree on where the virtual phone is, and by default they may not.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p build/phone "$ANDROID_AVD_HOME"

@@ -116,7 +116,7 @@ private fun Connect(ui: Ui, control: SyncControl, onConnected: (hasData: Boolean
     var address by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var folder by remember { mutableStateOf("GTD") }
+    var folder by remember { mutableStateOf("Urdimbre") }
     var problem by remember { mutableStateOf<Problem?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -312,8 +312,8 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
 }
 
 private fun tasksStay() = t(
-    "La lista «GTD» de Tareas, sin cifrar, seguirá en tu Nextcloud hasta que la borres allí.",
-    "The list “GTD” of Tasks, without encryption, will stay in your Nextcloud until you delete it there.",
+    "La lista «Urdimbre» de Tareas, sin cifrar, seguirá en tu Nextcloud hasta que la borres allí.",
+    "The list “Urdimbre” of Tasks, without encryption, will stay in your Nextcloud until you delete it there.",
 )
 
 @Composable
@@ -332,7 +332,7 @@ private fun FileCopies(ui: Ui, control: SyncControl) {
 
     if (isWriting) {
         AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), isPassword = true, startsHidden = false, accept = control::isAcceptable, onClose = { isWriting = false }) { password ->
-            save("gtd-${ui.store.today}.gtdcopy") { control.writeCopy(password) }
+            save("urdimbre-${ui.store.today}.urdimbre") { control.writeCopy(password) }
         }
     }
     toRead?.let { bytes ->

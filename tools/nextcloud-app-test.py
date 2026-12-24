@@ -27,8 +27,8 @@ PORT = 8443
 NEXTCLOUD = 8088
 PASSWORD = "ana-prueba-123"
 FILES = "/remote.php/dav/files/ana/"
-LIST = "/remote.php/dav/calendars/ana/gtd-app-tasks/"
-PROGRAM = Path(__file__).parent.parent / "assistant/build/install/gtd-assistant/bin/gtd-assistant"
+LIST = "/remote.php/dav/calendars/ana/urdimbre-tasks/"
+PROGRAM = Path(__file__).parent.parent / "assistant/build/install/urdimbre-assistant/bin/urdimbre-assistant"
 
 
 # The server
@@ -104,7 +104,7 @@ def environment():
     store = work / "trusted.p12"
     if not store.exists():
         run("keytool", "-importcert", "-noprompt", "-file", f"{work}/ca.pem", "-keystore", str(store), "-storetype", "PKCS12", "-storepass", "changeit")
-    return {**os.environ, "GTD_ASSISTANT_HOME": f"{work}/assistant",
+    return {**os.environ, "URDIMBRE_ASSISTANT_HOME": f"{work}/assistant",
             "JAVA_OPTS": f"-Djavax.net.ssl.trustStore={store} -Djavax.net.ssl.trustStorePassword=changeit"}
 
 

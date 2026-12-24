@@ -71,7 +71,7 @@ private val WIDEST = 720.dp
 fun main(arguments: Array<String>) {
     val home = Home.usual()
     val turn = Turn.take(home, arguments.joinToString(" ")) ?: return
-    if (System.getenv("GTD_HOME") == null) writeLogIn(home.file("log.txt"))
+    if (System.getenv("URDIMBRE_HOME") == null) writeLogIn(home.file("log.txt"))
     // Who has the computer in another language of Spain also reads Spanish better than English.
     Language.isSpanish = Locale.getDefault().language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
     Language.isOnComputer = true
@@ -133,7 +133,7 @@ fun main(arguments: Array<String>) {
             state = state,
             // It goes at once, although the last changes may still be on their way.
             visible = !isClosing,
-            title = "GTD",
+            title = "Urdimbre",
             icon = remember { BitmapPainter(Image.makeFromEncoded(resourceBytes("icon.png")).toComposeImageBitmap()) },
             onKeyEvent = { shortcut(it, nav) },
         ) {

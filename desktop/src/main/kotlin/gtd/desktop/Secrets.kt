@@ -152,7 +152,7 @@ class Keyring(private val name: String) : KeyKeeper {
 
     override fun save(key: ByteArray) {
         val text = Base64.getEncoder().encodeToString(key)
-        check(call { LibSecret.library.secret_password_store_sync(LibSecret.schema, null, "GTD", text, null, it, "folder", name, null) }) { "The keyring refused" }
+        check(call { LibSecret.library.secret_password_store_sync(LibSecret.schema, null, "Urdimbre", text, null, it, "folder", name, null) }) { "The keyring refused" }
     }
 
     override fun delete() {
@@ -180,7 +180,7 @@ private interface LibSecret : Library {
         }
 
         private fun text(value: String) = Memory(value.length + 1L).apply { setString(0, value) }
-        private val schemaName = text("gtd.app")
+        private val schemaName = text("io.github.noafs.urdimbre")
         private val attributeName = text("folder")
 
         /** SecretSchema: name, flags, and up to 32 attributes that end with an empty one. */

@@ -1,7 +1,7 @@
-GTD para Windows (prueba)
+Urdimbre para Windows (prueba)
 
-1. Extrae la carpeta GTD entera donde quieras, por ejemplo en Documentos.
-2. Abre GTD.exe. Windows avisará de que no conoce el programa, porque no está
+1. Extrae la carpeta Urdimbre entera donde quieras, por ejemplo en Documentos.
+2. Abre Urdimbre.exe. Windows avisará de que no conoce el programa, porque no está
    firmado: pulsa «Más información» y después «Ejecutar de todas formas».
 3. Pulsa «Ya uso la app en otro dispositivo», conecta tu Nextcloud y escribe
    la contraseña de cifrado que apuntaste en el teléfono.
@@ -12,6 +12,9 @@ Teclas: Ctrl+N captura, Ctrl+Intro guarda lo capturado, Ctrl+F busca,
 Ctrl+1 a Ctrl+4 cambian de pestaña y Esc vuelve atrás.
 
 Para actualizar, cierra el programa y cambia esta carpeta por la nueva.
-Tus datos no están aquí, sino en %LOCALAPPDATA%\gtd-app
+Tus datos no están aquí, sino en %LOCALAPPDATA%\urdimbre
 Si dejas de usar este ordenador, borra esa carpeta y retira el dispositivo en
 Nextcloud, en Seguridad.
+
+Si probaste la versión que se llamaba GTD, sus datos siguen en
+%LOCALAPPDATA%\gtd-app y esta no los usa.

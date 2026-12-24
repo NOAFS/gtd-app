@@ -37,7 +37,7 @@ class Program:
         environment = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
         self.log = open(f"{self.home}.log", "ab")
         begun = time.time()
-        self.process = subprocess.Popen([self.program], env={**environment, "GTD_HOME": str(self.home)}, stdout=self.log, stderr=self.log)
+        self.process = subprocess.Popen([self.program], env={**environment, "URDIMBRE_HOME": str(self.home)}, stdout=self.log, stderr=self.log)
         self.wait("the window opens", self.window, 60)
         print(f"ok: the window opens in {time.time() - begun:.1f} s", flush=True)
         self.wait("the data are ready", lambda: (self.home / "data/gtd.db").exists(), 30)
@@ -46,8 +46,8 @@ class Program:
 
     def window(self):
         if WINDOWS:
-            return user32.FindWindowW(None, "GTD")
-        return subprocess.run(["xdotool", "search", "--name", "^GTD$"], capture_output=True, text=True).stdout.split()
+            return user32.FindWindowW(None, "Urdimbre")
+        return subprocess.run(["xdotool", "search", "--name", "^Urdimbre$"], capture_output=True, text=True).stdout.split()
 
     def focus(self):
         if WINDOWS:

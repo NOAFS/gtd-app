@@ -7,12 +7,12 @@ android {
     namespace = "gtd.app"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        // Provisional: the final id comes with the final name, and installs as a different app.
-        applicationId = "gtd.app.prototipo"
+        // Never change it once published: Android would take it for another app.
+        applicationId = "io.github.noafs.urdimbre"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.3.2"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

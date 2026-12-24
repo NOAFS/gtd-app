@@ -9,11 +9,13 @@ Nothing has been sent. The text of the listing is a draft in `fastlane/metadata/
 - No encrypted list of dependencies in the APK (`dependenciesInfo`), which F-Droid rejects.
 - Reproducible: two builds of the same commit in different folders of one computer gave the same file, byte for byte.
   It still has to be compared with one made on another computer.
+- Name and application id: Urdimbre, `io.github.noafs.urdimbre`. The id is based on the GitHub account of the
+  repository, because one based on a domain that is not ours is rejected.
 
 ## Missing
 
-- The final name, icon and application id. An id based on a domain that is not ours is rejected.
-  `io.github.<account>.<name>` is a safe choice. A new id installs as a different app.
+- The final icon. It is still the provisional one.
+- A look at the trademark registers (OEPM and EUIPO) for the name, before publishing.
 - A public repository, and a tag for each version, such as `v0.1`.
 - Screenshots, in `fastlane/metadata/android/<language>/images/phoneScreenshots`.
 - A key to sign releases, kept outside the repository. Today `release` is signed with the debug key.

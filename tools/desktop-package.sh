@@ -56,7 +56,7 @@ configure() { # <app folder>
             java-options=-Xmx768m java-options=-XX:+UseSerialGC java-options=-XX:TieredStopAtLevel=1 \
             java-options=-Xshare:auto java-options=--enable-native-access=ALL-UNNAMED \
             "java-options=-Djpackage.app-version=$version"
-    } > "$1/GTD.cfg"
+    } > "$1/Urdimbre.cfg"
 }
 
 launcher() { # <JDK> <where to extract it>
@@ -64,25 +64,25 @@ launcher() { # <JDK> <where to extract it>
 }
 resources=classes/jdk/jpackage/internal/resources
 
-linux=$work/linux/gtd
+linux=$work/linux/urdimbre
 mkdir -p "$linux/bin" "$linux/lib/app"
 runtime "$java_linux/jmods" "" "$linux/lib/runtime"
 cp desktop/build/jars-linux/*.jar "$linux/lib/app"
 configure "$linux/lib/app"
 launcher "$java_linux" "$work/launcher-linux"
-install -m 755 "$work/launcher-linux/$resources/jpackageapplauncher" "$linux/bin/GTD"
+install -m 755 "$work/launcher-linux/$resources/jpackageapplauncher" "$linux/bin/Urdimbre"
 install -m 755 "$work/launcher-linux/$resources/libjpackageapplauncheraux.so" "$linux/lib/libapplauncher.so"
-cp desktop/icon/icon.png "$linux/lib/GTD.png"
+cp desktop/icon/icon.png "$linux/lib/Urdimbre.png"
 cp desktop/package/linux/* LICENSE "$linux"
 chmod 755 "$linux/instalar.sh"
 
-windows=$work/windows/GTD
+windows=$work/windows/Urdimbre
 mkdir -p "$windows/app"
 runtime "$java_windows/jmods" ,jdk.crypto.mscapi "$windows/runtime"
 cp desktop/build/jars-windows/*.jar "$windows/app"
 configure "$windows/app"
 launcher "$java_windows" "$work/launcher-windows"
-install -m 644 "$work/launcher-windows/$resources/jpackageapplauncherw.exe" "$windows/GTD.exe"
+install -m 644 "$work/launcher-windows/$resources/jpackageapplauncherw.exe" "$windows/Urdimbre.exe"
 python3 - "$root/desktop/icon/icon.png" "$work/icons" <<'P'
 import sys
 from pathlib import Path
@@ -91,12 +91,12 @@ Path(sys.argv[2]).mkdir()
 for size in (16, 24, 32, 48, 64, 256):
     Image.open(sys.argv[1]).convert("RGBA").resize((size, size), Image.LANCZOS).save(f"{sys.argv[2]}/{size}.png")
 P
-python3 tools/exe-icon.py "$windows/GTD.exe" "$work/icons" GTD "$version"
+python3 tools/exe-icon.py "$windows/Urdimbre.exe" "$work/icons" Urdimbre "$version"
 for file in desktop/package/windows/* LICENSE; do sed 's/$/\r/' "$file" > "$windows/$(basename "$file")"; done
 
 find "$work/linux" "$work/windows" -exec touch -h -t "$date" {} +
-tar -C "$work/linux" --sort=name --owner=0 --group=0 --numeric-owner -c gtd | gzip -9n > "$out/gtd-$version-linux.tar.gz"
-rm -f "$out/gtd-$version-windows.zip"
-(cd "$work/windows" && find GTD | sort | zip -9qX "$out/gtd-$version-windows.zip" -@)
+tar -C "$work/linux" --sort=name --owner=0 --group=0 --numeric-owner -c urdimbre | gzip -9n > "$out/urdimbre-$version-linux.tar.gz"
+rm -f "$out/urdimbre-$version-windows.zip"
+(cd "$work/windows" && find Urdimbre | sort | zip -9qX "$out/urdimbre-$version-windows.zip" -@)
 (cd "$out" && sha256sum -- *)
 ls -l "$out"

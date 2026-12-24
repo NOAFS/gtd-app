@@ -44,7 +44,7 @@ class ServerSync(private val sync: Sync, private val background: Background, pri
     private suspend fun <T> blocking(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
     override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
-        val login = blocking { NextcloudLogin.start(address, "GTD (${computerName()})", requireHttps) }
+        val login = blocking { NextcloudLogin.start(address, "Urdimbre (${computerName()})", requireHttps) }
         openBrowser(login.browserUrl)
         while (true) {
             delay(2.seconds)
@@ -85,7 +85,7 @@ class ServerSync(private val sync: Sync, private val background: Background, pri
     override suspend fun readCopy(password: String, bytes: ByteArray) = blocking { sync.readCopy(password, bytes) }
 
     private companion object {
-        const val FOLDER = "GTD"
+        const val FOLDER = "Urdimbre"
     }
 }
 

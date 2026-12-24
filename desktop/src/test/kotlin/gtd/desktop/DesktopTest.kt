@@ -57,7 +57,7 @@ class DesktopTest {
         override fun makeFolder(path: String) { on { folders += path; folders += "" } }
     }
 
-    private val account = Account("https://x/", "ana", "server-pass", "GTD")
+    private val account = Account("https://x/", "ana", "server-pass", "Urdimbre")
     private val password = "una contraseña larga"
 
     private fun wait(what: String, seconds: Int = 15, until: () -> Boolean) {
@@ -213,24 +213,32 @@ class DesktopTest {
             .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor()
         fun version(name: String) = File(root, name).also {
             File(it, "bin").mkdirs()
-            File(it, "bin/GTD").writeText(name)
+            File(it, "bin/Urdimbre").writeText(name)
             File("package/linux/instalar.sh").copyTo(File(it, "instalar.sh"))
         }
-        val installed = File(real, "gtd-programa")
+        val installed = File(real, "urdimbre-programa")
+        // What the first versions left, with their provisional name.
+        File(real, "gtd-programa/bin").mkdirs()
+        File(real, "gtd-app/data").mkdirs()
+        File(real, "applications").mkdirs()
+        File(real, "applications/gtd-app.desktop").writeText("")
         assertEquals(0, install(version("one")))
-        assertEquals("one", File(installed, "bin/GTD").readText())
-        assertTrue("Exec=\"${user.path}/share/gtd-programa/bin/GTD\"" in File(real, "applications/gtd-app.desktop").readText())
+        assertEquals(listOf("applications", "gtd-app", "urdimbre-programa"), real.list()!!.sorted())
+        assertEquals(listOf("urdimbre.desktop"), File(real, "applications").list()!!.toList())
+        File(real, "gtd-app").deleteRecursively()
+        assertEquals("one", File(installed, "bin/Urdimbre").readText())
+        assertTrue("Exec=\"${user.path}/share/urdimbre-programa/bin/Urdimbre\"" in File(real, "applications/urdimbre.desktop").readText())
         // From its own folder, by its real name.
         assertEquals(0, install(installed))
-        assertEquals("one", File(installed, "bin/GTD").readText())
+        assertEquals("one", File(installed, "bin/Urdimbre").readText())
         assertEquals(0, install(version("two")))
-        assertEquals("two", File(installed, "bin/GTD").readText())
+        assertEquals("two", File(installed, "bin/Urdimbre").readText())
         // Without space, the copy stops halfway.
         val full = File(root, "full").apply { mkdirs() }
         File(full, "cp").apply { writeText("#!/bin/sh\nmkdir -p \"\$3\"\nexit 1\n"); setExecutable(true) }
         assertNotEquals(0, install(version("three"), path = "$full:${System.getenv("PATH")}"))
-        assertEquals("two", File(installed, "bin/GTD").readText())
-        assertEquals(listOf("applications", "gtd-programa"), real.list()!!.sorted())
+        assertEquals("two", File(installed, "bin/Urdimbre").readText())
+        assertEquals(listOf("applications", "urdimbre-programa"), real.list()!!.sorted())
         assertEquals(0, install(installed, "--quitar"))
         assertEquals(listOf("applications"), real.list()!!.sorted())
     }

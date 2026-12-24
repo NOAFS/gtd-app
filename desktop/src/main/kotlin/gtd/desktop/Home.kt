@@ -77,9 +77,9 @@ class Home(val folder: File) {
     }
 
     companion object {
-        /** GTD_HOME is for tests, and for whoever wants the data somewhere else. */
+        /** URDIMBRE_HOME is for tests, and for whoever wants the data somewhere else. */
         fun usual(): Home {
-            System.getenv("GTD_HOME")?.ifEmpty { null }?.let { return Home(File(it)) }
+            System.getenv("URDIMBRE_HOME")?.ifEmpty { null }?.let { return Home(File(it)) }
             val user = System.getProperty("user.home")
             val base = when {
                 // Not the roaming one: Windows would copy a database in use from one computer to another.
@@ -87,7 +87,7 @@ class Home(val folder: File) {
                 System.getProperty("os.name").startsWith("Mac") -> "$user/Library/Application Support"
                 else -> System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share"
             }
-            return Home(File(base, "gtd-app"))
+            return Home(File(base, "urdimbre"))
         }
     }
 }

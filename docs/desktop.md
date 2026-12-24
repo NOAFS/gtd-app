@@ -22,7 +22,7 @@ Checked on 2026-12-24 with Nextcloud 35.0.4:
 | Linux, with a keyring | The same, with the key in the keyring (GNOME, KDE and others, through libsecret) | The same |
 | Linux, without one | The key is in `sync.key`, that only the user can read | The same |
 
-They are in `%LOCALAPPDATA%\gtd-app` and `~/.local/share/gtd-app`, or where `GTD_HOME` says. The encryption
+They are in `%LOCALAPPDATA%\urdimbre` and `~/.local/share/urdimbre`, or where `URDIMBRE_HOME` says. The encryption
 password itself is never kept. Whoever gets a disk that is not encrypted can read the tasks, so on a laptop
 it is worth encrypting the whole disk. If a computer is lost, change the encryption password from a phone
 and remove the device in Nextcloud, in Security.

@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The run of Check that built the version 0.3.1 of the app.
-  APP_RUN: "51484831493"
+  # The run of Check that built the version 0.3.2 of the app.
+  APP_RUN: "51542983140"
 
 jobs:
   package:
@@ -58,7 +58,7 @@ jobs:
             "simple_dc:" "  user_mapping:" '    "*":' "      ana: {password: server-pass}" > dav.yaml
           python -m wsgidav.server.server_cli --config dav.yaml > dav.log 2>&1 &
           sleep 5
-          PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/GTD/GTD.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
+          PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
       - name: Say the result where it can be read without downloading anything
         if: always()
         run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt failed.png desktop.png
@@ -87,6 +87,6 @@ jobs:
           Xvfb :7 -screen 0 1400x1000x24 > /dev/null 2>&1 &
           sleep 2
           openbox > /dev/null 2>&1 &
-          timeout 700 python3 -u tools/desktop-phone-test.py apks/release/app-release.apk gtd/bin/GTD 2>&1 | tee result.txt
+          timeout 700 python3 -u tools/desktop-phone-test.py apks/release/app-release.apk urdimbre/bin/Urdimbre 2>&1 | tee result.txt
       - if: always()
         run: python3 tools/notice.py result.txt failed.png build/phone/failed.png

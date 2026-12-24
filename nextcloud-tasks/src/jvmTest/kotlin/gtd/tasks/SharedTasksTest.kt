@@ -275,7 +275,7 @@ class SharedTasksTest {
                 when (random.nextInt(4)) {
                     0 -> db.write { put(action("t$step")) }
                     1 -> list.add(VTodo("n$step", "nueva $step")).also { added += "nueva $step" }
-                    2 -> list.tasks().filter { it.uid.endsWith("@gtd-app") && !it.isDone }.randomOrNull(random)?.let { task ->
+                    2 -> list.tasks().filter { it.uid.endsWith("@urdimbre") && !it.isDone }.randomOrNull(random)?.let { task ->
                         list.edit(task.name) { it.copy(isDone = true, completed = Instant.parse("2026-12-23T09:00:00Z")) }
                         ticked += task.name
                     }

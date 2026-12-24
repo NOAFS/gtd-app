@@ -109,7 +109,7 @@ class CalDavList(account: Account, private val requireHttps: Boolean = true) : T
 
     companion object {
         /** Always the same, so that the list is found again after installing the app anew. */
-        private const val NAME = "gtd-app-tasks"
+        private const val NAME = "urdimbre-tasks"
 
         private const val CALDAV = "urn:ietf:params:xml:ns:caldav"
         private val XML = "application/xml; charset=utf-8".toMediaType()

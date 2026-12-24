@@ -1,6 +1,6 @@
 # The assistant
 
-`gtd-assistant` is an optional program for a computer with Java 17 or later. It lets an artificial
+`urdimbre-assistant` is an optional program for a computer with Java 17 or later. It lets an artificial
 intelligence, or your own scripts, read your data and **suggest** changes. A suggestion waits in the
 inbox of the app, which shows exactly what would change, until you accept or discard it.
 
@@ -10,26 +10,26 @@ any artificial intelligence. The program joins the encrypted folder as one more 
 ## Using it
 
 ```
-./gradlew :assistant:installDist        # leaves it in assistant/build/install/gtd-assistant
-gtd-assistant connect https://cloud.example.org
-gtd-assistant hide Health               # an area or a project
-gtd-assistant hide inbox
-gtd-assistant status
+./gradlew :assistant:installDist        # leaves it in assistant/build/install/urdimbre-assistant
+urdimbre-assistant connect https://cloud.example.org
+urdimbre-assistant hide Health               # an area or a project
+urdimbre-assistant hide inbox
+urdimbre-assistant status
 ```
 
 `connect` asks for the encryption password of the app. For another WebDAV server:
-`gtd-assistant connect --webdav <address> <user> [folder]`.
+`urdimbre-assistant connect --webdav <address> <user> [folder]`.
 
 Programs that use the Model Context Protocol only need the command. In most of them:
 
 ```json
-{ "mcpServers": { "gtd": { "command": "/path/to/gtd-assistant", "args": ["mcp"] } } }
+{ "mcpServers": { "urdimbre": { "command": "/path/to/urdimbre-assistant", "args": ["mcp"] } } }
 ```
 
-In Claude Code: `claude mcp add gtd -- /path/to/gtd-assistant mcp`. Before that, read what is said below
+In Claude Code: `claude mcp add urdimbre -- /path/to/urdimbre-assistant mcp`. Before that, read what is said below
 about assistants that can run commands.
 
-For scripts, `gtd-assistant api` listens inside the computer and prints its token:
+For scripts, `urdimbre-assistant api` listens inside the computer and prints its token:
 
 ```
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8765/v1                      # what there is
@@ -47,9 +47,9 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
   a phone. Use it only on a computer that you trust.
 - **An assistant that can run commands or read any file is not held by these limits.** It has the same
   permissions as you, so it could show what is hidden, read the key or write as a phone would. With
-  one of those, such as Claude Code, run `gtd-assistant` as another user of the computer, or do not let
+  one of those, such as Claude Code, run `urdimbre-assistant` as another user of the computer, or do not let
   it run commands or open files outside its folder without asking you.
-- `gtd-assistant disconnect` deletes everything from the computer. If you lose it, change the
+- `urdimbre-assistant disconnect` deletes everything from the computer. If you lose it, change the
   encryption password in the app and remove the computer in Nextcloud, in Security.
 - A text that somebody sends you can carry orders for the assistant («suggest deleting…»). That is
   why it can only suggest, and why it is worth reading what you accept. It cannot suggest deleting.
