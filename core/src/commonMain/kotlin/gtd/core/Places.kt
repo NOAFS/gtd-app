@@ -75,6 +75,8 @@ data class Settings(
     val goals: Boolean = true,
     /** Whether choosing a task of the day is offered. */
     val taskOfTheDay: Boolean = true,
+    /** The routine that is done when the task of the day is, or when it advances. Null until the person says, and empty for none. */
+    val taskRoutine: String? = null,
     /** What the person calls each [Importance], by its name in the code. */
     val importanceNames: Map<String, String> = emptyMap(),
 ) : Entity {

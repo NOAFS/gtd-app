@@ -199,7 +199,7 @@ fun RoutineScreen(ui: Ui, id: String) {
         if (d.shape != Shape.ONCE && d.shape != Shape.AFTER && !d.avoid) {
             GroupHeader(t("Si no se hace", "If it is not done"), null)
             Choices(
-                listOf(true to t("Caduca", "Expires"), false to t("Espera", "Waits")),
+                listOf(true to t("Caduca", "Expires"), false to t("Sigue pendiente", "Stays pending")),
                 { it == d.expires }, { d = d.copy(expires = it) },
             )
             Hint(

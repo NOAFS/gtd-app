@@ -138,6 +138,9 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Import -> ImportScreen(ui)
     Route.Sync -> SyncScreen(ui)
     Route.Tasks -> TasksScreen(ui)
+    Route.Closings -> ClosingsScreen(ui)
+    Route.ExampleAreas -> ExampleAreasScreen(ui)
+    is Route.LookOfWidget -> WidgetLookScreen(ui, route.id)
 }
 
 @Composable

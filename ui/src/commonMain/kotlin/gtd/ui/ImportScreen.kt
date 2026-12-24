@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ fun ImportScreen(ui: Ui) {
 @Composable
 private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
     var token by remember { mutableStateOf("") }
+    val browser = LocalUriHandler.current
     var isReading by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     val imported = ui.store.imported
@@ -59,14 +61,24 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
     }
     Hint(
         t(
-            "La app solo lee: en Todoist no cambia nada. Antes de guardar verás qué se va a crear.",
-            "The app only reads: nothing changes in Todoist. You will see what will be created before saving it.",
+            "En Todoist no cambia nada. Antes de guardar verás qué se va a crear.",
+            "Nothing changes in Todoist. You will see what will be created before saving it.",
         ),
     )
     Hint(
         t(
-            "Necesita tu clave de Todoist. Está en Ajustes, Integraciones, Desarrollador, «Token de la API». Se usa una vez y no se guarda.",
-            "It needs your Todoist key. It is in Settings, Integrations, Developer, “API token”. It is used once and is not kept.",
+            "Necesita tu clave de Todoist, que se llama «Token de la API». Está en Ajustes, Integraciones, Desarrollador.",
+            "It needs your Todoist key, which is called “API token”. It is in Settings, Integrations, Developer.",
+        ),
+    )
+    QuietButton(t("Abrir esa página de Todoist", "Open that page of Todoist")) { browser.openUri("https://todoist.com/prefs/integrations") }
+    QuietButton(t("Ver la guía para encontrarla", "See the guide to find it")) {
+        browser.openUri(t("https://www.todoist.com/es/help/todoist/integrations/find-your-api-token-Jpzx9IIlB", "https://www.todoist.com/help/todoist/integrations/find-your-api-token-Jpzx9IIlB"))
+    }
+    Hint(
+        t(
+            "Esa clave también permitiría cambiar cosas, porque Todoist no da otra. La app solo la usa para leer, una vez, y no la guarda.",
+            "That key would also allow changing things, because Todoist gives no other. The app only uses it to read, once, and does not keep it.",
         ),
     )
     Hint(
@@ -125,12 +137,20 @@ private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
         made.count { it is Capture } to t("En la bandeja, porque su repetición no se entiende", "In the inbox, because their repetition cannot be understood"),
     )
     for ((count, what) in lines) if (count > 0) Hint("$what: $count")
+    val reused = plan.data.projects.mapNotNull { plan.areaLike(it, store.openAreas)?.name }.distinct()
+    if (reused.isNotEmpty()) Hint(t("Áreas que ya tienes y no se repiten: ", "Areas you already have, which are not repeated: ") + reused.joinToString(", "))
     Spacer(Modifier.height(8.dp))
 
     GroupHeader(t("Tus proyectos de Todoist", "Your Todoist projects"), null)
+    Hint(
+        t(
+            "Son los que ves en el menú de Todoist, con cuántas tareas tiene cada uno. Toca uno para elegir en qué se convierte.",
+            "They are the ones in the menu of Todoist, with how many tasks each has. Touch one to choose what it becomes.",
+        ),
+    )
     for (project in plan.data.projects.sortedBy { it.order }) {
         val count = plan.data.tasks.count { it.projectId == project.id }
-        ChoiceRow("${project.name} ($count)", plan.projects.getValue(project.id), PROJECTS, ::nameOf) {
+        ChoiceRow("${project.name} ($count)", plan.projects.getValue(project.id), PROJECTS, ::nameOf, t("Tu proyecto «${project.name}» se convertirá en", "Your project “${project.name}” will become"), ::helpOf) {
             onChange(plan.copy(projects = plan.projects + (project.id to it)))
         }
     }
@@ -156,8 +176,8 @@ private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
         GroupHeader(t("Lo que se repite", "What repeats"), null)
         Hint(
             t(
-                "Un hábito caduca: si hoy no se hace, mañana empieza de cero. Una tarea espera hasta que se hace.",
-                "A habit expires: if it is not done today, tomorrow starts afresh. A task waits until it is done.",
+                "Un hábito caduca: si hoy no se hace, mañana empieza de cero. Una tarea que vuelve sigue pendiente hasta que la haces, y luego vuelve cuando le toque.",
+                "A habit expires: if it is not done today, tomorrow starts afresh. A task that comes back stays pending until you do it, and then comes back when it is its turn.",
             ),
         )
         for (task in routines) {
@@ -168,19 +188,30 @@ private fun Preview(ui: Ui, plan: ImportPlan, onChange: (ImportPlan) -> Unit) {
     }
     Spacer(Modifier.height(16.dp))
     MainButton(t("Importar", "Import"), enabled = made.isNotEmpty()) {
+        val isFirst = store.imported.isEmpty()
         store.import(made)
         ui.nav.open(Tab.TODAY)
+        // Whoever comes from Todoist has not seen the examples.
+        if (isFirst && store.missingAreas().isNotEmpty()) ui.nav.open(Route.ExampleAreas)
         ui.offerUndo(t("Importado", "Imported"), store::undoImport)
     }
 }
 
 @Composable
-private fun <T> ChoiceRow(name: String, value: T, options: List<T>, nameOf: (T) -> String, onChoose: (T) -> Unit) {
+private fun <T> ChoiceRow(
+    name: String,
+    value: T,
+    options: List<T>,
+    nameOf: (T) -> String,
+    title: String = name,
+    helpOf: (T) -> String? = { null },
+    onChoose: (T) -> Unit,
+) {
     var isChoosing by remember { mutableStateOf(false) }
     ValueRow(name, nameOf(value)) { isChoosing = true }
     if (isChoosing) {
-        ListDialog(name, { isChoosing = false }) {
-            for (option in options) OptionRow(nameOf(option)) {
+        ListDialog(title, { isChoosing = false }) {
+            for (option in options) OptionRow(nameOf(option), helpOf(option)) {
                 isChoosing = false
                 onChoose(option)
             }
@@ -200,9 +231,16 @@ private fun nameOf(what: ProjectAs) = when (what) {
     ProjectAs.NOTHING -> t("No importar", "Do not import")
 }
 
+private fun helpOf(what: ProjectAs) = when (what) {
+    ProjectAs.AREA -> t("Una parte de tu vida que no se termina, como Salud.", "A part of your life that never finishes, such as Health.")
+    ProjectAs.PROJECT -> t("Algo que se termina, como Preparar un viaje.", "Something that finishes, such as Preparing a trip.")
+    ProjectAs.ONLY_TASKS -> t("Era solo una lista, como Rutinas. Sus tareas quedan sin sitio.", "It was only a list, such as Routines. Its tasks have no place.")
+    ProjectAs.NOTHING -> null
+}
+
 private fun nameOf(what: RoutineAs) = when (what) {
     RoutineAs.HABIT -> t("Hábito", "Habit")
-    RoutineAs.WAITS -> t("Tarea que espera", "Task that waits")
+    RoutineAs.WAITS -> t("Tarea que vuelve", "Task that comes back")
     RoutineAs.AVOID -> t("Algo que evitar", "Something to avoid")
 }
 

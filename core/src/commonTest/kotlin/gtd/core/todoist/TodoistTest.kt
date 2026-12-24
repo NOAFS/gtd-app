@@ -120,6 +120,17 @@ class TodoistTest {
         )
     }
 
+    @Test fun anAreaThatThereIsAlreadyIsNotRepeated() {
+        val data = readTodoist("""{"projects":[{"id":"h","name":" salud"},{"id":"i","name":"Dentista","parent_id":"h"}],"tasks":[
+            {"id":"1","content":"Correr","project_id":"h"},{"id":"2","content":"Pedir cita","project_id":"i"}]}""")
+        var n = 0
+        val areas = listOf(Area("s", "Salud"))
+        val made = ImportPlan.guess(data, areas).build(today, emptyList(), areas) { "id${n++}" }
+        val inner = made.filterIsInstance<Area>().single()
+        assertEquals("Dentista" to "s", inner.name to inner.parent)
+        assertEquals(mapOf("Correr" to "s", "Pedir cita" to inner.id), made.filterIsInstance<Action>().associate { it.name to it.place })
+    }
+
     private val answers = mapOf(
         "projects" to """{"results":[
             {"id":"inbox","name":"Inbox","inbox_project":true,"child_order":0,"color":"grey"},

@@ -26,7 +26,25 @@ import okhttp3.Response
 data class Account(val url: String, val user: String, val password: String, val folder: String) {
     // Keeps the password out of logs and error messages.
     override fun toString() = "Account($user, $folder)"
+
+    /** The whole path of the folder in the server. */
+    fun path(): List<String> = pathOf(url) + segments(folder)
+
+    /** The same server and user, in the folder with that whole [path]. */
+    fun at(path: List<String>): Account {
+        val base = pathOf(url)
+        if (path.size > base.size && path.take(base.size) == base) return copy(folder = path.drop(base.size).joinToString("/"))
+        val root = url.toHttpUrlOrNull()?.newBuilder()?.encodedPath("/") ?: throw SyncException(Problem.NotWebDav)
+        path.dropLast(1).forEach { root.addPathSegment(it) }
+        return copy(url = root.addPathSegment("").build().toString(), folder = path.last())
+    }
+
+    private fun pathOf(url: String) = url.toHttpUrlOrNull()?.pathSegments.orEmpty().filter { it.isNotEmpty() }
 }
+
+/** The names in a path. Throws SyncException if it could lead outside. */
+internal fun segments(path: String): List<String> = path.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+    .onEach { if (it == "." || it == "..") throw SyncException(Problem.NotWebDav) }
 
 /** Also for what other modules ask of the same server. */
 val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -93,6 +111,11 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
         send("DELETE", urlOf(root + segments(path))) { it.expect(200, 202, 204, 404) }
     }
 
+    override fun deleteIfEmpty() {
+        if (root.isEmpty() || list("")?.isEmpty() != true) return
+        send("DELETE", urlOf(root)) { it.expect(200, 202, 204, 404) }
+    }
+
     override fun makeFolder(path: String) {
         val segments = root + segments(path)
         if (makeOne(segments)) return
@@ -138,9 +161,6 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
         val PROPERTIES = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop>
             |<d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>
         """.trimMargin().toByteArray().toRequestBody()
-
-        fun segments(path: String) = path.split('/').filter { it.isNotEmpty() }
-            .onEach { require(it != "." && it != "..") { "Invalid path" } }
     }
 }
 

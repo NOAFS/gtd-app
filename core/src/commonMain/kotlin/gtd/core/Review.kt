@@ -130,6 +130,15 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
                 open.none { it.place == project.id && it.statusAt(today) != Status.CLOSED && it.statusAt(today) != Status.PAUSED }
         }.sortedBy { it.order }
 
+    /** Tasks that have advanced on several of the last days and are still open. Perhaps the next step is not clear. */
+    val dragging: List<Action>
+        get() {
+            val times = (0 until DRAGGING_DAYS).flatMap { back ->
+                now.days[today.minusDays(back).toString()]?.advanced?.filterValues { it }?.keys.orEmpty()
+            }.groupingBy { it }.eachCount()
+            return open.filter { (times[it.id] ?: 0) >= DRAGGING_TIMES && !it.isRoutine && it.statusAt(today) == Status.ACTIVE }
+        }
+
     val waiting: List<Action>
         get() = open.filter { it.statusAt(today) == Status.WAITING }.sortedBy { waitingSince(it) }
 
@@ -190,4 +199,9 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
             }
             (status.at(today) ?: Status.ACTIVE) == Status.ACTIVE
         }
+
+    private companion object {
+        const val DRAGGING_DAYS = 14
+        const val DRAGGING_TIMES = 3
+    }
 }

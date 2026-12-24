@@ -188,6 +188,65 @@ class WebDavFolderTest {
     }
 
     @Test
+    fun `a connection goes on after closing the app at any point`() {
+        var isAccepted = false
+        var isBusy = true
+        var isGiven = false
+        answer = {
+            when {
+                it.requestURI.path.endsWith("/login/v2") -> it.reply(200, """{"poll":{"token":"t","endpoint":"$address/login/v2/poll"},"login":"$address/login/v2/flow/z"}""")
+                // As the real one, it says it only once.
+                it.requestURI.path.endsWith("/poll") -> if (!isAccepted || isGiven) it.reply(404) else {
+                    isGiven = true
+                    it.reply(200, """{"server":"$address","loginName":"ana","appPassword":"p"}""")
+                }
+                isBusy -> it.reply(503)
+                else -> it.reply(207, """<d:multistatus xmlns:d="DAV:"></d:multistatus>""")
+            }
+        }
+        val secrets = MemorySecrets()
+        var time = 1_000_000L
+        fun open() = Connection(secrets) { time }
+
+        assertFalse(open().isWaiting)
+        open().begin(NextcloudLogin.start(address, "x", requireHttps = false))
+        assertTrue(open().isWaiting)
+        assertEquals("$address/login/v2/flow/z", open().browserUrl)
+        assertNull(open().ask("Urdimbre"))
+        isAccepted = true
+        assertEquals(Problem.ServerBusy, problemOf { open().ask("Urdimbre") })
+        assertTrue(isGiven)
+        isBusy = false
+        // What was given is still good, however late one comes back.
+        time += 24 * 60 * 60 * 1000L
+        val account = open().ask("Urdimbre")
+        assertEquals("p", account?.password)
+        assertEquals(account, open().account)
+        assertFalse(open().isWaiting)
+        open().choose("/Mis datos/Urdimbre/")
+        assertEquals("Mis datos/Urdimbre", open().account?.folder)
+        open().end()
+        assertNull(open().account)
+    }
+
+    @Test
+    fun `a connection that nobody accepts ends`() {
+        answer = {
+            if (it.requestURI.path.endsWith("/poll")) it.reply(404)
+            else it.reply(200, """{"poll":{"token":"t","endpoint":"$address/login/v2/poll"},"login":"$address/login/v2/flow/z"}""")
+        }
+        val secrets = MemorySecrets()
+        var time = 1_000_000L
+        val connection = Connection(secrets) { time }
+        connection.begin(NextcloudLogin.start(address, "x", requireHttps = false))
+        time += 21 * 60 * 1000L
+        assertFalse(Connection(secrets) { time }.isWaiting)
+        assertNull(connection.ask("Urdimbre"))
+        assertFalse(connection.isWaiting)
+        assertNull(secrets.secret)
+    }
+
+    @Test
     fun `an address is understood however it is written`() {
         for (text in listOf("nube.example.org", " https://nube.example.org/ ", "https://nube.example.org/index.php/login", "https://nube.example.org/apps/dashboard/")) {
             assertEquals("https://nube.example.org/", NextcloudLogin.serverOf(text).toString())

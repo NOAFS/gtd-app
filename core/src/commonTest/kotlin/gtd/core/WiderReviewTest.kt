@@ -120,6 +120,9 @@ class WiderReviewTest {
         assertEquals(0, balance(Settings(penalties = true), once, records = listOf(record("once", 4))))
         assertEquals(5, balance(Settings(penalties = true), once, records = listOf(record("once", 3))))
         assertEquals(0, balance(Settings(penalties = true), once, records = listOf(record("once", 2, RecordType.POSTPONED))))
+        // Some progress on that day is enough.
+        val advanced = of(Settings(penalties = true), once, DayChoice("2026-03-03", "once", advanced = membersOf("once")))
+        assertEquals(0, Rewards(advanced, LocalDate(2026, 3, 6)).balance)
     }
 
     @Test fun avoidingGivesAndHappeningTakes() {

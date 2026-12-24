@@ -3,6 +3,9 @@ package gtd.sync
 
 internal const val KEY_FILE = "key.age"
 
+/** Says where the data went. Whoever finds it goes on in the other folder. */
+internal const val MOVED_FILE = "moved.age"
+
 private const val DIGITS = 10
 private val CHANGES = Regex("""c-([A-Za-z0-9-]+)-(\d{10})-(\d{10})-[a-z0-9]{6}\.age""")
 private val FULL = Regex("""([fr])-([A-Za-z0-9-]+)-(\d{10})-[a-z0-9]{6}\.age""")

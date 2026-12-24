@@ -84,9 +84,10 @@ fun PlaceDialog(
     withProjects: Boolean = true,
     without: String? = null,
     onNew: (() -> Unit)? = null,
+    title: String = t("Sitio", "Place"),
     onClose: () -> Unit,
     onChoose: (String?) -> Unit,
-) = ListDialog(t("Sitio", "Place"), onClose) {
+) = ListDialog(title, onClose) {
     fun choose(id: String?) {
         onClose()
         onChoose(id)
@@ -105,11 +106,15 @@ fun PlaceDialog(
     }
 }
 
+private enum class New { GOAL, PROJECT }
+
 @Composable
 fun AreasScreen(ui: Ui) {
     val data = ui.store.data
     var isNaming by remember { mutableStateOf(false) }
     var isDirecting by remember { mutableStateOf(false) }
+    var placing by remember { mutableStateOf<New?>(null) }
+    var naming by remember { mutableStateOf<Pair<New, String?>?>(null) }
     val tree = remember(data) { data.tree() }
     val (closed, open) = tree.partition { statusOf(it.place, ui) == Status.CLOSED }
 
@@ -123,6 +128,10 @@ fun AreasScreen(ui: Ui) {
                 ) { SearchIcon() }
                 MoreMenu {
                     Item(t("Nueva área", "New area")) { isNaming = true }
+                    fun create(new: New) = if (ui.store.openAreas.isEmpty()) naming = new to null else placing = new
+                    if (data.settings.goals) Item(t("Nuevo objetivo", "New goal")) { create(New.GOAL) }
+                    Item(t("Nuevo proyecto", "New project")) { create(New.PROJECT) }
+                    if (ui.store.missingAreas().isNotEmpty()) Item(t("Áreas de ejemplo", "Example areas")) { ui.nav.open(Route.ExampleAreas) }
                     Item(t("Mi dirección general", "My general direction")) { isDirecting = true }
                     Item(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
                     Item(t("Papelera", "Trash")) { ui.nav.open(Route.Trash) }
@@ -167,6 +176,14 @@ fun AreasScreen(ui: Ui) {
             help = t("Hacia dónde quieres ir, por encima de todas las áreas.", "Where you want to go, above every area."), onClose = { isDirecting = false },
         ) { ui.store.save(ui.store.data.settings.copy(direction = it)) }
     }
+    placing?.let { new ->
+        val title = if (new == New.GOAL) t("¿En qué área va el objetivo?", "In which area is the goal?") else t("¿En qué área va el proyecto?", "In which area is the project?")
+        PlaceDialog(ui, withProjects = false, title = title, onClose = { placing = null }) { naming = new to it }
+    }
+    naming?.let { (new, place) ->
+        val close = { naming = null }
+        if (new == New.GOAL) AskNewGoal(ui, place, close) else AskNewProject(ui, place, close)
+    }
     if (isNaming) {
         AskDialog(t("Nombre del área", "Name of the area"), onClose = { isNaming = false }) { name ->
             val area = Area(Database.newId(), name, order = (data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1)
@@ -181,13 +198,15 @@ private fun PlaceRow(ui: Ui, nested: Nested) {
     val place = nested.place
     val status = statusOf(place, ui)
     val note = when {
-        status == Status.PAUSED || status == Status.WAITING -> nameOf(status)
+        status == Status.PAUSED || status == Status.WAITING -> listOfNotNull(
+            t("Proyecto", "Project").takeIf { place is Project }, t("Objetivo", "Goal").takeIf { place is Goal }, nameOf(status),
+        ).joinToString(" · ")
         place is Area -> place.direction.ifBlank { null }
         place is Goal && status == Status.ACTIVE -> t("Objetivo: ", "Goal: ") + (place.current?.value?.text ?: t("por concretar", "not concrete yet"))
         place is Project && status == Status.ACTIVE -> {
             val open = ui.store.data.actions.values.filter { it.place == place.id && Agenda.isOpen(it, ui.store.data.records) }
                 .sortedBy { it.order }
-            open.firstOrNull()?.name ?: t("Sin siguiente acción", "No next action")
+            t("Proyecto: ", "Project: ") + (open.firstOrNull()?.name ?: t("sin siguiente acción", "no next action"))
         }
         else -> null
     }

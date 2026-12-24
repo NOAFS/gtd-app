@@ -7,6 +7,9 @@ import gtd.core.log.Heads
 import gtd.sync.SyncState.OwnFile
 import kotlin.io.encoding.Base64
 
+/** Another phone took the data to the folder whose whole path is [to]. [Sync] goes after them. */
+internal class FolderMoved(val to: List<String>) : Exception("The folder has moved")
+
 /**
  * Keeps the changes of this phone and those in the folder equal.
  *
@@ -64,7 +67,7 @@ internal class SyncEngine(
         val keyFile = crypto.lockKey(key, password)
         folder.makeFolder(epoch)
         putKeyFile(epoch, keyFile)
-        store.save(SyncState(epoch, key, Base64.encode(keyFile)))
+        store.save(SyncState(epoch, key, Base64.encode(keyFile), isUnseen = true))
         return sync()
     }
 
@@ -82,7 +85,7 @@ internal class SyncEngine(
         } ?: throw SyncException(Problem.WrongPassword)
         val before = store.load()
         if (before?.epoch != epoch || before.key != key) {
-            store.save(SyncState(epoch, key, Base64.encode(keyFile), isFresh = true))
+            store.save(SyncState(epoch, key, Base64.encode(keyFile), isFresh = true, isUnseen = true))
         }
         return sync()
     }
@@ -108,9 +111,11 @@ internal class SyncEngine(
         if (state().device != log.device) forgetFiles()
         val epoch = state().epoch
         val epochs = completeEpochs()
+        if (epochs[epoch].orEmpty().any { it.name == MOVED_FILE }) movedTo()?.let { throw FolderMoved(it) }
         val newest = epochs.keys.maxOrNull()
         if (newest != null && newest > epoch) throw SyncException(Problem.PasswordChanged)
         if (newest != epoch) {
+            if (state().isUnseen && folder.list() == null) throw SyncException(Problem.Moved)
             // The folder was emptied, or went back to an old copy. This phone puts its part back.
             folder.makeFolder(epoch)
             putKeyFile(epoch, Base64.decode(state().keyFile))
@@ -431,7 +436,7 @@ internal class SyncEngine(
         val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), heads = heads)
         update { it.copy(own = it.own + (name to file), published = maxOf(it.published, ownHead())) }
         folder.create("$epoch/$name", bytes)
-        update { it.copy(own = it.own + (name to file.copy(pending = false))) }
+        update { it.copy(own = it.own + (name to file.copy(pending = false)), isUnseen = false) }
     }
 
     /** Keeps the last two full copies, and the changes after the older one, in case one fails. */
@@ -576,6 +581,92 @@ internal class SyncEngine(
             folder.delete(previous.epoch)
         }
         update { it.copy(previous = null) }
+    }
+
+    // ---- Changing the folder ----------------------------------------------------------------
+
+    /** Everything this phone knows, ready to begin in another folder with the same password. */
+    class Departure(val state: SyncState, val name: String, val bytes: ByteArray)
+
+    fun prepareDeparture(): Departure {
+        val state = state()
+        val (name, bytes, heads) = fullCopy(state.epoch, state.key, rescue = true)
+        val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads)
+        return Departure(
+            state.elsewhere().copy(own = mapOf(name to file), published = maxOf(state.published, heads[log.device] ?: 0)), name, bytes,
+        )
+    }
+
+    /** Writes [departure] in this folder. Its key file comes last, so until then it holds nothing. */
+    fun arrive(departure: Departure) {
+        val epoch = departure.state.epoch
+        val path = "$epoch/${departure.name}"
+        folder.makeFolder(epoch)
+        folder.create(path, departure.bytes)
+        if (folder.get(path)?.contentEquals(departure.bytes) != true) throw SyncException(Problem.ServerAltersFiles)
+        putKeyFile(epoch, Base64.decode(departure.state.keyFile))
+    }
+
+    /** Takes back what [arrive] did. */
+    fun abandon(epoch: String) {
+        folder.delete(epoch)
+        folder.deleteIfEmpty()
+    }
+
+    /**
+     * Tells the other phones to go to [path]. From this moment the other folder is the good one.
+     * If two phones do it at once only the first one counts. Returns whether it is this one.
+     */
+    fun announceMove(path: List<String>): Boolean {
+        val state = state()
+        folder.create("${state.epoch}/$MOVED_FILE", format.writeMoved(state.key, state.epoch, path))
+        return movedTo() == path
+    }
+
+    /** Whether this folder no longer has the epoch of this phone, because everybody has already left it. */
+    fun isDeserted(): Boolean = folder.list(state().epoch).orEmpty().none { it.name == KEY_FILE }
+
+    /** Where the data went, or null if they are still here. */
+    fun movedTo(): List<String>? {
+        val state = state()
+        val bytes = folder.get("${state.epoch}/$MOVED_FILE") ?: return null
+        return try {
+            format.readMoved(state.key, state.epoch, bytes)
+        } catch (e: DamagedFileException) {
+            // To go on here would leave the data in two places.
+            throw SyncException(Problem.Moved, e)
+        }
+    }
+
+    /**
+     * Looks at a folder that was left behind, with what is remembered of it. Whatever another phone
+     * wrote there at the end is read. Each phone takes its own files away when it comes to this
+     * one, so the folder is deleted when there are none left, or if the person [isSure]. Returns what to remember, or null if there is nothing left to do,
+     * and how many changes were new.
+     */
+    fun tidyUp(old: RemoteFolder, memory: SyncState, isSure: Boolean): Pair<SyncState?, Int> {
+        val files = old.list(memory.epoch)?.mapNotNull(DataFile::of) ?: return null to 0
+        val store = MemoryStore(memory)
+        val reader = SyncEngine(log, store, old, crypto, now, limits)
+        reader.pull(files)
+        if (reader.received > 0) {
+            push(dataFiles(folder.list(state().epoch).orEmpty()))
+        }
+        // What this version cannot read is only there.
+        if (reader.updateNeeded) return store.load() to reader.received
+        val (own, others) = files.partition { it.device == memory.device || it.device == log.device }
+        // Everything of this phone is here in a full copy that has been checked.
+        if (ownFulls().isEmpty()) return store.load() to reader.received
+        own.forEach { old.delete("${memory.epoch}/${it.name}") }
+        val epochs = old.list().orEmpty().filter { it.isFolder && Epoch.isName(it.name) }.map { it.name }
+        if (!isSure) {
+            // A phone with an older version of the app may even have changed the password there.
+            val areAllHere = others.all { isOlderThan(it.modified, limits.retireAfter) } && epochs.none { it > memory.epoch }
+            if (!areAllHere) return store.load() to reader.received
+        }
+        epochs.filter { it <= memory.epoch }.forEach(old::delete)
+        old.deleteIfEmpty()
+        return null to reader.received
     }
 
     // ---- Copy in a file ---------------------------------------------------------------------

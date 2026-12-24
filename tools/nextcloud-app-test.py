@@ -176,7 +176,9 @@ def main(apk):
     fill([f"https://10.0.2.2:{PORT}{FILES}", "ana", PASSWORD, None])
     tap("^Connect$")
     encryption = find(r"^[a-z]+( [a-z]+){5}$", 60).get("text")
+    scroll_to("I have written it on paper")
     tap("I have written it on paper")
+    scroll_to("^Start synchronising$")
     tap("^Start synchronising$")
     find("^Up to date", 60)
 

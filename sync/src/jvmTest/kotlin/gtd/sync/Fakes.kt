@@ -101,6 +101,25 @@ class MemoryFolder(private val clock: () -> Long) : RemoteFolder {
         if (path.isNotEmpty()) folders += path
     }
 
+    override fun deleteIfEmpty() = Unit
+
+    /** One folder of this server. */
+    fun at(root: String) = object : RemoteFolder {
+        override val serverTime get() = this@MemoryFolder.serverTime
+        private fun full(path: String) = listOf(root, path).filter { it.isNotEmpty() }.joinToString("/")
+        override fun list(path: String) = this@MemoryFolder.list(full(path))
+        override fun get(path: String) = this@MemoryFolder.get(full(path))
+        override fun create(path: String, bytes: ByteArray) = this@MemoryFolder.create(full(path), bytes)
+        override fun delete(path: String) = check(path.isNotEmpty()).let { this@MemoryFolder.delete(full(path)) }
+        override fun makeFolder(path: String) {
+            val names = full(path).split('/')
+            for (n in 1..names.size) this@MemoryFolder.makeFolder(names.take(n).joinToString("/"))
+        }
+        override fun deleteIfEmpty() {
+            if (root.isNotEmpty() && list("")?.isEmpty() == true) this@MemoryFolder.delete(root)
+        }
+    }
+
     fun replace(path: String, bytes: ByteArray) { files[path] = Stored(bytes, files.getValue(path).modified) }
     fun snapshot(): () -> Unit {
         val oldFiles = files.toMap()

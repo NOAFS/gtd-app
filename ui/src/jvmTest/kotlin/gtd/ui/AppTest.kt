@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +52,7 @@ import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Capture
+import gtd.core.DayChoice
 import gtd.core.Direction
 import gtd.core.Gain
 import gtd.core.Goal
@@ -180,11 +184,16 @@ class AppTest {
         onNode(hasText(text) and hasSetTextAction()).performImeAction()
     }
 
+    /** What is done is in a closed group. */
+    private fun ComposeUiTest.openDone() = onNodeWithText("Hechas").performScrollTo().performClick()
+
     @Test fun oneTouchCompletesAndAnotherUndoes() {
         sample()
         phone {
             shot("today")
             onNodeWithText("Meditar").assertIsOff().performClick()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            openDone()
             onNodeWithText("Meditar").assertIsOn()
             onNodeWithText("Meditar, hecho").assertExists()
             touch("Meditar")
@@ -192,9 +201,9 @@ class AppTest {
             touch("Meditar")
         }
         reopen()
-        phone { onNodeWithText("Meditar").assertIsOn() }
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 3, 0)
-        phone { onNodeWithText("Meditar").assertIsOn() }
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 5, 0)
         phone { onNodeWithText("Meditar").assertIsOff() }
     }
@@ -219,6 +228,7 @@ class AppTest {
             hold("Ejercicio de fuerza · piernas")
             touch("Hacer «brazos»")
             waitForIdle()
+            openDone()
             onNodeWithText("Ejercicio de fuerza · brazos").assertIsOn()
         }
     }
@@ -269,6 +279,7 @@ class AppTest {
         time = LocalDateTime(2026, 3, 15, 9, 0)
         phone {
             touch("Cambiar las sábanas")
+            openDone()
             onNodeWithText("Cambiar las sábanas").assertIsOn()
         }
     }
@@ -281,6 +292,7 @@ class AppTest {
             onNodeWithText("Peinar al gato").assertDoesNotExist()
             touch("Con más margen")
             touch("Peinar al gato")
+            openDone()
             onNodeWithText("Peinar al gato").assertIsOn()
             onNodeWithText("Esencial").assertDoesNotExist()
         }
@@ -337,7 +349,7 @@ class AppTest {
             touch("Bandeja")
             shot("inbox")
             touch("Una acción")
-            touch("Varias acciones")
+            touch("Un proyecto, con varias acciones")
             onNode(hasSetTextAction()).performTextInput("Buscar una receta")
             touch("Aceptar")
             waitForIdle()
@@ -571,6 +583,131 @@ class AppTest {
         assertEquals(4, db.snapshot.areas.size)
     }
 
+    @Test fun theExampleAreasCanComeLater() {
+        db.write { put(Area("s", "Salud")) }
+        phone {
+            touch("Áreas")
+            touchIcon("Más opciones")
+            touch("Áreas de ejemplo")
+            touch("Hogar")
+            touch("Dinero")
+            touch("Añadir")
+            waitForIdle()
+            assertEquals(listOf("Salud", "Hogar", "Dinero"), store.data.areas.values.sortedBy { it.order }.map { it.name })
+            onNodeWithText("Dinero").assertExists()
+            touch("Deshacer")
+            assertEquals(1, store.data.areas.size)
+        }
+    }
+
+    @Test fun projectsAndGoalsAlsoStartFromTheAreas() {
+        sample()
+        phone {
+            touch("Áreas")
+            onNodeWithText("Proyecto: Tomar medidas").assertExists()
+            shot("areas-menu")
+            touchIcon("Más opciones")
+            touch("Nuevo proyecto")
+            onNodeWithText("¿En qué área va el proyecto?").assertExists()
+            onAllNodesWithText("Salud").onLast().performClick()
+            onNode(hasSetTextAction()).performTextInput("Correr diez kilómetros")
+            touch("Aceptar")
+            waitForIdle()
+            assertEquals("salud", store.data.projects.values.single { it.name == "Correr diez kilómetros" }.place)
+            touchIcon("Volver")
+            touchIcon("Más opciones")
+            touch("Nuevo objetivo")
+            onAllNodesWithText("Sin sitio").onLast().performClick()
+            onNode(hasSetTextAction()).performTextInput("Dormir mejor")
+            touch("Aceptar")
+            waitForIdle()
+            assertNull(store.data.goals.values.single().place)
+        }
+    }
+
+    @Test fun advancingIsEnoughForToday() {
+        sample()
+        db.write { put(daily("Tarea diaria", Importance.IMPORTANT)) }
+        phone {
+            touch("Elegir la tarea del día")
+            touch("Pedir cita en la peluquería")
+            shot("task-of-the-day")
+            touch("He avanzado")
+            shot("task-routine")
+            onAllNodesWithText("Tarea diaria").onLast().performClick()
+            waitForIdle()
+            assertEquals("Tarea diaria", store.data.settings.taskRoutine)
+            onNodeWithText("He avanzado").assertDoesNotExist()
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            onNodeWithText("Tarea diaria").assertDoesNotExist()
+            onNodeWithText("Hechas").performScrollTo().performClick()
+            shot("today-done")
+            onNodeWithText("Tarea diaria").performScrollTo().assertIsOn()
+            onNodeWithText("Pedir cita en la peluquería").performScrollTo().assertIsOn()
+            assertTrue(gtd.core.Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records))
+            assertTrue(store.data.agenda.next(store.today).none { it.id == "Cita" })
+
+            // A touch takes both back.
+            touch("Pedir cita en la peluquería")
+            onNodeWithText("He avanzado").performScrollTo().assertExists()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("Tarea diaria"), store.data.agenda.today(store.today).done.map { it.action.id })
+        }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        phone {
+            touch("Seguir con «Pedir cita en la peluquería»")
+            touch("Pedir cita en la peluquería")
+            waitForIdle()
+            // Finishing it also counts as having worked on it.
+            assertEquals(setOf("Tarea diaria", "Cita"), store.data.agenda.today(store.today).done.map { it.action.id }.toSet())
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            onNodeWithText("He avanzado").assertExists()
+        }
+    }
+
+    @Test fun advancingWithoutARoutine() {
+        db.write { put(Action("x", "Escribir el informe", start)) }
+        phone {
+            runOnIdle { store.chooseTaskOfTheDay(store.data.actions.getValue("x")) }
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("x"), store.data.agenda.today(store.today).advanced.map { it.id })
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).advanced.isEmpty())
+            // From the widget, too.
+            runOnIdle {
+                store.advance(store.data.actions.getValue("x"))
+                assertTrue(store.widgetRows().single().isDone)
+                store.touchWidgetRow("x", wasDone = true)
+                assertFalse(store.widgetRows().single().isDone)
+            }
+        }
+    }
+
+    @Test fun whatAdvancesForDaysAsksForTheNextStep() {
+        db.write {
+            put(Action("x", "Escribir el informe", start))
+            for (day in 9..11) put(DayChoice("2026-03-$day".replace("-9", "-09"), task = "x", advanced = mapOf("x" to true)))
+        }
+        phone {
+            runOnIdle {
+                assertEquals(listOf("x"), store.review.dragging.map { it.id })
+                nav.open(Route.WeeklyReview)
+                store.goToReviewStep(Horizon.WEEK, 3)
+            }
+            onNodeWithText("Tareas que se alargan").assertExists()
+            write("¿Cuál es el siguiente paso concreto?", "Hacer el índice")
+            onNodeWithText("Apuntado en Siguientes: Hacer el índice").assertExists()
+            shot("review-dragging")
+        }
+    }
+
     @Test fun searchingAndTheTrash() {
         sample()
         phone {
@@ -631,7 +768,17 @@ class AppTest {
             onNode(hasSetTextAction()).performTextReplacement("good")
             touch("Leer mis tareas")
             shot("import")
+            touch("Hogar (2)")
+            onNodeWithText("Tu proyecto «Hogar» se convertirá en").assertExists()
+            shot("import-project")
+            onAllNodesWithText("Un área").onLast().performClick()
             onNodeWithText("Importar").performScrollTo().performClick()
+            // The examples, without the one there is already.
+            onNodeWithText("Ya tienes: Hogar.").assertExists()
+            shot("example-areas")
+            onNodeWithText("Hogar").assertDoesNotExist()
+            onNodeWithText("Añadir").assertIsNotEnabled()
+            touch("Ahora no")
             onNodeWithText("Meditar").assertExists()
             assertEquals(setOf("jardin"), store.data.tags.values.map { it.name }.toSet())
             assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
@@ -644,19 +791,33 @@ class AppTest {
     private class FakeSync(val folderHasData: Boolean) : SyncControl {
         override var view by mutableStateOf(SyncView())
         val used = ArrayList<String>()
-        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit): Boolean {
+        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
             if ("." !in address) throw SyncException(Problem.NotWebDav)
-            return folderHasData
+            view = view.copy(connecting = Connecting(isWaiting = true))
         }
-        override suspend fun connect(address: String, user: String, password: String, folder: String) = folderHasData
+        fun acceptInTheBrowser() { view = view.copy(connecting = Connecting(isWaiting = false, folder = "Urdimbre", hasData = folderHasData)) }
+        override suspend fun connect(address: String, user: String, password: String, folder: String) = acceptInTheBrowser()
+        override suspend fun resume() = Unit
+        override fun openBrowserAgain(openBrowser: (String) -> Unit) = Unit
+        override fun cancelConnecting() { view = view.copy(connecting = null) }
+        override suspend fun folders(path: String) = if (path.isEmpty()) listOf("Datos", "Fotos") else emptyList()
+        private fun inside(path: String) = if (path.isEmpty()) "Urdimbre" else "$path/Urdimbre"
+        override suspend fun chooseFolder(path: String) { view = view.copy(connecting = view.connecting?.copy(folder = inside(path))) }
+        override suspend fun moveTo(path: String): SyncResult {
+            view = view.copy(folder = inside(path), oldFolder = view.folder)
+            return SyncResult(0, 0)
+        }
+        override suspend fun deleteOldFolder(): SyncResult {
+            view = view.copy(oldFolder = null)
+            return SyncResult(0, 0)
+        }
         private fun finish(password: String): SyncResult {
             used += password
             if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
-            view = SyncView("ana en nube.example.org", lastSuccess = 0)
+            view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = view.connecting?.folder ?: view.folder)
             return SyncResult(0, 0)
         }
-        override suspend fun start(password: String, hasData: Boolean) = finish(password)
-        override suspend fun reconnect() = finish("")
+        override suspend fun start(password: String) = finish(password)
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
@@ -1139,7 +1300,16 @@ class AppTest {
             onNodeWithText("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.").assertExists()
             field("Dirección de tu Nextcloud").performTextReplacement("nube.example.org")
             touch("Conectar")
+            onNodeWithText("Paso 1 de 2", substring = true).assertExists()
+            shot("sync-browser")
+            runOnIdle { sync.acceptInTheBrowser() }
             onNodeWithText("Empezar a sincronizar").assertIsNotEnabled()
+            touch("Carpeta")
+            touch("Datos")
+            onNodeWithText("Estará en: Datos / Urdimbre").assertExists()
+            shot("sync-folder")
+            touch("Elegir esta")
+            onNodeWithText("Datos / Urdimbre").assertExists()
             touch("La he apuntado en papel")
             shot("sync-password")
             touch("Empezar a sincronizar")
@@ -1166,6 +1336,7 @@ class AppTest {
             shot("sync-lost")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
             field("Contraseña de cifrado").performTextInput("right")
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
@@ -1194,12 +1365,101 @@ class AppTest {
             touch("Ya uso la app en otro teléfono")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
             field("Contraseña de cifrado").performTextInput("wrong")
             touch("Unir este teléfono")
             onNodeWithText("Esa contraseña no abre los datos.").assertExists()
             field("Contraseña de cifrado").performTextReplacement("right")
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
+        }
+    }
+
+    @Test fun theDataGoToAnotherFolder() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Carpeta")
+            touch("Datos")
+            touch("Elegir esta")
+            onNodeWithText("Irán a Datos / Urdimbre", substring = true).assertExists()
+            shot("sync-move")
+            touch("Llevarlos")
+            onNodeWithText("Tus datos están en la nueva carpeta").assertExists()
+            onNodeWithText("La carpeta anterior, Urdimbre,", substring = true).assertExists()
+            shot("sync-moved")
+            touch("Borrarla ya")
+            touch("Borrar")
+            onNodeWithText("La carpeta anterior", substring = true).assertDoesNotExist()
+            assertEquals("Datos/Urdimbre", sync.view.folder)
+        }
+    }
+
+    @Test fun whatWasLeftHalfwayGoesOn() {
+        val sync = FakeSync(folderHasData = false)
+        sync.acceptInTheBrowser()
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            touch("Falta un paso para empezar a sincronizar")
+            onNodeWithText("Paso 2 de 2", substring = true).assertExists()
+            touch("Cancelar")
+            field("Dirección de tu Nextcloud").assertExists()
+        }
+    }
+
+    @Test fun aWidgetCanBeReadOverAnyWallpaper() {
+        val pictures = listOf(Color.Black, Color.White, Color.Gray, Color(0xFF2060C0), Color(0xFFE0A030), Color(0xFF708090))
+        val shades = listOf(0xFF205080, 0xFFB0D0F0, 0xFFF0F4FA, 0xFF101C28).map { Color(it) }
+        for (picture in pictures) for (isDark in listOf(true, false)) for (background in WidgetBackground.entries) for (accent in WidgetAccent.entries) for (opacity in 0..100 step 10) {
+            val phone = PhoneColors(picture, shades[0], shades[1], shades[2], shades[3])
+            val colors = WidgetLook(opacity = opacity, background = background, accent = accent).colors(isDark, phone)
+            val seen = colors.background.compositeOver(picture)
+            val case = "$picture $isDark $background $accent $opacity"
+            assertTrue(contrast(colors.ink, seen) >= 4.5f, case)
+            assertTrue(contrast(colors.quiet, seen) >= 4.5f, case)
+            assertTrue(contrast(colors.accent, seen) >= 3f, case)
+        }
+        // Without knowing anything of the wallpaper there are colours all the same.
+        WidgetLook(background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER).colors(true, PhoneColors())
+    }
+
+    @Test fun eachWidgetHasItsOwnLook() {
+        sample()
+        val control = object : WidgetControl {
+            override var looks by mutableStateOf(mapOf(7 to WidgetLook(), 9 to WidgetLook()))
+            override fun change(id: Int, look: WidgetLook) { looks = looks + (id to look) }
+            override val phoneColors = PhoneColors(Color(0xFF2A4B7C))
+        }
+        phone(platform = object : Platform.Bare() { override val widgets = control }) {
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
+            touch("Filas más juntas")
+            onNodeWithText("Oscuro").performScrollTo().performClick()
+            onNodeWithText("Naranja").performScrollTo().performClick()
+            onNode(hasContentDescription("Opacidad del fondo")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+            waitForIdle()
+            shot("widget-look")
+            assertEquals(WidgetLook(), control.looks[7])
+            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, isTight = true), control.looks[9])
+            assertEquals(listOf("ESSENTIAL", "IMPORTANT", "IMPROVEMENT", "WIDE"), store.widgetGroups().map { it.name })
+        }
+    }
+
+    @Test fun theClosingsCanBeCopied() {
+        sample()
+        var copied = ""
+        phone(platform = object : Platform.Bare() {
+            override val keepsClosings = true
+            override suspend fun closings() = listOf(Closing(0, "La app falló", "java.lang.IllegalStateException"))
+            override fun copy(text: String) { copied = text }
+        }) {
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Cierres inesperados").performScrollTo().performClick()
+            onNodeWithText("La app falló").assertExists()
+            shot("closings")
+            touch("Copiar todo")
+            runOnIdle { assertTrue("IllegalStateException" in copied) }
         }
     }
 
@@ -1243,7 +1503,7 @@ class AppTest {
             onNodeWithText("3 veces · 60 páginas").assertExists()
             touch("Jueves, 5 de marzo")
             onNodeWithText("Jueves, 5 de marzo").assertExists()
-            touch("Importante")
+            openDone()
             onNodeWithText("Leer").assertIsOn()
         }
     }
@@ -1379,7 +1639,7 @@ class AppTest {
         phone {
             runOnIdle {
                 nav.open(Route.WeeklyReview)
-                store.goToReviewStep(Horizon.WEEK, 6)
+                store.goToReviewStep(Horizon.WEEK, 7)
             }
             onNodeWithText("Elegir candidatas").performScrollTo().performClick()
             onNodeWithText("Tomar medidas").performClick()
