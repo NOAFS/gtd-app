@@ -71,6 +71,12 @@ data class Settings(
     val penalties: Boolean = false,
     /** Rests, such as holidays: what stays from each day on. */
     val rests: Timeline<Rest> = emptyMap(),
+    /** Whether goals are offered. The ones there are stay, out of sight. */
+    val goals: Boolean = true,
+    /** Whether choosing a task of the day is offered. */
+    val taskOfTheDay: Boolean = true,
+    /** What the person calls each [Importance], by its name in the code. */
+    val importanceNames: Map<String, String> = emptyMap(),
 ) : Entity {
     companion object { const val ID = "app" }
 }

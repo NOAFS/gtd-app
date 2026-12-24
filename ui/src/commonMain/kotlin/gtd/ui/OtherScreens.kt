@@ -30,6 +30,7 @@ import gtd.core.Attribute
 import gtd.core.Capture
 import gtd.core.Entity
 import gtd.core.Goal
+import gtd.core.Importance
 import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Settings
@@ -173,6 +174,8 @@ fun SettingsScreen(ui: Ui) {
     val settings = store.data.settings
     var isChoosingHour by remember { mutableStateOf(false) }
     var isChoosingDay by remember { mutableStateOf(false) }
+    var isChoosingCalendars by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<Importance?>(null) }
     var limitFor by remember { mutableStateOf<Int?>(null) }
     fun save(new: Settings) = store.save(new)
     val export = ui.platform.rememberFileSaver { saved ->
@@ -204,9 +207,14 @@ fun SettingsScreen(ui: Ui) {
             listOf(
                 Look.SYSTEM to t("Como el sistema", "Like the system"), Look.LIGHT to t("Claro", "Light"),
                 Look.DARK to t("Oscuro", "Dark"), Look.BLACK to t("Negro puro", "Pure black"),
+                Look.INK to t("Tinta electrónica", "Electronic ink"),
             ),
             { it == store.look }, store::changeLook,
         )
+        if (store.look == Look.INK) Hint(t("Blanco y negro, sin efectos al tocar.", "Black and white, with no effects when touching."))
+
+        GroupHeader(t("Nombres de los niveles", "Names of the levels"), null)
+        for (one in Importance.entries) ValueRow(usualName(one), store.nameOf(one)) { renaming = one }
 
         GroupHeader(t("Funciones opcionales", "Optional features"), null)
         ui.platform.calendar?.let { calendar ->
@@ -219,8 +227,18 @@ fun SettingsScreen(ui: Ui) {
                 t("Se leen del calendario de este teléfono y salen en Hoy. No se guardan ni se envían.", "They are read from the calendar of this phone and appear in Today. They are not stored or sent."),
                 store.showsAppointments,
             ) { if (it) ask() else store.showAppointments(false) }
+            if (store.showsAppointments) ValueRow(t("Calendarios", "Calendars"), t("Elegir", "Choose")) { isChoosingCalendars = true }
+            if (isChoosingCalendars) CalendarsDialog(ui, calendar) { isChoosingCalendars = false }
         }
         ui.platform.reminders?.let { ReminderSettings(ui, it) }
+        SwitchRow(
+            t("Tarea del día", "Task of the day"), t("Hoy propone elegir una.", "Today offers to choose one."), settings.taskOfTheDay,
+        ) { save(settings.copy(taskOfTheDay = it)) }
+        SwitchRow(
+            t("Objetivos", "Goals"),
+            t("Si los apagas dejan de verse, pero no se borran.", "If you turn them off they are hidden, not deleted."),
+            settings.goals,
+        ) { save(settings.copy(goals = it)) }
         SwitchRow(
             t("Atributos", "Attributes"),
             t("Lo que haces puede sumar a cosas como Fuerza o Sabiduría. Se ven en Revisión.", "What you do can add to things such as Strength or Wisdom. They are in Review."),
@@ -280,6 +298,12 @@ fun SettingsScreen(ui: Ui) {
                 }
             }
         }
+    }
+    renaming?.let { one ->
+        AskDialog(
+            usualName(one), settings.importanceNames[one.name].orEmpty(), canBeEmpty = true,
+            help = t("Si lo dejas vacío, vuelve el de siempre.", "If you leave it empty, the usual one comes back."), onClose = { renaming = null },
+        ) { save(settings.copy(importanceNames = if (it.isBlank()) settings.importanceNames - one.name else settings.importanceNames + (one.name to it))) }
     }
     limitFor?.let { day ->
         AskDialog(

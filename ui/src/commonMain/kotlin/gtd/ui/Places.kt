@@ -62,7 +62,7 @@ fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
         if (!seen.add(area.id)) return
         found += Nested(area, depth)
         if (withProjects) {
-            goals.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
+            if (settings.goals) goals.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
             projects.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
         }
         areas.values.filter { it.parent == area.id }.sortedBy { it.order }.forEach { add(it, depth + 1) }
@@ -71,7 +71,7 @@ fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
     // Two phones may have put areas inside each other. Show them rather than hide them.
     areas.values.forEach { add(it, 0) }
     if (withProjects) {
-        goals.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
+        if (settings.goals) goals.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
         projects.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
     }
     return found

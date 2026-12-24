@@ -117,6 +117,8 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     is Route.License -> LicenseScreen(ui, route.file)
     Route.Upcoming -> UpcomingScreen(ui)
     Route.Loose -> LooseScreen(ui)
+    Route.Stats -> StatsScreen(ui)
+    is Route.History -> HistoryScreen(ui, route.id)
     Route.WeeklyReview -> WeeklyReviewScreen(ui)
     is Route.WideReview -> WideReviewScreen(ui, route.horizon)
     is Route.ShowGoal -> GoalScreen(ui, route.id)

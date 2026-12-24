@@ -33,7 +33,7 @@ fun UpcomingScreen(ui: Ui) {
     }
     var appointments by remember { mutableStateOf(emptyMap<LocalDate, String>()) }
     ui.platform.calendar?.takeIf { store.showsAppointments }?.let { calendar ->
-        WhileVisible(today) { appointments = days.associate { (day, _) -> day to textOf(calendar.appointments(day), now = null) } }
+        WhileVisible(today) { appointments = days.associate { (day, _) -> day to textOf(calendar.appointments(day, store.hiddenCalendars), now = null) } }
     }
     val shown = days.filter { (day, list) -> list.isNotEmpty() || !appointments[day].isNullOrEmpty() }
 

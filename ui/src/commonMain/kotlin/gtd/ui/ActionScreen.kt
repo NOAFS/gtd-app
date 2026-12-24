@@ -67,6 +67,8 @@ fun ActionScreen(ui: Ui, id: String) {
                 store.setStatus(action, Status.PAUSED)
             }
             if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
+            Item(t("Historial", "History")) { ui.nav.open(Route.History(id)) }
+            if (!isDone) Item(t("Subir en la lista", "Move up")) { ui.moveUp(action) }
             Item(t("Copiar enlace", "Copy link")) { ui.copyLink(action) }
             Item(t("Borrar", "Delete")) {
                 ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
@@ -103,8 +105,12 @@ fun ActionScreen(ui: Ui, id: String) {
                 )
             }
         }
-        ValueRow(t("Importancia", "Importance"), nameOf(action.importance)) { asking = Question.IMPORTANCE }
+        ValueRow(t("Importancia", "Importance"), store.nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
+        if (action.minutes != null) {
+            val busy = remember(data, today) { fullDays(store.review, action, today, isNew = false) }
+            if (busy.isNotEmpty()) Hint(busy.joinToString("\n"))
+        }
 
         if (remember(data, today) { action.isRoutine && store.skipsNow(action).isNotEmpty() }) {
             ValueRow(t("Esta vez no toca", "Left out this time"), t("Deshacer", "Undo")) { store.takeBackSkips(action) }
@@ -117,7 +123,7 @@ fun ActionScreen(ui: Ui, id: String) {
             }
             if (c.fulfilled + c.missed > 0) {
                 val what = if (routine?.direction == Direction.AVOID) t("Superado", "Overcome") else t("Hecho", "Done")
-                Hint("$what: ${nameOf(c)}")
+                ValueRow(what, nameOf(c)) { ui.nav.open(Route.History(id)) }
             }
         }
 
@@ -141,7 +147,7 @@ fun ActionScreen(ui: Ui, id: String) {
                 val tag = store.tag(name)
                 change { copy(tags = tags + (tag.id to true)) }
             }
-            if (data.goals.isNotEmpty()) ValueRow(t("Ayuda a", "It helps"), namesOf(action.goals, store)) { asking = Question.GOALS }
+            if (data.goals.isNotEmpty() && data.settings.goals) ValueRow(t("Ayuda a", "It helps"), namesOf(action.goals, store)) { asking = Question.GOALS }
             if (data.settings.attributes || data.settings.coins) {
                 ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { asking = Question.GAINS }
             }
@@ -185,7 +191,7 @@ fun ActionScreen(ui: Ui, id: String) {
         }
         Question.IMPORTANCE -> ListDialog(t("Importancia", "Importance"), close) {
             for (one in Importance.entries) {
-                OptionRow(nameOf(one)) {
+                OptionRow(store.nameOf(one)) {
                     change { copy(importance = one) }
                     close()
                 }
@@ -214,17 +220,39 @@ fun ActionScreen(ui: Ui, id: String) {
 @Composable
 private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.() -> Action) -> Unit) {
     val steps = action.steps.entries.sortedWith(compareBy({ it.value.order }, { it.key }))
+    var held by remember { mutableStateOf<String?>(null) }
+    var renaming by remember { mutableStateOf<String?>(null) }
     if (steps.isNotEmpty()) GroupHeader(t("Pasos", "Steps"), "${steps.count { it.value.done }} / ${steps.size}")
-    for ((id, step) in steps) {
-        ActionRow(
-            step.name, null, step.done,
-            onClick = { onToggle(id) },
-            onLongClick = { change { copy(steps = this.steps - id) } },
-            longClickLabel = t("Borrar el paso", "Delete the step"),
-        )
-    }
-    if (steps.isNotEmpty()) Hint(t("Mantén pulsado un paso para borrarlo.", "Hold a step to delete it."))
+    for ((id, step) in steps) ActionRow(step.name, null, step.done, onClick = { onToggle(id) }, onLongClick = { held = id })
+    if (steps.isNotEmpty()) Hint(t("Mantén pulsado un paso para cambiarlo o borrarlo.", "Hold a step to change it or delete it."))
     AddField(t("Añadir un paso", "Add a step")) { name ->
         change { copy(steps = this.steps + (Database.newId() to Step(name, (this.steps.values.maxOfOrNull { it.order } ?: 0.0) + 1))) }
+    }
+    held?.let { id ->
+        val at = steps.indexOfFirst { it.key == id }
+        // Another phone may have deleted it.
+        if (at < 0) return@let
+        ListDialog(steps[at].value.name, { held = null }) {
+            OptionRow(t("Cambiar el nombre", "Rename")) {
+                renaming = id
+                held = null
+            }
+            if (at > 0) {
+                OptionRow(t("Subir en la lista", "Move up")) {
+                    val order = orderAbove(steps.map { it.value.order }, at)
+                    change { copy(steps = this.steps.mapValues { if (it.key == id) it.value.copy(order = order) else it.value }) }
+                    held = null
+                }
+            }
+            OptionRow(t("Borrar", "Delete")) {
+                change { copy(steps = this.steps - id) }
+                held = null
+            }
+        }
+    }
+    renaming?.let { id ->
+        AskDialog(t("Nombre", "Name"), action.steps[id]?.name.orEmpty(), onClose = { renaming = null }) { name ->
+            change { copy(steps = this.steps.mapValues { if (it.key == id) it.value.copy(name = name) else it.value }) }
+        }
     }
 }

@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core
+
+import gtd.core.log.Kinds
+import gtd.core.log.Snapshot
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class StatsTest {
+    private val monday = LocalDate(2026, 3, 2)
+    private val sunday = LocalDate(2026, 3, 8)
+    private var n = 0L
+
+    private fun of(vararg entities: Entity) = Snapshot().with(entities.associate { (Kinds.of(it).name to it.id) to it })
+    private fun habit(id: String, place: String? = null, minutes: Int? = null) = Action(
+        id, id, monday, place = place, minutes = minutes,
+        routine = mapOf(monday to Routine(Cadence.Every(1, Period.DAY, monday), ifMissed = IfMissed.EXPIRES)),
+    )
+    private fun did(action: String, day: LocalDate, occasion: LocalDate? = day, type: RecordType = RecordType.DONE) =
+        Record("r${++n}", action, type, day, n, occasion)
+
+    private val sample = of(
+        Area("home", "Home"), Area("garden", "Garden", parent = "home"), Project("shed", "Shed", monday, "garden"),
+        habit("water", "garden", 10), habit("read"), Action("paint", "paint", monday, place = "shed", minutes = 60),
+    ).with(
+        listOf(
+            // Both phones noted it.
+            did("water", monday), did("water", monday), did("water", monday.plusDays(1)), did("water", monday.plusDays(2), type = RecordType.SKIPPED),
+            did("read", monday), did("paint", monday, null), did("gone", monday, null), did("water", sunday.plusDays(1)),
+        ),
+    )
+
+    @Test fun whatWasDoneIsCountedOnce() {
+        val stats = Stats(sample, monday, sunday, sunday.plusDays(1))
+        assertEquals(5, stats.times)
+        assertEquals(1, stats.finished)
+        assertEquals(80, stats.minutes)
+        assertEquals(2, stats.withoutEstimate)
+    }
+
+    @Test fun aSmallerAreaCountsForTheOneItIsIn() {
+        val areas = Stats(sample, monday, sunday, sunday.plusDays(1)).areas
+        assertEquals(listOf("home" to 3, null to 2), areas.map { it.area?.id to it.times })
+        assertEquals(80, areas.first().minutes)
+    }
+
+    @Test fun whatWasLeftOutOrIsStillToComeDoesNotCountAgainst() {
+        val water = Stats(sample, monday, sunday, monday.plusDays(4)).routines.single { it.action.id == "water" }
+        assertEquals(2 to 3, water.consistency.fulfilled to water.total)
+    }
+
+    @Test fun nothingAtAllIsNotAProblem() {
+        val stats = Stats(of(), monday, sunday, sunday)
+        assertEquals(0, stats.times)
+        assertEquals(emptyList(), stats.areas)
+        assertEquals(emptyList(), stats.routines)
+    }
+}

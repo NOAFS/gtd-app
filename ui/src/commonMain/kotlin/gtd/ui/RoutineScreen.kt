@@ -308,15 +308,20 @@ private fun nextDays(action: Action, today: LocalDate): String =
         else t("del ${shortDate(it.start)} al ${shortDate(it.end)}", "${shortDate(it.start)} to ${shortDate(it.end)}")
     }
 
-/** The days of a week that would go over the time there is. */
-private fun fullDays(review: Review, action: Action, today: LocalDate): List<String> = (0..6).mapNotNull { n ->
-    val day = today.plus(n, DateTimeUnit.DAY)
-    val load = review.load(day, action)
-    val name = dayName(day.dayOfWeek.isoDayNumber)
-    val before = review.load(day).minutes
-    if (!load.isTooMuch || load.minutes <= before) return@mapNotNull null
-    t(
-        "Con esta, el $name suma ${duration(load.minutes)}. Tu límite es ${duration(load.limit!!)}.",
-        "With this one, $name adds up to ${duration(load.minutes)}. Your limit is ${duration(load.limit!!)}.",
-    )
+/**
+ * The days that would go over the time there is: those of a week in a routine, and its date in a
+ * one-off action. If [isNew], only those that it makes worse than they already are.
+ */
+internal fun fullDays(review: Review, action: Action, today: LocalDate, isNew: Boolean = true): List<String> {
+    val days = if (action.isRoutine) (0..6).map { today.plus(it, DateTimeUnit.DAY) } else listOfNotNull(action.due?.takeIf { it >= today })
+    return days.mapNotNull { day ->
+        val load = review.load(day, action)
+        val before = (if (isNew) review.load(day) else review.load(day, action.copy(minutes = null))).minutes
+        if (!load.isTooMuch || load.minutes <= before) return@mapNotNull null
+        val name = if (action.isRoutine) dayName(day.dayOfWeek.isoDayNumber) else longDate(day)
+        t(
+            "Con esta, el $name suma ${duration(load.minutes)}. Tu límite es ${duration(load.limit!!)}.",
+            "With this one, $name adds up to ${duration(load.minutes)}. Your limit is ${duration(load.limit!!)}.",
+        )
+    }
 }

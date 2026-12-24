@@ -93,6 +93,7 @@ fun ReviewScreen(ui: Ui) {
             GroupHeader(t("Resultados de ", "Outcomes of ") + nameOf(horizon, start), null)
             Outcomes(ui, wide, canAdd = false)
         }
+        OptionRow(t("Estadísticas", "Statistics")) { ui.nav.open(Route.Stats) }
         if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
         if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
         val learned = store.plan(if (review.isDone) review.closingWeek else review.closingWeek.minusWeek()).learned

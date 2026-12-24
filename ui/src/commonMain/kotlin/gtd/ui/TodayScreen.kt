@@ -3,6 +3,9 @@ package gtd.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +41,7 @@ import kotlinx.datetime.plus
 
 internal enum class Group { TASK, ESSENTIAL, IMPORTANT, IMPROVEMENT, WIDE }
 
-private fun titleOf(group: Group) = when (group) {
+private fun AppStore.titleOf(group: Group) = when (group) {
     Group.TASK -> t("Tarea del día", "Task of the day")
     Group.ESSENTIAL -> nameOf(Importance.ESSENTIAL)
     Group.IMPORTANT -> nameOf(Importance.IMPORTANT)
@@ -95,10 +98,10 @@ fun TodayScreen(ui: Ui) {
         item(key = "date") { DateHeader(ui) }
 
         if (pending[Group.TASK] != null || done[Group.TASK] != null) {
-            item(key = "task") { GroupHeader(titleOf(Group.TASK), null) }
+            item(key = "task") { GroupHeader(store.titleOf(Group.TASK), null) }
             rows(Group.TASK)
             item(key = "task-end") { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
-        } else if (day == store.today && store.data.agenda.next(day).isNotEmpty()) {
+        } else if (day == store.today && store.data.settings.taskOfTheDay && store.data.agenda.next(day).isNotEmpty()) {
             item(key = "choose") {
                 QuietButton(t("Elegir la tarea del día", "Choose the task of the day")) { isChoosingTask = true }
             }
@@ -122,7 +125,7 @@ fun TodayScreen(ui: Ui) {
             val isOpen = !closable || group.name in open
             item(key = group.name) {
                 GroupHeader(
-                    titleOf(group), t("$finished de ${left.size + finished}", "$finished of ${left.size + finished}"), isOpen,
+                    store.titleOf(group), t("$finished de ${left.size + finished}", "$finished of ${left.size + finished}"), isOpen,
                     onClick = if (closable) ({ store.toggleGroup(group.name) }) else null,
                 )
             }
@@ -134,7 +137,7 @@ fun TodayScreen(ui: Ui) {
             if (AVOID in open) {
                 items(today.avoid.size, key = { "avoid-${today.avoid[it].action.id}" }) { i ->
                     val a = today.avoid[i]
-                    AvoidRow(a.action.name, a.records.size, { store.takeBack(a) }) {
+                    AvoidRow(a.action.name, a.records.size, { store.takeBack(a) }, { ui.nav.open(Route.EditAction(a.action.id)) }) {
                         ui.offerUndo(t("${a.action.name}, anotado", "${a.action.name}, noted"), store.happened(a))
                     }
                 }
@@ -185,10 +188,16 @@ private fun DateHeader(ui: Ui) {
     val day = store.shownDay
     val isToday = day == store.today
     var isRestAsked by remember { mutableStateOf(false) }
+    var isDayAsked by remember { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(start = 20.dp)) {
+            Column(
+                Modifier.weight(1f)
+                    .clickable(role = Role.Button, onClickLabel = t("Ir a otro día", "Go to another day")) { isDayAsked = true }
+                    .heightIn(min = 48.dp).padding(start = 20.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 val date = longDate(day)
                 Text(
                     if (isToday) nameOf(Tab.TODAY) else date.replaceFirstChar { it.uppercase() },
@@ -215,6 +224,7 @@ private fun DateHeader(ui: Ui) {
                 Item(t("Ajustes", "Settings")) { ui.nav.open(Route.Settings) }
             }
         }
+        if (isDayAsked) DateDialog(day, last = store.today, onClose = { isDayAsked = false }, onPick = store::show)
         if (isRestAsked) RestDialog(ui) { isRestAsked = false }
         store.resting?.let { (rest, back) ->
             val until = back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()

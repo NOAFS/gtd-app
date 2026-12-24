@@ -76,7 +76,7 @@ fun number(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toStr
 
 fun amount(value: Double, unit: String) = if (unit.isBlank()) number(value) else "${number(value)} $unit"
 
-fun nameOf(importance: Importance) = when (importance) {
+internal fun usualName(importance: Importance) = when (importance) {
     Importance.ESSENTIAL -> t("Esencial", "Essential")
     Importance.IMPORTANT -> t("Importante", "Important")
     Importance.IMPROVEMENT -> t("Mejora", "Improvement")

@@ -45,7 +45,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
     }
 
     when (asking) {
-        Asking.DATE -> return DateDialog(null, today.plus(1, DateTimeUnit.DAY), onClose, onPick = ::postpone)
+        Asking.DATE -> return DateDialog(null, today.plus(1, DateTimeUnit.DAY), onClose = onClose, onPick = ::postpone)
         Asking.QUANTITY -> return AskDialog(
             t("¿Cuánto has hecho?", "How much did you do?"),
             action.quantity?.let(::number).orEmpty(), isNumber = true, suffix = action.unit, onClose = onClose,
@@ -101,7 +101,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
             if (action.quantity != null) {
                 OptionRow(t("Hecho, con otra cantidad", "Done, with another amount")) { asking = Asking.QUANTITY }
             }
-            OptionRow(
+            if (store.data.settings.taskOfTheDay || pending.isTaskOfTheDay) OptionRow(
                 if (pending.isTaskOfTheDay) t("Quitar como tarea del día", "Remove as task of the day")
                 else t("Elegir como tarea del día", "Choose as task of the day"),
             ) {

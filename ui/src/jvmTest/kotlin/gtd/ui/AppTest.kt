@@ -138,11 +138,11 @@ class AppTest {
         put(Plan(Plan.idOf(Horizon.WEEK, start), mapOf("o" to Outcome("Dejar el baño decidido"))))
     }
 
-    private fun phone(dark: Boolean = false, fontScale: Float = 1f, platform: Platform = Platform.None, test: ComposeUiTest.() -> Unit) =
+    private fun phone(dark: Boolean = false, look: Look = if (dark) Look.DARK else Look.LIGHT, fontScale: Float = 1f, platform: Platform = Platform.None, test: ComposeUiTest.() -> Unit) =
         runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f, fontScale)) {
             store = AppStore(db) { time }
             nav = Navigator()
-            setContent { AppTheme(if (dark) Look.DARK else Look.LIGHT) { App(store, nav, platform) } }
+            setContent { AppTheme(look) { App(store, nav, platform) } }
             test()
         }
 
@@ -605,10 +605,11 @@ class AppTest {
         val calendar = object : PhoneCalendar {
             var isAllowed = false
             @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { onAnswer(isAllowed) }
-            override suspend fun appointments(day: LocalDate) = listOf(
+            override suspend fun calendars() = listOf(CalendarName("1", "Personal", "yo"), CalendarName("2", "Cumpleaños", "yo"))
+            override suspend fun appointments(day: LocalDate, without: Set<String>) = listOfNotNull(
                 Appointment("Dentista", LocalTime(17, 30), LocalTime(18, 0)),
                 Appointment("Desayuno", LocalTime(8, 0), LocalTime(8, 30)),
-                Appointment("Cumple de Ana", null, null),
+                Appointment("Cumple de Ana", null, null).takeIf { "2" !in without },
             )
             override fun open(day: LocalDate) = Unit
         }
@@ -620,6 +621,13 @@ class AppTest {
             onNodeWithText("Cumple de Ana · 17:30 Dentista").assertExists()
             touchIcon("Día anterior")
             onNodeWithText("Cumple de Ana · 8:00 Desayuno · 17:30 Dentista").assertExists()
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Calendarios").performScrollTo().performClick()
+            shot("calendars")
+            touch("Cumpleaños")
+            touch("Listo")
+            runOnIdle { nav.back() }
+            onNodeWithText("8:00 Desayuno · 17:30 Dentista").assertExists()
         }
     }
 
@@ -995,6 +1003,147 @@ class AppTest {
         assertNotNull(warning(Problem.Offline, 2))
         assertNotNull(warning(Problem.AccessDenied, 0))
         assertNotNull(syncWarning(SyncView(problem = Problem.ConnectionLost), 0))
+    }
+
+
+    private fun done(action: String, vararg days: Int) = days.forEach { d ->
+        store.show(LocalDate(2026, 3, d))
+        store.data.agenda.today(store.shownDay).pending.single { it.action.id == action }.let { store.complete(it) }
+        store.show(store.today)
+    }
+
+    @Test fun theHistoryLeadsBackToEachDay() {
+        sample()
+        phone {
+            runOnIdle {
+                done("Leer", 3, 5, 9)
+                done("Meditar", 4, 5, 10)
+                done("Pagar", 10)
+                nav.open(Tab.REVIEW)
+            }
+            touch("Estadísticas")
+            waitForIdle()
+            shot("stats")
+            touchIcon("Periodo anterior")
+            onNodeWithText("La semana anterior completa", substring = true).assertDoesNotExist()
+            touch("Año")
+            waitForIdle()
+            shot("stats-year")
+            onNodeWithText("Leer").performScrollTo().performClick()
+            waitForIdle()
+            shot("history")
+            onNodeWithText("3 veces · 60 páginas").assertExists()
+            touch("Jueves, 5 de marzo")
+            onNodeWithText("Jueves, 5 de marzo").assertExists()
+            touch("Importante")
+            onNodeWithText("Leer").assertIsOn()
+        }
+    }
+
+    @Test fun theDateGoesToAnyEarlierDay() {
+        sample()
+        phone {
+            touch("miércoles, 11 de marzo")
+            shot("go-to-day")
+            onNode(hasText(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.sql.Date.valueOf("2026-03-04")), substring = true) and hasAnyAncestor(isDialog())).performClick()
+            touch("Aceptar")
+            onNodeWithText("Miércoles, 4 de marzo").assertExists()
+        }
+    }
+
+    @Test fun settingsChangeWhatIsOffered() {
+        sample()
+        db.write { put(Goal("g", "Tocar la guitarra", start, "salud")) }
+        phone {
+            touch("Áreas")
+            onNodeWithText("Tocar la guitarra").assertExists()
+            runOnIdle { nav.open(Route.Settings) }
+            onNodeWithText("Objetivos").performScrollTo().performClick()
+            onNodeWithText("Tarea del día").performScrollTo().performClick()
+            onNodeWithText("Tinta electrónica").performScrollTo().performClick()
+            onAllNodesWithText("Esencial").onFirst().performScrollTo().performClick()
+            onNode(hasSetTextAction()).performTextReplacement("Sin falta")
+            touch("Aceptar")
+            waitForIdle()
+            shot("settings-names")
+            runOnIdle { nav.open(Tab.AREAS) }
+            onNodeWithText("Tocar la guitarra").assertDoesNotExist()
+            runOnIdle { nav.open(Tab.TODAY) }
+            onNodeWithText("Sin falta").assertExists()
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            assertEquals(Look.INK, store.look)
+        }
+        assertEquals(1, db.snapshot.goals.size)
+    }
+
+    @Test fun stepsAndActionsCanBeMovedAndRenamed() {
+        sample()
+        db.write { for (i in 1..3) put(Action("t$i", "Tarea $i", start, place = "bano", order = i + 1.0)) }
+        phone {
+            runOnIdle { nav.open(Route.EditAction("Maleta")) }
+            onNodeWithText("Cargador").performScrollTo()
+            hold("Cargador")
+            touch("Subir en la lista")
+            waitForIdle()
+            hold("Cargador")
+            touch("Cambiar el nombre")
+            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Cargadores")
+            touch("Aceptar")
+            waitForIdle()
+            assertEquals(listOf("Cargadores", "Ropa"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
+            runOnIdle { ui().moveUp(store.data.actions.getValue("t3")) }
+            runOnIdle { ui().moveUp(store.data.actions.getValue("t3")) }
+            fun order() = store.data.actions.values.filter { it.place == "bano" }.sortedBy { it.order }.map { it.id }.filter { it.startsWith("t") }
+            assertEquals(listOf("t3", "t1", "t2"), order())
+        }
+    }
+
+    private fun ui() = Ui(store, nav, Platform.None, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+
+    @Test fun aDayThatDoesNotFitIsSaidWhenGivingATime() {
+        sample()
+        db.write { put(db.snapshot.settings.copy(minutesPerDay = (1..7).associateWith { 60 })) }
+        phone {
+            runOnIdle { nav.open(Route.EditAction("Maleta")) }
+            onNodeWithText("Con esta", substring = true).assertDoesNotExist()
+            touch("Tiempo")
+            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("30")
+            touch("Aceptar")
+            onNodeWithText("Con esta, el miércoles, 11 de marzo suma 1 h 25 min. Tu límite es 1 h.").assertExists()
+        }
+    }
+
+    @Test fun electronicInk() {
+        sample()
+        phone(look = Look.INK) {
+            touch("Meditar")
+            shot("ink")
+            touch("Siguientes")
+            shot("ink-next")
+        }
+    }
+
+    @Test fun theNewScreensWithLargeText() {
+        sample()
+        phone(fontScale = 1.8f) {
+            runOnIdle {
+                done("Leer", 3, 5, 9)
+                done("Meditar", 4, 5, 10)
+                nav.open(Route.Stats)
+            }
+            waitForIdle()
+            shot("large-stats")
+            runOnIdle { nav.open(Route.History("Leer")) }
+            waitForIdle()
+            shot("large-history")
+            runOnIdle { nav.open(Route.Upcoming) }
+            waitForIdle()
+            shot("large-upcoming")
+            runOnIdle { nav.open(Tab.TODAY) }
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            shot("large-rest")
+        }
     }
 
     @Test fun englishAndLargeText() {

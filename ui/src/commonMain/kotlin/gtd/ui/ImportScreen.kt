@@ -202,6 +202,6 @@ private fun nameOf(what: LabelAs) = when (what) {
     LabelAs.ATag -> t("Una etiqueta", "A tag")
     LabelAs.Nothing -> t("Nada, no importar", "Nothing, do not import")
     LabelAs.WeekWindow -> t("Cualquier día de la semana", "Any day of the week")
-    is LabelAs.Level -> nameOf(what.importance)
+    is LabelAs.Level -> usualName(what.importance)
     is LabelAs.Minutes -> duration(what.minutes)
 }
