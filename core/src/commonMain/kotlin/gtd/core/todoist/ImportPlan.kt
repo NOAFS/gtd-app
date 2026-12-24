@@ -44,7 +44,8 @@ data class ImportPlan(
         val made = ArrayList<Entity>()
         val places = HashMap<String, String>()
         for (p in data.projects.sortedBy { it.order }) {
-            when (projects[p.id]) {
+            // The person may have it already, from the start or from another import.
+            areaLike(p, areas)?.let { places[p.id] = it.id } ?: when (projects[p.id]) {
                 ProjectAs.AREA -> made += Area(newId(), p.name, order = p.order.toDouble()).also { places[p.id] = it.id }
                 ProjectAs.PROJECT -> made += Project(newId(), p.name, today, order = p.order.toDouble()).also { places[p.id] = it.id }
                 else -> Unit
@@ -110,6 +111,10 @@ data class ImportPlan(
         }
         return made
     }
+
+    /** The one of [areas] that [project] goes to instead of making another with the same name. */
+    fun areaLike(project: TodoistProject, areas: Collection<Area>): Area? =
+        if (projects[project.id] == ProjectAs.AREA) areas.firstOrNull { plain(it.name.trim()) == plain(project.name.trim()) } else null
 
     private fun descendants(task: TodoistTask, children: Map<String?, List<TodoistTask>>): List<TodoistTask> =
         children[task.id].orEmpty().sortedBy { it.order }.flatMap { listOf(it) + descendants(it, children) }

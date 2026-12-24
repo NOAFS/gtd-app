@@ -122,12 +122,11 @@ fun Empty(title: String, help: String? = null) = Column(
 
 /** A choice within a list of choices. */
 @Composable
-fun OptionRow(text: String, onClick: () -> Unit) = Text(
-    text,
-    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 20.dp, vertical = 16.dp),
-    style = MaterialTheme.typography.bodyLarge,
-)
+fun OptionRow(text: String, help: String? = null, onClick: () -> Unit) =
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 
 /** Something to avoid. It has no circle to tick: leaving it alone is the good outcome. */
 @Composable

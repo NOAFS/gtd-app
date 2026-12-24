@@ -134,19 +134,11 @@ fun PlaceScreen(ui: Ui, id: String) {
         PlaceQuestion.PLACE -> PlaceDialog(ui, withProjects = false, without = id, onClose = close) {
             store.save(if (place is Project) place.copy(place = it) else (place as Area).copy(parent = it))
         }
-        PlaceQuestion.NEW_PROJECT -> AskDialog(t("Nombre del proyecto", "Name of the project"), onClose = close) {
-            val project = Project(Database.newId(), it, store.today, id, order = store.nextProjectOrder(id))
-            store.save(project)
-            ui.nav.open(Route.ShowPlace(project.id))
-        }
+        PlaceQuestion.NEW_PROJECT -> AskNewProject(ui, id, close)
         PlaceQuestion.NEW_AREA -> AskDialog(t("Nombre del área", "Name of the area"), onClose = close) {
             store.save(Area(Database.newId(), it, parent = id, order = (data.areas.values.maxOfOrNull { a -> a.order } ?: 0.0) + 1))
         }
-        PlaceQuestion.NEW_GOAL -> AskDialog(t("¿Qué quieres lograr?", "What do you want to achieve?"), onClose = close) {
-            val goal = Goal(Database.newId(), it, store.today, id, order = (data.goals.values.maxOfOrNull { g -> g.order } ?: 0.0) + 1)
-            store.save(goal)
-            ui.nav.open(Route.ShowGoal(goal.id))
-        }
+        PlaceQuestion.NEW_GOAL -> AskNewGoal(ui, id, close)
         PlaceQuestion.GOALS -> GoalsDialog(ui, (place as Project).goals, close) { goals ->
             store.data.projects[id]?.let { store.save(it.copy(goals = goals)) }
         }
@@ -156,6 +148,22 @@ fun PlaceScreen(ui: Ui, id: String) {
         null -> Unit
     }
 }
+
+@Composable
+internal fun AskNewProject(ui: Ui, place: String?, onClose: () -> Unit) =
+    AskDialog(t("Nombre del proyecto", "Name of the project"), help = t("Algo que se termina y necesita varias acciones.", "Something that finishes and needs several actions."), onClose = onClose) {
+        val project = Project(Database.newId(), it, ui.store.today, place, order = ui.store.nextProjectOrder(place))
+        ui.store.save(project)
+        ui.nav.open(Route.ShowPlace(project.id))
+    }
+
+@Composable
+internal fun AskNewGoal(ui: Ui, place: String?, onClose: () -> Unit) =
+    AskDialog(t("¿Qué quieres lograr?", "What do you want to achieve?"), onClose = onClose) {
+        val goal = Goal(Database.newId(), it, ui.store.today, place, order = (ui.store.data.goals.values.maxOfOrNull { g -> g.order } ?: 0.0) + 1)
+        ui.store.save(goal)
+        ui.nav.open(Route.ShowGoal(goal.id))
+    }
 
 private fun AppStore.nextProjectOrder(place: String?) =
     (data.projects.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1

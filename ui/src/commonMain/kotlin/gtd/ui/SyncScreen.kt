@@ -480,7 +480,7 @@ private fun FileCopies(ui: Ui, control: SyncControl) {
     GroupHeader(t("Copia en un archivo", "Copy in a file"), null)
     Hint(t("Una copia cifrada con todo, para guardarla donde quieras.", "An encrypted copy of everything, to keep wherever you want."))
     OptionRow(t("Guardar una copia cifrada", "Save an encrypted copy")) { isWriting = true }
-    OptionRow(t("Recuperar una copia", "Restore a copy"), pick)
+    OptionRow(t("Recuperar una copia", "Restore a copy"), onClick = pick)
 
     if (isWriting) {
         AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), isPassword = true, startsHidden = false, accept = control::isAcceptable, onClose = { isWriting = false }) { password ->

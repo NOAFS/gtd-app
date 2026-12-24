@@ -38,6 +38,8 @@ import gtd.core.Project
 import gtd.core.Settings
 import gtd.core.Status
 import gtd.core.Tag
+import gtd.core.Direction
+import gtd.core.routineFor
 import gtd.data.Database
 
 private fun nameOf(entity: Entity): String? = when (entity) {
@@ -176,6 +178,7 @@ private const val EVERY_DAY = 0
 fun SettingsScreen(ui: Ui) {
     val store = ui.store
     val settings = store.data.settings
+    var isChoosingRoutine by remember { mutableStateOf(false) }
     var isChoosingHour by remember { mutableStateOf(false) }
     var isChoosingDay by remember { mutableStateOf(false) }
     var isChoosingCalendars by remember { mutableStateOf(false) }
@@ -244,6 +247,12 @@ fun SettingsScreen(ui: Ui) {
         SwitchRow(
             t("Tarea del día", "Task of the day"), t("Hoy propone elegir una.", "Today offers to choose one."), settings.taskOfTheDay,
         ) { save(settings.copy(taskOfTheDay = it)) }
+        if (settings.taskOfTheDay) {
+            ValueRow(
+                t("Rutina que se marca con ella", "Routine that is marked with it"),
+                store.data.actions[settings.taskRoutine]?.name ?: t("Ninguna", "None"),
+            ) { isChoosingRoutine = true }
+        }
         SwitchRow(
             t("Objetivos", "Goals"),
             t("Si los apagas dejan de verse, pero no se borran.", "If you turn them off they are hidden, not deleted."),
@@ -290,6 +299,10 @@ fun SettingsScreen(ui: Ui) {
         for (file in LICENSES.keys) OptionRow(nameOfLicense(file)) { ui.nav.open(Route.License(file)) }
     }
 
+    if (isChoosingRoutine) {
+        val routines = store.data.actions.values.filter { it.routineFor(store.today)?.direction == Direction.DO && it.statusAt(store.today) == Status.ACTIVE }
+        RoutineOfTheTaskDialog(ui, routines.sortedBy { it.name.lowercase() }, { isChoosingRoutine = false }) { save(settings.copy(taskRoutine = it?.id.orEmpty())) }
+    }
     if (isChoosingHour) {
         ListDialog(t("El día cambia a las", "The day changes at"), { isChoosingHour = false }) {
             for (hour in 0..8) {
@@ -330,13 +343,42 @@ fun SettingsScreen(ui: Ui) {
     }
 }
 
+private fun exampleAreas() = listOf(
+    t("Salud", "Health"), t("Hogar", "Home"), t("Trabajo", "Work"), t("Familia y amigos", "Family and friends"),
+    t("Aprender", "Learning"), t("Dinero", "Money"), t("Ocio", "Leisure"),
+)
+
+/** The examples whose name no area has yet. */
+internal fun AppStore.missingAreas(): List<String> {
+    val names = data.areas.values.mapTo(HashSet()) { it.name.trim().lowercase() }
+    return exampleAreas().filter { it.lowercase() !in names }
+}
+
+/** For whoever did not start with them, such as after importing. */
+@Composable
+fun ExampleAreasScreen(ui: Ui) = Page(ui, t("Áreas de ejemplo", "Example areas")) {
+    val store = ui.store
+    val missing = store.missingAreas()
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val own = store.openAreas.sortedBy { it.order }.map { it.name }
+    if (own.isNotEmpty()) Hint(t("Ya tienes: ", "You already have: ") + own.joinToString(", ") + ".")
+    if (missing.isEmpty()) return@Page Hint(t("Ya tienes todas las de ejemplo.", "You already have all the examples."))
+    Hint(t("Un área es una parte de tu vida que no se termina. Elige las que quieras añadir.", "An area is a part of your life that never finishes. Choose those you want to add."))
+    Choices(missing.map { it to it }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
+    MainButton(t("Añadir", "Add"), chosen.any { it in missing }) {
+        val first = (store.data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1
+        val areas = missing.filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = first + i) }
+        val undo = store.save(*areas.toTypedArray())
+        ui.nav.open(Tab.AREAS)
+        ui.offerUndo(t("Áreas añadidas", "Areas added"), undo)
+    }
+    QuietButton(t("Ahora no", "Not now")) { ui.nav.back() }
+}
+
 /** The first thing one sees. One screen, and everything in it can be changed later. */
 @Composable
 fun StartScreen(ui: Ui) {
-    val suggested = listOf(
-        t("Salud", "Health"), t("Hogar", "Home"), t("Trabajo", "Work"), t("Familia y amigos", "Family and friends"),
-        t("Aprender", "Learning"), t("Dinero", "Money"), t("Ocio", "Leisure"),
-    )
+    val suggested = exampleAreas()
     var chosen by rememberSaveable { mutableStateOf(suggested.take(4)) }
     var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 24.dp, bottom = 24.dp)) {

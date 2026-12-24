@@ -65,6 +65,9 @@ private fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean, isP
 }
 
 private const val AVOID = "AVOID"
+private const val DONE = "DONE"
+
+internal fun hasAdvancedText() = t("Has avanzado. Sigue abierta.", "It advanced. It is still open.")
 
 @Composable
 fun TodayScreen(ui: Ui) {
@@ -75,6 +78,7 @@ fun TodayScreen(ui: Ui) {
     val done = today.done.groupBy { groupOf(it, day) }
     val open = store.openGroups
     var isChoosingTask by remember { mutableStateOf(false) }
+    var isAskingRoutine by remember { mutableStateOf<Action?>(null) }
     var options by remember { mutableStateOf<Pending?>(null) }
 
     fun touch(p: Pending) {
@@ -83,27 +87,31 @@ fun TodayScreen(ui: Ui) {
         ui.offerUndo(t("${p.action.name}, hecho", "${p.action.name}, done"), store.complete(p))
     }
 
+    fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
+
     fun LazyListScope.rows(group: Group) {
         val left = pending[group].orEmpty()
-        val finished = done[group].orEmpty().filter { d -> left.none { it.action.id == d.action.id } }
         items(left.size, key = { "${group.name}-${left[it].action.id}" }) { i ->
             val p = left[i]
             ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { touch(p) }, { options = p })
-        }
-        items(finished.size, key = { "${group.name}-${finished[it].action.id}" }) { i ->
-            val d = finished[i]
-            ActionRow(titleOf(d.action, d.variant), null, true, { store.undo(d) }, { ui.nav.open(Route.EditAction(d.action.id)) })
         }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "date") { DateHeader(ui) }
 
-        if (pending[Group.TASK] != null || done[Group.TASK] != null) {
+        val task = pending[Group.TASK]?.firstOrNull()?.action
+        if (task != null) {
             item(key = "task") { GroupHeader(store.titleOf(Group.TASK), null) }
             rows(Group.TASK)
+            if (!task.isRoutine) item(key = "advance") {
+                QuietButton(t("He avanzado", "I made progress")) { if (store.data.settings.taskRoutine == null && today.pending.any { it.action.isRoutine }) isAskingRoutine = task else advance(task) }
+            }
             item(key = "task-end") { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
-        } else if (day == store.today && store.data.settings.taskOfTheDay && store.data.agenda.next(day).isNotEmpty()) {
+        } else if (day == store.today && store.data.settings.taskOfTheDay && store.data.agenda.next(day).isNotEmpty() && done[Group.TASK] == null && today.advanced.isEmpty()) {
+            store.taskToGoOnWith?.let { last ->
+                item(key = "go-on") { QuietButton(t("Seguir con «${last.name}»", "Go on with “${last.name}”")) { store.chooseTaskOfTheDay(last) } }
+            }
             item(key = "choose") {
                 QuietButton(t("Elegir la tarea del día", "Choose the task of the day")) { isChoosingTask = true }
             }
@@ -122,7 +130,7 @@ fun TodayScreen(ui: Ui) {
         for (group in listOf(Group.ESSENTIAL, Group.IMPORTANT, Group.IMPROVEMENT, Group.WIDE)) {
             val left = pending[group].orEmpty()
             val finished = done[group].orEmpty().count { d -> left.none { it.action.id == d.action.id } }
-            if (left.size + finished == 0) continue
+            if (left.isEmpty()) continue
             val closable = group != Group.ESSENTIAL
             val isOpen = !closable || group.name in open
             item(key = group.name) {
@@ -145,8 +153,30 @@ fun TodayScreen(ui: Ui) {
                 }
             }
         }
+
+        val finished = today.done.filter { d -> today.pending.none { it.action.id == d.action.id } }.sortedBy { groupOf(it, day) }
+        val count = finished.size + today.advanced.size
+        if (count > 0) {
+            item(key = DONE) { GroupHeader(t("Hechas", "Done"), "$count", DONE in open) { store.toggleGroup(DONE) } }
+            if (DONE in open) {
+                items(today.advanced.size, key = { "advanced-${today.advanced[it].id}" }) { i ->
+                    val a = today.advanced[i]
+                    ActionRow(a.name, hasAdvancedText(), true, { store.takeBackAdvance(a) }, { ui.nav.open(Route.EditAction(a.id)) })
+                }
+                items(finished.size, key = { "done-${finished[it].action.id}" }) { i ->
+                    val d = finished[i]
+                    ActionRow(titleOf(d.action, d.variant), null, true, { store.undo(d) }, { ui.nav.open(Route.EditAction(d.action.id)) })
+                }
+            }
+        }
     }
 
+    isAskingRoutine?.let { action ->
+        RoutineOfTheTaskDialog(ui, today.pending.map { it.action }.filter { it.isRoutine }, { isAskingRoutine = null }) {
+            store.save(store.data.settings.copy(taskRoutine = it?.id.orEmpty()))
+            advance(action)
+        }
+    }
     options?.let { p -> OptionsSheet(ui, p, onClose = { options = null }) }
     if (isChoosingTask) {
         val possible = today.pending.map { it.action }.filter { !it.isRoutine } + store.data.agenda.next(day)
@@ -154,6 +184,24 @@ fun TodayScreen(ui: Ui) {
         TaskOfTheDayDialog(ui, possible.sortedBy { it.id !in first }) { isChoosingTask = false }
     }
 }
+
+/** Which routine is done by working on the task of the day. [onChoose] gets null for none. */
+@Composable
+internal fun RoutineOfTheTaskDialog(ui: Ui, routines: List<Action>, onClose: () -> Unit, onChoose: (Action?) -> Unit) =
+    ListDialog(t("¿Qué rutina cumples con esto?", "Which routine does this fulfil?"), onClose) {
+        fun choose(action: Action?) {
+            onClose()
+            onChoose(action)
+        }
+        Hint(
+            t(
+                "Se marcará al avanzar en la tarea del día o al terminarla. Se cambia en Ajustes.",
+                "It will be marked when the task of the day advances or is finished. You can change it in Settings.",
+            ),
+        )
+        OptionRow(t("Ninguna", "None")) { choose(null) }
+        for (action in routines.sortedBy { !it.name.contains(t("tarea", "task"), ignoreCase = true) }) OptionRow(action.name) { choose(action) }
+    }
 
 /** Choosing with a touch. In the list of Next, a touch would complete the action instead. */
 @Composable

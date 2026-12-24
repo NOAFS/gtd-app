@@ -49,6 +49,7 @@ import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Capture
+import gtd.core.DayChoice
 import gtd.core.Direction
 import gtd.core.Gain
 import gtd.core.Goal
@@ -180,11 +181,16 @@ class AppTest {
         onNode(hasText(text) and hasSetTextAction()).performImeAction()
     }
 
+    /** What is done is in a closed group. */
+    private fun ComposeUiTest.openDone() = onNodeWithText("Hechas").performScrollTo().performClick()
+
     @Test fun oneTouchCompletesAndAnotherUndoes() {
         sample()
         phone {
             shot("today")
             onNodeWithText("Meditar").assertIsOff().performClick()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            openDone()
             onNodeWithText("Meditar").assertIsOn()
             onNodeWithText("Meditar, hecho").assertExists()
             touch("Meditar")
@@ -192,9 +198,9 @@ class AppTest {
             touch("Meditar")
         }
         reopen()
-        phone { onNodeWithText("Meditar").assertIsOn() }
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 3, 0)
-        phone { onNodeWithText("Meditar").assertIsOn() }
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 5, 0)
         phone { onNodeWithText("Meditar").assertIsOff() }
     }
@@ -219,6 +225,7 @@ class AppTest {
             hold("Ejercicio de fuerza · piernas")
             touch("Hacer «brazos»")
             waitForIdle()
+            openDone()
             onNodeWithText("Ejercicio de fuerza · brazos").assertIsOn()
         }
     }
@@ -269,6 +276,7 @@ class AppTest {
         time = LocalDateTime(2026, 3, 15, 9, 0)
         phone {
             touch("Cambiar las sábanas")
+            openDone()
             onNodeWithText("Cambiar las sábanas").assertIsOn()
         }
     }
@@ -281,6 +289,7 @@ class AppTest {
             onNodeWithText("Peinar al gato").assertDoesNotExist()
             touch("Con más margen")
             touch("Peinar al gato")
+            openDone()
             onNodeWithText("Peinar al gato").assertIsOn()
             onNodeWithText("Esencial").assertDoesNotExist()
         }
@@ -337,7 +346,7 @@ class AppTest {
             touch("Bandeja")
             shot("inbox")
             touch("Una acción")
-            touch("Varias acciones")
+            touch("Un proyecto, con varias acciones")
             onNode(hasSetTextAction()).performTextInput("Buscar una receta")
             touch("Aceptar")
             waitForIdle()
@@ -571,6 +580,131 @@ class AppTest {
         assertEquals(4, db.snapshot.areas.size)
     }
 
+    @Test fun theExampleAreasCanComeLater() {
+        db.write { put(Area("s", "Salud")) }
+        phone {
+            touch("Áreas")
+            touchIcon("Más opciones")
+            touch("Áreas de ejemplo")
+            touch("Hogar")
+            touch("Dinero")
+            touch("Añadir")
+            waitForIdle()
+            assertEquals(listOf("Salud", "Hogar", "Dinero"), store.data.areas.values.sortedBy { it.order }.map { it.name })
+            onNodeWithText("Dinero").assertExists()
+            touch("Deshacer")
+            assertEquals(1, store.data.areas.size)
+        }
+    }
+
+    @Test fun projectsAndGoalsAlsoStartFromTheAreas() {
+        sample()
+        phone {
+            touch("Áreas")
+            onNodeWithText("Proyecto: Tomar medidas").assertExists()
+            shot("areas-menu")
+            touchIcon("Más opciones")
+            touch("Nuevo proyecto")
+            onNodeWithText("¿En qué área va el proyecto?").assertExists()
+            onAllNodesWithText("Salud").onLast().performClick()
+            onNode(hasSetTextAction()).performTextInput("Correr diez kilómetros")
+            touch("Aceptar")
+            waitForIdle()
+            assertEquals("salud", store.data.projects.values.single { it.name == "Correr diez kilómetros" }.place)
+            touchIcon("Volver")
+            touchIcon("Más opciones")
+            touch("Nuevo objetivo")
+            onAllNodesWithText("Sin sitio").onLast().performClick()
+            onNode(hasSetTextAction()).performTextInput("Dormir mejor")
+            touch("Aceptar")
+            waitForIdle()
+            assertNull(store.data.goals.values.single().place)
+        }
+    }
+
+    @Test fun advancingIsEnoughForToday() {
+        sample()
+        db.write { put(daily("Tarea diaria", Importance.IMPORTANT)) }
+        phone {
+            touch("Elegir la tarea del día")
+            touch("Pedir cita en la peluquería")
+            shot("task-of-the-day")
+            touch("He avanzado")
+            shot("task-routine")
+            onAllNodesWithText("Tarea diaria").onLast().performClick()
+            waitForIdle()
+            assertEquals("Tarea diaria", store.data.settings.taskRoutine)
+            onNodeWithText("He avanzado").assertDoesNotExist()
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            onNodeWithText("Tarea diaria").assertDoesNotExist()
+            onNodeWithText("Hechas").performScrollTo().performClick()
+            shot("today-done")
+            onNodeWithText("Tarea diaria").performScrollTo().assertIsOn()
+            onNodeWithText("Pedir cita en la peluquería").performScrollTo().assertIsOn()
+            assertTrue(gtd.core.Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records))
+            assertTrue(store.data.agenda.next(store.today).none { it.id == "Cita" })
+
+            // A touch takes both back.
+            touch("Pedir cita en la peluquería")
+            onNodeWithText("He avanzado").performScrollTo().assertExists()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("Tarea diaria"), store.data.agenda.today(store.today).done.map { it.action.id })
+        }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        phone {
+            touch("Seguir con «Pedir cita en la peluquería»")
+            touch("Pedir cita en la peluquería")
+            waitForIdle()
+            // Finishing it also counts as having worked on it.
+            assertEquals(setOf("Tarea diaria", "Cita"), store.data.agenda.today(store.today).done.map { it.action.id }.toSet())
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            onNodeWithText("He avanzado").assertExists()
+        }
+    }
+
+    @Test fun advancingWithoutARoutine() {
+        db.write { put(Action("x", "Escribir el informe", start)) }
+        phone {
+            runOnIdle { store.chooseTaskOfTheDay(store.data.actions.getValue("x")) }
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("x"), store.data.agenda.today(store.today).advanced.map { it.id })
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).advanced.isEmpty())
+            // From the widget, too.
+            runOnIdle {
+                store.advance(store.data.actions.getValue("x"))
+                assertTrue(store.widgetRows().single().isDone)
+                store.touchWidgetRow("x", wasDone = true)
+                assertFalse(store.widgetRows().single().isDone)
+            }
+        }
+    }
+
+    @Test fun whatAdvancesForDaysAsksForTheNextStep() {
+        db.write {
+            put(Action("x", "Escribir el informe", start))
+            for (day in 9..11) put(DayChoice("2026-03-$day".replace("-9", "-09"), task = "x", advanced = mapOf("x" to true)))
+        }
+        phone {
+            runOnIdle {
+                assertEquals(listOf("x"), store.review.dragging.map { it.id })
+                nav.open(Route.WeeklyReview)
+                store.goToReviewStep(Horizon.WEEK, 3)
+            }
+            onNodeWithText("Tareas que se alargan").assertExists()
+            write("¿Cuál es el siguiente paso concreto?", "Hacer el índice")
+            onNodeWithText("Apuntado en Siguientes: Hacer el índice").assertExists()
+            shot("review-dragging")
+        }
+    }
+
     @Test fun searchingAndTheTrash() {
         sample()
         phone {
@@ -631,7 +765,17 @@ class AppTest {
             onNode(hasSetTextAction()).performTextReplacement("good")
             touch("Leer mis tareas")
             shot("import")
+            touch("Hogar (2)")
+            onNodeWithText("Tu proyecto «Hogar» se convertirá en").assertExists()
+            shot("import-project")
+            onAllNodesWithText("Un área").onLast().performClick()
             onNodeWithText("Importar").performScrollTo().performClick()
+            // The examples, without the one there is already.
+            onNodeWithText("Ya tienes: Hogar.").assertExists()
+            shot("example-areas")
+            onNodeWithText("Hogar").assertDoesNotExist()
+            onNodeWithText("Añadir").assertIsNotEnabled()
+            touch("Ahora no")
             onNodeWithText("Meditar").assertExists()
             assertEquals(setOf("jardin"), store.data.tags.values.map { it.name }.toSet())
             assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
@@ -1318,7 +1462,7 @@ class AppTest {
             onNodeWithText("3 veces · 60 páginas").assertExists()
             touch("Jueves, 5 de marzo")
             onNodeWithText("Jueves, 5 de marzo").assertExists()
-            touch("Importante")
+            openDone()
             onNodeWithText("Leer").assertIsOn()
         }
     }
@@ -1454,7 +1598,7 @@ class AppTest {
         phone {
             runOnIdle {
                 nav.open(Route.WeeklyReview)
-                store.goToReviewStep(Horizon.WEEK, 6)
+                store.goToReviewStep(Horizon.WEEK, 7)
             }
             onNodeWithText("Elegir candidatas").performScrollTo().performClick()
             onNodeWithText("Tomar medidas").performClick()

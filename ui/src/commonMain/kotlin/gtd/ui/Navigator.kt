@@ -39,6 +39,7 @@ sealed interface Route {
     @Serializable data object Sync : Route
     @Serializable data object Tasks : Route
     @Serializable data object Closings : Route
+    @Serializable data object ExampleAreas : Route
 }
 
 /** Remembers where one is and how one got there. */
