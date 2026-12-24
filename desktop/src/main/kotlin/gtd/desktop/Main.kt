@@ -40,6 +40,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.sun.jna.NativeLibrary
 import gtd.ui.App
 import gtd.ui.AppTheme
 import gtd.ui.Language
@@ -63,24 +64,18 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
 
 private const val CAPTURE = "--capture"
-private const val SHOW = "show"
 
 /** The screens are made for a phone. In a wide window they stay in the middle, easy to read. */
 private val WIDEST = 720.dp
 
 fun main(arguments: Array<String>) {
     val home = Home.usual()
-    val turn = Turn(home)
-    if (!turn.isMine) {
-        // Another window is already open: it comes to the front.
-        home.write(SHOW, arguments.joinToString(" ").encodeToByteArray())
-        return
-    }
+    val turn = Turn.take(home, arguments.joinToString(" ")) ?: return
     if (System.getenv("GTD_HOME") == null) writeLogIn(home.file("log.txt"))
     // Who has the computer in another language of Spain also reads Spanish better than English.
     Language.isSpanish = Locale.getDefault().language in setOf("es", "ca", "gl", "eu", "ast", "an", "oc")
     Language.isOnComputer = true
-    home.file(SHOW).delete()
+    home.file(Turn.SHOW).delete()
     val size = home.file("window").takeIf { it.exists() }?.readText().orEmpty().split(' ').mapNotNull { it.toIntOrNull() }
     val nav = Navigator()
     if (CAPTURE in arguments) nav.open(Route.Capture())
@@ -119,9 +114,11 @@ fun main(arguments: Array<String>) {
             exitApplication()
         }
         LaunchedEffect(Unit) {
-            val show = home.file(SHOW)
+            val show = home.file(Turn.SHOW)
             while (true) {
                 delay(300)
+                // Too late for this window. The program that asks opens its own when this one ends.
+                if (isClosing) return@LaunchedEffect
                 if (!show.exists()) continue
                 val asked = runCatching { show.readText() }.getOrDefault("")
                 show.delete()
@@ -166,7 +163,24 @@ fun main(arguments: Array<String>) {
     }
     turn.end()
     // Something that was still waiting for the network must not keep the program alive.
+    skipGoodbyes()
     exitProcess(0)
+}
+
+/**
+ * On Linux, when a program ends, the drawing library waits for its turn with the screen. Now and then
+ * a thread that Java has already stopped has it, and the program would stay in memory for ever, without
+ * a window. By then everything is saved, so the libraries are not told: the last thing asked of the
+ * system is the first that it does.
+ */
+private fun skipGoodbyes() {
+    if (isWindows) return
+    try {
+        val system = NativeLibrary.getInstance("c")
+        system.getFunction("on_exit").invokeInt(arrayOf(system.getFunction("_exit"), null))
+    } catch (e: LinkageError) {
+        println("The program ends as usual: $e")
+    }
 }
 
 /** Tab always goes on to the next thing. In long texts it would write a tab, and nobody could leave without a mouse. */

@@ -11,14 +11,19 @@ if [ "${1:-}" = --quitar ]; then
     echo "Quitado. Tus datos siguen en $base/gtd-app"
     exit
 fi
-here=$(cd "$(dirname "$0")" && pwd)
-if [ "$here" = "$program" ]; then
+here=$(cd "$(dirname "$0")" && pwd -P)
+if [ "$here" = "$(cd "$program" 2>/dev/null && pwd -P)" ]; then
     echo "Ya está instalado aquí."
     exit
 fi
 mkdir -p "$base/applications"
+# La versión anterior solo se quita cuando la nueva ya está copiada entera.
+new=$base/gtd-programa.nuevo
+trap 'rm -rf "${base:?}/gtd-programa.nuevo"' EXIT
+rm -rf "${base:?}/gtd-programa.nuevo"
+cp -R "$here" "$new"
 rm -rf "${base:?}/gtd-programa"
-cp -R "$here" "$program"
+mv "$new" "$program"
 cat > "$menu" <<FIN
 [Desktop Entry]
 Type=Application

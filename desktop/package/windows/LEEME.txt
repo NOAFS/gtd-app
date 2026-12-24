@@ -13,3 +13,5 @@ Ctrl+1 a Ctrl+4 cambian de pestaña y Esc vuelve atrás.
 
 Para actualizar, cierra el programa y cambia esta carpeta por la nueva.
 Tus datos no están aquí, sino en %LOCALAPPDATA%\gtd-app
+Si dejas de usar este ordenador, borra esa carpeta y retira el dispositivo en
+Nextcloud, en Seguridad.

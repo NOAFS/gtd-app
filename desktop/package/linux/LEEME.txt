@@ -14,3 +14,5 @@ Ctrl+1 a Ctrl+4 cambian de pestaña y Esc vuelve atrás.
 Para actualizar, repite el paso 1 con la versión nueva y el programa cerrado.
 Para quitarlo: ./instalar.sh --quitar
 Tus datos están en ~/.local/share/gtd-app
+Si dejas de usar este ordenador, borra esa carpeta y retira el dispositivo en
+Nextcloud, en Seguridad.

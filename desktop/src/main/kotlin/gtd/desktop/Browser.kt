@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
 class Browser(private val onFailure: (String) -> Unit) : UriHandler {
     override fun openUri(uri: String) {
         // Nothing else has a reason to be opened, and the address comes from a server.
-        if (URI(uri).scheme !in setOf("https", "http")) return onFailure(uri)
+        if (runCatching { URI(uri).scheme }.getOrNull() !in setOf("https", "http")) return onFailure(uri)
         thread(isDaemon = true, name = "browser") {
             if (!(isWindows && withJava(uri)) && !withSystem(uri) && !withJava(uri)) SwingUtilities.invokeLater { onFailure(uri) }
         }

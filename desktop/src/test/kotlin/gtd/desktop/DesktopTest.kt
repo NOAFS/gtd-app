@@ -129,6 +129,120 @@ class DesktopTest {
     }
 
     @Test
+    fun `a window that is open answers, and one that is closing is waited for`() {
+        val home = home("a")
+        // The turn has to be of another process: Java does not let one ask twice.
+        val other = ProcessBuilder(
+            File(System.getProperty("java.home"), "bin/java").path, "-cp", System.getProperty("java.class.path"), OtherWindow::class.java.name, home.folder.path,
+        ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        try {
+            val said = other.inputStream.bufferedReader()
+            assertEquals("open", said.readLine())
+            assertNull(Turn.take(home, "--capture"))
+            assertEquals("--capture", said.readLine())
+            // From now on it no longer answers, and ends a second later.
+            val turn = Turn.take(home, "")
+            assertTrue(turn!!.isMine)
+            turn.end()
+        } finally {
+            other.destroyForcibly().waitFor()
+        }
+    }
+
+    @Test
+    fun `an old copy of the folder put back loses nothing`() {
+        val server = Server()
+        val phone = Program(home("phone"), MemorySecrets()) { server }
+        assertNull(phone.sync.create(account, password).problem)
+        val here = home("computer")
+        fun open() = Program(here, DesktopSecrets(here, FileKey(here))) { server }
+        open().run {
+            assertNull(sync.join(account, password).problem)
+            store.capture("Antes", due = store.today)
+            close()
+        }
+        val backup = File(root, "backup")
+        here.folder.copyRecursively(backup)
+        open().run {
+            store.capture("Después", due = store.today)
+            close()
+        }
+        here.folder.deleteRecursively()
+        backup.copyRecursively(here.folder)
+        // Without network at first, so that the new change takes a number that was already used.
+        server.isOff = true
+        val computer = open()
+        computer.store.capture("Con la copia", due = computer.store.today)
+        phone.store.capture("En el teléfono", due = phone.store.today)
+        server.isOff = false
+        repeat(2) { for (one in listOf(computer, phone)) assertNull(one.sync.sync().problem) }
+        for (one in listOf(computer, phone)) assertEquals(setOf("Antes", "Después", "Con la copia", "En el teléfono"), one.names())
+        computer.close()
+        phone.close()
+    }
+
+    @Test
+    fun `coming back to the window does not ask for the keyring again`() {
+        val home = home("a")
+        DesktopSecrets(home, FileKey(home)).save("algo")
+        var asked = 0
+        val locked = object : KeyKeeper {
+            override fun load(): ByteArray? { asked++; error("locked") }
+            override fun save(key: ByteArray) = Unit
+            override fun delete() = Unit
+        }
+        val sync = gtd.sync.Sync(Program(home("b"), MemorySecrets()) { Server() }.store.db, DesktopSecrets(home, locked))
+        val background = Background(sync, { 1 })
+        assertEquals(Problem.ConnectionLost, sync.status.problem)
+        val before = asked
+        background.opened()
+        Thread.sleep(300)
+        assertEquals(before, asked)
+        background.finish(1_000)
+    }
+
+    @Test
+    fun `the installer for Linux never leaves less than there was`() {
+        if (isWindows) return
+        val user = File(root, "user name").apply { mkdirs() }
+        // Some people have this folder in another place, with a link.
+        val real = File(root, "real").apply { mkdirs() }
+        Files.createSymbolicLink(File(user, "share").toPath(), real.toPath())
+        fun install(from: File, vararg arguments: String, path: String = System.getenv("PATH")) = ProcessBuilder("sh", File(from, "instalar.sh").path, *arguments)
+            .apply { environment() += mapOf("XDG_DATA_HOME" to File(user, "share").path, "PATH" to path) }
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor()
+        fun version(name: String) = File(root, name).also {
+            File(it, "bin").mkdirs()
+            File(it, "bin/GTD").writeText(name)
+            File("package/linux/instalar.sh").copyTo(File(it, "instalar.sh"))
+        }
+        val installed = File(real, "gtd-programa")
+        assertEquals(0, install(version("one")))
+        assertEquals("one", File(installed, "bin/GTD").readText())
+        assertTrue("Exec=\"${user.path}/share/gtd-programa/bin/GTD\"" in File(real, "applications/gtd-app.desktop").readText())
+        // From its own folder, by its real name.
+        assertEquals(0, install(installed))
+        assertEquals("one", File(installed, "bin/GTD").readText())
+        assertEquals(0, install(version("two")))
+        assertEquals("two", File(installed, "bin/GTD").readText())
+        // Without space, the copy stops halfway.
+        val full = File(root, "full").apply { mkdirs() }
+        File(full, "cp").apply { writeText("#!/bin/sh\nmkdir -p \"\$3\"\nexit 1\n"); setExecutable(true) }
+        assertNotEquals(0, install(version("three"), path = "$full:${System.getenv("PATH")}"))
+        assertEquals("two", File(installed, "bin/GTD").readText())
+        assertEquals(listOf("applications", "gtd-programa"), real.list()!!.sorted())
+        assertEquals(0, install(installed, "--quitar"))
+        assertEquals(listOf("applications"), real.list()!!.sorted())
+    }
+
+    @Test
+    fun `an address that cannot be opened is only said`() {
+        val failed = ArrayList<String>()
+        for (uri in listOf("file:///etc/passwd", "https://x/a|b", "")) Browser { failed += it }.openUri(uri)
+        assertEquals(listOf("file:///etc/passwd", "https://x/a|b", ""), failed)
+    }
+
+    @Test
     fun `changes go and come by themselves, and the last ones on closing`() {
         val server = Server()
         val phone = Program(home("phone"), MemorySecrets()) { server }
@@ -216,5 +330,23 @@ class DesktopTest {
         phone.close()
         computer.close()
         WebDavFolder(account.copy(folder = ""), requireHttps = false).delete(account.folder)
+    }
+}
+
+/** Another window: it answers once, and then takes a second to close. */
+object OtherWindow {
+    @JvmStatic
+    fun main(arguments: Array<String>) {
+        val home = Home(File(arguments[0]))
+        val turn = Turn(home)
+        check(turn.isMine)
+        println("open")
+        val show = home.file(Turn.SHOW)
+        while (!show.exists()) Thread.sleep(50)
+        println(show.readText())
+        show.delete()
+        while (!show.exists()) Thread.sleep(50)
+        Thread.sleep(1_000)
+        turn.end()
     }
 }
