@@ -386,7 +386,7 @@ class AppTest {
     }
 
     @Test fun whatIsSharedManyTimesDoesNotFillTheBox() {
-        reopen()
+        store = AppStore(db) { time }
         store.draft = "A medias"
         repeat(5) { store.addToDraft("x".repeat(60_000)) }
         assertTrue(store.draft.startsWith("A medias\nx"))
