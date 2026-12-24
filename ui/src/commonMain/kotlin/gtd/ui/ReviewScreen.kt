@@ -143,7 +143,7 @@ private fun titleOf(step: Step, isLate: Boolean) = when (step) {
 
 private fun isEmpty(step: Step, store: AppStore, review: Review) = when (step) {
     Step.LAST_WEEK, Step.NEXT_WEEK -> false
-    Step.INBOX -> store.data.captures.isEmpty()
+    Step.INBOX -> store.waiting == 0
     Step.STALLED -> review.stalled.isEmpty()
     Step.WAITING -> review.waiting.isEmpty() && review.waitingProjects.isEmpty()
     Step.AREAS -> review.quietAreas.isEmpty()

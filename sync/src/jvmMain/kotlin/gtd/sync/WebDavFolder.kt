@@ -28,7 +28,8 @@ data class Account(val url: String, val user: String, val password: String, val 
     override fun toString() = "Account($user, $folder)"
 }
 
-internal val httpClient: OkHttpClient = OkHttpClient.Builder()
+/** Also for what other modules ask of the same server. */
+val httpClient: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
@@ -146,13 +147,14 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
 /** Largest answer that is read, so that a faulty server cannot exhaust the memory. */
 private const val MAX_BYTES = 64L * 1024 * 1024
 
-internal fun Response.bytes(): ByteArray {
+fun Response.bytes(): ByteArray {
     val source = body.source()
     if (source.request(MAX_BYTES + 1)) throw SyncException(Problem.ServerAltersFiles)
     return source.readByteArray()
 }
 
-internal fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): T = try {
+/** Sends [request], and says in our terms why it could not be done. */
+fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): T = try {
     newCall(request).execute().use(use)
 } catch (e: IOException) {
     // The other failures of a secure connection are cuts, like those of any other.
@@ -167,7 +169,8 @@ internal fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): 
 private fun Throwable.reasons(): Sequence<Throwable> =
     generateSequence(this) { it.cause }.take(20).flatMap { sequenceOf(it) + it.suppressed.asSequence().flatMap { other -> other.reasons() } }
 
-internal fun Response.expect(vararg codes: Int) {
+/** Throws what any code other than [codes] means. */
+fun Response.expect(vararg codes: Int) {
     if (code in codes) return
     throw SyncException(
         when (code) {

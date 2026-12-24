@@ -36,7 +36,12 @@ interface SyncControl {
     suspend fun sync(): SyncResult
     suspend fun changePassword(password: String): SyncResult
     suspend fun enterNewPassword(password: String): SyncResult
-    suspend fun disconnect()
+
+    /**
+     * First it deletes the list of tasks that is in the server without encryption. If it cannot, it
+     * gives what went wrong and goes on connected, unless it is asked for [leavingTheTasks] there.
+     */
+    suspend fun disconnect(leavingTheTasks: Boolean = false): Problem?
 
     fun suggestPassword(): String
     fun isAcceptable(password: String): Boolean

@@ -63,6 +63,9 @@ class Sync(
 
     private val lock = ReentrantLock()
 
+    /** With its password, for the other things that the same server does. Never to be shown. */
+    val account: Account? get() = lock.withLock { load()?.account }
+
     @Volatile
     var status: SyncStatus = savedStatus()
         private set(value) {

@@ -136,6 +136,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Trash -> TrashScreen(ui)
     Route.Import -> ImportScreen(ui)
     Route.Sync -> SyncScreen(ui)
+    Route.Tasks -> TasksScreen(ui)
 }
 
 @Composable
@@ -145,7 +146,7 @@ private fun Tabs(ui: Ui) = NavigationBar(containerColor = MaterialTheme.colorSch
             selected = tab == ui.nav.tab,
             onClick = { ui.nav.open(tab) },
             icon = {
-                val waiting = if (tab == Tab.NEXT) ui.store.data.captures.size else 0
+                val waiting = if (tab == Tab.NEXT) ui.store.waiting else 0
                 BadgedBox({
                     if (waiting > 0) {
                         Badge(

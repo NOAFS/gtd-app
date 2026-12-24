@@ -11,6 +11,9 @@ interface Platform {
     val sync: SyncControl?
 
     /** Null where it is not possible. */
+    val tasks: TasksControl? get() = null
+
+    /** Null where it is not possible. */
     val calendar: PhoneCalendar?
 
     /** Null where it is not possible. */

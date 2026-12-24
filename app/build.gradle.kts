@@ -41,6 +41,7 @@ android {
 dependencies {
     implementation(project(":ui"))
     implementation(project(":sync-android"))
+    implementation(project(":nextcloud-tasks"))
     implementation(libs.activity.compose)
     implementation(libs.sqlite.bundled)
     implementation(libs.glance)

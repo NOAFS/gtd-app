@@ -90,7 +90,10 @@ fun SyncScreen(ui: Ui) {
             }
             control.view.place == null || isReconnecting -> {
                 val isLost = control.view.problem == Problem.ConnectionLost
-                if (isLost) Wrong(explain(Problem.ConnectionLost))
+                if (isLost) {
+                    Wrong(explain(Problem.ConnectionLost))
+                    if (ui.platform.tasks?.view?.isOn == true) Hint(tasksStay())
+                }
                 Connect(ui, control) { itHasData ->
                     if (isReconnecting) {
                         isReconnecting = false
@@ -99,7 +102,7 @@ fun SyncScreen(ui: Ui) {
                         found = itHasData
                     }
                 }
-                if (isLost) QuietButton(t("Dejar de sincronizar", "Stop synchronising")) { ui.launch { control.disconnect() } }
+                if (isLost) QuietButton(t("Dejar de sincronizar", "Stop synchronising")) { ui.launch { control.disconnect(leavingTheTasks = true) } }
             }
             else -> Connected(ui, control) { isReconnecting = true }
         }
@@ -245,6 +248,8 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     var isChanging by remember { mutableStateOf(false) }
     var isEntering by remember { mutableStateOf(false) }
     var isLeaving by remember { mutableStateOf(false) }
+    /** Why the list of tasks could not be deleted when leaving. */
+    var obstacle by remember { mutableStateOf<Problem?>(null) }
 
     if (isChanging) {
         CreatePassword(t("Cambiar la contraseña", "Change the password"), control) { password ->
@@ -284,13 +289,32 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
             confirmButton = {
                 TextButton({
                     isLeaving = false
-                    ui.launch { control.disconnect() }
+                    ui.launch { obstacle = control.disconnect() }
                 }) { Text(t("Dejar de sincronizar", "Stop synchronising")) }
             },
             dismissButton = { TextButton({ isLeaving = false }) { Text(t("Cancelar", "Cancel")) } },
         )
     }
+    obstacle?.let { problem ->
+        AlertDialog(
+            onDismissRequest = { obstacle = null },
+            title = { Text(t("No se ha podido borrar la lista de tareas", "The list of tasks could not be deleted")) },
+            text = { Text("${explain(problem)} ${tasksStay()}") },
+            confirmButton = {
+                TextButton({
+                    obstacle = null
+                    ui.launch { control.disconnect(leavingTheTasks = true) }
+                }) { Text(t("Dejar de sincronizar igualmente", "Stop synchronising anyway")) }
+            },
+            dismissButton = { TextButton({ obstacle = null }) { Text(t("Cancelar", "Cancel")) } },
+        )
+    }
 }
+
+private fun tasksStay() = t(
+    "La lista «GTD» de Tareas, sin cifrar, seguirá en tu Nextcloud hasta que la borres allí.",
+    "The list “GTD” of Tasks, without encryption, will stay in your Nextcloud until you delete it there.",
+)
 
 @Composable
 private fun FileCopies(ui: Ui, control: SyncControl) {

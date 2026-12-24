@@ -44,6 +44,7 @@ import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Action
+import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Cadence
@@ -60,6 +61,8 @@ import gtd.core.Period
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Project
+import gtd.core.Proposal
+import gtd.core.ProposalKind
 import gtd.core.Rest
 import gtd.core.Routine
 import gtd.core.Status
@@ -79,6 +82,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -159,6 +164,11 @@ class AppTest {
     }
 
     private fun ComposeUiTest.touch(text: String) = onNodeWithText(text).performClick()
+    /** Once the proposal has been on the screen for a moment. */
+    private fun ComposeUiTest.accept() {
+        mainClock.advanceTimeBy(SEEN_MILLIS + 100)
+        touch("Aceptar")
+    }
     private fun ComposeUiTest.touchIcon(name: String) = onNodeWithContentDescription(name).performClick()
     private fun ComposeUiTest.hold(text: String) {
         onNodeWithText(text).performTouchInput { longClick() }
@@ -590,7 +600,13 @@ class AppTest {
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
-        override suspend fun disconnect() { view = SyncView() }
+        /** Why the list of tasks cannot be deleted. */
+        var obstacle: Problem? = null
+        override suspend fun disconnect(leavingTheTasks: Boolean): Problem? {
+            if (!leavingTheTasks) obstacle?.let { return it }
+            view = SyncView()
+            return null
+        }
         override fun suggestPassword() = "uno dos tres cuatro cinco seis"
         override fun isAcceptable(password: String) = password.length >= 12
         override fun writeCopy(password: String) = ByteArray(0)
@@ -629,6 +645,97 @@ class AppTest {
             touch("Listo")
             runOnIdle { nav.back() }
             onNodeWithText("8:00 Desayuno · 17:30 Dentista").assertExists()
+        }
+    }
+
+    @Test fun proposalsWaitForThePerson() {
+        sample()
+        val action = db.snapshot.actions.values.first { !it.isRoutine && it.steps.isEmpty() }
+        fun propose(proposal: Proposal) = db.write { put(proposal.copy(by = "Claude", time = millis++)) }
+        propose(Proposal("1", start, ProposalKind.NEW_PROJECT, name = "Fiesta", steps = listOf("Invitar", "Comprar"), reason = "Hay un cumpleaños"))
+        propose(Proposal("2", start, ProposalKind.CHANGE, action = action.id, name = "Otro nombre", minutes = 25))
+        propose(Proposal("3", start, ProposalKind.DONE, action = action.id))
+        propose(Proposal("4", start, ProposalKind.DONE, action = action.id))
+        propose(Proposal("5", start, ProposalKind.SOMEDAY, action = "deleted"))
+        val before = db.snapshot
+        phone {
+            touch("Siguientes")
+            touch("Bandeja")
+            onNodeWithText("Propuesta de «Claude»").assertExists()
+            onNodeWithText("Por qué: Hay un cumpleaños").assertExists()
+            shot("proposal")
+            touch("Aceptar")
+            runOnIdle { assertEquals(before, store.data, "Nobody accepts what has only just appeared") }
+            accept()
+            // The second of two quick touches falls on the next proposal, which has not been read.
+            onNodeWithText("Aceptar").performClick()
+            runOnIdle { assertEquals(4, store.data.proposals.size) }
+            runOnIdle {
+                val project = store.data.projects.values.single { it.name == "Fiesta" }
+                assertEquals(listOf("Invitar", "Comprar"), store.data.actions.values.filter { it.place == project.id }.sortedBy { it.order }.map { it.name })
+            }
+            onNodeWithText("Nombre: ${action.name} → Otro nombre").assertExists()
+            shot("proposal-change")
+            accept()
+            runOnIdle { assertEquals(25, store.data.actions.getValue(action.id).minutes) }
+            accept()
+            // Done already with the one before.
+            onNodeWithText("Ya no se puede", substring = true).assertExists()
+            onNodeWithText("Aceptar").assertDoesNotExist()
+            touch("Descartar")
+            touch("Descartar")
+            runOnIdle { assertEquals(0, store.data.proposals.size) }
+        }
+        assertEquals(before.captures, store.data.captures, "Notes are left alone")
+    }
+
+    @Test fun aProposalAloneShowsTheInbox() {
+        sample()
+        db.write {
+            before.captures.values.forEach { delete(it) }
+            put(Proposal("1", start, ProposalKind.NEW_ACTION, name = "Regar"))
+        }
+        phone {
+            touch("Siguientes")
+            touch("Bandeja")
+            accept()
+            runOnIdle { assertTrue(store.data.actions.values.any { it.name == "Regar" }) }
+        }
+    }
+
+    @Test fun acceptingADateReplacesTheDayItWasPutOffTo() {
+        sample()
+        phone {
+            runOnIdle {
+                val today = store.today
+                val action = store.newAction("Llamar").copy(due = today)
+                store.save(action)
+                store.postpone(store.data.agenda.today(today).pending.single { it.action.id == action.id }, today.plus(20, DateTimeUnit.DAY))
+                fun isToday() = store.data.agenda.today(today).pending.any { it.action.id == action.id }
+                assertEquals(false, isToday())
+                val proposal = Proposal("p", today, ProposalKind.CHANGE, action = action.id, due = today, visibleFrom = today)
+                store.save(proposal)
+                val undo = store.accept(proposal).second
+                assertTrue(isToday())
+                undo()
+                assertEquals(false, isToday())
+            }
+        }
+    }
+
+    @Test fun acceptingCanBeUndone() {
+        sample()
+        phone {
+            val action = store.data.actions.values.first { !it.isRoutine }
+            for (kind in ProposalKind.entries) runOnIdle {
+                val proposal = Proposal("p", start, kind, name = "Nombre", action = action.id, steps = listOf("Uno"))
+                store.save(proposal)
+                val before = store.data
+                store.accept(proposal).second()
+                for (k in Kinds.all) assertEquals(before.all(k), store.data.all(k), "$kind")
+                assertTrue(Agenda.isOpen(action, store.data.records))
+                store.delete(proposal)
+            }
         }
     }
 
@@ -727,6 +834,31 @@ class AppTest {
                 assertTrue(store.data.agenda.today(LocalDate(2026, 3, 11)).done.any { it.action.id == "Meditar" })
                 assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Meditar" })
             }
+        }
+    }
+
+    @Test fun tasksAreSharedOnlyAfterTheWarning() {
+        sample()
+        val tasks = object : TasksControl {
+            override var view by mutableStateOf(TasksView(isPossible = true))
+            override suspend fun share(privateAreas: Set<String>, withNotes: Boolean): Problem? {
+                view = view.copy(isOn = true, privateAreas = privateAreas, withNotes = withNotes)
+                return null
+            }
+            override suspend fun stop(): Problem? = Problem.Offline
+        }
+        phone(platform = object : Platform.Bare() { override val tasks = tasks }) {
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            onNodeWithText("Tareas en Nextcloud").performScrollTo().performClick()
+            onNodeWithText("no va cifrada", substring = true).assertExists()
+            touch("Salud")
+            shot("tasks")
+            onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
+            runOnIdle { assertEquals(TasksView(true, true, setOf("salud")), tasks.view) }
+            onNodeWithText("Guardar los cambios").assertDoesNotExist()
+            onNodeWithText("Dejar de compartir y borrar la lista").performScrollTo().performClick()
+            onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
         }
     }
 
@@ -978,6 +1110,21 @@ class AppTest {
             touch("Unir este teléfono")
             onNodeWithText("Sincronizar ahora").assertExists()
             onNodeWithText("ha perdido la conexión", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun leavingIsPossibleWithoutTheServer() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0)
+        sync.obstacle = Problem.Offline
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Dejar de sincronizar")
+            onAllNodesWithText("Dejar de sincronizar").onLast().performClick()
+            onNodeWithText("seguirá en tu Nextcloud", substring = true).assertExists()
+            runOnIdle { assertNotNull(sync.view.place) }
+            touch("Dejar de sincronizar igualmente")
+            runOnIdle { assertNull(sync.view.place) }
         }
     }
 
