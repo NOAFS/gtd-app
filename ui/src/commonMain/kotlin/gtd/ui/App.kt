@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -78,7 +79,11 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     val isStarting = !store.hasStarted && route == null
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(ui.snackbar, Modifier.imePadding()) },
+        snackbarHost = {
+            // Where one goes on with a button at the bottom, the message must not cover it.
+            val hasButtons = route == Route.WeeklyReview || route is Route.WideReview || route is Route.Concretize
+            SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
+        },
         floatingActionButton = {
             if (route == null && !isStarting) {
                 FloatingActionButton(
@@ -117,6 +122,8 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     is Route.License -> LicenseScreen(ui, route.file)
     Route.Upcoming -> UpcomingScreen(ui)
     Route.Loose -> LooseScreen(ui)
+    Route.Stats -> StatsScreen(ui)
+    is Route.History -> HistoryScreen(ui, route.id)
     Route.WeeklyReview -> WeeklyReviewScreen(ui)
     is Route.WideReview -> WideReviewScreen(ui, route.horizon)
     is Route.ShowGoal -> GoalScreen(ui, route.id)

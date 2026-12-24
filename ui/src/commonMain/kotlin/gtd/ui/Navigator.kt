@@ -22,6 +22,8 @@ sealed interface Route {
     @Serializable data class License(val file: String) : Route
     @Serializable data object Upcoming : Route
     @Serializable data object Loose : Route
+    @Serializable data object Stats : Route
+    @Serializable data class History(val id: String) : Route
     @Serializable data object WeeklyReview : Route
     @Serializable data class WideReview(val horizon: Horizon) : Route
     @Serializable data class ShowGoal(val id: String) : Route

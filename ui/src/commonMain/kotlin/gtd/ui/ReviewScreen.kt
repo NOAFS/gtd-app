@@ -29,6 +29,7 @@ import gtd.core.Plan
 import gtd.core.Reason
 import gtd.core.Review
 import gtd.core.Status
+import gtd.core.log.Snapshot
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -93,6 +94,7 @@ fun ReviewScreen(ui: Ui) {
             GroupHeader(t("Resultados de ", "Outcomes of ") + nameOf(horizon, start), null)
             Outcomes(ui, wide, canAdd = false)
         }
+        OptionRow(t("Estadísticas", "Statistics")) { ui.nav.open(Route.Stats) }
         if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
         if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
         val learned = store.plan(if (review.isDone) review.closingWeek else review.closingWeek.minusWeek()).learned
@@ -292,6 +294,7 @@ private fun Habits(ui: Ui, review: Review) {
 private fun NextWeek(ui: Ui, review: Review) {
     val store = ui.store
     PlanNext(ui, review, Horizon.WEEK)
+    if (store.data.settings.taskOfTheDay) Candidates(ui, store.plan(review.nextWeek))
     val loads = (0..6).map { review.load(review.nextWeek.plus(it, DateTimeUnit.DAY)) }
     val busy = loads.filter { it.isTooMuch }
     if (busy.isNotEmpty()) GroupHeader(t("Días que no caben", "Days that do not fit"), null)
@@ -308,6 +311,36 @@ private fun NextWeek(ui: Ui, review: Review) {
         Hint(dated.joinToString("\n") { "${tinyDate(it.due!!)} · ${it.name}" })
     }
 }
+
+/** What the person would like to get to, for Today to offer it first as the task of the day. */
+@Composable
+private fun Candidates(ui: Ui, plan: Plan) {
+    val store = ui.store
+    val data = store.data
+    var isChoosing by remember { mutableStateOf(false) }
+    val chosen = data.candidates(plan)
+    val others = data.agenda.next(store.today).filter { it.id !in plan.candidates }
+    if (chosen.isEmpty() && others.isEmpty()) return
+    fun save(id: String, on: Boolean) {
+        val now = store.plan(LocalDate.parse(plan.id.removePrefix("week-")))
+        store.save(now.copy(candidates = if (on) now.candidates + (id to true) else now.candidates - id))
+    }
+    GroupHeader(t("Tareas candidatas", "Candidate tasks"), "${chosen.size}")
+    if (chosen.isEmpty()) Hint(t("Las que elijas serán las primeras cuando busques tu tarea del día.", "Those you choose come first when you look for your task of the day."))
+    else Hint(chosen.joinToString("\n") { it.name })
+    QuietButton(t("Elegir candidatas", "Choose candidates")) { isChoosing = true }
+    if (isChoosing) {
+        // The order stays while one chooses.
+        val list = remember { (chosen + others).take(MANY_TASKS) }
+        ListDialog(t("Tareas candidatas", "Candidate tasks"), { isChoosing = false }, closeText = t("Listo", "Done")) {
+            for (action in list) SwitchRow(action.name, null, action.id in plan.candidates) { save(action.id, it) }
+        }
+    }
+}
+
+/** Those of [plan] that are still to be done. */
+internal fun Snapshot.candidates(plan: Plan): List<Action> =
+    plan.candidates.keys.mapNotNull { actions[it] }.filter { !it.isRoutine && Agenda.isOpen(it, records) }.sortedWith(compareBy({ it.importance }, { it.order }, { it.id }))
 
 private const val MANY = 30
 

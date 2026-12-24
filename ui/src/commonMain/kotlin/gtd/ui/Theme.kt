@@ -5,7 +5,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
@@ -63,17 +65,36 @@ private val Black = Dark.copy(
     background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF0D1210), surfaceContainerLow = Color(0xFF0D1210),
 )
 
-enum class Look { SYSTEM, LIGHT, DARK, BLACK }
+/** For electronic ink: no greys that it would draw with dots, and lines instead of soft backgrounds. */
+private val Ink = lightColorScheme(
+    primary = Color.Black, onPrimary = Color.White, primaryContainer = Color.Black, onPrimaryContainer = Color.White,
+    secondary = Color.Black, onSecondary = Color.White, secondaryContainer = Color(0xFFD0D0D0), onSecondaryContainer = Color.Black,
+    background = Color.White, onBackground = Color.Black, surface = Color.White, onSurface = Color.Black,
+    surfaceVariant = Color.White, onSurfaceVariant = Color(0xFF303030), surfaceTint = Color.White,
+    surfaceContainer = Color.White, surfaceContainerLow = Color.White, surfaceContainerLowest = Color.White,
+    surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFD0D0D0),
+    outline = Color.Black, outlineVariant = Color.Black, error = Color.Black, onError = Color.White,
+    inverseSurface = Color.Black, inverseOnSurface = Color.White, inversePrimary = Color.White,
+)
+
+enum class Look { SYSTEM, LIGHT, DARK, BLACK, INK }
 
 @Composable
 fun Look.isDark() = when (this) {
     Look.SYSTEM -> isSystemInDarkTheme()
-    Look.LIGHT -> false
+    Look.LIGHT, Look.INK -> false
     else -> true
 }
 
 @Composable
 fun AppTheme(look: Look = Look.SYSTEM, content: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = if (look == Look.BLACK) Black else if (look.isDark()) Dark else Light,
-    content = content,
-)
+    colorScheme = when {
+        look == Look.INK -> Ink
+        look == Look.BLACK -> Black
+        look.isDark() -> Dark
+        else -> Light
+    },
+) {
+    // The wave of a touch leaves marks on electronic ink.
+    if (look == Look.INK) CompositionLocalProvider(LocalRippleConfiguration provides null, content = content) else content()
+}

@@ -83,7 +83,7 @@ fun PlaceScreen(ui: Ui, id: String) {
                     t("Solo la primera acción pendiente sale en Siguientes", "Only the first open action appears in Next"),
                     place.ordered,
                 ) { store.save(place.copy(ordered = it)) }
-                if (data.goals.isNotEmpty()) ValueRow(t("Ayuda a", "It helps"), namesOf(place.goals, store)) { asking = PlaceQuestion.GOALS }
+                if (data.goals.isNotEmpty() && data.settings.goals) ValueRow(t("Ayuda a", "It helps"), namesOf(place.goals, store)) { asking = PlaceQuestion.GOALS }
             }
             is Area -> {
                 SavedText(place.direction, t("Hacia dónde quieres que vaya", "Where you want it to go"), { text ->
@@ -98,9 +98,11 @@ fun PlaceScreen(ui: Ui, id: String) {
         if (place is Area) {
             val projects = data.projects.values.filter { it.place == id }.sortedBy { it.order }
             val goals = data.goals.values.filter { it.place == id }.sortedBy { it.order }
-            GroupHeader(t("Objetivos", "Goals"), "${goals.size}")
-            for (g in goals) OptionRow(g.name) { ui.nav.open(Route.ShowGoal(g.id)) }
-            QuietButton(t("Nuevo objetivo", "New goal")) { asking = PlaceQuestion.NEW_GOAL }
+            if (data.settings.goals) {
+                GroupHeader(t("Objetivos", "Goals"), "${goals.size}")
+                for (g in goals) OptionRow(g.name) { ui.nav.open(Route.ShowGoal(g.id)) }
+                QuietButton(t("Nuevo objetivo", "New goal")) { asking = PlaceQuestion.NEW_GOAL }
+            }
             GroupHeader(t("Proyectos", "Projects"), "${projects.size}")
             for (p in projects) OptionRow(p.name) { ui.nav.open(Route.ShowPlace(p.id)) }
             QuietButton(t("Nuevo proyecto", "New project")) { asking = PlaceQuestion.NEW_PROJECT }
@@ -145,18 +147,22 @@ fun PlaceScreen(ui: Ui, id: String) {
 private fun AppStore.nextProjectOrder(place: String?) =
     (data.projects.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
 
-/** Changes places with the one before it. */
-private fun Ui.moveUp(place: Entity) {
+/** Where something has to go to be just before the one above it. Only it changes, and not its neighbours. */
+internal fun orderAbove(orders: List<Double>, at: Int): Double =
+    if (at < 2) orders[0] - 1 else (orders[at - 2] + orders[at - 1]) / 2
+
+internal fun Ui.moveUp(one: Entity) {
     val data = store.data
-    when (place) {
-        is Project -> {
-            val before = data.projects.values.filter { it.place == place.place && it.order < place.order }.maxByOrNull { it.order } ?: return
-            store.save(place.copy(order = before.order), before.copy(order = place.order))
-        }
-        is Area -> {
-            val before = data.areas.values.filter { it.parent == place.parent && it.order < place.order }.maxByOrNull { it.order } ?: return
-            store.save(place.copy(order = before.order), before.copy(order = place.order))
-        }
+    fun <T : Entity> among(list: List<T>, order: (T) -> Double): Double? {
+        val at = list.indexOfFirst { it.id == one.id }
+        return if (at < 1) null else orderAbove(list.map(order), at)
+    }
+    when (one) {
+        is Project -> among(data.projects.values.filter { it.place == one.place }.sortedBy { it.order }) { it.order }?.let { store.save(one.copy(order = it)) }
+        is Area -> among(data.areas.values.filter { it.parent == one.parent }.sortedBy { it.order }) { it.order }?.let { store.save(one.copy(order = it)) }
+        is Action -> among(
+            data.actionsAt(data.place(one.place)?.id).filter { it.isRoutine == one.isRoutine && (it.isRoutine || Agenda.isOpen(it, data.records)) },
+        ) { it.order }?.let { store.save(one.copy(order = it)) }
     }
 }
 

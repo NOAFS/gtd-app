@@ -88,7 +88,7 @@ private fun details(ui: Ui, proposal: Proposal, action: Action?): List<Pair<Stri
     change(t("Fecha límite", "Deadline"), proposal.due, action?.due) { "${shortDate(it)}, ${it.year}" }
     change(t("Aparece el", "Appears on"), proposal.visibleFrom, action?.visibleFrom) { "${shortDate(it)}, ${it.year}" }
     change(t("Tiempo", "Time"), proposal.minutes, action?.minutes, ::duration)
-    change(t("Importancia", "Importance"), proposal.importance, action?.importance, ::nameOf)
+    change(t("Importancia", "Importance"), proposal.importance, action?.importance, ui.store::nameOf)
     change(t("Nota", "Note"), proposal.note, action?.note) { it }
     if (proposal.steps.isNotEmpty()) {
         val name = if (proposal.kind == ProposalKind.NEW_PROJECT) t("Acciones", "Actions") else t("Pasos nuevos", "New steps")

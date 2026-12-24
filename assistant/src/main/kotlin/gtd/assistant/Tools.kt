@@ -146,7 +146,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
             }
         }
         action.routine.at(today)?.let { put("routine", describe(it)) }
-        val names = action.goals.keys.mapNotNull { data.goals[it] }.filterNot { isPrivate(it.place) }.map { it.name }
+        val names = action.goals.keys.filter { data.settings.goals }.mapNotNull { data.goals[it] }.filterNot { isPrivate(it.place) }.map { it.name }
         if (names.isNotEmpty()) put("goals", JsonArray(names.map(::JsonPrimitive)))
         val done = data.records.of(action.id).filter { it.type == RecordType.DONE }.map { it.day }
         put("times_done", done.size)
@@ -173,7 +173,8 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
                 put("open_actions", data.actions.values.count { it.place == project.id && !it.isRoutine && Agenda.isOpen(it, data.records) })
             }
         }
-        putJsonArray("goals") {
+        // Who has turned them off does not want to hear about them.
+        if (data.settings.goals) putJsonArray("goals") {
             for (goal in data.goals.values.filter { visible(it.status) && !isPrivate(it.place) }.sortedBy { it.order }) addJsonObject {
                 put("id", goal.id)
                 put("name", goal.name)

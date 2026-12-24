@@ -112,7 +112,7 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
     /** Goals in force, with those that still have to be made concrete at the end. */
     val goals: List<Goal>
         get() = now.goals.values.filter { goal ->
-            (goal.status.at(today) ?: Status.ACTIVE) == Status.ACTIVE && (goal.place == null || isActive(goal.place, emptyMap()))
+            now.settings.goals && (goal.status.at(today) ?: Status.ACTIVE) == Status.ACTIVE && (goal.place == null || isActive(goal.place, emptyMap()))
         }.sortedWith(compareBy({ it.current == null }, { it.current?.value?.checkOn ?: LocalDate(9999, 1, 1) }, { it.order }))
 
     /** How many times something that helps [goal] was done, and how many different things. */

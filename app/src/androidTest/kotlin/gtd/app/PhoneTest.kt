@@ -241,7 +241,11 @@ class PhoneTest {
             insert("Birthday", midnight, midnight + 86_400_000, "--bind eventTimezone:s:UTC --bind allDay:i:1")
             insert("Tomorrow", midnight + 86_400_000, midnight + 2 * 86_400_000, "--bind eventTimezone:s:UTC --bind allDay:i:1")
             shell("pm grant ${context.packageName} android.permission.READ_CALENDAR")
-            val found = runBlocking { AndroidCalendar(context).appointments(store.today) }.sortedBy { it.name }
+            val calendar = AndroidCalendar(context)
+            fun appointments(without: Set<String>) = runBlocking { calendar.appointments(store.today, without) }.sortedBy { it.name }
+            assertEquals(listOf("test"), runBlocking { calendar.calendars() }.filter { it.id == id }.map { it.name })
+            assertEquals(emptyList<Appointment>(), appointments(without = setOf(id)))
+            val found = appointments(without = emptySet())
             assertEquals(listOf(Appointment("Birthday", null, null), Appointment("Dentist", LocalTime(10, 0), LocalTime(11, 0))), found)
         } finally {
             shell("content delete --uri $calendars/$id")

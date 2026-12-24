@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,12 +26,18 @@ interface PhoneCalendar {
     /** Asks for permission to read it, if it is missing, and says whether there is. */
     @Composable fun rememberPermission(onAnswer: (Boolean) -> Unit): () -> Unit
 
-    /** What [day] has, or nothing without permission. */
-    suspend fun appointments(day: LocalDate): List<Appointment>
+    /** The ones that the person has not hidden in their calendar app. */
+    suspend fun calendars(): List<CalendarName>
+
+    /** What [day] has, except in the calendars [without], or nothing without permission. */
+    suspend fun appointments(day: LocalDate, without: Set<String>): List<Appointment>
 
     /** Opens the person's calendar app on [day]. */
     fun open(day: LocalDate)
 }
+
+/** [account] tells apart two calendars with the same name. */
+data class CalendarName(val id: String, val name: String, val account: String)
 
 /** [from] is null when it takes the whole day or comes from the day before. */
 data class Appointment(val name: String, val from: LocalTime?, val to: LocalTime?)
@@ -49,9 +56,9 @@ fun AppointmentsLine(ui: Ui, calendar: PhoneCalendar) {
     val day = store.shownDay
     var text by remember(day) { mutableStateOf("") }
     // They can change in another app, so they are read again while they are on screen.
-    WhileVisible(day) {
+    WhileVisible(day to store.hiddenCalendars) {
         while (true) {
-            text = textOf(calendar.appointments(day), store.time.takeIf { it.date == day }?.time)
+            text = textOf(calendar.appointments(day, store.hiddenCalendars), store.time.takeIf { it.date == day }?.time)
             delay(60_000)
         }
     }
@@ -65,4 +72,18 @@ fun AppointmentsLine(ui: Ui, calendar: PhoneCalendar) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** Which calendars appear in Today on this phone. */
+@Composable
+internal fun CalendarsDialog(ui: Ui, calendar: PhoneCalendar, onClose: () -> Unit) {
+    var all by remember { mutableStateOf<List<CalendarName>?>(null) }
+    LaunchedEffect(Unit) { all = calendar.calendars() }
+    val found = all ?: return
+    ListDialog(t("Calendarios", "Calendars"), onClose, closeText = t("Listo", "Done")) {
+        if (found.isEmpty()) Hint(t("Este teléfono no tiene ningún calendario visible.", "This phone has no visible calendar."))
+        for (one in found) {
+            SwitchRow(one.name, one.account.takeIf { it != one.name }, one.id !in ui.store.hiddenCalendars) { ui.store.showCalendar(one.id, it) }
+        }
+    }
 }

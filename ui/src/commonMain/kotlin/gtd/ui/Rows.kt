@@ -131,9 +131,12 @@ fun OptionRow(text: String, onClick: () -> Unit) = Text(
 
 /** Something to avoid. It has no circle to tick: leaving it alone is the good outcome. */
 @Composable
-fun AvoidRow(name: String, times: Int, onTakeBack: () -> Unit, onClick: () -> Unit) = Row(
+fun AvoidRow(name: String, times: Int, onTakeBack: () -> Unit, onHold: () -> Unit, onClick: () -> Unit) = Row(
     modifier = Modifier.fillMaxWidth()
-        .clickable(role = Role.Button, onClickLabel = t("Anotar que ha ocurrido", "Note that it happened"), onClick = onClick)
+        .combinedClickable(
+            role = Role.Button, onClickLabel = t("Anotar que ha ocurrido", "Note that it happened"),
+            onLongClickLabel = t("Ver detalle", "See details"), onLongClick = onHold, onClick = onClick,
+        )
         .heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {

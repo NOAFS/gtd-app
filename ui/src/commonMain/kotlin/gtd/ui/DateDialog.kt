@@ -13,12 +13,13 @@ import kotlinx.datetime.LocalDate
 
 private const val MILLIS_PER_DAY = 86_400_000L
 
-/** Chooses a day from [first] on. With [onClear], the date can also be taken away. */
+/** Chooses a day from [first] to [last]. With [onClear], the date can also be taken away. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateDialog(
     initial: LocalDate?,
     first: LocalDate? = null,
+    last: LocalDate? = null,
     onClose: () -> Unit,
     onClear: (() -> Unit)? = null,
     onPick: (LocalDate) -> Unit,
@@ -28,7 +29,7 @@ fun DateDialog(
         initialDisplayedMonthMillis = (initial ?: first)?.let { it.toEpochDays() * MILLIS_PER_DAY },
         selectableDates = object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long) =
-                first == null || utcTimeMillis / MILLIS_PER_DAY >= first.toEpochDays()
+                (first == null || utcTimeMillis / MILLIS_PER_DAY >= first.toEpochDays()) && (last == null || utcTimeMillis / MILLIS_PER_DAY <= last.toEpochDays())
         },
     )
     val picked = state.selectedDateMillis?.let { LocalDate.fromEpochDays(it / MILLIS_PER_DAY) }

@@ -14,6 +14,7 @@ import gtd.core.Done
 import gtd.core.Entity
 import gtd.core.Gain
 import gtd.core.Goal
+import gtd.core.Importance
 import gtd.core.Horizon
 import gtd.core.Origin
 import gtd.core.Pending
@@ -441,6 +442,9 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         }
     }
 
+    /** As the person calls it. */
+    fun nameOf(importance: Importance): String = data.settings.importanceNames[importance.name]?.ifBlank { null } ?: usualName(importance)
+
     /** What the clock says, for what does not go by whole days. */
     val time: LocalDateTime get() = now()
 
@@ -460,6 +464,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     fun showAppointments(on: Boolean) {
         setLocal(APPOINTMENTS, "yes".takeIf { on })
         showsAppointments = on
+    }
+
+    /** The calendars whose appointments are not wanted on this phone. */
+    var hiddenCalendars by mutableStateOf(db.local(HIDDEN_CALENDARS)?.split('\n')?.toSet().orEmpty())
+        private set
+
+    fun showCalendar(id: String, on: Boolean) {
+        hiddenCalendars = if (on) hiddenCalendars - id else hiddenCalendars + id
+        setLocal(HIDDEN_CALENDARS, hiddenCalendars.joinToString("\n").ifEmpty { null })
     }
 
     /** Whether this phone gives reminders. Null if the person has not said. */
@@ -508,6 +521,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         const val LOOK = "look"
         const val OPEN_GROUPS = "openGroups"
         const val APPOINTMENTS = "appointments"
+        const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val REMINDERS = "reminders"
         private const val MONTH_DAYS = 31
         const val DRAFT = "draft"
