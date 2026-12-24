@@ -4,9 +4,10 @@ package gtd.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,6 +86,7 @@ fun ActionScreen(ui: Ui, id: String) {
             )
         }
 
+        NewBlock()
         ValueRow(t("Sitio", "Place"), nameOfPlace(data.place(action.place))) { asking = Question.PLACE }
         ValueRow(
             t("Repetición", "Repeats"),
@@ -147,6 +149,7 @@ fun ActionScreen(ui: Ui, id: String) {
                 val tag = store.tag(name)
                 change { copy(tags = tags + (tag.id to true)) }
             }
+            NewBlock()
             if (data.goals.isNotEmpty() && data.settings.goals) ValueRow(t("Ayuda a", "It helps"), namesOf(action.goals, store)) { asking = Question.GOALS }
             if (data.settings.attributes || data.settings.coins) {
                 ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { asking = Question.GAINS }
@@ -166,7 +169,7 @@ fun ActionScreen(ui: Ui, id: String) {
             }
         }
         if (!action.isRoutine) {
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+            Spacer(Modifier.afterBlock.height(16.dp))
             if (isDone) {
                 QuietButton(t("Volver a abrir", "Open again")) { store.reopen(action) }
             } else {

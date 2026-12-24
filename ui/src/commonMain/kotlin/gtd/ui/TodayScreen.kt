@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -89,11 +88,13 @@ fun TodayScreen(ui: Ui) {
 
     fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
 
-    fun LazyListScope.rows(group: Group) {
+    fun LazyListScope.rows(group: Group, goesOn: Boolean = false) {
         val left = pending[group].orEmpty()
         items(left.size, key = { "${group.name}-${left[it].action.id}" }) { i ->
             val p = left[i]
-            ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { touch(p) }, { options = p })
+            InBlock(i == 0, i == left.lastIndex && !goesOn) {
+                ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { touch(p) }, { options = p })
+            }
         }
     }
 
@@ -103,11 +104,12 @@ fun TodayScreen(ui: Ui) {
         val task = pending[Group.TASK]?.firstOrNull()?.action
         if (task != null) {
             item(key = "task") { GroupHeader(store.titleOf(Group.TASK), null) }
-            rows(Group.TASK)
+            rows(Group.TASK, goesOn = !task.isRoutine)
             if (!task.isRoutine) item(key = "advance") {
-                QuietButton(t("He avanzado", "I made progress")) { if (store.data.settings.taskRoutine == null && today.pending.any { it.action.isRoutine }) isAskingRoutine = task else advance(task) }
+                InBlock(isFirst = false, isLast = true) {
+                    QuietButton(t("He avanzado", "I made progress")) { if (store.data.settings.taskRoutine == null && today.pending.any { it.action.isRoutine }) isAskingRoutine = task else advance(task) }
+                }
             }
-            item(key = "task-end") { HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         } else if (day == store.today && store.data.settings.taskOfTheDay && store.data.agenda.next(day).isNotEmpty() && done[Group.TASK] == null && today.advanced.isEmpty()) {
             store.taskToGoOnWith?.let { last ->
                 item(key = "go-on") { QuietButton(t("Seguir con «${last.name}»", "Go on with “${last.name}”")) { store.chooseTaskOfTheDay(last) } }
@@ -147,8 +149,10 @@ fun TodayScreen(ui: Ui) {
             if (AVOID in open) {
                 items(today.avoid.size, key = { "avoid-${today.avoid[it].action.id}" }) { i ->
                     val a = today.avoid[i]
-                    AvoidRow(a.action.name, a.records.size, { store.takeBack(a) }, { ui.nav.open(Route.EditAction(a.action.id)) }) {
-                        ui.offerUndo(t("${a.action.name}, anotado", "${a.action.name}, noted"), store.happened(a))
+                    InBlock(i == 0, i == today.avoid.lastIndex) {
+                        AvoidRow(a.action.name, a.records.size, { store.takeBack(a) }, { ui.nav.open(Route.EditAction(a.action.id)) }) {
+                            ui.offerUndo(t("${a.action.name}, anotado", "${a.action.name}, noted"), store.happened(a))
+                        }
                     }
                 }
             }
@@ -161,11 +165,15 @@ fun TodayScreen(ui: Ui) {
             if (DONE in open) {
                 items(today.advanced.size, key = { "advanced-${today.advanced[it].id}" }) { i ->
                     val a = today.advanced[i]
-                    ActionRow(a.name, hasAdvancedText(), true, { store.takeBackAdvance(a) }, { ui.nav.open(Route.EditAction(a.id)) })
+                    InBlock(i == 0, i == count - 1) {
+                        ActionRow(a.name, hasAdvancedText(), true, { store.takeBackAdvance(a) }, { ui.nav.open(Route.EditAction(a.id)) })
+                    }
                 }
                 items(finished.size, key = { "done-${finished[it].action.id}" }) { i ->
                     val d = finished[i]
-                    ActionRow(titleOf(d.action, d.variant), null, true, { store.undo(d) }, { ui.nav.open(Route.EditAction(d.action.id)) })
+                    InBlock(i == 0 && today.advanced.isEmpty(), i == finished.lastIndex) {
+                        ActionRow(titleOf(d.action, d.variant), null, true, { store.undo(d) }, { ui.nav.open(Route.EditAction(d.action.id)) })
+                    }
                 }
             }
         }
@@ -195,8 +203,8 @@ internal fun RoutineOfTheTaskDialog(ui: Ui, routines: List<Action>, onClose: () 
         }
         Hint(
             t(
-                "Se marcará al avanzar en la tarea del día o al terminarla. Se cambia en Ajustes.",
-                "It will be marked when the task of the day advances or is finished. You can change it in Settings.",
+                "Se marcará al avanzar en la tarea del día o al terminarla. Se cambia en Ajustes, en Funciones.",
+                "It will be marked when the task of the day advances or is finished. You can change it in Settings, in Features.",
             ),
         )
         OptionRow(t("Ninguna", "None")) { choose(null) }

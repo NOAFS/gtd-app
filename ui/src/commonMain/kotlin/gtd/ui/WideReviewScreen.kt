@@ -40,7 +40,7 @@ fun WideReviewScreen(ui: Ui, horizon: Horizon) {
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, t("Revisión de ", "Review of ") + nameOf(horizon, start))
         LinearProgressIndicator({ (at + 1f) / steps.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 when (steps[at]) {
                     WideStep.LOOK_BACK -> t("¿Qué ha pasado?", "What happened?")

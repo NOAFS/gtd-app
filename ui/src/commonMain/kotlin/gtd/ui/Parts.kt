@@ -56,7 +56,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -92,10 +91,10 @@ fun TopBar(ui: Ui, title: String, over: String? = null, actions: @Composable Row
  * thing, [title] is its name, and what is changed goes [over] it.
  */
 @Composable
-fun Page(ui: Ui, title: String, over: String? = null, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) =
+fun Page(ui: Ui, title: String, over: String? = null, actions: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit) =
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, title, over, actions)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content = content)
+        Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content)
     }
 
 class MenuScope(private val close: () -> Unit) {
@@ -365,7 +364,7 @@ fun Notice(title: String, text: String, onClose: () -> Unit) = AlertDialog(
 @Composable
 fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(
     onClick,
-    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).heightIn(min = 52.dp),
+    Modifier.afterBlock.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).heightIn(min = 52.dp),
     enabled = enabled,
     shape = MaterialTheme.shapes.medium,
 ) { Text(text) }

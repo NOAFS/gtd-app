@@ -2,6 +2,7 @@
 package gtd.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Entity
@@ -161,13 +161,18 @@ fun AreasScreen(ui: Ui) {
                 )
             }
         }
-        items(open, key = { it.place.id }) { PlaceRow(ui, it) }
+        // Each area with what is inside it.
+        items(open.size, key = { open[it].place.id }) { i ->
+            InBlock(open[i].depth == 0, i == open.lastIndex || open[i + 1].depth == 0) { PlaceRow(ui, open[i]) }
+        }
         val loose = data.countLoose()
-        if (loose > 0) item(key = "loose") { ValueRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) } }
+        if (loose > 0) item(key = "loose") { InBlock(isFirst = true, isLast = true) { ValueRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) } } }
         item(key = "new") { QuietButton(t("Nueva área", "New area")) { isNaming = true } }
         if (closed.isNotEmpty()) {
             item(key = "closed") { GroupHeader(t("Cerrados", "Closed"), "${closed.size}") }
-            items(closed, key = { it.place.id }) { PlaceRow(ui, Nested(it.place, 0)) }
+            items(closed.size, key = { closed[it].place.id }) { i ->
+                InBlock(i == 0, i == closed.lastIndex) { PlaceRow(ui, Nested(closed[i].place, 0)) }
+            }
         }
     }
     if (isDirecting) {
@@ -214,6 +219,7 @@ private fun PlaceRow(ui: Ui, nested: Nested) {
         Modifier.fillMaxWidth().clickable(role = Role.Button) { ui.nav.open(if (place is Goal) Route.ShowGoal(place.id) else Route.ShowPlace(place.id)) }
             .heightIn(min = 52.dp)
             .padding(start = (20 + nested.depth * 20).dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             nameOfPlace(place),

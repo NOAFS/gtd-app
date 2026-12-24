@@ -163,6 +163,7 @@ fun RoutineScreen(ui: Ui, id: String) {
                 }
             }
             Shape.EVERY, Shape.AFTER -> {
+                NewBlock()
                 Stepper(if (d.shape == Shape.EVERY) t("Cada", "Every") else t("Pasados", "After"), d.n, 1..60) { d = d.copy(n = it) }
                 Choices(
                     listOf(
@@ -175,6 +176,7 @@ fun RoutineScreen(ui: Ui, id: String) {
                 ValueRow(t("Empieza", "Starts"), relativeDate(d.start, today)) { isPickingDate = true }
             }
             Shape.QUOTA -> {
+                NewBlock()
                 Stepper(t("Veces", "Times"), d.times, 1..(if (d.per == Period.WEEK) 7 else 28)) { d = d.copy(times = it) }
                 Choices(
                     listOf(Period.WEEK to t("por semana", "a week"), Period.MONTH to t("al mes", "a month")),
@@ -213,6 +215,7 @@ fun RoutineScreen(ui: Ui, id: String) {
             )
         }
         if (d.shape == Shape.EVERY || d.shape == Shape.WEEKDAYS) {
+            NewBlock()
             SwitchRow(
                 t("Es algo que quiero evitar", "It is something I want to avoid"),
                 t("Se toca solo si ocurre. Si no, el día cuenta como superado.", "Touch it only if it happens. Otherwise the day counts as overcome."),

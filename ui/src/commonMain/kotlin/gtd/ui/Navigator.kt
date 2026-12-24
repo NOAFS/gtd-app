@@ -11,6 +11,9 @@ import kotlinx.serialization.json.Json
 @Serializable
 enum class Tab { TODAY, NEXT, AREAS, REVIEW }
 
+@Serializable
+enum class SettingsPart { PLANNING, LOOK, FEATURES, DATA, ABOUT }
+
 /** Where one can be, on top of a tab. */
 @Serializable
 sealed interface Route {
@@ -33,6 +36,7 @@ sealed interface Route {
     @Serializable data object Prizes : Route
     @Serializable data object Search : Route
     @Serializable data object Settings : Route
+    @Serializable data class SettingsOf(val part: SettingsPart) : Route
     @Serializable data object Tags : Route
     @Serializable data object Trash : Route
     @Serializable data object Import : Route

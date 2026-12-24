@@ -157,7 +157,7 @@ def open_tasks_screen():
     open_tab("Today")
     tap_to_see("^More options$", "^Settings$")
     tap("^Settings$")
-    scroll_to("Tasks in Nextcloud")
+    tap("^Data and copies$")
     tap_to_see("Tasks in Nextcloud", "This list is not encrypted")
 
 

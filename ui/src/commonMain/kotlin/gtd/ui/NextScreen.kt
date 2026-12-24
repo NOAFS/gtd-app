@@ -71,7 +71,7 @@ fun NextScreen(ui: Ui) {
         if (all.isNotEmpty()) {
             item(key = "filters") {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterChip(minutes != null, { if (minutes == null) choosing = Filter.TIME else minutes = null }, {
@@ -101,8 +101,9 @@ fun NextScreen(ui: Ui) {
                 }
             }
         }
-        items(next, key = { it.id }) { action ->
-            ActionRow(action.name, noteOf(ui, action), false, { ui.touch(action) }, { options = action })
+        items(next.size, key = { next[it].id }) { i ->
+            val action = next[i]
+            InBlock(i == 0, i == next.lastIndex) { ActionRow(action.name, noteOf(ui, action), false, { ui.touch(action) }, { options = action }) }
         }
     }
 

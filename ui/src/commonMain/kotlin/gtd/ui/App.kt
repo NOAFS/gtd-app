@@ -133,6 +133,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Prizes -> PrizesScreen(ui)
     Route.Search -> SearchScreen(ui)
     Route.Settings -> SettingsScreen(ui)
+    is Route.SettingsOf -> SettingsPartScreen(ui, route.part)
     Route.Tags -> TagsScreen(ui)
     Route.Trash -> TrashScreen(ui)
     Route.Import -> ImportScreen(ui)

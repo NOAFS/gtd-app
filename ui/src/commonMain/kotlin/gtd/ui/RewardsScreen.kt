@@ -20,13 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import gtd.core.Action
 import gtd.core.Attribute
 import gtd.core.Gain
 import gtd.core.Prize
 import gtd.core.Purchase
 import gtd.core.Rewards
-import gtd.core.at
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
@@ -57,6 +55,7 @@ fun AttributesScreen(ui: Ui) {
                 ),
             )
         }
+        NewBlock()
         for (one in attributes) {
             ValueRow(one.name, "${totals[one.id] ?: 0}") { open = if (open == one.id) null else one.id }
             Hint(t("En el último año: ", "In the last year: ") + signed(year[one.id] ?: 0))
@@ -81,6 +80,7 @@ fun PrizesScreen(ui: Ui) {
     Page(ui, t("Recompensas", "Rewards")) {
         Text(coins(balance), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineSmall)
         val prizes = store.data.prizes.values.sortedBy { it.order }
+        NewBlock()
         for (prize in prizes) {
             PrizeRow(prize, prize.price <= balance, { taking = prize }) {
                 ui.offerUndo(t("${prize.name}, borrada", "${prize.name}, deleted"), store.delete(prize))

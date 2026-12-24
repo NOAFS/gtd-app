@@ -22,6 +22,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
@@ -38,6 +39,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -652,7 +654,9 @@ class AppTest {
 
             // A touch takes both back.
             touch("Pedir cita en la peluquería")
-            onNodeWithText("He avanzado").performScrollTo().assertExists()
+            // The list was further down.
+            onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+            onNodeWithText("He avanzado").assertExists()
             assertTrue(store.data.agenda.today(store.today).done.isEmpty())
             touch("He avanzado")
             waitForIdle()
@@ -725,7 +729,7 @@ class AppTest {
             touchIcon("Más opciones")
             touch("Papelera")
             shot("trash")
-            touch("Área: Jardín")
+            touch("Jardín")
             assertEquals("Jardín", db.snapshot.areas.getValue("jardin").name)
         }
     }
@@ -736,6 +740,7 @@ class AppTest {
             touchIcon("Más opciones")
             touch("Ajustes")
             shot("settings")
+            touch("Planificación")
             onNodeWithText("Cada día por separado").performScrollTo().performClick()
             onNodeWithText("Miércoles").performScrollTo().performClick()
             onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
@@ -862,7 +867,7 @@ class AppTest {
             onNodeWithText("Cumple de Ana · 17:30 Dentista").assertExists()
             touchIcon("Día anterior")
             onNodeWithText("Cumple de Ana · 8:00 Desayuno · 17:30 Dentista").assertExists()
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
             onNodeWithText("Calendarios").performScrollTo().performClick()
             shot("calendars")
             touch("Cumpleaños")
@@ -1074,6 +1079,7 @@ class AppTest {
         phone(platform = object : Platform.Bare() { override val tasks = tasks }) {
             touchIcon("Más opciones")
             touch("Ajustes")
+            touch("Datos y copias")
             onNodeWithText("Tareas en Nextcloud").performScrollTo().performClick()
             onNodeWithText("no va cifrada", substring = true).assertExists()
             touch("Salud")
@@ -1108,6 +1114,7 @@ class AppTest {
             runOnIdle { assertEquals(1 to true, asked to store.remindsHere) }
             touchIcon("Más opciones")
             touch("Ajustes")
+            touch("Funciones")
             onNodeWithText("Permitir la hora exacta").performScrollTo().assertExists()
             shot("reminders")
             onNodeWithText("Avisos en este teléfono").performScrollTo().performClick()
@@ -1465,7 +1472,7 @@ class AppTest {
     @Test fun theColourOfTheAppCanBeChosen() {
         sample()
         phone(dark = true) {
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             onNodeWithText("Rosa").performScrollTo().performClick()
             runOnIdle { assertEquals("328", db.local("accent")) }
             onNodeWithContentDescription("Tono del color de la app").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(214f) }
@@ -1513,7 +1520,7 @@ class AppTest {
             override val phoneColors = PhoneColors(Color(0xFF2A4B7C))
         }
         phone(platform = object : Platform.Bare() { override val widgets = control }) {
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
             touch("Filas más juntas")
             onNodeWithText("Oscuro").performScrollTo().performClick()
@@ -1528,6 +1535,23 @@ class AppTest {
         }
     }
 
+    @Test fun eachLookShowsWhatBelongsTogether() {
+        sample()
+        db.write {
+            put(Area("mente", "Mente", parent = "salud", order = 1.0))
+            put(Goal("g", "Dormir mejor", start, "salud"))
+        }
+        for (look in listOf(Look.LIGHT, Look.DARK, Look.BLACK, Look.INK)) {
+            for ((name, route) in listOf("today" to null, "place" to Route.ShowPlace("salud"), "settings" to Route.Settings, "features" to Route.SettingsOf(SettingsPart.FEATURES), "areas" to Tab.AREAS)) {
+                phone(look = look) {
+                    runOnIdle { if (route is Route) nav.open(route) else if (route is Tab) nav.open(route) }
+                    waitForIdle()
+                    shot("blocks-$name-$look")
+                }
+            }
+        }
+    }
+
     @Test fun theClosingsCanBeCopied() {
         sample()
         var copied = ""
@@ -1536,7 +1560,7 @@ class AppTest {
             override suspend fun closings() = listOf(Closing(0, "La app falló", "java.lang.IllegalStateException"))
             override fun copy(text: String) { copied = text }
         }) {
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.ABOUT)) }
             onNodeWithText("Cierres inesperados").performScrollTo().performClick()
             onNodeWithText("La app falló").assertExists()
             shot("closings")
@@ -1607,10 +1631,12 @@ class AppTest {
         phone {
             touch("Áreas")
             onNodeWithText("Tocar la guitarra").assertExists()
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
             onNodeWithText("Objetivos").performScrollTo().performClick()
             onNodeWithText("Tarea del día").performScrollTo().performClick()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             onNodeWithText("Tinta electrónica").performScrollTo().performClick()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
             onAllNodesWithText("Esencial").onFirst().performScrollTo().performClick()
             onNode(hasSetTextAction()).performTextReplacement("Sin falta")
             touch("Aceptar")
@@ -1637,12 +1663,13 @@ class AppTest {
         Language.isSpanish = false
         phone(platform = object : Platform.Bare() { override val language = control }) {
             runOnIdle { nav.open(Route.Settings) }
-            onNodeWithText("Language on this phone (Idioma)").performScrollTo()
+            touch("Look and language (Idioma)")
+            onNodeWithText("Language (Idioma)").performScrollTo()
             onNodeWithText("Español").performScrollTo().performClick()
-            onNodeWithText("Ajustes").assertExists()
+            onNodeWithText("Aspecto e idioma (Language)").assertExists()
             shot("settings-language")
             onNodeWithText("English").performScrollTo().performClick()
-            onNodeWithText("Settings").assertExists()
+            onNodeWithText("Look and language (Idioma)").assertExists()
             assertEquals(LanguageChoice.ENGLISH, control.chosen)
         }
     }
@@ -1698,7 +1725,7 @@ class AppTest {
     @Test fun oneLimitForEveryDayOrOneForEach() {
         sample()
         phone {
-            runOnIdle { nav.open(Route.Settings) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
             fun limit(row: String, minutes: String) {
                 onNodeWithText(row).performScrollTo().performClick()
                 // More than an hour can be written as minutes too.

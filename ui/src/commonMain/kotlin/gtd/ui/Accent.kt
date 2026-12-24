@@ -53,6 +53,8 @@ private fun named() = listOf(
     Accent.GREY to t("Gris", "Grey"),
 )
 
+internal fun nameOf(accent: Accent) = named().firstOrNull { it.first == accent }?.second ?: t("Otro color", "Another colour")
+
 /**
  * The same colour in another hue, with the same light. What was readable stays just as readable,
  * because contrast only depends on the light of both colours.

@@ -89,6 +89,7 @@ fun StatsScreen(ui: Ui) {
             Empty(t("No hay nada anotado en estos días", "Nothing was recorded in these days"))
             return@Page
         }
+        NewBlock()
         Figure(t("Cosas hechas", "Things done"), "${stats.times}")
         if (before > 0) {
             Hint(
@@ -190,16 +191,19 @@ fun HistoryScreen(ui: Ui, id: String) {
                 item(key = "empty") { Empty(t("Todavía no hay nada anotado", "Nothing has been recorded yet")) }
                 return@LazyColumn
             }
-            item(key = "totals") { Totals(ui, action, counted) }
+            item(key = "totals") { InBlock(isFirst = true, isLast = true) { Totals(ui, action, counted) } }
             for ((month, records) in shown.groupBy { LocalDate(it.first.day.year, it.first.day.month, 1) }) {
                 item(key = "$month") {
                     val name = monthName(month.month.number).replaceFirstChar { it.uppercase() }
                     GroupHeader(if (month.year == today.year) name else "$name ${month.year}", "${records.count { it.first.type != RecordType.SKIPPED }}")
                 }
-                items(records, key = { it.first.id }) { (record, times) ->
-                    ValueRow(longDate(record.day).replaceFirstChar { it.uppercase() }, noteOf(record, times, action)) {
-                        ui.nav.open(Tab.TODAY)
-                        store.show(record.day)
+                items(records.size, key = { records[it].first.id }) { i ->
+                    val (record, times) = records[i]
+                    InBlock(i == 0, i == records.lastIndex) {
+                        ValueRow(longDate(record.day).replaceFirstChar { it.uppercase() }, noteOf(record, times, action)) {
+                            ui.nav.open(Tab.TODAY)
+                            store.show(record.day)
+                        }
                     }
                 }
             }

@@ -215,7 +215,7 @@ try:
     open_tab("Today")
     tap("^More options$")
     tap("^Settings$")
-    scroll_to("Synchronisation and copies")
+    tap("^Data and copies$")
     tap("Synchronisation and copies")
     connect()
     password = find(r"^[a-z]+( [a-z]+){5}$").get("text")

@@ -233,6 +233,7 @@ fun WidgetLookScreen(ui: Ui, id: Int) = Page(ui, t("Aspecto del widget", "Look o
     val look = control.looks[id] ?: WidgetLook()
     fun save(new: WidgetLook) = control.change(id, new)
     Preview(look, control.phoneColors.copy(app = ui.store.accent), ui.store.look.isDark())
+    NewBlock()
     SwitchRow(t("Con grupos", "With groups"), t("Con los mismos títulos que Hoy. Toca un título para cerrarlo o abrirlo.", "With the same titles as Today. Touch a title to close it or open it."), look.groups) { save(look.copy(groups = it)) }
     SwitchRow(t("Filas más juntas", "Closer rows"), t("Caben más, pero cuesta más acertar con el dedo.", "More of them fit, but they are harder to touch."), look.isTight) { save(look.copy(isTight = it)) }
     GroupHeader(t("Opacidad del fondo", "Opacity of the background"), "${look.opacity} %")

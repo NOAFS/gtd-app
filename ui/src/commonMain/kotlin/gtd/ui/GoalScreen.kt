@@ -92,6 +92,7 @@ fun GoalScreen(ui: Ui, id: String) {
             CurrentMilestone(ui, goal, current.key, current.value, onDate = { asking = Ask.DATE })
         }
 
+        NewBlock()
         SavedText(goal.note, t("Cómo va", "How it is going"), { text -> change { copy(note = text, noteDate = store.today) } })
         goal.noteDate?.let { Hint(t("Anotado: ", "Noted: ") + relativeDate(it, store.today)) }
 
@@ -236,7 +237,7 @@ fun ConcretizeScreen(ui: Ui, id: String) {
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, goal.name)
         LinearProgressIndicator({ (at + 1f) / Question.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 textOf(question),
                 Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },

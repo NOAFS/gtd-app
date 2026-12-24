@@ -1,0 +1,1 @@
+Cada sección va en su bloque, con un título más claro, en toda la app. Los ajustes tienen cinco entradas. Se elige el color de la app y el de la letra del widget, que ya se lee sobre cualquier foto. En Siguientes se puede ocultar lo que tenga una etiqueta. Los tiempos se escriben en horas y minutos.

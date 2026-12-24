@@ -86,6 +86,7 @@ fun TasksScreen(ui: Ui) {
                 ),
             )
         }
+        NewBlock()
         SwitchRow(t("Incluir las notas", "Include the notes"), t("También sin cifrar.", "Also without encryption."), withNotes) { withNotes = it }
         view.problem?.let { Hint(explain(it)) }
         if (isWorking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
