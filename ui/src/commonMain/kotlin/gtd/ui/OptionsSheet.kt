@@ -48,7 +48,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
         Asking.DATE -> return DateDialog(null, today.plus(1, DateTimeUnit.DAY), onClose = onClose, onPick = ::postpone)
         Asking.QUANTITY -> return AskDialog(
             t("¿Cuánto has hecho?", "How much did you do?"),
-            action.quantity?.let(::number).orEmpty(), isNumber = true, suffix = action.unit, onClose = onClose,
+            action.quantity?.let(::number).orEmpty(), isNumber = true, unit = action.unit, onClose = onClose,
         ) { answer ->
             val quantity = readNumber(answer) ?: return@AskDialog
             val undo = store.complete(pending, quantity = quantity)

@@ -1,7 +1,7 @@
 # Tasks in Nextcloud
 
 An option, off by default, that shows some actions in the Tasks app of Nextcloud and in any other
-that uses CalDAV. It is turned on in Settings, «Tasks in Nextcloud», once the app synchronises with a
+that uses CalDAV. It is turned on in Settings, «Data and copies», «Tasks in Nextcloud», once the app synchronises with a
 Nextcloud. Turn it on in only one phone.
 
 ## It is not encrypted

@@ -352,6 +352,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
         Problem.PasswordChanged -> MainButton(t("Escribir la nueva contraseña", "Enter the new password")) { isEntering = true }
         else -> MainButton(t("Sincronizar ahora", "Synchronise now"), !view.running && !isMoving) { ui.launch { control.sync() } }
     }
+    NewBlock()
     ValueRow(t("Carpeta", "Folder"), shownFolder(view.folder)) { isChoosing = true }
     if (isMoving) {
         Hint(t("Llevando tus datos a la otra carpeta", "Taking your data to the other folder"))

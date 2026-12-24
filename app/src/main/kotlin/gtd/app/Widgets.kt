@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.app
 
+import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -34,10 +35,11 @@ class Widgets(private val context: Context, private val onChange: () -> Unit) : 
     /** What only the system knows. Not for the main thread. */
     fun refresh() {
         placed = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, TodayWidgetReceiver::class.java)).toList()
+        // Some systems do not have wallpapers.
+        val picture = runCatching { WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
         phoneColors = PhoneColors(
-            // Some systems do not have wallpapers.
-            wallpaper = runCatching { WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
-                ?.primaryColor?.toArgb()?.let { Color(it) },
+            wallpaper = picture?.primaryColor?.toArgb()?.let { Color(it) },
+            isLight = if (SDK_INT >= S) picture?.let { it.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0 } else null,
             lightAccent = system(android.R.color.system_accent1_600),
             darkAccent = system(android.R.color.system_accent1_200),
             lightBackground = system(android.R.color.system_accent1_50),

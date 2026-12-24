@@ -46,6 +46,13 @@ if [ "$api" -ge 33 ]; then
   "$adb" shell am force-stop $app
   start
   shows spanish 'Siguientes'
+  # Several times, because what the system says can come in another order.
+  for _ in 1 2 3 4; do
+    "$adb" shell cmd locale set-app-locales $app --locales en
+    shows english 'Next'
+    "$adb" shell cmd locale set-app-locales $app --locales es
+    shows spanish 'Siguientes'
+  done
   "$adb" shell cmd locale set-app-locales $app --locales en
   shows english 'Next'
 fi

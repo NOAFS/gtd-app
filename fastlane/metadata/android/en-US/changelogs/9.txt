@@ -1,0 +1,1 @@
+Each section is in its own block, with a clearer title, in the whole app. Settings have five entries. The colour of the app can be chosen, and that of the letters of the widget, which can now be read over any picture. Next can hide what has a tag. Times are written in hours and minutes.

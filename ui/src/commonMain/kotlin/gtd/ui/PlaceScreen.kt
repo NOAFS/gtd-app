@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -91,6 +90,7 @@ fun PlaceScreen(ui: Ui, id: String) {
                     data.projects[id]?.let { store.save(it.copy(note = text, noteDate = store.today)) }
                 })
                 place.noteDate?.let { Hint(t("Anotado: ", "Noted: ") + relativeDate(it, store.today)) }
+                NewBlock()
                 SwitchRow(
                     t("En orden", "In order"),
                     t("Solo la primera acción pendiente sale en Siguientes", "Only the first open action appears in Next"),
@@ -120,7 +120,7 @@ fun PlaceScreen(ui: Ui, id: String) {
             for (p in projects) OptionRow(p.name) { ui.nav.open(Route.ShowPlace(p.id)) }
             QuietButton(t("Nuevo proyecto", "New project")) { asking = PlaceQuestion.NEW_PROJECT }
             val areas = data.areas.values.filter { it.parent == id }.sortedBy { it.order }
-            if (areas.isNotEmpty()) GroupHeader(t("Áreas dentro", "Areas inside"), "${areas.size}")
+            GroupHeader(t("Áreas dentro", "Areas inside"), "${areas.size}")
             for (a in areas) OptionRow(a.name) { ui.nav.open(Route.ShowPlace(a.id)) }
             QuietButton(t("Nueva área dentro", "New area inside")) { asking = PlaceQuestion.NEW_AREA }
         }
@@ -206,10 +206,7 @@ private fun ActionsOf(ui: Ui, place: String?) {
     AddField(t("Añadir una acción", "Add an action")) { store.save(store.newAction(it, place)) }
     if (routines.isNotEmpty()) GroupHeader(t("Rutinas", "Routines"), "${routines.size}")
     for (action in routines) {
-        Column {
-            OptionRow(action.name) { ui.nav.open(Route.EditAction(action.id)) }
-            Hint(noteInPlace(ui, action).orEmpty())
-        }
+        OptionRow(action.name, noteInPlace(ui, action)) { ui.nav.open(Route.EditAction(action.id)) }
     }
     if (done.isNotEmpty()) {
         GroupHeader(t("Hechas", "Done"), "${done.size}", showDone) { showDone = !showDone }

@@ -18,4 +18,4 @@ To list them again: `./gradlew :app:dependencies --configuration releaseRuntimeC
 
 python-mnemonic asks to keep its notice: The MIT License (MIT), Copyright (c) 2013-2016 Pavol Rusnak.
 
-The texts are in `app/src/main/assets/licenses`, and the app shows them in Settings.
+The texts are in `app/src/main/assets/licenses`, and the app shows them in Settings, «About».

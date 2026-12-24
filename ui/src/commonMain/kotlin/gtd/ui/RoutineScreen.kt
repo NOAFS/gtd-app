@@ -141,8 +141,7 @@ fun RoutineScreen(ui: Ui, id: String) {
         action.copy(routine = timeline, variants = if (routine == null || d.avoid) null else d.variants(), due = action.due.takeIf { routine == null })
     }
 
-    Page(ui, t("Repetición", "Repeats")) {
-        Hint(action.name)
+    Page(ui, action.name, over = t("Repetición", "Repeats")) {
         Choices(
             listOf(
                 Shape.ONCE to t("Una sola vez", "Only once"),
@@ -164,6 +163,7 @@ fun RoutineScreen(ui: Ui, id: String) {
                 }
             }
             Shape.EVERY, Shape.AFTER -> {
+                NewBlock()
                 Stepper(if (d.shape == Shape.EVERY) t("Cada", "Every") else t("Pasados", "After"), d.n, 1..60) { d = d.copy(n = it) }
                 Choices(
                     listOf(
@@ -176,6 +176,7 @@ fun RoutineScreen(ui: Ui, id: String) {
                 ValueRow(t("Empieza", "Starts"), relativeDate(d.start, today)) { isPickingDate = true }
             }
             Shape.QUOTA -> {
+                NewBlock()
                 Stepper(t("Veces", "Times"), d.times, 1..(if (d.per == Period.WEEK) 7 else 28)) { d = d.copy(times = it) }
                 Choices(
                     listOf(Period.WEEK to t("por semana", "a week"), Period.MONTH to t("al mes", "a month")),
@@ -203,11 +204,18 @@ fun RoutineScreen(ui: Ui, id: String) {
                 { it == d.expires }, { d = d.copy(expires = it) },
             )
             Hint(
-                if (d.expires) t("Es un hábito: si pasa el momento, se deja pasar.", "It is a habit: when the moment is gone, it is gone.")
-                else t("Es una tarea que vuelve: sigue pendiente hasta hacerla, y nunca se acumulan dos.", "It is a task that comes back: it stays until done, and two never pile up."),
+                if (d.expires) t(
+                    "Es un hábito: si pasa el momento, se deja pasar. Si el lunes no meditas, el martes no te lo reclama y el lunes queda sin hacer.",
+                    "It is a habit: when the moment is gone, it is gone. If you do not meditate on Monday, Tuesday does not ask you for it, and Monday stays undone.",
+                )
+                else t(
+                    "Es una tarea que vuelve: sigue pendiente hasta hacerla, y nunca se acumulan dos. Si el lunes no sacas la basura, el martes sigue en Hoy.",
+                    "It is a task that comes back: it stays until done, and two never pile up. If you do not take the rubbish out on Monday, it is still in Today on Tuesday.",
+                ),
             )
         }
         if (d.shape == Shape.EVERY || d.shape == Shape.WEEKDAYS) {
+            NewBlock()
             SwitchRow(
                 t("Es algo que quiero evitar", "It is something I want to avoid"),
                 t("Se toca solo si ocurre. Si no, el día cuenta como superado.", "Touch it only if it happens. Otherwise the day counts as overcome."),

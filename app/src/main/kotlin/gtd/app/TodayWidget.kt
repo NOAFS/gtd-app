@@ -5,8 +5,15 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.style.StyleSpan
+import android.util.TypedValue
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -18,6 +25,7 @@ import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -30,6 +38,7 @@ import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
+import androidx.glance.unit.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -58,14 +67,20 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** The colours of a widget, which the home screen chooses by whether the phone is dark. */
-private class Palette(look: WidgetLook, phone: PhoneColors) {
-    private val light = look.colors(isDark = false, phone)
-    private val dark = look.colors(isDark = true, phone)
+/**
+ * The colours of a widget, which the home screen chooses by whether the phone is dark. It cannot
+ * choose the shadow, so if there is one it stays with the letters that it was made for.
+ */
+private class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
+    private val now = look.colors(isDark, phone)
+    private val light = if (now.halo == null) look.colors(isDark = false, phone) else now
+    private val dark = if (now.halo == null) look.colors(isDark = true, phone) else now
+    val halo: Color? = now.halo
     private fun of(color: WidgetColors.() -> Color) = ColorProvider(light.color(), dark.color())
     val background = of { background }
     val ink = of { ink }
     val quiet = of { quiet }
+    val title = of { title }
     val accent = of { accent }
     val line = of { line }
 }
@@ -82,7 +97,8 @@ class TodayWidget : GlanceAppWidget() {
         // Reads the store inside, so that it follows its changes while it is alive.
         provideContent {
             val look = widgets.of(widget)
-            Content(context, look, Palette(look, widgets.phoneColors), store.widgetGroups())
+            val isDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            Content(context, look, Palette(look, widgets.phoneColors.copy(app = store.accent), isDark), store.widgetGroups())
         }
     }
 
@@ -93,50 +109,49 @@ class TodayWidget : GlanceAppWidget() {
         val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val left = groups.filter { it.name != WidgetGroup.DONE }.sumOf { it.rows.size }
-            Text(
-                if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"),
-                GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
-                TextStyle(colors.ink, 16.sp, FontWeight.Bold),
+            Letters(
+                context, colors, if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"), { ink }, 16, isBold = true,
+                modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
             )
             Icon(
-                R.drawable.ic_plus, t("Capturar", "Capture"), colors,
+                R.drawable.ic_plus, R.drawable.ic_plus_shadow, t("Capturar", "Capture"), colors,
                 actionStartActivity(Intent(context, MainActivity::class.java).setAction(MainActivity.CAPTURE)),
             )
         }
         if (groups.isEmpty()) {
-            Text(t("Nada para hoy", "Nothing for today"), GlanceModifier.fillMaxWidth().padding(12.dp).clickable(openApp), TextStyle(colors.quiet, 14.sp))
+            Letters(context, colors, t("Nada para hoy", "Nothing for today"), { quiet }, 14, modifier = GlanceModifier.fillMaxWidth().padding(12.dp).clickable(openApp))
         } else {
             LazyColumn(GlanceModifier.fillMaxSize()) {
                 for (group in groups) {
                     // What is done can always be put away.
                     val hasTitle = look.groups || group.name == WidgetGroup.DONE
                     val isOpen = !hasTitle || group.name !in look.closed
-                    if (hasTitle) item(group.name.hashCode().toLong()) { Title(group, isOpen, look, colors) }
-                    if (isOpen) items(group.rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(it, look, colors, openApp) }
+                    if (hasTitle) item(group.name.hashCode().toLong()) { Title(context, group, isOpen, look, colors) }
+                    if (isOpen) items(group.rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(context, it, look, colors, openApp) }
                 }
             }
         }
     }
 
     @Composable
-    private fun Title(group: WidgetGroup, isOpen: Boolean, look: WidgetLook, colors: Palette) = Row(
+    private fun Title(context: Context, group: WidgetGroup, isOpen: Boolean, look: WidgetLook, colors: Palette) = Row(
         GlanceModifier.fillMaxWidth().clickable(actionRunCallback<Fold>(actionParametersOf(GROUP to group.name)))
             .padding(start = 12.dp, end = 12.dp, top = if (look.isTight) 6.dp else 12.dp, bottom = if (look.isTight) 4.dp else 8.dp)
             .semantics { contentDescription = if (isOpen) t("${group.title}, abierto", "${group.title}, open") else t("${group.title}, cerrado", "${group.title}, closed") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("${group.title} · ${group.rows.size}", GlanceModifier.defaultWeight(), TextStyle(colors.accent, 13.sp, FontWeight.Bold), maxLines = 1)
-        Image(
-            ImageProvider(if (isOpen) R.drawable.ic_open else R.drawable.ic_closed), null, GlanceModifier.size(20.dp),
-            colorFilter = ColorFilter.tint(colors.accent),
+        Letters(context, colors, "${group.title} · ${group.rows.size}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
+        Drawing(
+            if (isOpen) R.drawable.ic_open else R.drawable.ic_closed, if (isOpen) R.drawable.ic_open_shadow else R.drawable.ic_closed_shadow,
+            null, colors, { title }, GlanceModifier.size(20.dp),
         )
     }
 
     @Composable
-    private fun Line(row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
+    private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle,
+                if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, R.drawable.ic_circle_shadow,
                 if (row.isDone) t("Hecho: ${row.title}. Deshacer", "Done: ${row.title}. Undo") else t("Completar ${row.title}", "Complete ${row.title}"),
                 colors,
                 if (row.needsApp) openApp
@@ -144,19 +159,47 @@ class TodayWidget : GlanceAppWidget() {
                 look.isTight,
             )
             Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(openApp)) {
-                Text(row.title, style = TextStyle(if (row.isDone) colors.quiet else colors.ink, 15.sp), maxLines = if (look.isTight) 1 else 2)
-                if (row.note != null) Text(row.note!!, style = TextStyle(colors.quiet, 12.sp), maxLines = 1)
+                Letters(context, colors, row.title, { if (row.isDone) quiet else ink }, 15, maxLines = if (look.isTight) 1 else 2)
+                row.note?.let { Letters(context, colors, it, { quiet }, 12) }
             }
         }
         Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.line)) {}
     }
 
     @Composable
-    private fun Icon(image: Int, description: String, colors: Palette, onClick: Action, isTight: Boolean = false) = Image(
-        ImageProvider(image), description,
-        GlanceModifier.size(width = 48.dp, height = if (isTight) 36.dp else 48.dp).padding(horizontal = 12.dp, vertical = if (isTight) 6.dp else 12.dp).clickable(onClick),
-        colorFilter = ColorFilter.tint(colors.accent),
-    )
+    private fun Icon(image: Int, shadow: Int, description: String, colors: Palette, onClick: Action, isTight: Boolean = false) = Box(
+        GlanceModifier.size(width = 48.dp, height = if (isTight) 36.dp else 48.dp).clickable(onClick), contentAlignment = Alignment.Center,
+    ) { Drawing(image, shadow, description, colors, { accent }, GlanceModifier.size(24.dp)) }
+
+    @Composable
+    private fun Drawing(image: Int, shadow: Int, description: String?, colors: Palette, color: Palette.() -> ColorProvider, modifier: GlanceModifier) = Box(modifier) {
+        colors.halo?.let { Image(ImageProvider(shadow), null, modifier, colorFilter = ColorFilter.tint(ColorProvider(it, it))) }
+        Image(ImageProvider(image), description, modifier, colorFilter = ColorFilter.tint(colors.color()))
+    }
+
+    /** Glance cannot give letters a shadow. If they need it, they come from a file that has it. */
+    @Composable
+    private fun Letters(
+        context: Context,
+        colors: Palette,
+        text: String,
+        color: Palette.() -> ColorProvider,
+        size: Int,
+        isBold: Boolean = false,
+        maxLines: Int = 1,
+        modifier: GlanceModifier = GlanceModifier,
+    ) {
+        val halo = colors.halo
+        if (halo == null) return Text(text, modifier, TextStyle(colors.color(), size.sp, if (isBold) FontWeight.Bold else null), maxLines = maxLines)
+        val layout = if (halo == Color.Black) R.layout.widget_text_shadow_dark else R.layout.widget_text_shadow_light
+        val views = RemoteViews(context.packageName, layout).apply {
+            setTextViewText(R.id.widget_text, if (isBold) SpannableString(text).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, 0) } else text)
+            setTextColor(R.id.widget_text, colors.color().getColor(context).toArgb())
+            setTextViewTextSize(R.id.widget_text, TypedValue.COMPLEX_UNIT_SP, size.toFloat())
+            setInt(R.id.widget_text, "setMaxLines", maxLines)
+        }
+        AndroidRemoteViews(views, modifier)
+    }
 
     /** Closes a group, or opens it. */
     class Fold : ActionCallback {

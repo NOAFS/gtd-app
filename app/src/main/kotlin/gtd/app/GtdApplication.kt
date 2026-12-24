@@ -64,6 +64,7 @@ class GtdApplication : Application(), SyncHost {
         super.onCreate()
         Closings.watch(this)
         language.read(resources.configuration)
+        isDark = isDark(resources.configuration)
         // With the colours of the wallpaper, they have to follow it. Some systems do not have any.
         runCatching {
             WallpaperManager.getInstance(this).addOnColorsChangedListener({ _, _ -> updateWidget() }, Handler(Looper.getMainLooper()))
@@ -94,6 +95,7 @@ class GtdApplication : Application(), SyncHost {
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
+        store.onAccentChanged = ::updateWidget
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
         return Opened(store, sync, tasks, AndroidPlatform(this, ServerSync(this, sync, tasks, Connection(KeystoreSecrets(this, "connecting"))), tasks, reminders, language, widgets), reminders, files.recoveredFrom)
@@ -136,11 +138,18 @@ class GtdApplication : Application(), SyncHost {
         }
     }
 
+    private var isDark = false
+
+    private fun isDark(now: Configuration) = now.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val wasSpanish = Language.isSpanish
-        language.read(newConfig)
-        if (Language.isSpanish != wasSpanish) updateWidget()
+        val wasDark = isDark
+        language.follow(newConfig)
+        isDark = isDark(newConfig)
+        // The shadow of the letters does not change by itself with the phone.
+        if (Language.isSpanish != wasSpanish || isDark != wasDark) updateWidget()
     }
 
     /** Different on each phone and after installing again, even if the files are copied over. */

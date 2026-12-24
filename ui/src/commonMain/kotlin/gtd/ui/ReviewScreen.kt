@@ -52,7 +52,7 @@ fun ReviewScreen(ui: Ui) {
     val store = ui.store
     val review = remember(store.data, store.today) { store.review }
     val plan = store.plan(review.currentWeek)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
+    Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
         ScreenTitle(nameOf(Tab.REVIEW))
         // The month and the year go on from the weekly review, so they are offered once it is done.
         val wider = listOf(Horizon.MONTH, Horizon.YEAR).firstOrNull(review::isDue)
@@ -94,6 +94,7 @@ fun ReviewScreen(ui: Ui) {
             GroupHeader(t("Resultados de ", "Outcomes of ") + nameOf(horizon, start), null)
             Outcomes(ui, wide, canAdd = false)
         }
+        NewBlock()
         OptionRow(t("Estadísticas", "Statistics")) { ui.nav.open(Route.Stats) }
         if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
         if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
@@ -170,7 +171,7 @@ fun WeeklyReviewScreen(ui: Ui) {
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, t("Revisión semanal", "Weekly review"))
         LinearProgressIndicator({ (step.ordinal + 1f) / Step.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 titleOf(step, review.isLate),
                 Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },

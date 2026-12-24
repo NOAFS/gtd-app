@@ -187,17 +187,18 @@ class PhoneTest {
         }
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Look and language (Idioma)").performClick()
         try {
             compose.onNodeWithText("Español").performScrollTo().performClick()
-            shows("Ajustes")
+            shows("Aspecto e idioma (Language)")
             waitFor(20) { languageOfAndroid() == "es" }
             it.recreate()
-            shows("Ajustes")
+            shows("Aspecto e idioma (Language)")
             assertEquals(LanguageChoice.SPANISH, app.language.chosen)
         } finally {
             onMain { app.language.choose(LanguageChoice.SYSTEM) }
         }
-        shows("Settings")
+        shows("Look and language (Idioma)")
         waitFor(20) { languageOfAndroid() == "en" }
     }
 

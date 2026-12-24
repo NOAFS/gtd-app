@@ -49,6 +49,9 @@ fun PlusIcon() = Lines(listOf(12f to 5f, 12f to 19f), listOf(5f to 12f, 19f to 1
 fun MinusIcon() = Lines(listOf(5f to 12f, 19f to 12f))
 
 @Composable
+fun CheckIcon() = Lines(listOf(5f to 12.5f, 10f to 17.5f, 19f to 7f))
+
+@Composable
 fun BackIcon() = Lines(listOf(15f to 5f, 8f to 12f, 15f to 19f))
 
 @Composable
