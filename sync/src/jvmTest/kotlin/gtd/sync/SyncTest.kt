@@ -44,6 +44,19 @@ class SyncTest {
     }
 
     @Test
+    fun aFolderCalledTheSameInAnotherPlaceIsAnotherOne() {
+        connected()
+        val sync = start()
+        assertTrue(sync.isSameFolder(account.copy(password = "nueva")))
+        assertTrue(sync.isSameFolder(account.copy(url = account.url.trimEnd('/'))))
+        for (other in listOf(
+            account.copy(url = "https://otra.example.org/remote.php/dav/files/ana/"), account.copy(url = account.url.replace("https://", "https://otra.")),
+            account.copy(url = account.url + "mas/"), account.copy(user = "luis"), account.copy(folder = "Otra"),
+        )) assertFalse(sync.isSameFolder(other), "${other.url} ${other.user} ${other.folder}")
+        assertFalse(Sync(MemoryLog("x") { "y" }, Secrets(), world.crypto, { world.folder }, { world.time }).isSameFolder(account))
+    }
+
+    @Test
     fun losingTheConnectionIsSaidUntilConnectingAgain() {
         connected()
         secrets.isBroken = true
