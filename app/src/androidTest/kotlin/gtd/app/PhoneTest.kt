@@ -32,6 +32,7 @@ import gtd.core.Cadence
 import gtd.core.Importance
 import gtd.core.Period
 import gtd.core.Routine
+import gtd.core.Tag
 import gtd.core.log.Kinds
 import gtd.ui.AppStore
 import gtd.ui.Language
@@ -143,6 +144,29 @@ class PhoneTest {
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         Unit
+    }
+
+    @Test fun severalActionsMoveTogether() = open().use {
+        val names = listOf("Sweep", "Mop")
+        val tag = Database.newId()
+        val actions = names.map { name -> store.newAction(name).copy(tags = mapOf(tag to true)) }
+        onMain { store.save(Tag(tag, "t_home"), *actions.toTypedArray()) }
+        fun places() = compose.runOnIdle { actions.map { store.data.actions.getValue(it.id).place } }
+        compose.onNodeWithText("Areas").performClick()
+        compose.onNodeWithText("No place").performClick()
+        compose.onNodeWithText("Move several at once").performClick()
+        compose.onNodeWithText("#t_home (2)").performClick()
+        // What is chosen stays when the phone turns.
+        it.recreate()
+        compose.runOnIdle { Language.isSpanish = false }
+        compose.onNodeWithText("Move 2").performClick()
+        compose.onNodeWithText("In a new area").performClick()
+        compose.onNodeWithText("OK").performClick()
+        val area = compose.runOnIdle { store.data.areas.values.single { it.name == "Home" }.id }
+        assertEquals(listOf(area, area), places())
+        compose.onNodeWithText("Undo").performClick()
+        assertEquals(listOf(null, null), places())
+        compose.runOnIdle { assertTrue(store.data.areas.isEmpty()) }
     }
 
     @Test fun theLanguageCanBeChosen() = open().use {

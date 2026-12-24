@@ -50,8 +50,13 @@ if [ "$api" -ge 33 ]; then
 fi
 
 echo "== What Android would take to another phone"
-"$adb" root > /dev/null
-"$adb" wait-for-device
+# Changing to root restarts what adb talks to, and the answer can get lost on the way.
+for _ in 1 2 3 4 5; do
+  "$adb" root > /dev/null 2>&1 || true
+  sleep 2
+  timeout 60 "$adb" wait-for-device
+  [ "$("$adb" shell id -u || true)" != 0 ] || break
+done
 "$adb" shell bmgr enable true
 "$adb" shell bmgr transport com.android.localtransport/.LocalTransport
 "$adb" shell settings put secure backup_local_transport_parameters is_device_transfer=true
