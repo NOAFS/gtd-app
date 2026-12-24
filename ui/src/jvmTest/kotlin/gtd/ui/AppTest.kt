@@ -389,6 +389,14 @@ class AppTest {
         }
     }
 
+    @Test fun whatIsSharedManyTimesDoesNotFillTheBox() {
+        store = AppStore(db) { time }
+        store.draft = "A medias"
+        repeat(5) { store.addToDraft("x".repeat(60_000)) }
+        assertTrue(store.draft.startsWith("A medias\nx"))
+        assertTrue(store.draft.length <= 100_001)
+    }
+
     @Test fun anEarlierDayCanBeCorrected() {
         sample()
         phone(dark = true) {

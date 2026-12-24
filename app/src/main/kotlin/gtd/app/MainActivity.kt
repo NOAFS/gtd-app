@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -140,7 +141,16 @@ class MainActivity : ComponentActivity() {
         outState.putString(PLACE, nav.save())
     }
 
+    /** Any app can send one, also with things inside that cannot be read, which would close this one. */
     private fun handle(intent: Intent) {
+        try {
+            read(intent)
+        } catch (e: RuntimeException) {
+            Log.w("gtd", "What another app sent cannot be read: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun read(intent: Intent) {
         // Coming back from the list of recent apps repeats what opened it, such as a text already noted.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.isHierarchical && it.scheme == LINK_SCHEME }
