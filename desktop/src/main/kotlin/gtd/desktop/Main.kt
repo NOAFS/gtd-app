@@ -40,6 +40,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.sun.jna.Function
 import gtd.ui.App
 import gtd.ui.AppTheme
 import gtd.ui.Language
@@ -166,7 +167,16 @@ fun main(arguments: Array<String>) {
     }
     turn.end()
     // Something that was still waiting for the network must not keep the program alive.
+    if (!isWindows) endWithin(seconds = 2)
     exitProcess(0)
+}
+
+/**
+ * On Linux, now and then, Java and the graphics library wait for each other for ever while the program ends.
+ * The window has gone, but the program would stay in memory. With this, the system ends it. The data are already closed.
+ */
+private fun endWithin(seconds: Int) {
+    runCatching { Function.getFunction("c", "alarm").invokeInt(arrayOf(seconds)) }.onFailure { println("There is no alarm: $it") }
 }
 
 /** Tab always goes on to the next thing. In long texts it would write a tab, and nobody could leave without a mouse. */

@@ -1,8 +1,8 @@
 name: Program for the computer
-# Only on request, or when this file changes, to spare the free minutes: those of Windows count double.
+# Only on request, or when the program or this file changes, to spare the free minutes: those of Windows count double.
 on:
   push:
-    paths: [".github/workflows/desktop.yml"]
+    paths: [".github/workflows/desktop.yml", "desktop/src/main/**"]
   workflow_dispatch:
 
 permissions:

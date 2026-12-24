@@ -53,8 +53,12 @@ fun CaptureScreen(ui: Ui) {
     val origin = if ((ui.nav.route as? Route.Capture)?.fromOutside == true) Origin.WIDGET else Origin.APP
 
     val canSave = text.text.isNotBlank()
+    // A key that is held down repeats before the screen has gone.
+    var isSaved by remember { mutableStateOf(false) }
     fun save() {
-        if (canSave && store.capture(text.text, origin, due)) ui.nav.back()
+        if (isSaved || !canSave || !store.capture(text.text, origin, due)) return
+        isSaved = true
+        ui.nav.back()
     }
     // On the whole screen, because choosing a date takes the keyboard away from the text.
     val saveWithKeys = Modifier.onPreviewKeyEvent {
