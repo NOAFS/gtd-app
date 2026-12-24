@@ -36,7 +36,7 @@ fi
 "$adb" shell settings put global hide_error_dialogs 1
 look() {
   "$adb" shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
-  "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml"
+  "$adb" shell cat /sdcard/ui.xml > "build/phone/$1.xml" || true
 }
 # It may have said so before that, and then it stays there, taking every touch.
 close_warning() {
