@@ -97,6 +97,30 @@ fun Page(ui: Ui, title: String, over: String? = null, actions: @Composable RowSc
         Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content)
     }
 
+/** A screen that asks [question], the one [at] of [count], with the [buttons] to go on always in sight. */
+@Composable
+internal fun QuestionPage(
+    ui: Ui,
+    title: String,
+    question: String,
+    at: Int,
+    count: Int,
+    buttons: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) = Column(Modifier.fillMaxSize().imePadding()) {
+    TopBar(ui, title)
+    LinearProgressIndicator({ (at + 1f) / count }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+    Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text(
+            question,
+            Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        content()
+    }
+    buttons()
+}
+
 class MenuScope(private val close: () -> Unit) {
     @Composable
     fun Item(text: String, onClick: () -> Unit) = DropdownMenuItem({ Text(text) }, {

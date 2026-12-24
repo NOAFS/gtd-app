@@ -4,7 +4,6 @@ package gtd.assistant
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
-import gtd.core.Goal
 import gtd.core.Importance
 import gtd.core.Project
 import gtd.core.Proposal

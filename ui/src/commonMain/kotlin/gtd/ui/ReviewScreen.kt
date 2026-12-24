@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,8 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Entity
@@ -168,38 +160,33 @@ fun WeeklyReviewScreen(ui: Ui) {
     // Another phone may have finished it meanwhile.
     LaunchedEffect(review.isDone) { if (review.isDone) ui.nav.back() }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar(ui, t("Revisión semanal", "Weekly review"))
-        LinearProgressIndicator({ (step.ordinal + 1f) / Step.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Text(
-                titleOf(step, review.isLate),
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            when (step) {
-                Step.LAST_WEEK -> LookBack(ui, review, Horizon.WEEK)
-                Step.INBOX -> Clarify(ui)
-                Step.STALLED -> Stalled(ui, review)
-                Step.DRAGGING -> Dragging(ui, review)
-                Step.WAITING -> Waiting(ui, review)
-                Step.AREAS -> QuietAreas(ui, review)
-                Step.HABITS -> Habits(ui, review)
-                Step.NEXT_WEEK -> NextWeek(ui, review)
+    QuestionPage(
+        ui, t("Revisión semanal", "Weekly review"), titleOf(step, review.isLate), step.ordinal, Step.entries.size,
+        buttons = {
+            if (step != Step.NEXT_WEEK) {
+                MainButton(t("Siguiente", "Next"), onClick = ::goOn)
+            } else {
+                MainButton(t("Terminar", "Finish")) {
+                    val plan = store.plan(review.closingWeek)
+                    store.save(plan.copy(reviewed = store.today))
+                    store.goToReviewStep(Horizon.WEEK, 0)
+                    ui.say(t("Revisión terminada", "Review finished"))
+                }
             }
+            val at = store.reviewStep(Horizon.WEEK)
+            if (at > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(Horizon.WEEK, at - 1) }
+        },
+    ) {
+        when (step) {
+            Step.LAST_WEEK -> LookBack(ui, review, Horizon.WEEK)
+            Step.INBOX -> Clarify(ui)
+            Step.STALLED -> Stalled(ui, review)
+            Step.DRAGGING -> Dragging(ui, review)
+            Step.WAITING -> Waiting(ui, review)
+            Step.AREAS -> QuietAreas(ui, review)
+            Step.HABITS -> Habits(ui, review)
+            Step.NEXT_WEEK -> NextWeek(ui, review)
         }
-        if (step != Step.NEXT_WEEK) {
-            MainButton(t("Siguiente", "Next"), onClick = ::goOn)
-        } else {
-            MainButton(t("Terminar", "Finish")) {
-                val plan = store.plan(review.closingWeek)
-                store.save(plan.copy(reviewed = store.today))
-                store.goToReviewStep(Horizon.WEEK, 0)
-                ui.say(t("Revisión terminada", "Review finished"))
-            }
-        }
-        val at = store.reviewStep(Horizon.WEEK)
-        if (at > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(Horizon.WEEK, at - 1) }
     }
 }
 

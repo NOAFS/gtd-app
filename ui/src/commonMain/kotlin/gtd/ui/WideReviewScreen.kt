@@ -1,24 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import gtd.core.Area
 import gtd.core.Horizon
 import gtd.core.Review
@@ -37,37 +23,33 @@ fun WideReviewScreen(ui: Ui, horizon: Horizon) {
     val at = store.reviewStep(horizon).coerceIn(steps.indices)
     LaunchedEffect(review.isDone(horizon)) { if (review.isDone(horizon)) ui.nav.back() }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar(ui, t("Revisión de ", "Review of ") + nameOf(horizon, start))
-        LinearProgressIndicator({ (at + 1f) / steps.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Text(
-                when (steps[at]) {
-                    WideStep.LOOK_BACK -> t("¿Qué ha pasado?", "What happened?")
-                    WideStep.DIRECTIONS -> t("¿Vas hacia donde quieres?", "Are you going where you want?")
-                    WideStep.GOALS -> t("¿Te acercas a tus metas?", "Are you getting closer to your milestones?")
-                    WideStep.PLAN -> nameOf(horizon, horizon.next(start)).replaceFirstChar { it.uppercase() }
-                },
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            when (steps[at]) {
-                WideStep.LOOK_BACK -> LookBack(ui, review, horizon)
-                WideStep.DIRECTIONS -> Directions(ui)
-                WideStep.GOALS -> Goals(ui, review, horizon)
-                WideStep.PLAN -> PlanNext(ui, review, horizon)
+    val question = when (steps[at]) {
+        WideStep.LOOK_BACK -> t("¿Qué ha pasado?", "What happened?")
+        WideStep.DIRECTIONS -> t("¿Vas hacia donde quieres?", "Are you going where you want?")
+        WideStep.GOALS -> t("¿Te acercas a tus metas?", "Are you getting closer to your milestones?")
+        WideStep.PLAN -> nameOf(horizon, horizon.next(start)).replaceFirstChar { it.uppercase() }
+    }
+    QuestionPage(
+        ui, t("Revisión de ", "Review of ") + nameOf(horizon, start), question, at, steps.size,
+        buttons = {
+            if (at < steps.lastIndex) {
+                MainButton(t("Siguiente", "Next")) { store.goToReviewStep(horizon, at + 1) }
+            } else {
+                MainButton(t("Terminar", "Finish")) {
+                    store.save(store.plan(start, horizon).copy(reviewed = store.today))
+                    store.goToReviewStep(horizon, 0)
+                    ui.say(t("Revisión terminada", "Review finished"))
+                }
             }
+            if (at > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(horizon, at - 1) }
+        },
+    ) {
+        when (steps[at]) {
+            WideStep.LOOK_BACK -> LookBack(ui, review, horizon)
+            WideStep.DIRECTIONS -> Directions(ui)
+            WideStep.GOALS -> Goals(ui, review, horizon)
+            WideStep.PLAN -> PlanNext(ui, review, horizon)
         }
-        if (at < steps.lastIndex) {
-            MainButton(t("Siguiente", "Next")) { store.goToReviewStep(horizon, at + 1) }
-        } else {
-            MainButton(t("Terminar", "Finish")) {
-                store.save(store.plan(start, horizon).copy(reviewed = store.today))
-                store.goToReviewStep(horizon, 0)
-                ui.say(t("Revisión terminada", "Review finished"))
-            }
-        }
-        if (at > 0) QuietButton(t("Paso anterior", "Previous step")) { store.goToReviewStep(horizon, at - 1) }
     }
 }
 
