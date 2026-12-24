@@ -1,0 +1,40 @@
+name: Update on phones
+on:
+  # Only on request, to spare the free minutes. It uses what other runs of Check have built.
+  workflow_dispatch:
+    inputs:
+      old:
+        description: Run of Check that built the old version
+        required: true
+      new:
+        description: Run of Check that built the new version
+        required: true
+      apis:
+        description: Versions of Android, by their number
+        default: "[36]"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  phones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.apis) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: old, run-id: "${{ inputs.old }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: new, run-id: "${{ inputs.new }}", github-token: "${{ github.token }}" }
+      - run: tools/update-test.sh ${{ matrix.api }} old/release/app-release.apk new/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-${{ matrix.api }}
+          path: build/phone/*.xml
+          retention-days: 3
