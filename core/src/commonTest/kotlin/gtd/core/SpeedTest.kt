@@ -46,7 +46,8 @@ class SpeedTest {
     @Test fun fiveYearsStayFast() {
         val data = used()
         val times = mapOf(
-            "today" to best { data.with(emptyMap()).agenda.today(today) },
+            // Something new each time, because the same day is only worked out once.
+            "today" to best { data.with(mapOf(("tag" to "t") to Tag("t", "Tag"))).agenda.today(today) },
             "one more record" to best {
                 data.with(listOf(Record("new", "a0", RecordType.DONE, today, Long.MAX_VALUE, today))).agenda.today(today)
             },
