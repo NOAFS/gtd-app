@@ -399,7 +399,9 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
             put("cadence", when (val c = routine.cadence) {
                 is gtd.core.Cadence.Weekdays -> c.days.sorted().joinToString(", ") { it.name.lowercase() }
                 is gtd.core.Cadence.Every -> "every ${c.n} ${c.unit.name.lowercase()}, from ${c.anchor}"
-                is gtd.core.Cadence.AfterLast -> "${c.n} ${c.unit.name.lowercase()} after the last time"
+                is gtd.core.Cadence.AfterLast -> 
+                    if (c.isSpaced) "to review what was learned: ${(c.before + c.n).joinToString(", ")} days after each time, and then always ${c.n}"
+                    else "${c.n} ${c.unit.name.lowercase()} after the last time"
                 is gtd.core.Cadence.Quota -> "${c.times} times per ${c.per.name.lowercase()}"
             })
             put("if_missed", routine.ifMissed.name.lowercase())

@@ -92,6 +92,10 @@ fun ActionScreen(ui: Ui, id: String) {
             t("Repetición", "Repeats"),
             routine?.let(::describe) ?: t("Una sola vez", "Only once"),
         ) { ui.nav.open(Route.EditRoutine(id)) }
+        if (action.isSpaced(today) && status == Status.ACTIVE) {
+            val next = remember(data, today) { data.agenda.comesBack(action, today) }
+            if (next != null) ValueRow(t("Próximo repaso", "Next review"), relativeDate(maxOf(next, today), today)) { ui.nav.open(Route.History(id)) }
+        }
         if (!action.isRoutine) {
             ValueRow(t("Fecha", "Date"), action.due?.let { relativeDate(it, today) } ?: t("Sin fecha", "No date")) {
                 asking = Question.DATE

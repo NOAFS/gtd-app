@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -1642,6 +1643,145 @@ class AppTest {
             assertEquals("ET", shown())
             turn("#agenda", "Ocultas")
             assertEquals("ELPT", shown())
+        }
+    }
+
+    private fun withTags() = db.write {
+        put(Tag("t1", "calle"))
+        put(Tag("t2", "ordenador"))
+        put(Action("A", "Echar una carta", start, Importance.IMPROVEMENT, tags = mapOf("t1" to true)))
+        put(Action("B", "Comparar seguros del coche", start, Importance.ESSENTIAL, place = "casa", minutes = 30, tags = mapOf("t2" to true)))
+        put(Action("C", "Recoger las gafas nuevas", start, place = "salud", minutes = 20, tags = mapOf("t1" to true)))
+        put(Action("D", "Elegir plantas para la terraza", start, Importance.IMPROVEMENT, place = "jardin", tags = mapOf("t1" to true, "t2" to true)))
+    }
+
+    @Test fun nextCanBeGrouped() {
+        sample()
+        withTags()
+        fun groups() = store.groupsOf(store.data.agenda.next(store.today), store.grouping).map { g -> g.title to g.actions.map { it.id }.sorted().joinToString("") }
+        phone {
+            touch("Siguientes")
+            for ((name, by) in listOf("Por importancia" to "importance", "Por área" to "area", "Por etiqueta" to "tag")) {
+                onNodeWithText(if (store.grouping == Grouping.NONE) "Agrupar" else nameOf(store.grouping)).performClick()
+                if (by == "importance") shot("group-dialog")
+                onAllNodesWithText(name).onLast().performClick()
+                waitForIdle()
+                when (by) {
+                    "importance" -> assertEquals(listOf("Esencial" to "B", "Importante" to "CCitaMedidas", "Mejora" to "AD"), groups())
+                    // The action of a project is in the area of the project.
+                    "area" -> assertEquals(listOf("Salud" to "C", "Hogar" to "BMedidas", "Hogar · Jardín" to "D", "Sin área" to "ACita"), groups())
+                    // With two tags it is in both.
+                    else -> assertEquals(listOf("#calle" to "ACD", "#ordenador" to "BD", "Sin etiqueta" to "CitaMedidas"), groups())
+                }
+            }
+            assertEquals(2, onAllNodesWithText("Elegir plantas para la terraza").fetchSemanticsNodes().size)
+            // A group closes with a touch.
+            touch("#calle")
+            waitForIdle()
+            onNodeWithText("Echar una carta").assertDoesNotExist()
+            touch("#calle")
+            // Doing it in one takes it out of both.
+            onAllNodesWithText("Elegir plantas para la terraza").onFirst().performClick()
+            waitForIdle()
+            onNodeWithText("Elegir plantas para la terraza").assertDoesNotExist()
+            // The filters go on working, and there are no groups for other tags.
+            store.save(store.data.actions.getValue("A").let { it.copy(tags = it.tags + ("t2" to true)) })
+            touch("Etiquetas")
+            touch("calle")
+            touch("Listo")
+            waitForIdle()
+            assertTrue(onAllNodesWithText("#calle").fetchSemanticsNodes().isNotEmpty())
+            // It is only in the note of the action, not a title.
+            onNodeWithText("#ordenador").assert(hasText("Echar una carta"))
+            onNodeWithText("Echar una carta").assertExists()
+        }
+        // It stays for the next time, also when there is nothing left to group by.
+        reopen()
+        phone { touch("Siguientes"); onNodeWithText("Por etiqueta").assertExists() }
+        db.write { listOf("t1", "t2").forEach { delete(store0().tags.getValue(it)) } }
+        phone { touch("Siguientes"); onNodeWithText("Agrupar").assertExists() }
+    }
+
+    @Test fun reviewsFurtherAndFurtherApart() {
+        sample()
+        db.write { put(Action("kanji", "Repasar los kanji del tema 3", start, minutes = 15)) }
+        fun next() = store.data.agenda.comesBack(store.data.actions.getValue("kanji"), store.today)
+        fun march(day: Int) = LocalDate(2026, 3, day)
+        phone {
+            runOnIdle { nav.open(Route.EditRoutine("kanji")) }
+            touch("Repasos, cada vez más separados")
+            shot("reviews-usual")
+            onNodeWithContentDescription("Quitar la espera de 60 días").performScrollTo().performClick()
+            write("Añadir otra espera, en días", "21")
+            onNodeWithText("hoy, mañana, sábado, martes", substring = true).assertExists()
+            onNodeWithText("Guardar").performScrollTo().performClick()
+        }
+        val routine = db.snapshot.actions.getValue("kanji").routine.values.single()
+        assertEquals(Cadence.AfterLast(30, Period.DAY, march(11), listOf(1, 2, 3, 7, 14, 21)), routine.cadence)
+        phone {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Importante"))
+            touch("Importante")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Repasar los kanji del tema 3"))
+            touch("Repasar los kanji del tema 3")
+            onNodeWithText("Repasar los kanji del tema 3, hecho. Próximo repaso: mañana").assertExists()
+            assertEquals(march(12), next())
+        }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        phone {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Repasar los kanji del tema 3"))
+            touch("Repasar los kanji del tema 3")
+            assertEquals(march(14), next())
+            runOnIdle { nav.open(Route.EditAction("kanji")) }
+            onNodeWithText("Próximo repaso").assertExists()
+            shot("reviews-action")
+        }
+        // Forgotten, so they are close together again.
+        time = LocalDateTime(2026, 3, 14, 9, 0)
+        phone {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Repasar los kanji del tema 3"))
+            hold("Repasar los kanji del tema 3")
+            shot("reviews-options")
+            touch("Hecho, y volver a empezar")
+            waitForIdle()
+            assertEquals(march(15), next())
+            touch("Deshacer")
+            waitForIdle()
+            assertEquals(march(14), next())
+            assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "kanji" })
+            assertEquals(routine, store.data.actions.getValue("kanji").routine.values.single())
+        }
+    }
+
+    @Test fun theNewScreensInBothLooks() {
+        sample()
+        withTags()
+        db.write { put(Action("kanji", "Repasar los kanji del tema 3", start, minutes = 15, routine = mapOf(start to Routine(Cadence.AfterLast(60, Period.DAY, LocalDate(2026, 3, 11), listOf(1, 2, 3, 7, 14, 30)))))) }
+        for (dark in listOf(false, true)) {
+            val look = if (dark) "dark" else "light"
+            for (by in Grouping.entries) phone(dark) {
+                runOnIdle { store.groupBy(by); nav.open(Tab.NEXT) }
+                waitForIdle()
+                shot("next-by-${by.name.lowercase()}-$look")
+            }
+            phone(dark) {
+                runOnIdle { nav.open(Route.EditRoutine("kanji")) }
+                waitForIdle()
+                shot("reviews-$look")
+                onNodeWithText("Guardar").performScrollTo()
+                shot("reviews-end-$look")
+            }
+            phone(dark) {
+                runOnIdle { if ("IMPORTANT" !in store.openGroups) store.toggleGroup("IMPORTANT") }
+                onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Repasar los kanji del tema 3"))
+                hold("Repasar los kanji del tema 3")
+                shot("reviews-options-$look")
+            }
+        }
+        Language.isSpanish = false
+        phone(fontScale = 1.8f) {
+            runOnIdle { nav.open(Route.EditRoutine("kanji")) }
+            waitForIdle()
+            shot("reviews-large")
         }
     }
 

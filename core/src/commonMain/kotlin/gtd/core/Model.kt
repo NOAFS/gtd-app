@@ -40,10 +40,22 @@ sealed interface Cadence {
         init { require(n > 0) { "n must be positive" } }
     }
 
-    /** [n] periods after the last time it was done; due on [first] until then. */
+    /**
+     * [n] periods after the last time it was done; due on [first] until then. With [before] it is
+     * for reviewing what one learns: the first waits are those days, one after each time it is done
+     * from [first] on, and only then [n]. A version that does not know [before] still repeats it.
+     */
     @Serializable
-    data class AfterLast(val n: Int, val unit: Period, val first: LocalDate) : Cadence {
-        init { require(n > 0) { "n must be positive" } }
+    data class AfterLast(val n: Int, val unit: Period, val first: LocalDate, val before: List<Int> = emptyList()) : Cadence {
+        init {
+            require(n > 0 && before.all { it > 0 }) { "Every wait must be positive" }
+            require(before.isEmpty() || unit == Period.DAY) { "Waits that grow are counted in days" }
+        }
+
+        val isSpaced: Boolean get() = before.isNotEmpty()
+
+        /** How long it waits after being done [times] times. */
+        internal fun waitAfter(times: Int): Int = before.getOrNull(maxOf(times, 1) - 1) ?: n
     }
 
     /** [times] on different days within each [per], with no fixed days. */

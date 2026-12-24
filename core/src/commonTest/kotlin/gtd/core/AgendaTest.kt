@@ -111,6 +111,41 @@ class AgendaTest {
         }
     }
 
+    @Test fun reviewsComeBackFurtherAndFurtherApart() {
+        val a = routine(Cadence.AfterLast(7, Period.DAY, march(3), before = listOf(1, 2, 3)))
+        // Done for another reason before the reviews started.
+        val earlier = done(march(2))
+        fun next(vararg records: Record) = Agenda(listOf(a), RecordBook.of(records.toList() + earlier)).comesBack(a, march(20))
+        assertEquals(march(3), next())
+        val first = done(march(3))
+        assertEquals(march(4), next(first))
+        // On both phones it counts once.
+        assertEquals(march(4), next(first, done(march(3))))
+        // Late, so the next one is counted from then.
+        val second = done(march(6), march(4))
+        assertEquals(march(8), next(first, second))
+        assertEquals((4..5).toList(), a.dueDays(3..5, first))
+        // Leaving one out repeats the same wait.
+        assertEquals(march(10), next(first, second, record(RecordType.SKIPPED, march(8))))
+        val third = done(march(8))
+        assertEquals(march(11), next(first, second, third))
+        assertEquals(march(18), next(first, second, third, done(march(11))))
+        assertEquals(march(25), next(first, second, third, done(march(11)), done(march(18))))
+        assertEquals(march(9), next(first, second, record(RecordType.POSTPONED, march(8), to = march(9))))
+        // Undone, it is as if it had not been.
+        assertEquals(march(4), next(first, second, record(RecordType.UNDONE, march(6), cancels = setOf(second.id))))
+        assertEquals(listOf(3, 4, 6, 9, 16, 23).map(::march), Agenda(listOf(a), RecordBook.EMPTY).comingIfDone(a, march(3), 6))
+        assertEquals(listOf(20, 22, 25).map(::march), Agenda(listOf(a), RecordBook.of(listOf(first))).comingIfDone(a, march(20), 3))
+        assertFailsWith<IllegalArgumentException> { Cadence.AfterLast(1, Period.WEEK, MON, listOf(1)) }
+        assertNull(Agenda(emptyList(), RecordBook.EMPTY).comesBack(routine(daily), MON))
+    }
+
+    @Test fun whatWasSavedBeforeThereWereReviewsIsRead() {
+        val json = kotlinx.serialization.json.Json
+        val old = """{"cadence":{"type":"gtd.core.Cadence.AfterLast","n":5,"unit":"DAY","first":"2026-03-03"}}"""
+        assertEquals(Routine(Cadence.AfterLast(5, Period.DAY, march(3))), json.decodeFromString(Routine.serializer(), old))
+    }
+
     @Test fun threeTimesAWeek() {
         val a = routine(Cadence.Quota(3, Period.WEEK), ifMissed = IfMissed.EXPIRES)
         val two = arrayOf(done(march(2), MON), done(march(4), MON))

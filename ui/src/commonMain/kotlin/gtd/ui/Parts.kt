@@ -210,7 +210,7 @@ fun SavedText(
 
 /** Adds something with a line of text. Stays ready to add another. */
 @Composable
-fun AddField(hint: String, modifier: Modifier = Modifier, onAdd: (String) -> Unit) {
+fun AddField(hint: String, modifier: Modifier = Modifier, isNumber: Boolean = false, onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     fun add() {
         if (text.isNotBlank()) onAdd(text.trim())
@@ -222,7 +222,10 @@ fun AddField(hint: String, modifier: Modifier = Modifier, onAdd: (String) -> Uni
         placeholder = { Text(hint) },
         singleLine = true,
         shape = MaterialTheme.shapes.medium,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            keyboardType = if (isNumber) KeyboardType.Number else KeyboardType.Text, imeAction = ImeAction.Done,
+        ),
         keyboardActions = KeyboardActions(onDone = { add() }),
         trailingIcon = {
             if (text.isNotBlank()) {

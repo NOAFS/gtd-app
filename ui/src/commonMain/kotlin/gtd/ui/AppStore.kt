@@ -8,14 +8,15 @@ import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Avoided
+import gtd.core.Cadence
 import gtd.core.Capture
 import gtd.core.DayChoice
 import gtd.core.Done
 import gtd.core.Entity
 import gtd.core.Gain
 import gtd.core.Goal
-import gtd.core.Importance
 import gtd.core.Horizon
+import gtd.core.Importance
 import gtd.core.Origin
 import gtd.core.Pending
 import gtd.core.Period
@@ -33,15 +34,16 @@ import gtd.core.Tag
 import gtd.core.Timeline
 import gtd.core.at
 import gtd.core.effectiveDay
-import gtd.core.startOf
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
-import gtd.data.Database
 import gtd.core.occasions
+import gtd.core.routineFor
+import gtd.core.startOf
+import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.minus
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.minus
 
 /** Puts back what was just done. */
 typealias Undo = () -> Unit
@@ -140,6 +142,21 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         return {
             undo(action, setOf(record.id), record)
             write { put(action, from = restarted) }
+        }
+    }
+
+    /** Does a review of something that had been forgotten: the waits begin again from the shortest one. */
+    fun startReviewsAgain(pending: Pending, measures: Map<String, Int> = emptyMap(), note: String = ""): Undo {
+        val day = shownDay
+        val takeBack = complete(pending, day = day, measures = measures, note = note)
+        val action = data.actions[pending.action.id] ?: return takeBack
+        val rule = action.routineFor(day) ?: return takeBack
+        val cadence = rule.cadence as? Cadence.AfterLast ?: return takeBack
+        val again = rule.copy(cadence = cadence.copy(first = day))
+        val restore = save(action.copy(routine = action.routine.filterKeys { it < day } + (day to again)))
+        return {
+            restore()
+            takeBack()
         }
     }
 
@@ -552,6 +569,15 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         setLocal(OPEN_GROUPS, openGroups.joinToString(" ").ifEmpty { null })
     }
 
+    /** How the actions of Next are put together. Each phone has its own. */
+    var grouping by mutableStateOf(Grouping.entries.firstOrNull { it.name == db.local(GROUPING) } ?: Grouping.NONE)
+        private set
+
+    fun groupBy(new: Grouping) {
+        setLocal(GROUPING, new.name)
+        grouping = new
+    }
+
     /** Each phone decides, because each has its own calendars. */
     var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) != null)
         private set
@@ -629,6 +655,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         const val LOOK = "look"
         const val ACCENT = "accent"
         const val OPEN_GROUPS = "openGroups"
+        const val GROUPING = "nextGrouping"
         const val APPOINTMENTS = "appointments"
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val REMINDERS = "reminders"
