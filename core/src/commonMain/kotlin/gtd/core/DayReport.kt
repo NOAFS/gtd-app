@@ -50,9 +50,9 @@ data class DayReport(
     }
 }
 
-/** [paused] is `everything` or `all_but_essential`. */
+/** [paused] is `everything`, `all_but_essential` or `chosen`. [alsoPaused] has the names of the areas and tags chosen. */
 @Serializable
-data class DayRest(val paused: String, val reason: String? = null)
+data class DayRest(val paused: String, val reason: String? = null, @SerialName("also_paused") val alsoPaused: List<String> = emptyList())
 
 /** [advanced] says that it was worked on, without finishing it. */
 @Serializable
@@ -136,7 +136,7 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         fun routine(o: Occasion?, result: DayResult, marks: List<DayMark>) =
             DayRoutine(action.id, action.name, areaOf(action), tagsOf(action), o?.start, o?.end, result, o?.times ?: 1, marks)
 
-        val occasions = action.occasions(day, day)
+        val occasions = agenda.occasionsOf(action, day, day)
         val asked = occasions.map { o ->
             val marks = marks(action) { it.occasion == o.start }
             val isSkipped = records.of(action.id).any { it.type == RecordType.SKIPPED && it.occasion == o.start }
@@ -165,8 +165,14 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         complete = today > day,
         rest = settings.rests.at(day)?.takeIf { it != Rest.NONE }?.let { rest ->
             DayRest(
-                if (rest == Rest.EVERYTHING) "everything" else "all_but_essential",
+                when (rest) {
+                    Rest.EVERYTHING -> "everything"
+                    Rest.CHOSEN -> "chosen"
+                    else -> "all_but_essential"
+                },
                 settings.restReasons.at(day)?.takeIf { sharing.withReasons && it.isNotBlank() },
+                settings.restPauses.at(day).orEmpty().filter { id -> idsAbove(id).none { it in sharing.privateAreas } }
+                    .mapNotNull { areas[it]?.name ?: tags[it]?.name }.sorted(),
             )
         },
         minimumDay = choice?.minimum ?: false,

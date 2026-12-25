@@ -79,7 +79,7 @@ fun AppStore.isPossible(proposal: Proposal): Boolean = when (proposal.kind) {
 }
 
 private fun AppStore.pendingToday(action: Action): Pending? =
-    if (action.isRoutine) data.agenda.today(today).pending.firstOrNull { it.action.id == action.id }
+    if (action.isRoutine) data.agenda.today(today).toDo(action.id)
     else Pending(action, null).takeIf { Agenda.isOpen(action, data.records) }
 
 /** Does what [proposal] says. Returns the action or project it leaves, and how to undo it. */

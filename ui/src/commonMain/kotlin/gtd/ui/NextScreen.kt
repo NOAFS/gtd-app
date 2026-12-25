@@ -43,9 +43,12 @@ fun NextScreen(ui: Ui) {
     var place by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf<Asked?>(null) }
     var options by remember { mutableStateOf<Action?>(null) }
+    var pausedOptions by remember { mutableStateOf<Action?>(null) }
+    var isPausedOpen by rememberSaveable { mutableStateOf(false) }
     // What is closed is only for a while: something not seen here would be forgotten.
     var closed by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val all = remember(data, store.today) { data.agenda.next(store.today) }
+    val allPaused = remember(data, store.today) { data.agenda.nextPaused(store.today) }
     val tags = tagFilter.filterKeys { it in data.tags }
     fun turn(tag: String) {
         tagFilter = when (tags[tag]) {
@@ -58,6 +61,7 @@ fun NextScreen(ui: Ui) {
     val hidden = tags.filterValues { !it }.keys
     val filter = NextFilter(minutes, shown, hidden, place)
     val next = all.filter { data.fits(it, filter) }
+    val paused = allPaused.filter { data.fits(it, filter) }
 
     val grouping = store.grouping.takeIf { it in data.groupings } ?: Grouping.NONE
     val groups = remember(data, next, grouping, shown) { store.groupsOf(next, grouping, shown) }
@@ -71,7 +75,7 @@ fun NextScreen(ui: Ui) {
                 }
             }
         }
-        if (all.isNotEmpty()) {
+        if (all.isNotEmpty() || allPaused.isNotEmpty()) {
             item(key = "filters") {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
@@ -97,7 +101,9 @@ fun NextScreen(ui: Ui) {
         }
         if (next.isEmpty()) {
             item(key = "empty") {
-                if (all.isEmpty()) {
+                if (all.isEmpty() && paused.isNotEmpty()) {
+                    Empty(t("Lo que hay aquí está en pausa", "What is here is paused"))
+                } else if (all.isEmpty() && allPaused.isEmpty()) {
                     Empty(
                         t("No hay acciones sin fecha", "There are no actions without a date"),
                         t("Lo que captures y aclares como acción aparecerá aquí.", "What you capture and clarify as an action will appear here."),
@@ -120,9 +126,19 @@ fun NextScreen(ui: Ui) {
                 }
             }
         }
+        if (paused.isNotEmpty()) {
+            item(key = "paused") { GroupHeader(pausedText(), "${paused.size}", isPausedOpen) { isPausedOpen = !isPausedOpen } }
+            if (isPausedOpen) items(paused.size, key = { "paused-${paused[it].id}" }) { i ->
+                val action = paused[i]
+                InBlock(i == 0, i == paused.lastIndex) {
+                    ActionRow(action.name, noteOf(ui, action, without = ""), false, { ui.touch(action) }, { pausedOptions = action })
+                }
+            }
+        }
     }
 
     options?.let { OptionsSheet(ui, Pending(it, null), onClose = { options = null }) }
+    pausedOptions?.let { OptionsSheet(ui, Pending(it, null), isPaused = true, onClose = { pausedOptions = null }) }
     val close = { choosing = null }
     when (choosing) {
         Asked.GROUPING -> ListDialog(t("Agrupar", "Group"), close) {

@@ -88,6 +88,10 @@ data class Settings(
     val rests: Timeline<Rest> = emptyMap(),
     /** Why, in the words of the person, from each day on. */
     val restReasons: Timeline<String> = emptyMap(),
+    /** Areas and tags that a rest pauses besides what its [Rest] says, from each day on. Without a rest they pause nothing. */
+    val restPauses: Timeline<Set<String>> = emptyMap(),
+    /** What was paused the last time that the person rested for each reason. */
+    val restChoices: Map<String, RestChoice> = emptyMap(),
     /** Whether goals are offered. The ones there are stay, out of sight. */
     val goals: Boolean = true,
     /** Whether choosing a task of the day is offered. */
@@ -102,8 +106,13 @@ data class Settings(
     companion object { const val ID = "app" }
 }
 
+/** What a rest pauses. Versions before 0.3.9 do not know [CHOSEN], and pause nothing with it. */
 @Serializable
-enum class Rest { NONE, ONLY_ESSENTIAL, EVERYTHING }
+enum class Rest { NONE, ONLY_ESSENTIAL, EVERYTHING, CHOSEN }
+
+/** [also] are the areas and tags that are paused besides what [rest] says. */
+@Serializable
+data class RestChoice(val rest: Rest, val also: Set<String> = emptySet())
 
 /** How far a plan and its review look. */
 @Serializable

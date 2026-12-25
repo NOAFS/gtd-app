@@ -138,7 +138,7 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
         for ((o, result) in results(action)) {
             val isPostponed = postponed.any { it.occasion == o.start && it.day <= o.end }
             val isLate = doneDays[o.start].orEmpty().count { it <= o.end } < o.times
-            val isMissed = !isPostponed && if (waits) isLate && result != Result.NEUTRAL else result == Result.MISSED
+            val isMissed = !isPostponed && !o.excused && if (waits) isLate && result != Result.NEUTRAL else result == Result.MISSED
             if (isMissed && !(waits && isWaiting)) days += o.end
             isWaiting = waits && (isMissed || isWaiting && result == Result.MISSED)
         }

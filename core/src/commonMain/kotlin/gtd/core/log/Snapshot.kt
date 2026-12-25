@@ -50,20 +50,45 @@ class Snapshot(
     val settings: Settings get() = all(Kinds.SETTINGS)[Settings.ID] ?: Settings()
 
     /** Actions as their project and areas leave them: what is paused above pauses them too, and so does a rest. */
-    val actionsInPlace: List<Action> get() = placing.value
+    val actionsInPlace: List<Action> get() = placing.value.actions
 
-    private val placing: Lazy<List<Action>> = sameEntities?.placing ?: lazy(::placeActions)
+    /** [withoutRests] has only those that a rest pauses at some time, by their id. */
+    private class Placed(val actions: List<Action>, val withoutRests: Map<String, Action>)
 
-    private fun placeActions(): List<Action> {
-        val rests = settings.rests
-        val forOthers = rests.mapValues { if (it.value == Rest.NONE) Status.ACTIVE else Status.PAUSED }
-        val forEssential = rests.mapValues { if (it.value == Rest.EVERYTHING) Status.PAUSED else Status.ACTIVE }
-        // Many actions share a few places.
-        val above = HashMap<String?, List<Timeline<Status>>>()
-        return actions.values.map { action ->
-            val places = above.getOrPut(action.place) { placesAbove(action.place).map { if (it is Project) it.status else (it as Area).status } }
-            val status = inherited(action.status, places, if (action.importance == Importance.ESSENTIAL) forEssential else forOthers)
-            if (status === action.status) action else action.copy(status = status)
+    private val placing: Lazy<Placed> = sameEntities?.placing ?: lazy(::placeActions)
+
+    private fun placeActions(): Placed {
+        // Many actions share a few places, and a few ways of resting.
+        val above = HashMap<String?, List<Place>>()
+        val rests = HashMap<Pair<Boolean, Set<String>>, Timeline<Status>>()
+        val pausable = settings.restPauses.values.flatMapTo(HashSet()) { it }
+        val withoutRests = HashMap<String, Action>()
+        val placed = actions.values.map { action ->
+            val places = above.getOrPut(action.place) { placesAbove(action.place) }
+            val isIn = if (pausable.isEmpty()) emptySet()
+            else (places.map { it.id } + action.tags.filterValues { it }.keys).filterTo(HashSet()) { it in pausable }
+            val isEssential = action.importance == Importance.ESSENTIAL
+            val rest = rests.getOrPut(isEssential to isIn) { restOf(isEssential, isIn) }
+            fun with(status: Timeline<Status>) = if (status === action.status) action else action.copy(status = status)
+            val free = with(inherited(action.status, places.map { it.status }))
+            if (Status.PAUSED !in rest.values) return@map free
+            withoutRests[action.id] = free
+            with(inherited(action.status, places.map { it.status } + listOf(rest)))
+        }
+        return Placed(placed, withoutRests)
+    }
+
+    /** When the rests pause something that [isIn] those areas and tags. */
+    private fun restOf(isEssential: Boolean, isIn: Set<String>): Timeline<Status> {
+        val (rests, pauses) = settings.rests to settings.restPauses
+        return (rests.keys + pauses.keys).associateWith { day ->
+            val isPaused = when (rests.at(day) ?: Rest.NONE) {
+                Rest.NONE -> false
+                Rest.EVERYTHING -> true
+                Rest.ONLY_ESSENTIAL -> !isEssential || pauses.at(day).orEmpty().any { it in isIn }
+                Rest.CHOSEN -> pauses.at(day).orEmpty().any { it in isIn }
+            }
+            if (isPaused) Status.PAUSED else Status.ACTIVE
         }
     }
 
@@ -72,7 +97,7 @@ class Snapshot(
             actionsInPlace.filter { it.place == project.id && !it.isRoutine && Agenda.isOpen(it, records) }
                 .sortedWith(compareBy({ it.order }, { it.created }, { it.id })).drop(1).map { it.id }
         }
-        Agenda(actionsInPlace, records, days, held)
+        Agenda(actionsInPlace, records, days, held, placing.value.withoutRests)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -115,8 +140,8 @@ class Snapshot(
         return found
     }
 
-    private fun inherited(own: Timeline<Status>, places: List<Timeline<Status>>, rests: Timeline<Status>): Timeline<Status> {
-        val above = (places + listOf(rests)).filter { it.isNotEmpty() }
+    private fun inherited(own: Timeline<Status>, from: List<Timeline<Status>>): Timeline<Status> {
+        val above = from.filter { it.isNotEmpty() }
         if (above.isEmpty()) return own
         val lines = listOf(own) + above
         return lines.flatMapTo(HashSet()) { it.keys }.associateWith { day ->

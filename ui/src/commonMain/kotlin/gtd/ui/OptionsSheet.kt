@@ -29,10 +29,10 @@ import kotlinx.datetime.plus
 
 private enum class Asking { DATE, QUANTITY }
 
-/** The options that appear when holding a row. They only change this occasion. */
+/** The options that appear when holding a row. They only change this occasion. What a rest pauses, [isPaused], needs no postponing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
+fun OptionsSheet(ui: Ui, pending: Pending, isPaused: Boolean = false, onClose: () -> Unit) {
     val store = ui.store
     val action = pending.action
     val today = store.today
@@ -69,7 +69,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
             // Moving something that comes back tomorrow anyway makes no sense.
             val isDaily = (action.routineFor(today)?.cadence as? Cadence.Every)
                 ?.let { it.n == 1 && it.unit == Period.DAY } ?: false
-            if (!isDaily) {
+            if (!isDaily && !isPaused) {
                 OptionRow(t("Mañana", "Tomorrow")) { postpone(today.plus(1, DateTimeUnit.DAY)) }
                 val toSaturday = 6 - today.dayOfWeek.isoDayNumber
                 if (toSaturday > 1) {
@@ -77,7 +77,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
                 }
                 OptionRow(t("Otra fecha", "Another date")) { asking = Asking.DATE }
             }
-            if (action.isRoutine) {
+            if (action.isRoutine && !isPaused) {
                 // Something for several times a week is left as a whole, so it says so.
                 val skip = when {
                     (pending.occasion?.times ?: 1) == 1 -> t("Esta vez no", "Not this time")
@@ -89,7 +89,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
                     onClose()
                 }
             }
-            HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            if (!isPaused) HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             for (variant in action.variants?.names.orEmpty()) {
                 if (variant == pending.variant) continue
                 OptionRow(t("Hacer «$variant»", "Do “$variant”")) {
@@ -109,7 +109,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
             if (action.quantity != null) {
                 OptionRow(t("Hecho, con otra cantidad", "Done, with another amount")) { asking = Asking.QUANTITY }
             }
-            if (store.data.settings.taskOfTheDay || pending.isTaskOfTheDay) OptionRow(
+            if (!isPaused && (store.data.settings.taskOfTheDay || pending.isTaskOfTheDay)) OptionRow(
                 if (pending.isTaskOfTheDay) t("Quitar como tarea del día", "Remove as task of the day")
                 else t("Elegir como tarea del día", "Choose as task of the day"),
             ) {
