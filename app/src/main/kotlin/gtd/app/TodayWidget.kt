@@ -7,9 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Typeface
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.S
 import android.text.SpannableString
+import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -26,11 +30,14 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.CheckBox
+import androidx.glance.appwidget.CheckboxDefaults
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.ToggleableStateKey
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
@@ -52,6 +59,7 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import gtd.ui.PhoneColors
 import gtd.ui.WidgetColors
@@ -59,10 +67,13 @@ import gtd.ui.WidgetGroup
 import gtd.ui.WidgetLook
 import gtd.ui.WidgetRow
 import gtd.ui.colors
+import gtd.ui.completeInWidget
 import gtd.ui.t
 import gtd.ui.touchWidgetRow
 import gtd.ui.widgetGroups
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -71,7 +82,7 @@ import java.time.ZoneId
  * The colours of a widget, which the home screen chooses by whether the phone is dark. It cannot
  * choose the shadow, so if there is one it stays with the letters that it was made for.
  */
-private class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
+internal class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
     private val now = look.colors(isDark, phone)
     private val light = if (now.halo == null) look.colors(isDark = false, phone) else now
     private val dark = if (now.halo == null) look.colors(isDark = true, phone) else now
@@ -85,7 +96,10 @@ private class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
     val line = of { line }
 }
 
-/** Today on the home screen. A touch on the circle completes, and another one takes it back. */
+/**
+ * Today on the home screen. A touch on the circle completes, and another one takes it back. What is
+ * completed stays in its place for a moment, because Android moves the lines of a widget at once.
+ */
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val store = withContext(Dispatchers.IO) { (context.applicationContext as GtdApplication).await().store }
@@ -98,17 +112,17 @@ class TodayWidget : GlanceAppWidget() {
         provideContent {
             val look = widgets.of(widget)
             val isDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            Content(context, look, Palette(look, widgets.phoneColors.copy(app = store.accent), isDark), store.widgetGroups())
+            Content(context, look, Palette(look, widgets.phoneColors.copy(app = store.accent), isDark), store.widgetGroups(widgets.held))
         }
     }
 
     @Composable
-    private fun Content(context: Context, look: WidgetLook, colors: Palette, groups: List<WidgetGroup>) = Column(
+    internal fun Content(context: Context, look: WidgetLook, colors: Palette, groups: List<WidgetGroup>) = Column(
         GlanceModifier.fillMaxSize().background(colors.background).cornerRadius(20.dp).padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val left = groups.filter { it.name != WidgetGroup.DONE }.sumOf { it.rows.size }
+            val left = groups.sumOf { group -> group.rows.count { !it.isDone } }
             Letters(
                 context, colors, if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"), { ink }, 16, isBold = true,
                 modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
@@ -140,7 +154,7 @@ class TodayWidget : GlanceAppWidget() {
             .semantics { contentDescription = if (isOpen) t("${group.title}, abierto", "${group.title}, open") else t("${group.title}, cerrado", "${group.title}, closed") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Letters(context, colors, "${group.title} · ${group.rows.size}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
+        Letters(context, colors, "${group.title} · ${if (group.name == WidgetGroup.DONE) group.rows.size else group.rows.count { !it.isDone }}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
         Drawing(
             if (isOpen) R.drawable.ic_open else R.drawable.ic_closed, if (isOpen) R.drawable.ic_open_shadow else R.drawable.ic_closed_shadow,
             null, colors, { title }, GlanceModifier.size(20.dp),
@@ -150,20 +164,32 @@ class TodayWidget : GlanceAppWidget() {
     @Composable
     private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, R.drawable.ic_circle_shadow,
-                if (row.isDone) t("Hecho: ${row.title}. Deshacer", "Done: ${row.title}. Undo") else t("Completar ${row.title}", "Complete ${row.title}"),
-                colors,
-                if (row.needsApp) openApp
-                else actionRunCallback<Touch>(actionParametersOf(ACTION to row.actionId, WAS_DONE to row.isDone)),
-                look.isTight,
-            )
+            if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, openApp, look.isTight)
+            else Check(row, look, colors)
             Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(openApp)) {
-                Letters(context, colors, row.title, { if (row.isDone) quiet else ink }, 15, maxLines = if (look.isTight) 1 else 2)
-                row.note?.let { Letters(context, colors, it, { quiet }, 12) }
+                Letters(context, colors, row.title, { if (row.isDone) quiet else ink }, 15, isCrossedOut = row.isDone, maxLines = if (look.isTight) 1 else 2, note = row.note)
             }
         }
         Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.line)) {}
+    }
+
+    /**
+     * The circle that completes. Since Android 12 the home screen itself fills it when it is touched,
+     * and only that one. Before, it waits for the app.
+     */
+    @Composable
+    private fun Check(row: WidgetRow, look: WidgetLook, colors: Palette) {
+        val description = if (row.isDone) t("Hecho: ${row.title}. Deshacer", "Done: ${row.title}. Undo") else t("Completar ${row.title}", "Complete ${row.title}")
+        val onTouch = actionRunCallback<Touch>(actionParametersOf(ACTION to row.actionId, WAS_DONE to row.isDone))
+        val shadow = if (row.isDone) R.drawable.ic_circle_done_shadow else R.drawable.ic_circle_shadow
+        if (SDK_INT < S) return Icon(if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, shadow, description, colors, onTouch, look.isTight)
+        Box(GlanceModifier.size(width = 48.dp, height = if (look.isTight) 36.dp else 48.dp), contentAlignment = Alignment.Center) {
+            colors.halo?.let { Image(ImageProvider(shadow), null, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(ColorProvider(it, it))) }
+            CheckBox(
+                row.isDone, onTouch, GlanceModifier.semantics { contentDescription = description },
+                colors = CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.accent),
+            )
+        }
     }
 
     @Composable
@@ -186,17 +212,34 @@ class TodayWidget : GlanceAppWidget() {
         color: Palette.() -> ColorProvider,
         size: Int,
         isBold: Boolean = false,
+        isCrossedOut: Boolean = false,
         maxLines: Int = 1,
+        note: String? = null,
         modifier: GlanceModifier = GlanceModifier,
     ) {
         val halo = colors.halo
-        if (halo == null) return Text(text, modifier, TextStyle(colors.color(), size.sp, if (isBold) FontWeight.Bold else null), maxLines = maxLines)
+        if (halo == null) {
+            Text(text, modifier, TextStyle(colors.color(), size.sp, if (isBold) FontWeight.Bold else null, textDecoration = if (isCrossedOut) TextDecoration.LineThrough else null), maxLines = maxLines)
+            note?.let { Text(it, modifier, TextStyle(colors.quiet, NOTE_SIZE.sp), maxLines = 1) }
+            return
+        }
         val layout = if (halo == Color.Black) R.layout.widget_text_shadow_dark else R.layout.widget_text_shadow_light
         val views = RemoteViews(context.packageName, layout).apply {
-            setTextViewText(R.id.widget_text, if (isBold) SpannableString(text).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, 0) } else text)
+            setTextViewText(
+                R.id.widget_text,
+                SpannableString(text).apply {
+                    if (isBold) setSpan(StyleSpan(Typeface.BOLD), 0, length, 0)
+                    if (isCrossedOut) setSpan(StrikethroughSpan(), 0, length, 0)
+                },
+            )
             setTextColor(R.id.widget_text, colors.color().getColor(context).toArgb())
             setTextViewTextSize(R.id.widget_text, TypedValue.COMPLEX_UNIT_SP, size.toFloat())
             setInt(R.id.widget_text, "setMaxLines", maxLines)
+            // In the same file, because of two of them one below the other Glance only leaves space for the first.
+            setViewVisibility(R.id.widget_note, if (note == null) View.GONE else View.VISIBLE)
+            setTextViewText(R.id.widget_note, note)
+            setTextColor(R.id.widget_note, colors.quiet.getColor(context).toArgb())
+            setTextViewTextSize(R.id.widget_note, TypedValue.COMPLEX_UNIT_SP, NOTE_SIZE.toFloat())
         }
         AndroidRemoteViews(views, modifier)
     }
@@ -214,13 +257,37 @@ class TodayWidget : GlanceAppWidget() {
 
     class Touch : ActionCallback {
         override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
-            withContext(Dispatchers.IO) {
-                val app = context.applicationContext as GtdApplication
-                app.await().store.touchWidgetRow(parameters[ACTION] ?: return@withContext, parameters[WAS_DONE] == true)
+            withContext(Dispatchers.IO) { oneAtATime.withLock { touch(context, glanceId, parameters) } }
+
+        private suspend fun touch(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+            val app = context.applicationContext as GtdApplication
+            val store = app.await().store
+            val action = parameters[ACTION] ?: return
+            val held = app.widgets.held.firstOrNull { it.actionId == action }
+            // What the circle shows now, which may not be what the app last drew.
+            val isDone = parameters[ToggleableStateKey] ?: (parameters[WAS_DONE] != true)
+            if (isDone) {
+                if (held == null) store.completeInWidget(action, app.widgets.held)?.let { line ->
+                    app.widgets.hold(line)
+                    app.releaseLater(line)
+                }
+            } else if (held != null) {
+                // Exactly what that touch did, even if there was something else of the same action before.
+                held.undo()
+                app.widgets.release(held)
+            } else {
+                store.touchWidgetRow(action, wasDone = true)
             }
+            // Without waiting for other changes, so that the answer comes soon.
+            update(context, glanceId)
+        }
+
+        private suspend fun update(context: Context, widget: GlanceId) = TodayWidget().update(context, widget)
     }
 
     companion object {
+        private const val NOTE_SIZE = 12
+        private val oneAtATime = Mutex()
         private val ACTION = ActionParameters.Key<String>("action")
         private val GROUP = ActionParameters.Key<String>("group")
         private val WAS_DONE = ActionParameters.Key<Boolean>("wasDone")
@@ -248,11 +315,12 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in setOf(NEW_DAY, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) (context.applicationContext as GtdApplication).updateWidget()
+        if (intent.action in setOf(NEW_DAY, RELEASE, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) (context.applicationContext as GtdApplication).updateWidget()
         super.onReceive(context, intent)
     }
 
     companion object {
         const val NEW_DAY = "gtd.app.NEW_DAY"
+        const val RELEASE = "gtd.app.RELEASE"
     }
 }

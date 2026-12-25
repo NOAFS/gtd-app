@@ -1,0 +1,1 @@
+In the widget, only the circle that you touch fills, at once, and the text of what is done is crossed out. It stays there for about three seconds and another touch takes it back. With a transparent background, the note below each task is seen again.
