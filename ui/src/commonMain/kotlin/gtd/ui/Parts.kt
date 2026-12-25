@@ -415,6 +415,34 @@ fun ConfirmDialog(title: String, text: String, action: String, onClose: () -> Un
     dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
 )
 
+/** In a screen that keeps nothing until its button [save] is touched, asks whoever goes back with something changed. */
+@Composable
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, save: String) = AskBeforeLosing(
+    ui, isChanged, t("Los cambios no se han guardado", "The changes have not been saved"),
+    t("Se guardan con el botón «$save», al final de la pantalla.", "They are saved with the button “$save”, at the end of the screen."),
+)
+
+@Composable
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, title: String, text: String) {
+    var isAsking by remember { mutableStateOf(false) }
+    DisposableEffect(isChanged) {
+        if (isChanged) ui.nav.askBeforeLeaving = { isAsking = true }
+        onDispose { ui.nav.askBeforeLeaving = null }
+    }
+    if (isAsking) AlertDialog(
+        onDismissRequest = { isAsking = false },
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton({ isAsking = false }) { Text(t("Seguir aquí", "Stay here")) } },
+        dismissButton = {
+            TextButton({
+                isAsking = false
+                ui.nav.leave()
+            }) { Text(t("Salir sin guardar", "Leave without saving")) }
+        },
+    )
+}
+
 /** Something is being done, and nobody knows how long it will take. */
 @Composable
 fun WorkingBar() = LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))

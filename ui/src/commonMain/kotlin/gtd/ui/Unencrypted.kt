@@ -3,16 +3,12 @@ package gtd.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -50,33 +46,14 @@ internal fun shareText() = t("Compartir sin cifrar", "Share without encryption")
 
 internal fun saveChangesText() = t("Guardar los cambios", "Save the changes")
 
-/** In these screens nothing is kept until a button is touched, so whoever goes back with something changed is asked first. */
+/** Whoever goes back with what is shared changed, but not saved, is asked first. */
 @Composable
-internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, isOn: Boolean) {
-    var isAsking by remember { mutableStateOf(false) }
-    DisposableEffect(isChanged) {
-        if (isChanged) ui.nav.askBeforeLeaving = { isAsking = true }
-        onDispose { ui.nav.askBeforeLeaving = null }
-    }
-    if (isAsking) AlertDialog(
-        onDismissRequest = { isAsking = false },
-        title = { Text(if (isOn) t("Los cambios no se han guardado", "The changes have not been saved") else t("Sigue apagado", "It is still off")) },
-        text = {
-            Text(
-                if (isOn) t("Se guardan con el botón «${saveChangesText()}», al final de la pantalla.", "They are saved with the button “${saveChangesText()}”, at the end of the screen.")
-                else t("No se comparte nada hasta que pulses «${shareText()}», al final de la pantalla.", "Nothing is shared until you touch “${shareText()}”, at the end of the screen."),
-            )
-        },
-        confirmButton = { TextButton({ isAsking = false }) { Text(t("Seguir aquí", "Stay here")) } },
-        dismissButton = {
-            TextButton({
-                isAsking = false
-                ui.nav.askBeforeLeaving = null
-                ui.nav.back()
-            }) { Text(t("Salir sin guardar", "Leave without saving")) }
-        },
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, isOn: Boolean) =
+    if (isOn) AskBeforeLosing(ui, isChanged, saveChangesText())
+    else AskBeforeLosing(
+        ui, isChanged, t("Sigue apagado", "It is still off"),
+        t("No se comparte nada hasta que pulses «${shareText()}», al final de la pantalla.", "Nothing is shared until you touch “${shareText()}”, at the end of the screen."),
     )
-}
 
 /** Who will be able to read it. It stands out, because it is the price of turning this on. */
 @Composable

@@ -713,6 +713,33 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun aRepetitionIsNotLostWithoutAsking() {
+        sample()
+        phone {
+            val before = store.data.actions.getValue("Leer")
+            runOnIdle { nav.open(Route.EditRoutine("Leer")) }
+            touchIcon("Volver")
+            runOnIdle { assertEquals(null, nav.route); nav.open(Route.EditRoutine("Leer")) }
+            touch("Varias veces por semana o mes")
+            touchIcon("Volver")
+            onNodeWithText("Los cambios no se han guardado").assertExists()
+            shot("routine-leaving")
+            touch("Seguir aquí")
+            touchIcon("Volver")
+            touch("Salir sin guardar")
+            runOnIdle {
+                assertEquals(null to before, nav.route to store.data.actions.getValue("Leer"))
+                nav.open(Route.EditRoutine("Leer"))
+            }
+            touch("Varias veces por semana o mes")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+            runOnIdle {
+                assertEquals(null, nav.route)
+                assertTrue(store.data.actions.getValue("Leer") != before)
+            }
+        }
+    }
+
     @Test fun theTaskOfTheDayCanBeChosenWhileResting() {
         sample()
         phone {

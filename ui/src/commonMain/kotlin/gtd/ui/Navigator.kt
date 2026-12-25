@@ -75,8 +75,11 @@ class Navigator {
         place = Place(tab)
     }
 
-    fun back() {
-        askBeforeLeaving?.let { return it() }
+    fun back() = askBeforeLeaving?.invoke() ?: leave()
+
+    /** Goes back without asking, when the changes are saved or the person gives them up. */
+    fun leave() {
+        askBeforeLeaving = null
         val leaving = route
         place = if (place.stack.isNotEmpty()) place.copy(stack = place.stack.dropLast(1)) else Place()
         if (leaving is Route.Capture && leaving.fromOutside || leaving is Route.LookOfWidget && leaving.fromOutside) onLeave()
