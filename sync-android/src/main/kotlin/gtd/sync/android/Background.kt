@@ -82,6 +82,9 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(contex
             // A bug must not close the app from the background, but it has to leave a trace.
             Log.e("gtd-sync", "Synchronising failed", e)
             Result.failure()
+        } catch (e: OutOfMemoryError) {
+            Log.e("gtd-sync", "Synchronising needs too much memory", e)
+            Result.failure()
         }
     }
 }

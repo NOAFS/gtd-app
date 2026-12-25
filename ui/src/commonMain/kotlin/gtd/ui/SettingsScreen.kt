@@ -188,6 +188,10 @@ private fun FeatureSettings(ui: Ui) {
                 t("Rutina que se marca con ella", "Routine that is marked with it"),
                 store.data.actions[settings.taskRoutine]?.name ?: t("Ninguna", "None"),
             ) { isChoosingRoutine = true }
+            ValueRow(
+                t("Proponer una según un orden", "Offer one by an order"),
+                if (settings.taskOrder.isEmpty()) t("No", "No") else t("Sí", "Yes"),
+            ) { ui.nav.open(Route.TaskOrder) }
         }
         ui.platform.calendar?.let { calendar ->
             val ask = calendar.rememberPermission { isAllowed ->
@@ -245,6 +249,7 @@ private fun DataSettings(ui: Ui) {
         if (ui.platform.sync != null) GroupHeader(t("Tu servidor", "Your server"), null)
         if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
         if (ui.platform.tasks?.view?.isPossible == true) OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud")) { ui.nav.open(Route.Tasks) }
+        if (ui.platform.days?.view?.isPossible == true) OptionRow(t("Registro para otros programas", "Record for other programs")) { ui.nav.open(Route.Days) }
 
         GroupHeader(t("Traer y llevar", "Bring and take"), null)
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }

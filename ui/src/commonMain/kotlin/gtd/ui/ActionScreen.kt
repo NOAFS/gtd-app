@@ -47,7 +47,7 @@ fun ActionScreen(ui: Ui, id: String) {
     if (action == null) return
     var asking by remember { mutableStateOf<Question?>(null) }
     var showMore by rememberSaveable {
-        mutableStateOf(action.note.isNotBlank() || action.tags.isNotEmpty() || action.steps.isNotEmpty())
+        mutableStateOf(action.note.isNotBlank() || action.tags.isNotEmpty() || action.steps.isNotEmpty() || action.measuresAsked.isNotEmpty())
     }
     val today = store.today
     val status = action.statusAt(today)
@@ -133,6 +133,7 @@ fun ActionScreen(ui: Ui, id: String) {
         if (showMore) {
             SavedText(action.note, t("Nota", "Note"), { change { copy(note = it) } })
             Steps(data.agenda.withStepsOn(store.shownDay, action), { store.data.actions[id]?.let { now -> store.toggleStep(now, it) } }, ::change)
+            if (routine?.direction != Direction.AVOID) Measures(store, action, ::change)
             GroupHeader(t("Etiquetas", "Tags"), null)
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -174,7 +175,7 @@ fun ActionScreen(ui: Ui, id: String) {
                 QuietButton(t("Volver a abrir", "Open again")) { store.reopen(action) }
             } else {
                 MainButton(t("Hecho", "Done")) {
-                    ui.offerUndo(t("${action.name}, hecho", "${action.name}, done"), store.complete(Pending(action, null)))
+                    ui.complete(Pending(action, null))
                     ui.nav.back()
                 }
             }

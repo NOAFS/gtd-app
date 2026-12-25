@@ -42,6 +42,8 @@ sealed interface Route {
     @Serializable data object Import : Route
     @Serializable data object Sync : Route
     @Serializable data object Tasks : Route
+    @Serializable data object Days : Route
+    @Serializable data object TaskOrder : Route
     @Serializable data object Closings : Route
     @Serializable data object ExampleAreas : Route
     @Serializable data class LookOfWidget(val id: Int, val fromOutside: Boolean = false) : Route

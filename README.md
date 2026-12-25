@@ -9,6 +9,7 @@ The code keeps the provisional name in its packages (`gtd.*`), which nobody sees
 - `data`: the database, which keeps that log in SQLite, and its daily copies.
 - `sync` and `sync-android`: encrypted synchronisation through a WebDAV folder. See [docs/sync.md](docs/sync.md).
 - `nextcloud-tasks`: optional and off by default, shows actions in Nextcloud Tasks, without encryption. See [docs/nextcloud-tasks.md](docs/nextcloud-tasks.md).
+- The same module can leave a file for each day for other programs to read, also off by default and without encryption. See [docs/days.md](docs/days.md).
 - `assistant`: optional program for the computer, so that an AI or a script can read and make suggestions. See [docs/assistant.md](docs/assistant.md).
 - `ui`: the screens, in Compose Multiplatform. They are tested without a phone and leave pictures in `ui/build/screens`.
 - `desktop`: the same app in a window, for Windows and Linux. See [docs/desktop.md](docs/desktop.md).

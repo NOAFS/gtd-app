@@ -6,7 +6,7 @@ Urdimbre para Linux (prueba)
    la contraseña de cifrado que apuntaste en el teléfono.
    Encuentra sola la carpeta con tus datos, aunque la hayas movido.
 
-El teléfono debe tener la 0.3.6. Si pasa a otra más nueva, este programa puede
+El teléfono debe tener la 0.3.7. Si pasa a otra más nueva, este programa puede
 pedirte que lo actualices para seguir sincronizando.
 
 Sin instalar también funciona: ./bin/Urdimbre

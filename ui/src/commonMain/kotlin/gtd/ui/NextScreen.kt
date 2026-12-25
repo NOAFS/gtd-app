@@ -151,7 +151,7 @@ private fun TagChip(name: String, isShown: Boolean?, onClick: () -> Unit) = Filt
 /** Completes an action, or shows its steps if any is left. */
 fun Ui.touch(action: Action) {
     if (action.steps.values.any { !it.done }) return nav.open(Route.EditAction(action.id))
-    offerUndo(t("${action.name}, hecho", "${action.name}, done"), store.complete(Pending(action, null)))
+    complete(Pending(action, null))
 }
 
 private fun noteOf(ui: Ui, action: Action): String? = listOfNotNull(

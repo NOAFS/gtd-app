@@ -123,8 +123,11 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         variant: String? = pending.variant,
         quantity: Double? = pending.action.quantity,
         day: LocalDate = shownDay,
+        measures: Map<String, Int> = emptyMap(),
+        note: String = "",
     ): Undo {
         val record = record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant, quantity = quantity)
+            .copy(measures = measures, note = note)
         val action = data.actions[pending.action.id]
         if (action != null && !action.isRoutine && choice(day).task == action.id) return markDay(day, record)
         if (action == null || !action.isRoutine || action.steps.values.none { it.done }) return add(record)
@@ -137,6 +140,19 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
         return {
             undo(action, setOf(record.id), record)
             write { put(action, from = restarted) }
+        }
+    }
+
+    /** Changes what was noted when [done] was. Records never change, so another one takes its place. */
+    fun note(done: Done, measures: Map<String, Int>, note: String) {
+        val old = data.records.of(done.action.id).lastOrNull { it.id in done.records } ?: return
+        if (old.measures == measures && old.note == note) return
+        val new = old.copy(id = Database.newId(), measures = measures, note = note)
+        val day = choice(old.day)
+        write {
+            add(cancelling(old.actionId, done.records, old.day))
+            add(new)
+            if (day.mark == old.id) put(day.copy(mark = new.id), from = day)
         }
     }
 
@@ -334,13 +350,27 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     fun chooseTaskOfTheDay(action: Action?): Undo = save(choice(shownDay).copy(task = action?.id))
 
-    /** Until the day before [back], only what [rest] says is asked for. */
-    fun rest(rest: Rest, back: LocalDate): Undo {
+    /** From [from] until the day before [back], only what [rest] says is asked for. What there was outside those days stays. */
+    fun rest(rest: Rest, back: LocalDate, from: LocalDate = today, reason: String = ""): Undo {
+        require(from < back) { "A rest needs at least one day" }
+        fun <T> Timeline<T>.during(value: T, none: T) =
+            filterKeys { it < from || it > back } + mapOf(from to value, back to (at(back) ?: none))
         val settings = data.settings
-        return save(settings.copy(rests = settings.rests.filterKeys { it < today } + mapOf(today to rest, back to Rest.NONE)))
+        return save(settings.copy(rests = settings.rests.during(rest, Rest.NONE), restReasons = settings.restReasons.during(reason, "")))
     }
 
-    fun endRest(): Undo = save(data.settings.copy(rests = data.settings.rests.filterKeys { it < today } + (today to Rest.NONE)))
+    fun endRest(): Undo = save(
+        data.settings.copy(
+            rests = data.settings.rests.filterKeys { it < today } + (today to Rest.NONE),
+            restReasons = data.settings.restReasons.filterKeys { it < today } + (today to ""),
+        ),
+    )
+
+    val restReason: String get() = data.settings.restReasons.at(today).orEmpty()
+
+    /** The reasons that the person has given before, the last ones first. */
+    val pastRestReasons: List<String>
+        get() = data.settings.restReasons.entries.sortedByDescending { it.key }.map { it.value }.filter { it.isNotBlank() }.distinct()
 
     /** The rest under way, with the day it ends. */
     val resting: Pair<Rest, LocalDate?>? get() {
@@ -389,9 +419,10 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
     var arrivals by mutableStateOf(0)
         private set
 
-    /** What was being written stays, and [text] goes below it. */
+    /** What was being written stays, and [text] goes below it, as far as it fits: any app or page can send it, many times. */
     fun addToDraft(text: String) {
-        draft = listOf(draft, text).filter { it.isNotBlank() }.joinToString("\n")
+        val before = draft
+        draft = listOf(before, text.take((MAX_DRAFT - before.length).coerceAtLeast(0))).filter { it.isNotBlank() }.joinToString("\n")
         arrivals++
     }
 
@@ -596,6 +627,7 @@ class AppStore(val db: Database, private val now: () -> LocalDateTime) {
 
     private companion object {
         const val IMPORTED = "imported"
+        const val MAX_DRAFT = 100_000
         const val LOOK = "look"
         const val ACCENT = "accent"
         const val OPEN_GROUPS = "openGroups"

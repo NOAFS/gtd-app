@@ -153,6 +153,18 @@ class SharedTasksTest {
     }
 
     @Test
+    fun `deleting something inside a private area does not share what was in it`() {
+        save(Area("health", "Salud"), Area("mind", "Mente", parent = "health"), Area("deep", "Terapia", parent = "mind"))
+        save(action("a").copy(place = "deep"), action("b"))
+        shared.share(Sharing(privateAreas = setOf("health")), "GTD")
+        for (area in listOf("deep", "mind", "health")) {
+            db.write { delete(db.snapshot.areas.getValue(area)) }
+            assertNull(shared.update())
+            assertEquals(listOf("b"), names(), area)
+        }
+    }
+
+    @Test
     fun `a text cannot become another field, nor another task`() {
         val evil = "x\r\nSTATUS:COMPLETED\nEND:VTODO\rBEGIN:VTODO\u0000\u2028UID:y\\"
         save(action("a", evil).copy(note = evil, place = "p"), Project("p", "a,b;c\nRRULE:FREQ=DAILY", day))

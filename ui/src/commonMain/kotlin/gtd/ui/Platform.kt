@@ -14,6 +14,9 @@ interface Platform {
     val tasks: TasksControl? get() = null
 
     /** Null where it is not possible. */
+    val days: DaysControl? get() = null
+
+    /** Null where it is not possible. */
     val calendar: PhoneCalendar?
 
     /** Null where it is not possible. */
