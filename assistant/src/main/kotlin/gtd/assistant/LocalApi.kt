@@ -39,7 +39,7 @@ class LocalApi(port: Int, private val token: String, private val call: (String, 
         } catch (e: ToolException) {
             400 to problem(e.message.orEmpty())
         } catch (e: Exception) {
-            System.err.println("The request failed: $e")
+            System.err.println("The request failed: ${traceOf(e)}")
             500 to problem("It failed")
         }
         val bytes = answer.toString().encodeToByteArray()

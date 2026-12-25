@@ -1,0 +1,92 @@
+name: Program for the computer
+# Only on request, or when the program or this file changes, to spare the free minutes: those of Windows count double.
+on:
+  push:
+    paths: [".github/workflows/desktop.yml", "desktop/src/main/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The run of Check that built the version 0.3.2 of the app.
+  APP_RUN: "51542983140"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: pip install --quiet pillow
+      - run: tools/desktop-package.sh
+      - run: echo "::notice title=packages::$(cd desktop/build/packages && sha256sum -- * | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with: { name: desktop, path: desktop/build/packages, retention-days: 7, compression-level: 0 }
+
+  windows:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: desktop, path: package }
+      - run: python -m pip install --quiet wsgidav cheroot pillow
+      - run: powershell -Command "Expand-Archive package/*-windows.zip program"
+      - name: A server whose certificate only Windows trusts
+        run: |
+          export MSYS_NO_PATHCONV=1
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 5 -subj "/CN=Test CA" -addext basicConstraints=critical,CA:TRUE
+          openssl req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj "/CN=localhost"
+          echo "subjectAltName=DNS:localhost" > san
+          openssl x509 -req -in s.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 5 -out s.crt -extfile san
+          certutil -addstore Root ca.crt
+      - name: Use the program
+        run: |
+          mkdir files
+          printf '%s\n' "host: 127.0.0.1" "port: 8443" "ssl_certificate: s.crt" "ssl_private_key: s.key" "provider_mapping:" "  /: files" \
+            "http_authenticator:" "  domain_controller: null" "  accept_basic: true" "  accept_digest: false" \
+            "simple_dc:" "  user_mapping:" '    "*":' "      ana: {password: server-pass}" > dav.yaml
+          python -m wsgidav.server.server_cli --config dav.yaml > dav.log 2>&1 &
+          sleep 5
+          PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
+      - name: Say the result where it can be read without downloading anything
+        if: always()
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt failed.png desktop.png
+
+  phone:
+    needs: package
+    # The slow one, only on request.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # It also makes a failure before a pipe count.
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: desktop, path: package }
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: apks, run-id: "${{ env.APP_RUN }}", github-token: "${{ github.token }}" }
+      - run: |
+          sudo apt-get install -y -qq xvfb openbox xdotool > /dev/null
+          pip install --quiet wsgidav cheroot pillow
+          tar -xf package/*-linux.tar.gz
+          api=36
+          source tools/start-phone.sh
+          export DISPLAY=:7
+          Xvfb :7 -screen 0 1400x1000x24 > /dev/null 2>&1 &
+          sleep 2
+          openbox > /dev/null 2>&1 &
+          timeout 700 python3 -u tools/desktop-phone-test.py apks/release/app-release.apk urdimbre/bin/Urdimbre 2>&1 | tee result.txt
+      - if: always()
+        run: python3 tools/notice.py result.txt failed.png build/phone/failed.png

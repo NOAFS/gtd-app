@@ -122,6 +122,46 @@ class Sync(
         }
     }
 
+    /**
+     * The folder of this server where the app already has data, for whoever took them to another place
+     * and now connects one more device. Null if there is none, or if it is too deep to be found soon.
+     * If there are several, the one with the name of the app, which is what it makes when moving.
+     */
+    fun find(account: Account): Result<String?> = try {
+        val root = open(account.copy(folder = ""))
+        val end = now() + SEARCH_LASTS
+        // Level by level.
+        var level = listOf(emptyList<String>())
+        var found: String? = null
+        var looked = 0
+        search@ for (depth in 0..SEARCH_DEPTH) {
+            val next = ArrayList<List<String>>()
+            for (path in level) {
+                if (looked++ == SEARCH_FOLDERS || now() > end) break@search
+                val inside = try {
+                    root.list(path.joinToString("/")).orEmpty().filter { it.isFolder }
+                } catch (e: SyncException) {
+                    // One that this user cannot open, such as somebody else's. The first one has to work.
+                    if (path.isEmpty() || e.problem !is Problem.ServerError && e.problem != Problem.AccessDenied) throw e
+                    continue
+                }
+                if (inside.any { Epoch.isName(it.name) }) {
+                    val folder = path.joinToString("/")
+                    val isOwn = path.lastOrNull().equals(OWN_FOLDER, ignoreCase = true)
+                    if ((isOwn || found == null) && engine(null, open(account.copy(folder = folder))).hasData()) {
+                        found = folder
+                        if (isOwn) break@search
+                    }
+                }
+                inside.filter { !Epoch.isName(it.name) }.mapTo(next) { path + it.name }
+            }
+            level = next.sortedBy { !it.last().equals(OWN_FOLDER, ignoreCase = true) }
+        }
+        Result.success(found)
+    } catch (e: SyncException) {
+        Result.failure(e)
+    }
+
     /** The folders inside [path], to choose where to keep the data. Without those that the app makes. */
     fun folders(account: Account, path: String): Result<List<String>> = try {
         val names = open(account.copy(folder = path)).list().orEmpty().filter { it.isFolder && !Epoch.isName(it.name) }.map { it.name }
@@ -361,6 +401,9 @@ class Sync(
         /** The one that the app makes for itself. */
         const val OWN_FOLDER = "Urdimbre"
         private const val MOVES = 10
+        private const val SEARCH_DEPTH = 4
+        private const val SEARCH_FOLDERS = 150
+        private const val SEARCH_LASTS = 20_000L
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

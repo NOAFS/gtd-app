@@ -40,6 +40,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -1504,6 +1508,43 @@ class AppTest {
                 toggle("1")
                 assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Meditar" })
             }
+        }
+    }
+
+    @Test fun ctrlEnterSavesTheCaptureWithItsDate() {
+        sample()
+        phone {
+            touchIcon("Capturar")
+            onNode(hasSetTextAction()).performTextInput("Regar")
+            touch("Hoy")
+            onNode(hasSetTextAction()).performKeyInput { withKeyDown(Key.CtrlLeft) { repeat(3) { pressKey(Key.Enter) } } }
+            waitForIdle()
+            val saved = store.data.actions.values.single { it.name == "Regar" }
+            assertEquals(store.today, saved.due)
+            assertNull(nav.route)
+        }
+    }
+
+    @Test fun onAComputerTheTextsDoNotSpeakOfAPhone() {
+        assertEquals("Unir este teléfono", here("Unir este teléfono", "Join this phone"))
+        Language.isOnComputer = true
+        try {
+            val sync = FakeSync(folderHasData = true)
+            withSync(sync) {
+                touch("Ya uso la app en otro dispositivo")
+                field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
+                touch("Conectar")
+                runOnIdle { sync.acceptInTheBrowser() }
+                onNodeWithText("Unir este ordenador").assertExists()
+            }
+            val all = listOf(Problem.AccessDenied, Problem.ConnectionLost, Problem.BadCertificate, Problem.PasswordChanged, Problem.UpdateNeeded, Problem.MissingChanges, Problem.Moved, Problem.PhoneFailed("x"))
+            for (isSpanish in listOf(true, false)) {
+                Language.isSpanish = isSpanish
+                for (problem in all) explain(problem).let { assertFalse("fono" in it || "phone" in it, it) }
+            }
+        } finally {
+            Language.isOnComputer = false
+            Language.isSpanish = true
         }
     }
 

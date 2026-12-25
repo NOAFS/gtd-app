@@ -14,6 +14,9 @@ serialization = "1.13.0"
 kage = "0.8.0"
 okhttp = "5.5.1"
 work = "2.12.0"
+jna = "5.19.1"
+# The one that Compose asks for. The build says if it is another.
+skiko = "0.156.1"
 
 [libraries]
 datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
@@ -28,6 +31,9 @@ compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "
 kage = { module = "com.github.android-password-store:kage", version.ref = "kage" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 work = { module = "androidx.work:work-runtime", version.ref = "work" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
+skiko-linux = { module = "org.jetbrains.skiko:skiko-awt-runtime-linux-x64", version.ref = "skiko" }
+skiko-windows = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version.ref = "skiko" }
 android-test-runner = { module = "androidx.test:runner", version.ref = "test-runner" }
 android-test-junit = { module = "androidx.test.ext:junit", version.ref = "test-junit" }
 android-test-espresso = { module = "androidx.test.espresso:espresso-core", version.ref = "test-espresso" }

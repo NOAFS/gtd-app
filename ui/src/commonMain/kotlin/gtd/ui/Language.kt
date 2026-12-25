@@ -22,6 +22,9 @@ import kotlinx.datetime.number
 object Language {
     /** Spanish or, for everyone else, English. */
     var isSpanish by mutableStateOf(true)
+
+    /** What [here] says. On a phone, the texts stay as they are written. */
+    var isOnComputer by mutableStateOf(false)
 }
 
 /** Each language says its own name, for who does not understand the one in use. */
@@ -41,6 +44,14 @@ fun nameOf(choice: LanguageChoice) = when (choice) {
 
 /** Each text next to its translation, so that neither is left behind. */
 fun t(es: String, en: String) = if (Language.isSpanish) es else en
+
+/** As [t], for the texts of the app that name the phone: on a computer they say the right thing. Never with what the person wrote. */
+fun here(es: String, en: String) = if (!Language.isOnComputer) t(es, en) else ON_COMPUTER.fold(t(es, en)) { text, (phone, computer) -> text.replace(phone, computer) }
+
+private val ON_COMPUTER = listOf(
+    "ste teléfono" to "ste ordenador", "el teléfono" to "el ordenador", "tro teléfono" to "tro dispositivo", "teléfonos" to "dispositivos",
+    "his phone" to "his computer", "the phone" to "the computer", "nother phone" to "nother device", "phones" to "devices",
+)
 
 private val DAYS_ES = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 private val MONTHS_ES = listOf(

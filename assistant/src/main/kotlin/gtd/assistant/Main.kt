@@ -5,6 +5,8 @@ import gtd.core.Area
 import gtd.core.Project
 import gtd.sync.Account
 import gtd.sync.NextcloudLogin
+import gtd.sync.Problem
+import gtd.sync.Sync
 import gtd.sync.SyncException
 import java.io.File
 import java.io.PrintStream
@@ -16,9 +18,11 @@ private const val VERSION = "1"
 
 private const val HELP = """urdimbre-assistant: lets an assistant on this computer read your data and suggest changes.
 
-  connect [address]        connect with a Nextcloud, through the browser
+  connect [address [FOLDER]]
+                           connect with a Nextcloud, through the browser
   connect --webdav ADDRESS USER [FOLDER]
                            connect with another WebDAV server
+                           The folder is found by itself if it is not said.
   mcp                      what the assistant runs (Model Context Protocol)
   api [port]               the same for your own scripts, only inside this computer
   hide NAME | show NAME    keep an area or a project from the assistant, or stop doing it
@@ -41,7 +45,7 @@ fun main(arguments: Array<String>) {
             "status" -> status(session)
             "disconnect" -> {
                 session.forget()
-                println("Done. If you used Nextcloud, remove this computer in its settings, in Security.")
+                println("Done. What you had hidden will still be hidden if you connect again. If you used Nextcloud, remove this computer in its settings, in Security.")
             }
             else -> println(HELP)
         }
@@ -61,7 +65,11 @@ private fun home(): File {
     System.getenv("URDIMBRE_ASSISTANT_HOME")?.let { return File(it) }
     val user = System.getProperty("user.home")
     val base = when {
-        System.getProperty("os.name").startsWith("Windows") -> System.getenv("APPDATA") ?: "$user/AppData/Roaming"
+        System.getProperty("os.name").startsWith("Windows") -> {
+            // The roaming folder, where it was before, can be copied to other computers with the key inside.
+            val roaming = System.getenv("APPDATA") ?: "$user/AppData/Roaming"
+            if (File(roaming, "urdimbre-assistant/secret.json").exists()) roaming else System.getenv("LOCALAPPDATA") ?: "$user/AppData/Local"
+        }
         System.getProperty("os.name").startsWith("Mac") -> "$user/Library/Application Support"
         else -> System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share"
     }
@@ -79,29 +87,48 @@ private fun ask(question: String): String {
 }
 
 private fun connect(session: Session, arguments: List<String>) {
-    if (session.isConnected) stop("This computer is already connected. To change it, disconnect first.")
+    if (session.isConnected && !session.needsConnecting) stop("This computer is already connected. To change it, disconnect first.")
+    val folder = arguments.getOrNull(if (arguments.firstOrNull() == "--webdav") 3 else 1)?.trim('/')
     val account = if (arguments.firstOrNull() == "--webdav") {
         val address = arguments.getOrNull(1) ?: ask("Address of the WebDAV folder")
         val user = arguments.getOrNull(2) ?: ask("User")
-        Account(address, user, askSecret("Password of the server"), arguments.getOrNull(3) ?: "Urdimbre")
+        Account(address, user, askSecret("Password of the server"), folder ?: Sync.OWN_FOLDER)
     } else {
         val login = NextcloudLogin.start(arguments.firstOrNull() ?: ask("Address of your Nextcloud"), "Urdimbre assistant")
         println("Open this address in the browser and accept there:\n\n  ${login.browserUrl}\n\nWaiting…")
         var accepted: Account? = null
         while (accepted == null) {
             Thread.sleep(2000)
-            accepted = login.finish("Urdimbre")
+            accepted = try {
+                login.finish(folder ?: Sync.OWN_FOLDER)
+            } catch (e: SyncException) {
+                // The person may take a while, and the network come and go.
+                if (e.problem != Problem.Offline) throw e
+                null
+            }
         }
         accepted
     }
     session.use { _, sync ->
-        if (!sync.hasData(account).getOrThrow()) stop("That folder has no data. Connect the phone first.")
-        val problem = sync.join(account, askSecret("Encryption password, the one of the app")).problem
+        val found = whereTheDataAre(sync, account, isSure = folder != null)
+            ?: stop(if (folder == null) "There are no data of the app in that server. Connect the phone first, or say the folder." else "That folder has no data. The app says which one it is, in Synchronisation and copies.")
+        println("The data are in the folder ${found.folder}.")
+        val problem = sync.join(found, askSecret("Encryption password, the one of the app")).problem
         if (sync.status.account == null) stop("It did not work: ${problem?.let(::explain)}.")
         println(if (problem == null) "Connected." else "Connected, although ${explain(problem)}.")
     }
+    status(session)
     println("The assistant can now read everything that you do not hide. To hide an area: urdimbre-assistant hide NAME")
     println("If it can also run commands on this computer or read any file, it could skip that and the need for your approval. See docs/assistant.md.")
+}
+
+/** [account], in the folder that has the data. The person may have taken them out of the usual one with the phone. */
+internal fun whereTheDataAre(sync: Sync, account: Account, isSure: Boolean): Account? {
+    if (sync.hasData(account).getOrThrow()) return account
+    // The app makes its own folder inside the one that is chosen, and here it can be said either way.
+    val inside = account.copy(folder = "${account.folder}/${Sync.OWN_FOLDER}")
+    if (isSure) return inside.takeIf { sync.hasData(it).getOrThrow() }
+    return sync.find(account).getOrThrow()?.let { account.copy(folder = it) }
 }
 
 private fun mcp(session: Session) {
@@ -117,25 +144,23 @@ private fun mcp(session: Session) {
 }
 
 private fun api(session: Session, port: Int) {
-    val settings = session.settings
-    val token = settings.token ?: ByteArray(32).also(SecureRandom()::nextBytes).let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
-        .also { session.settings = settings.copy(token = it) }
+    val new = ByteArray(32).also(SecureRandom()::nextBytes).let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+    session.change { it.copy(token = it.token ?: new) }
+    val token = session.settings.token!!
     val api = LocalApi(port, token, session::call)
     println("Listening on http://127.0.0.1:${api.port}/v1 until you press Ctrl+C.\nAuthorization: Bearer $token")
     Thread.currentThread().join()
 }
 
 private fun hide(session: Session, name: String, isHidden: Boolean) {
-    val settings = session.settings
     if (name.equals("inbox", ignoreCase = true)) {
-        session.settings = settings.copy(privateInbox = isHidden)
-    } else session.use { db, _ ->
-        val data = db.snapshot
+        session.change { it.copy(privateInbox = isHidden) }
+    } else {
+        val data = session.use { db, _ -> db.snapshot }
         val found = (data.areas.values.map { it.id to it.name } + data.projects.values.map { it.id to it.name })
             .filter { it.first == name || it.second.equals(name, ignoreCase = true) }.map { it.first }
         if (found.isEmpty()) throw ToolException("There is no area or project called $name.")
-        val places = if (isHidden) settings.privatePlaces + found else settings.privatePlaces - found.toSet()
-        session.settings = settings.copy(privatePlaces = places)
+        session.change { it.copy(privatePlaces = if (isHidden) it.privatePlaces + found else it.privatePlaces - found.toSet()) }
     }
     status(session)
 }

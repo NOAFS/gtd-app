@@ -218,7 +218,7 @@ fun StartScreen(ui: Ui) {
             ui.store.finishStart()
         }
         if (ui.platform.sync != null) {
-            QuietButton(t("Ya uso la app en otro teléfono", "I already use the app on another phone")) {
+            QuietButton(here("Ya uso la app en otro teléfono", "I already use the app on another phone")) {
                 ui.store.finishStart()
                 ui.nav.open(Route.Sync)
             }

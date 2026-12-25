@@ -74,9 +74,16 @@ class Session(
 
     var settings: Settings
         get() = if (settingsFile.exists()) json.decodeFromString(settingsFile.readText()) else Settings()
-        set(value) = write(settingsFile, json.encodeToString(value))
+        private set(value) = write(settingsFile, json.encodeToString(value))
+
+    /** Reads and writes in one turn, or two programs at once would undo what the other has hidden. Not inside [use]. */
+    fun change(how: (Settings) -> Settings) = alone { settings = how(settings) }
 
     val isConnected: Boolean get() = secretFile.exists()
+
+    /** Asks the server whether there is something that is only put right by connecting again, which keeps what is hidden. */
+    val needsConnecting: Boolean
+        get() = use { _, sync -> sync.sync().problem in setOf(Problem.Moved, Problem.AccessDenied, Problem.PasswordChanged, Problem.ConnectionLost) }
 
     /** Runs [work] with the data, while no other program uses them. */
     fun <T> use(work: (Database, Sync) -> T): T = alone {
@@ -88,8 +95,15 @@ class Session(
         FileChannel.open(File(home, "lock").toPath(), CREATE, WRITE).use { channel -> channel.lock().use { work() } }
     }
 
-    /** Forgets everything on this computer. The folder stays as it is. */
-    fun forget() = alone { home.listFiles().orEmpty().filter { it.name != "lock" }.forEach { it.delete() } }
+    /**
+     * Forgets everything on this computer, except which places are hidden, by their ids: whoever has
+     * to connect again would not notice that the assistant sees them. The folder stays as it is.
+     */
+    fun forget() = alone {
+        val kept = if (settingsFile.exists()) setOf("lock", settingsFile.name) else setOf("lock")
+        home.listFiles().orEmpty().filter { it.name !in kept }.forEach { it.delete() }
+        if (settingsFile.exists()) settings = settings.copy(token = null)
+    }
 
     fun today(db: Database): LocalDate =
         effectiveDay(LocalDateTime.now().toKotlinLocalDateTime(), db.snapshot.settings.changeHour)

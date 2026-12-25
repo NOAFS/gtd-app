@@ -93,7 +93,7 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     if (store.hasFailed) {
         Notice(
             t("No se ha guardado", "It has not been saved"),
-            t(
+            here(
                 "El último cambio no se ha podido escribir. Lo anterior está a salvo. Comprueba que queda espacio en el teléfono.",
                 "The last change could not be written. Everything before it is safe. Check that there is space left on the phone.",
             ),

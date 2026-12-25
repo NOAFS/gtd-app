@@ -144,7 +144,7 @@ private fun nameOf(look: Look) = when (look) {
 private fun LookSettings(ui: Ui) {
     val store = ui.store
     Page(ui, nameOf(SettingsPart.LOOK)) {
-        Hint(t("Solo cambia en este teléfono.", "It only changes on this phone."))
+        Hint(here("Solo cambia en este teléfono.", "It only changes on this phone."))
         GroupHeader(t("Aspecto", "Look"), null)
         Choices(
             Look.entries.map { it to nameOf(it) },
