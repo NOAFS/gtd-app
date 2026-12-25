@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import gtd.ui.DaysControl
 import gtd.ui.FetchException
 import gtd.ui.LanguageControl
 import gtd.ui.Platform
@@ -31,6 +32,7 @@ class AndroidPlatform(
     private val context: Context,
     override val sync: SyncControl?,
     override val tasks: TasksControl?,
+    override val days: DaysControl?,
     override val reminders: Reminders,
     override val language: LanguageControl,
     override val widgets: WidgetControl,

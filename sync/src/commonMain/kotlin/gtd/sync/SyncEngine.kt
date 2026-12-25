@@ -90,6 +90,9 @@ internal class SyncEngine(
         return sync()
     }
 
+    /** Whether this folder says where the data of this phone went. */
+    fun hasNotice(epoch: String): Boolean = folder.list(epoch).orEmpty().any { it.name == MOVED_FILE }
+
     /** Whether the folder already has data to join. */
     fun hasData(): Boolean = completeEpochs().isNotEmpty()
 
@@ -115,7 +118,9 @@ internal class SyncEngine(
         val newest = epochs.keys.maxOrNull()
         if (newest != null && newest > epoch) throw SyncException(Problem.PasswordChanged)
         if (newest != epoch) {
-            if (state().isUnseen && folder.list() == null) throw SyncException(Problem.Moved)
+            // Of a folder deleted without waiting for everybody, only the notice is left.
+            movedTo()?.let { throw FolderMoved(it) }
+            if (state().isArriving || state().isUnseen && folder.list() == null) throw SyncException(Problem.Moved)
             // The folder was emptied, or went back to an old copy. This phone puts its part back.
             folder.makeFolder(epoch)
             putKeyFile(epoch, Base64.decode(state().keyFile))
@@ -436,7 +441,7 @@ internal class SyncEngine(
         val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), heads = heads)
         update { it.copy(own = it.own + (name to file), published = maxOf(it.published, ownHead())) }
         folder.create("$epoch/$name", bytes)
-        update { it.copy(own = it.own + (name to file.copy(pending = false)), isUnseen = false) }
+        update { it.copy(own = it.own + (name to file.copy(pending = false)), isUnseen = false, isArriving = false) }
     }
 
     /** Keeps the last two full copies, and the changes after the older one, in case one fails. */
@@ -593,7 +598,8 @@ internal class SyncEngine(
         val (name, bytes, heads) = fullCopy(state.epoch, state.key, rescue = true)
         val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads)
         return Departure(
-            state.elsewhere().copy(own = mapOf(name to file), published = maxOf(state.published, heads[log.device] ?: 0)), name, bytes,
+            state.elsewhere().copy(own = mapOf(name to file), published = maxOf(state.published, heads[log.device] ?: 0), isArriving = false),
+            name, bytes,
         )
     }
 
@@ -608,9 +614,26 @@ internal class SyncEngine(
     }
 
     /** Takes back what [arrive] did. */
-    fun abandon(epoch: String) {
-        folder.delete(epoch)
-        folder.deleteIfEmpty()
+    fun abandon(epoch: String) = empty(folder, epoch)
+
+    /** What identifies the notice that this folder has now, if any. No two are equal. */
+    fun noticeId(epoch: String): String? = folder.get("$epoch/$MOVED_FILE")?.let(crypto::sha256)
+
+    /** After going back to a folder that was left before. A later notice than [id] is still good. */
+    fun deleteNotice(epoch: String, id: String) {
+        if (noticeId(epoch) == id) folder.delete("$epoch/$MOVED_FILE")
+    }
+
+    /** Deletes the epoch, except for the notice of where the data went, if there is one. */
+    private fun empty(folder: RemoteFolder, epoch: String) {
+        val files = folder.list(epoch) ?: return
+        if (files.none { it.name == MOVED_FILE }) {
+            folder.delete(epoch)
+            folder.deleteIfEmpty()
+            return
+        }
+        // Without its key the folder counts as empty. It goes first, so that being cut off is noticed.
+        files.filter { it.name != MOVED_FILE }.sortedBy { it.name != KEY_FILE }.forEach { folder.delete("$epoch/${it.name}") }
     }
 
     /**
@@ -638,14 +661,19 @@ internal class SyncEngine(
         }
     }
 
+    /** [memory] is what to remember of the folder. When it is null, there is nothing left to do. */
+    class Tidied(val memory: SyncState?, val received: Int, val isSomebodyLate: Boolean)
+
     /**
      * Looks at a folder that was left behind, with what is remembered of it. Whatever another phone
      * wrote there at the end is read. Each phone takes its own files away when it comes to this
-     * one, so the folder is deleted when there are none left, or if the person [isSure]. Returns what to remember, or null if there is nothing left to do,
-     * and how many changes were new.
+     * one, so the folder is deleted when there are none left. If some are, and it has been long or
+     * the person [isSure], the notice stays for whoever comes late. From then on it stays in all
+     * the folders, because that phone may have to go through any of them.
      */
-    fun tidyUp(old: RemoteFolder, memory: SyncState, isSure: Boolean): Pair<SyncState?, Int> {
-        val files = old.list(memory.epoch)?.mapNotNull(DataFile::of) ?: return null to 0
+    fun tidyUp(old: RemoteFolder, memory: SyncState, isSure: Boolean, isSomebodyLate: Boolean): Tidied {
+        val all = old.list(memory.epoch) ?: return Tidied(null, 0, isSomebodyLate)
+        val files = all.mapNotNull(DataFile::of)
         val store = MemoryStore(memory)
         val reader = SyncEngine(log, store, old, crypto, now, limits)
         reader.pull(files)
@@ -653,20 +681,26 @@ internal class SyncEngine(
             push(dataFiles(folder.list(state().epoch).orEmpty()))
         }
         // What this version cannot read is only there.
-        if (reader.updateNeeded) return store.load() to reader.received
+        if (reader.updateNeeded) return Tidied(store.load(), reader.received, isSomebodyLate)
         val (own, others) = files.partition { it.device == memory.device || it.device == log.device }
         // Everything of this phone is here in a full copy that has been checked.
-        if (ownFulls().isEmpty()) return store.load() to reader.received
+        if (ownFulls().isEmpty()) return Tidied(store.load(), reader.received, isSomebodyLate)
         own.forEach { old.delete("${memory.epoch}/${it.name}") }
         val epochs = old.list().orEmpty().filter { it.isFolder && Epoch.isName(it.name) }.map { it.name }
         if (!isSure) {
             // A phone with an older version of the app may even have changed the password there.
             val areAllHere = others.all { isOlderThan(it.modified, limits.retireAfter) } && epochs.none { it > memory.epoch }
-            if (!areAllHere) return store.load() to reader.received
+            if (!areAllHere) return Tidied(store.load(), reader.received, isSomebodyLate)
         }
-        epochs.filter { it <= memory.epoch }.forEach(old::delete)
-        old.deleteIfEmpty()
-        return null to reader.received
+        epochs.filter { it < memory.epoch }.forEach(old::delete)
+        val isLeft = isSomebodyLate || others.isNotEmpty() || all.none { it.name == KEY_FILE }
+        if (isLeft) {
+            empty(old, memory.epoch)
+        } else {
+            old.delete(memory.epoch)
+            old.deleteIfEmpty()
+        }
+        return Tidied(null, reader.received, isLeft)
     }
 
     // ---- Copy in a file ---------------------------------------------------------------------

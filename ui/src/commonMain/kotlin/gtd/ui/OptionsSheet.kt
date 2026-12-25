@@ -51,8 +51,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
             action.quantity?.let(::number).orEmpty(), isNumber = true, unit = action.unit, onClose = onClose,
         ) { answer ->
             val quantity = readNumber(answer) ?: return@AskDialog
-            val undo = store.complete(pending, quantity = quantity)
-            ui.offerUndo("${action.name}: ${amount(quantity, action.unit)}", undo)
+            ui.complete(pending, quantity = quantity, message = "${action.name}: ${amount(quantity, action.unit)}")
         }
         null -> Unit
     }
@@ -94,7 +93,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
             for (variant in action.variants?.names.orEmpty()) {
                 if (variant == pending.variant) continue
                 OptionRow(t("Hacer «$variant»", "Do “$variant”")) {
-                    ui.offerUndo(t("${action.name} · $variant, hecho", "${action.name} · $variant, done"), store.complete(pending, variant))
+                    ui.complete(pending, variant, message = t("${action.name} · $variant, hecho", "${action.name} · $variant, done"))
                     onClose()
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Where a block begins and ends among the things of a screen. What is before the first goes without a block. */
@@ -101,15 +102,18 @@ fun Blocks(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     }
 }
 
+/** Below a block that is followed by another one without a title between them, as much as [NewBlock] leaves. */
+val NO_TITLE_BETWEEN = 20.dp
+
 /** The same for one row of a long list, which only knows whether it is the first or the last of its block. */
 @Composable
-fun InBlock(isFirst: Boolean, isLast: Boolean, content: @Composable () -> Unit) {
+fun InBlock(isFirst: Boolean, isLast: Boolean, below: Dp = INSIDE, content: @Composable () -> Unit) {
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     val line = MaterialTheme.colorScheme.outlineVariant
     val top = if (isFirst) RADIUS else 0.dp
     val bottom = if (isLast) RADIUS else 0.dp
     Box(
-        Modifier.fillMaxWidth().padding(start = MARGIN, end = MARGIN, bottom = if (isLast) 8.dp else 0.dp)
+        Modifier.fillMaxWidth().padding(start = MARGIN, end = MARGIN, bottom = if (isLast) below else 0.dp)
             .clip(RoundedCornerShape(top, top, bottom, bottom))
             .drawBehind {
                 // The corners of a side that goes on fall outside, where they are cut.

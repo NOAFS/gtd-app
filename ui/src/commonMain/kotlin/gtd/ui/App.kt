@@ -19,15 +19,20 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import gtd.core.Done
+import gtd.core.Pending
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -47,6 +52,27 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
 
     fun say(message: String) {
         scope.launch { snackbar.showSnackbar(message) }
+    }
+
+    /** What is being noted about an action, in a dialog over any screen. */
+    var noting by mutableStateOf<Noting?>(null)
+
+    /** Completes [pending]. If it has something to note, it asks first. */
+    fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null) {
+        val name = pending.action.name
+        fun done(measures: Map<String, Int>, note: String) =
+            offerUndo(message ?: t("$name, hecho", "$name, done"), store.complete(pending, variant, quantity, measures = measures, note = note))
+        if (pending.action.measuresAsked.isEmpty()) done(emptyMap(), "")
+        else noting = Noting(pending.action, onSave = ::done)
+    }
+
+    /** Shows what was noted when [done] was, to change it or to take the whole back. */
+    fun changeNoted(done: Done) {
+        noting = Noting(done.action, done.measures, done.note, onUndo = { store.undo(done) }) { measures, note ->
+            // The message that offers to undo the first mark would no longer find it.
+            snackbar.currentSnackbarData?.dismiss()
+            store.note(done, measures, note)
+        }
     }
 
     fun launch(block: suspend CoroutineScope.() -> Unit) = scope.launch(block = block)
@@ -74,6 +100,8 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
             store::forgetFailure,
         )
     }
+
+    ui.noting?.let { NotingDialog(it) { ui.noting = null } }
 
     val route = nav.route
     val isStarting = !store.hasStarted && route == null
@@ -139,6 +167,8 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Import -> ImportScreen(ui)
     Route.Sync -> SyncScreen(ui)
     Route.Tasks -> TasksScreen(ui)
+    Route.Days -> DaysScreen(ui)
+    Route.TaskOrder -> TaskOrderScreen(ui)
     Route.Closings -> ClosingsScreen(ui)
     Route.ExampleAreas -> ExampleAreasScreen(ui)
     is Route.LookOfWidget -> WidgetLookScreen(ui, route.id)

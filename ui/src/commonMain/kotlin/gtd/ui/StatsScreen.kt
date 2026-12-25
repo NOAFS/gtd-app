@@ -40,6 +40,7 @@ import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Stats
 import gtd.core.at
+import kotlin.math.roundToInt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -211,6 +212,8 @@ fun HistoryScreen(ui: Ui, id: String) {
     }
 }
 
+private const val MEASURED_DAYS = 28
+
 @Composable
 private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>) = Column {
     val store = ui.store
@@ -219,6 +222,11 @@ private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>) = C
         list.sumOf { it.first.quantity ?: 0.0 }.takeIf { it > 0 }?.let { " · " + amount(it, action.unit) }.orEmpty()
     Figure(t("En total", "In all"), sum(counted))
     if (inYear.size < counted.size) Figure(t("Este año", "This year"), sum(inYear))
+    val lately = counted.map { it.first }.filter { it.day > store.today.minus(MEASURED_DAYS, DateTimeUnit.DAY) }
+    for ((key, measure) in action.measuresAsked) {
+        val values = lately.mapNotNull { it.measures[key] }
+        if (values.isNotEmpty()) Figure(t("${measure.name}, media de $MEASURED_DAYS días", "${measure.name}, average of $MEASURED_DAYS days"), number((values.average() * 10).roundToInt() / 10.0))
+    }
     if (action.isRoutine) {
         val c = remember(store.data, store.today) {
             store.data.agenda.consistency(store.data.actionsInPlace.first { it.id == action.id }, store.today.minus(1, DateTimeUnit.YEAR), store.today, store.today)
@@ -237,5 +245,5 @@ private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>) = C
 private fun noteOf(record: Record, times: Int, action: Action): String = when (record.type) {
     RecordType.SKIPPED -> t("no tocaba", "left out")
     RecordType.HAPPENED -> if (times == 1) t("ocurrió", "it happened") else t("ocurrió $times veces", "it happened $times times")
-    else -> listOfNotNull(record.variant, record.quantity?.let { amount(it, action.unit) }).joinToString(" · ").ifEmpty { t("hecho", "done") }
+    else -> listOfNotNull(record.variant, record.quantity?.let { amount(it, action.unit) }, noted(action, record.measures, record.note)).joinToString(" · ").ifEmpty { t("hecho", "done") }
 }

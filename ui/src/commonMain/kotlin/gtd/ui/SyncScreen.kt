@@ -415,8 +415,8 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
             text = {
                 Text(
                     t(
-                        "Si algún aparato no ha pasado todavía a la nueva, habrá que conectarlo otra vez y elegir la carpeta. No perderá lo que tenga.",
-                        "If any device has not come to the new one yet, it will have to be connected again, choosing the folder. It will not lose what it has.",
+                        "Si algún aparato no ha pasado todavía a la nueva, lo hará al abrirlo, sin perder lo que tenga. Para eso quedará en la anterior un aviso cifrado muy pequeño.",
+                        "If any device has not come to the new one yet, it will when you open it, without losing what it has. For that, a very small encrypted notice will stay in the previous one.",
                     ),
                 )
             },
@@ -451,7 +451,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     obstacle?.let { problem ->
         AlertDialog(
             onDismissRequest = { obstacle = null },
-            title = { Text(t("No se ha podido borrar la lista de tareas", "The list of tasks could not be deleted")) },
+            title = { Text(t("No se ha podido borrar lo que hay sin cifrar", "What is there without encryption could not be deleted")) },
             text = { Text("${explain(problem)} ${tasksStay()}") },
             confirmButton = {
                 TextButton({
@@ -465,8 +465,8 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
 }
 
 private fun tasksStay() = t(
-    "La lista «Urdimbre» de Tareas, sin cifrar, seguirá en tu Nextcloud hasta que la borres allí.",
-    "The list “Urdimbre” of Tasks, without encryption, will stay in your Nextcloud until you delete it there.",
+    "La lista «Urdimbre» de Tareas y los archivos del registro para otros programas, si los tenías encendidos, seguirán en tu servidor sin cifrar hasta que los borres allí.",
+    "The list “Urdimbre” of Tasks and the files of the record for other programs, if you had them on, will stay in your server without encryption until you delete them there.",
 )
 
 @Composable

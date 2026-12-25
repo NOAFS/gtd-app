@@ -94,7 +94,7 @@ internal object ICalendar {
             value.length == 8 -> LocalDate.parse(value, DAY).atStartOfDay(zone).toInstant()
             value.endsWith("Z") -> LocalDateTime.parse(value.dropLast(1), TIME).toInstant(ZoneOffset.UTC)
             else -> LocalDateTime.parse(value, TIME).atZone(zoneIn(field.first) ?: zone).toInstant()
-        }
+        }.takeIf { it in POSSIBLE }
     } catch (_: DateTimeException) {
         null
     }
@@ -154,6 +154,9 @@ internal object ICalendar {
             else append(text[i++].let { if (it == 'n' || it == 'N') '\n' else it })
         }
     }
+
+    /** Beyond, going to another time zone can fail, and one task would stop all the others. */
+    private val POSSIBLE = Instant.parse("0001-01-01T00:00:00Z")..Instant.parse("9999-12-31T23:59:59Z")
 
     private val DAY = DateTimeFormatter.ofPattern("uuuuMMdd")
     private val TIME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss")

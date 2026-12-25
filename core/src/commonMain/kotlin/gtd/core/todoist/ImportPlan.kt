@@ -90,7 +90,8 @@ data class ImportPlan(
             if (isUnclear) {
                 val text = listOf(task.content, task.due.string, task.description).filter { it.isNotBlank() }.joinToString("\n")
                 made += Capture(newId(), text, today, Origin.IMPORTED, time = task.order.toLong())
-                below.forEach { add(it.copy(parentId = null), place) }
+                // Each one takes along what it has below.
+                children[task.id].orEmpty().sortedBy { it.order }.forEach { add(it.copy(parentId = null), place) }
                 return
             }
             // Subtasks with their own date need to be actions, and so the task becomes a project.

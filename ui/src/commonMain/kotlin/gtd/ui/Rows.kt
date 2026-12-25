@@ -35,13 +35,14 @@ fun ActionRow(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String = t("Más opciones", "More options"),
+    clickLabel: String = if (done) t("Deshacer", "Undo") else t("Marcar como hecho", "Mark as done"),
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
                 role = Role.Checkbox,
-                onClickLabel = if (done) t("Deshacer", "Undo") else t("Marcar como hecho", "Mark as done"),
+                onClickLabel = clickLabel,
                 onLongClickLabel = onLongClick?.let { longClickLabel },
                 onLongClick = onLongClick,
                 onClick = onClick,

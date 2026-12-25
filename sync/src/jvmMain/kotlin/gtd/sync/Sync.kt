@@ -65,11 +65,13 @@ class Sync(
         val moving: Moving? = null,
         /** Folders left behind, the oldest first. */
         val old: List<Left> = emptyList(),
+        /** Some folder was deleted without waiting for everybody. */
+        val isSomebodyLate: Boolean = false,
     )
 
-    /** [state] is the one for the new [folder]. */
+    /** [state] is the one for the new [folder], and [notice] the one it already had from being left before. */
     @Serializable
-    private data class Moving(val folder: String, val state: SyncState)
+    private data class Moving(val folder: String, val state: SyncState, val notice: String? = null)
 
     /** Without the user, whose password may change. */
     @Serializable
@@ -146,7 +148,7 @@ class Sync(
             val there = engine(null, open(to))
             if (there.hasData()) throw SyncException(Problem.AlreadyCreated)
             val departure = here.prepareDeparture()
-            store(load()!!.copy(moving = Moving(to.folder, departure.state)))
+            store(load()!!.copy(moving = Moving(to.folder, departure.state, there.noticeId(departure.state.epoch))))
             there.arrive(departure)
             here.announceMove(to.path())
         } catch (e: SyncException) {
@@ -168,6 +170,14 @@ class Sync(
 
     /** After [Problem.PasswordChanged]. */
     fun enterNewPassword(password: String): SyncResult = run(null) { it.join(password) }
+
+    /**
+     * Whether [account] leads to the folder in use, so that [reconnect] is enough. In any other one
+     * there may be other data, and the way in is [join], even if the folders are called the same.
+     */
+    fun isSameFolder(account: Account): Boolean = lock.withLock {
+        load().let { it != null && it.problem != Problem.Moved && it.account.isSamePlace(account) }
+    }
 
     /** After [Problem.AccessDenied]: another password of the server for the same folder. */
     fun reconnect(account: Account): SyncResult = lock.withLock {
@@ -235,6 +245,7 @@ class Sync(
         val there = engine(null, open(to))
         val path = here.movedTo()
         if (path == to.path() || path == null && here.isDeserted() && there.hasData()) {
+            moving.notice?.let { there.deleteNotice(moving.state.epoch, it) }
             leave(saved, to, moving.state.copy(published = maxOf(moving.state.published, saved.state.published), known = saved.state.known))
             return to
         }
@@ -247,8 +258,9 @@ class Sync(
     private fun follow(target: Account, path: List<String>): Account {
         val saved = savedFor(target) ?: throw SyncException(Problem.Moved)
         val to = target.at(path)
-        // Under the same root it can be put back if it is missing. Another one may be of another user.
-        if (to.url != target.url && !engine(null, open(to)).hasData()) throw SyncException(Problem.Moved)
+        // The data are always there before the notice. If they have gone, only the person knows where to.
+        val there = engine(null, open(to))
+        if (!there.hasData() && !there.hasNotice(saved.state.epoch)) throw SyncException(Problem.Moved)
         leave(saved, to, saved.state.elsewhere())
         return to
     }
@@ -263,13 +275,15 @@ class Sync(
         var received = 0
         try {
             while (true) {
-                val left = savedFor(target)?.old?.firstOrNull() ?: break
-                val (memory, more) = engine.tidyUp(open(target.copy(url = left.url, folder = left.folder)), left.state, isSure)
-                received += more
+                val saved = savedFor(target) ?: break
+                val left = saved.old.firstOrNull() ?: break
+                val tidied = engine.tidyUp(open(target.copy(url = left.url, folder = left.folder)), left.state, isSure, saved.isSomebodyLate)
+                received += tidied.received
                 val now = savedFor(target) ?: break
-                store(now.copy(old = listOfNotNull(memory?.let { left.copy(state = it) }) + now.old.drop(1)))
+                val rest = listOfNotNull(tidied.memory?.let { left.copy(state = it) }) + now.old.drop(1)
+                store(now.copy(old = rest, isSomebodyLate = tidied.isSomebodyLate))
                 // The next one is not deleted before: this one says how to get there.
-                if (memory != null) break
+                if (tidied.memory != null) break
             }
         } catch (_: SyncException) {
             // It does not matter today: the good folder is up to date, and it is tried every time.

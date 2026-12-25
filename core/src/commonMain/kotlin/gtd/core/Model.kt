@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+@file:UseSerializers(DaySerializer::class)
+
 package gtd.core
 
 import kotlinx.datetime.DayOfWeek
@@ -6,6 +8,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.serializers.DayOfWeekSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 
 /** Something with an identity that people create and change. Default values must never change. */
 interface Entity { val id: String }
@@ -121,7 +124,13 @@ data class Action(
     /** What it gives when it is done, if the person uses attributes or coins. */
     val gains: Timeline<Gain> = emptyMap(),
     val order: Double = 0.0,
+    /** What to note each time it is done. */
+    val measures: Map<String, Measure> = emptyMap(),
 ) : Entity {
+    /** Those that are asked for, in order. */
+    val measuresAsked: List<Pair<String, Measure>>
+        get() = measures.entries.filter { !it.value.retired }.sortedWith(compareBy({ it.value.order }, { it.key })).map { it.key to it.value }
+
     fun statusAt(day: LocalDate): Status = status.at(day) ?: Status.ACTIVE
     val isRoutine: Boolean get() = routine.isNotEmpty()
 }
@@ -133,6 +142,20 @@ data class Step(
     val done: Boolean = false,
     /** The first day of the occasion it was ticked for. In a routine it says nothing of the others. */
     val occasion: LocalDate? = null,
+)
+
+/**
+ * Something to note with a number each time an action is done, such as energy from 1 to 5. Actions
+ * with the same measure under the same key can be compared.
+ */
+@Serializable
+data class Measure(
+    val name: String,
+    val from: Int = 1,
+    val to: Int = 5,
+    val order: Double = 0.0,
+    /** No longer asked for. It stays to give a name to what was noted. */
+    val retired: Boolean = false,
 )
 
 @Serializable
@@ -179,6 +202,9 @@ data class Record(
     val variant: String? = null,
     val quantity: Double? = null,
     val cancels: Set<String> = emptySet(),
+    /** What was noted, by the key of its [Measure]. What was left blank is missing, not zero. */
+    val measures: Map<String, Int> = emptyMap(),
+    val note: String = "",
 )
 
 /** What was chosen for one day. Its id is the date. */

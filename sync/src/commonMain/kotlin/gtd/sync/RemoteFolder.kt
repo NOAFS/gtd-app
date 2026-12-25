@@ -21,6 +21,12 @@ interface RemoteFolder {
      */
     fun create(path: String, bytes: ByteArray): Boolean
 
+    /** Creates a file, or puts these [bytes] in place of the ones it had. */
+    fun replace(path: String, bytes: ByteArray) {
+        delete(path)
+        create(path, bytes)
+    }
+
     /** Deletes a file, or a folder with what it has inside. It is fine if it does not exist. */
     fun delete(path: String)
 
@@ -35,4 +41,4 @@ interface RemoteFolder {
 }
 
 /** Ending of a file that is still being uploaded. */
-internal const val UPLOADING = ".tmp"
+const val UPLOADING = ".tmp"

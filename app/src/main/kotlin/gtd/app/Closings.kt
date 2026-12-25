@@ -6,7 +6,9 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.R
+import android.os.Build.VERSION_CODES.S
 import gtd.ui.Closing
+import gtd.ui.describeTombstone
 import gtd.ui.t
 import java.io.File
 
@@ -29,17 +31,20 @@ object Closings {
             note(context, error)
             before?.uncaughtException(thread, error)
         }
+        // The system gives it back with the reason, which may be read with a later version installed.
+        if (SDK_INT >= R) runCatching { context.getSystemService(ActivityManager::class.java).setProcessStateSummary(version(context).encodeToByteArray()) }
     }
 
     fun note(context: Context, error: Throwable) {
         // Writing down a failure must not become another one.
         runCatching {
             val folder = folder(context).apply { mkdirs() }
-            val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            File(folder, "${System.currentTimeMillis()}.txt").writeText("$version\n${describe(error)}")
+            File(folder, "${System.currentTimeMillis()}.txt").writeText("${version(context)}\n${describe(error)}")
             folder.listFiles().orEmpty().sortedByDescending { it.name }.drop(KEPT).forEach { it.delete() }
         }
     }
+
+    private fun version(context: Context) = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 
     private fun describe(error: Throwable): String = generateSequence(error) { it.cause }.take(MAX_DEPTH).joinToString("\n") { e ->
         "${e.javaClass.name}\n" + e.stackTrace.take(MAX_FRAMES).joinToString("\n") { "  $it" }
@@ -73,7 +78,18 @@ object Closings {
                 ApplicationExitInfo.REASON_SIGNALED -> t("Android la cerró sin decir por qué", "Android closed it without saying why")
                 else -> return@mapNotNull null
             }
-            Closing(info.timestamp, what, "${info.reason}/${info.status}/${info.importance}")
+            val version = info.processStateSummary?.decodeToString()?.let { "$it\n" }.orEmpty()
+            val where = if (SDK_INT >= S && info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) "\n${whereItFailed(info)}" else ""
+            Closing(info.timestamp, what, "$version${info.reason}/${info.status}/${info.importance}$where")
         }
+    }
+
+    /** The system keeps it for a while, and then only the reason is left. */
+    @androidx.annotation.RequiresApi(S)
+    private fun whereItFailed(info: ApplicationExitInfo) = try {
+        info.traceInputStream?.use { describeTombstone(it.readBytes()) } ?: t("Android ya no guarda el detalle", "Android no longer keeps the detail")
+    } catch (e: Exception) {
+        // The system may have deleted it in the meantime.
+        e.javaClass.name
     }
 }
