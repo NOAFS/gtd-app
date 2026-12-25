@@ -8,7 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.S
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,7 +17,6 @@ import gtd.ui.WidgetControl
 import gtd.ui.WidgetHeld
 import gtd.ui.WidgetLook
 import kotlinx.serialization.json.Json
-import java.util.WeakHashMap
 
 /** How each widget looks. It is of this phone, so it is not synchronised. */
 class Widgets(private val context: Context, private val onChange: () -> Unit) : WidgetControl {
@@ -67,15 +65,9 @@ class Widgets(private val context: Context, private val onChange: () -> Unit) : 
     /** What was completed in a widget a moment ago, and is still seen where it was. */
     var held by mutableStateOf(emptyList<WidgetHeld>())
         private set
-    private val since = WeakHashMap<WidgetHeld, Long>()
-
-    /** Whether [line] has just been completed, so that another touch can only be the same one twice. */
-    @Synchronized
-    fun isJustHeld(line: WidgetHeld) = SystemClock.elapsedRealtime() - (since[line] ?: 0) < DOUBLE_TOUCH
 
     @Synchronized
     fun hold(line: WidgetHeld) {
-        since[line] = SystemClock.elapsedRealtime()
         held = held + line
         onChange()
     }
@@ -89,7 +81,6 @@ class Widgets(private val context: Context, private val onChange: () -> Unit) : 
     }
 
     private companion object {
-        const val DOUBLE_TOUCH = 500L
         val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     }
 }

@@ -1,9 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A widget can only give letters a shadow from a file like this one. The radius is in pixels. -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_text"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:ellipsize="end"
-    android:shadowColor="#E6000000"
-    android:shadowRadius="7" />
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/widget_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:shadowColor="#E6000000"
+        android:shadowRadius="7" />
+
+    <TextView
+        android:id="@+id/widget_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:visibility="gone"
+        android:shadowColor="#E6000000"
+        android:shadowRadius="7" />
+</LinearLayout>

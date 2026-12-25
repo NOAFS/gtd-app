@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The home screen draws it by itself as soon as it is touched. The tick stays while the app answers. -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android" android:enterFadeDuration="100" android:exitFadeDuration="700">
-    <item android:state_pressed="true" android:drawable="@drawable/ic_circle_done" />
-    <item android:drawable="@drawable/ic_circle" />
-</selector>

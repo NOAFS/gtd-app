@@ -41,10 +41,12 @@ touch_text updated Next
 shows kept 'Inbox' updated Next
 
 echo "== Touching the widget, which the shrinking has broken before"
-start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Walk
-shows dated 'Walk'
-touch_text dated Today
-touch_text dated Save
+for task in Swim Walk; do
+  start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT $task
+  shows dated "$task"
+  touch_text dated Today
+  touch_text dated Save
+done
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 "$adb" shell appwidget grantbind --package $app.test --user 0
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
@@ -63,7 +65,12 @@ shows widget-open 'Done: Walk'
 touch_text widget-open 'Done: Walk. Undo'
 shows widget-back 'Complete Walk'
 place=$(tools/place-of.py build/phone/widget-back.xml 'Complete Walk')
-"$adb" shell "input tap $place; sleep 1.5; input tap $place"
+# What is seen in the meantime goes in the log, to look at it without downloading anything.
+"$adb" shell "cd /data/local/tmp; screencap -p touch-0.png; input tap $place; sleep 0.1; screencap -p touch-1.png; sleep 0.9; screencap -p touch-2.png; input tap $place; sleep 1; screencap -p touch-3.png"
+for picture in 0 1 2 3; do
+  "$adb" pull /data/local/tmp/touch-$picture.png build/phone/ > /dev/null
+  echo "PICTURE touch-$picture $(base64 -w 0 build/phone/touch-$picture.png)"
+done
 sleep 6
 shows widget-taken 'Complete Walk'
 touch_text widget-taken 'Complete Walk'
