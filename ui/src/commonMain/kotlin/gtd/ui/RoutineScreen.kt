@@ -158,9 +158,12 @@ fun RoutineScreen(ui: Ui, id: String) {
     LaunchedEffect(action == null) { if (action == null) ui.nav.back() }
     if (action == null) return
     val today = store.today
-    var d by remember { mutableStateOf(draftOf(action, today)) }
+    val before = remember { draftOf(action, today) }
+    var d by remember { mutableStateOf(before) }
     var isPickingDate by remember { mutableStateOf(false) }
     val result = remember(d) { d.applyTo(action, today) }
+
+    AskBeforeLosing(ui, d != before, t("Guardar", "Save"))
 
     Page(ui, action.name, over = t("Repetición", "Repeats")) {
         Choices(
@@ -265,7 +268,7 @@ fun RoutineScreen(ui: Ui, id: String) {
         }
         MainButton(t("Guardar", "Save")) {
             ui.offerUndo(t("Repetición guardada", "Repetition saved"), store.save(result))
-            ui.nav.back()
+            ui.nav.leave()
         }
     }
     if (isPickingDate) DateDialog(d.start, onClose = { isPickingDate = false }) { d = d.copy(start = it) }

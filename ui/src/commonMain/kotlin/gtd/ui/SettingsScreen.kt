@@ -248,8 +248,9 @@ private fun DataSettings(ui: Ui) {
     Page(ui, nameOf(SettingsPart.DATA)) {
         if (ui.platform.sync != null) GroupHeader(t("Tu servidor", "Your server"), null)
         if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
-        if (ui.platform.tasks?.view?.isPossible == true) OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud")) { ui.nav.open(Route.Tasks) }
-        if (ui.platform.days?.view?.isPossible == true) OptionRow(t("Registro para otros programas", "Record for other programs")) { ui.nav.open(Route.Days) }
+        fun state(isOn: Boolean) = if (isOn) t("Encendido", "On") else t("Apagado", "Off")
+        ui.platform.tasks?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud"), state(it.isOn)) { ui.nav.open(Route.Tasks) } }
+        ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.sharing != null)) { ui.nav.open(Route.Days) } }
 
         GroupHeader(t("Traer y llevar", "Bring and take"), null)
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }

@@ -109,7 +109,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, isPaused: Boolean = false, onClose: (
             if (action.quantity != null) {
                 OptionRow(t("Hecho, con otra cantidad", "Done, with another amount")) { asking = Asking.QUANTITY }
             }
-            if (!isPaused && (store.data.settings.taskOfTheDay || pending.isTaskOfTheDay)) OptionRow(
+            if (store.data.settings.taskOfTheDay || pending.isTaskOfTheDay) OptionRow(
                 if (pending.isTaskOfTheDay) t("Quitar como tarea del día", "Remove as task of the day")
                 else t("Elegir como tarea del día", "Choose as task of the day"),
             ) {

@@ -168,8 +168,14 @@ class SettingsTest : PhoneTest() {
             touch("Datos y copias")
             onNodeWithText("Registro para otros programas").performScrollTo().performClick()
             onNodeWithText("no van cifrados", substring = true).assertExists()
+            onNodeWithText("Apagado").assertExists()
             shot("days")
             touch("Lo que anotas con números")
+            // Going back would leave it off, although it seems chosen.
+            touchIcon("Volver")
+            onNodeWithText("Sigue apagado").assertExists()
+            shot("days-leaving")
+            touch("Seguir aquí")
             onNodeWithText("Salud").performScrollTo().performClick()
             touch("Carpeta")
             onNode(hasSetTextAction()).performTextReplacement("../x")
@@ -179,6 +185,18 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
             runOnIdle { assertEquals(DaysView(true, DaySharing(setOf("salud"), withMeasures = true), "Datos/días"), days.view) }
             onNodeWithText("Guardar los cambios").assertDoesNotExist()
+            runOnIdle { days.view = days.view.copy(written = 1_773_219_600_000) }
+            onNodeWithText("Encendido").performScrollTo()
+            onNodeWithText("Último archivo escrito", substring = true).assertExists()
+            shot("days-on")
+            onNodeWithText("Las notas al marcar algo").performScrollTo().performClick()
+            touchIcon("Volver")
+            touch("Salir sin guardar")
+            onNodeWithText("Encendido").assertExists()
+            onNodeWithText("Registro para otros programas").performScrollTo().performClick()
+            runOnIdle { nav.back() }
+            onNodeWithText("Encendido").performScrollTo()
+            onNodeWithText("Registro para otros programas").performScrollTo().performClick()
             onNodeWithText("Dejar de compartir y borrar los archivos").performScrollTo().performClick()
             onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
         }
@@ -201,6 +219,9 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Tareas en Nextcloud").performScrollTo().performClick()
             onNodeWithText("no va cifrada", substring = true).assertExists()
             touch("Salud")
+            touchIcon("Volver")
+            touch("Seguir aquí")
+            onNodeWithText("Apagado").performScrollTo()
             shot("tasks")
             onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
             runOnIdle { assertEquals(TasksView(true, true, setOf("salud")), tasks.view) }

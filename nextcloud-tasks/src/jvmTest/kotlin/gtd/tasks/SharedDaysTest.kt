@@ -80,6 +80,7 @@ class SharedDaysTest {
     @Test
     fun `nothing leaves until the person turns it on`() {
         assertNull(days.update())
+        assertNull(days.writtenAt)
         assertTrue(files.isEmpty() && folders.isEmpty())
         assertNull(days.share(DaySharing(), "/Urdimbre-días/"))
         assertEquals("Urdimbre-días", days.folder)
@@ -90,12 +91,14 @@ class SharedDaysTest {
     @Test
     fun `only the days that changed are written again`() {
         days.share(DaySharing(), "d")
+        val first = now
+        now += Duration.ofMinutes(5)
         writes = 0
         days.update()
-        assertEquals(0, writes)
+        assertEquals(0 to first.toEpochMilli(), writes to days.writtenAt)
         done(LocalDate(2026, 12, 21))
         newDays().update()
-        assertEquals(1, writes)
+        assertEquals(1 to now.toEpochMilli(), writes to days.writtenAt)
         assertTrue("\"done\"" in files.getValue("d/2026-12-21.json"))
     }
 

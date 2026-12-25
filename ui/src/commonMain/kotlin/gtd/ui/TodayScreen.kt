@@ -94,7 +94,7 @@ fun TodayScreen(ui: Ui) {
                     QuietButton(t("He avanzado", "I made progress")) { if (store.data.settings.taskRoutine == null && today.pending.any { it.action.isRoutine }) isAskingRoutine = task else advance(task) }
                 }
             }
-        } else if (day == store.today && store.data.settings.taskOfTheDay && store.data.agenda.next(day).isNotEmpty() && done[Group.TASK] == null && today.advanced.isEmpty()) {
+        } else if (day == store.today && store.data.settings.taskOfTheDay && (store.data.agenda.next(day).isNotEmpty() || pausedToChoose(store, today).isNotEmpty()) && done[Group.TASK] == null && today.advanced.isEmpty()) {
             taskToChoose(store) { isChoosingTask = true }
         }
 
@@ -139,9 +139,13 @@ fun TodayScreen(ui: Ui) {
     if (isChoosingTask) {
         val possible = today.pending.map { it.action }.filter { !it.isRoutine } + store.data.agenda.next(day)
         val first = store.data.candidates(store.plan(startOf(Period.WEEK, day))).mapTo(HashSet()) { it.id }
-        TaskOfTheDayDialog(ui, possible.sortedBy { it.id !in first }) { isChoosingTask = false }
+        TaskOfTheDayDialog(ui, possible.sortedBy { it.id !in first }, pausedToChoose(store, today)) { isChoosingTask = false }
     }
 }
+
+/** What a rest pauses can be chosen as the task of the day, but it is not offered. */
+private fun pausedToChoose(store: AppStore, today: Today): List<Action> =
+    today.paused.map { it.action }.filter { !it.isRoutine } + store.data.agenda.nextPaused(today.day)
 
 /** What can be the task of the day, when there is none yet. */
 private fun LazyListScope.taskToChoose(store: AppStore, onChoose: () -> Unit) {
@@ -257,14 +261,20 @@ internal fun RoutineOfTheTaskDialog(ui: Ui, routines: List<Action>, onClose: () 
 
 /** Choosing with a touch. In the list of Next, a touch would complete the action instead. */
 @Composable
-private fun TaskOfTheDayDialog(ui: Ui, actions: List<Action>, onClose: () -> Unit) = ListDialog(t("Tarea del día", "Task of the day"), onClose) {
-    for (action in actions.take(MANY_TASKS)) {
-        OptionRow(action.name) {
+private fun TaskOfTheDayDialog(ui: Ui, actions: List<Action>, paused: List<Action>, onClose: () -> Unit) = ListDialog(t("Tarea del día", "Task of the day"), onClose) {
+    @Composable
+    fun rows(of: List<Action>) {
+        for (action in of) OptionRow(action.name) {
             ui.store.chooseTaskOfTheDay(action)
             onClose()
         }
     }
-    if (actions.size > MANY_TASKS) Hint(t("Para elegir otra, mantenla pulsada en Siguientes.", "To choose another one, hold it in Next."))
+    val shown = actions.take(MANY_TASKS)
+    val shownPaused = paused.take(MANY_TASKS - shown.size)
+    rows(shown)
+    if (shownPaused.isNotEmpty()) GroupHeader(pausedText(), null)
+    rows(shownPaused)
+    if (actions.size + paused.size > MANY_TASKS) Hint(t("Para elegir otra, mantenla pulsada en Siguientes.", "To choose another one, hold it in Next."))
 }
 
 internal const val MANY_TASKS = 40

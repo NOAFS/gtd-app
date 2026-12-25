@@ -12,6 +12,8 @@ data class WidgetRow(
     val isDone: Boolean,
     /** Something with steps left cannot be completed with a touch. */
     val needsApp: Boolean,
+    /** The title that it goes under inside its group. Only what is paused has them: the groups that it had before. */
+    val part: String? = null,
 )
 
 /** Lines that go together, as in Today. */
@@ -23,6 +25,12 @@ data class WidgetGroup(
 ) {
     /** Neither what is done nor what a rest pauses is asked for. */
     val isAsked: Boolean get() = name != DONE && name != PAUSED
+
+    /** What is not done yet, which is what its title counts. All of it in what is done. */
+    val count: Int get() = if (name == DONE) rows.size else rows.count { !it.isDone }
+
+    /** The lines under each title inside this group, in their order. All together, without a title, if it has none. */
+    val parts: Map<String?, List<WidgetRow>> get() = rows.groupBy { it.part }
 
     companion object {
         const val PAUSED = "PAUSED"
@@ -63,7 +71,7 @@ private fun AppStore.groupsNow(): List<WidgetGroup> {
     fun row(p: Pending) = WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today), false, p.action.steps.values.any { !it.done })
     val left = now.pending.groupBy { groupOf(it, today) }.entries.sortedBy { it.key }
         .map { (group, pending) -> WidgetGroup(group.name, titleOf(group), pending.map(::row)) }
-    val paused = WidgetGroup(WidgetGroup.PAUSED, pausedText(), now.paused.sortedBy { groupOf(it, today) }.map(::row))
+    val paused = WidgetGroup(WidgetGroup.PAUSED, pausedText(), now.paused.sortedBy { groupOf(it, today) }.map { row(it).copy(part = titleOf(groupOf(it, today))) })
     val finished = now.done.filter { d -> now.pending.none { it.action.id == d.action.id } }
         .map { WidgetRow(it.action.id, titleOf(it.action, it.variant), null, isDone = true, needsApp = false) }
     val advanced = now.advanced.map { WidgetRow(it.id, it.name, hasAdvancedText(), isDone = true, needsApp = false) }

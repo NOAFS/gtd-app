@@ -17,7 +17,7 @@ class ServerDays(private val days: SharedDays) : DaysControl {
     override var view by mutableStateOf(read())
         private set
 
-    private fun read() = DaysView(days.isPossible, days.sharing, days.folder, days.problem)
+    private fun read() = DaysView(days.isPossible, days.sharing, days.folder, days.problem, days.writtenAt)
 
     /** After connecting or disconnecting the folder. */
     fun refresh() {

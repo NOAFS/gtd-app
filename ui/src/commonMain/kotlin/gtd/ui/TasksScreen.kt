@@ -37,8 +37,13 @@ fun TasksScreen(ui: Ui) {
     var hidden by remember(view.privateAreas) { mutableStateOf(view.privateAreas) }
     var withNotes by remember(view.withNotes) { mutableStateOf(view.withNotes) }
     val server = remember { ServerWork() }
+    val isChanged = hidden != view.privateAreas || withNotes != view.withNotes
+    AskBeforeLosing(ui, isChanged && !server.isWorking, view.isOn)
 
     Page(ui, t("Tareas en Nextcloud", "Tasks in Nextcloud")) {
+        SharingState(view.isOn)
+        view.problem?.let { Hint(explain(it)) }
+        NewBlock()
         Hint(
             t(
                 "Pone las acciones que puedes hacer ahora en una lista de la app Tareas de Nextcloud. Si marcas una allí, se marca aquí. Lo que añadas allí llega a la bandeja. Las rutinas no salen.",
@@ -60,14 +65,12 @@ fun TasksScreen(ui: Ui) {
         )
         NewBlock()
         SwitchRow(t("Incluir las notas", "Include the notes"), t("También sin cifrar.", "Also without encryption."), withNotes) { withNotes = it }
-        view.problem?.let { Hint(explain(it)) }
         if (server.isWorking) WorkingBar()
         if (!view.isOn) {
             Hint(t("Enciéndelo en un solo teléfono.", "Turn it on in only one phone."))
-            MainButton(t("Compartir sin cifrar", "Share without encryption"), !server.isWorking) { server.run(ui) { control.share(hidden, withNotes) } }
+            MainButton(shareText(), !server.isWorking) { server.run(ui) { control.share(hidden, withNotes) } }
         } else {
-            val isChanged = hidden != view.privateAreas || withNotes != view.withNotes
-            if (isChanged) MainButton(t("Guardar los cambios", "Save the changes"), !server.isWorking) { server.run(ui) { control.share(hidden, withNotes) } }
+            if (isChanged) MainButton(saveChangesText(), !server.isWorking) { server.run(ui) { control.share(hidden, withNotes) } }
             if (!server.isWorking) OptionRow(t("Dejar de compartir y borrar la lista", "Stop sharing and delete the list")) { server.run(ui) { control.stop() } }
         }
     }

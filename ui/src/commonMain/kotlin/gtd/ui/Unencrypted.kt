@@ -34,6 +34,27 @@ internal class ServerWork {
     }
 }
 
+/** Whether it is on, before anything else of the screen. [details] is what is known when it is. */
+@Composable
+internal fun SharingState(isOn: Boolean, details: String? = null) {
+    GroupHeader(if (isOn) t("Encendido", "On") else t("Apagado", "Off"), null)
+    if (isOn) details?.let { Hint(it) }
+    else Hint(t("Todavía no se comparte nada. Para encenderlo, elige abajo y pulsa «${shareText()}».", "Nothing is shared yet. To turn it on, choose below and touch “${shareText()}”."))
+}
+
+internal fun shareText() = t("Compartir sin cifrar", "Share without encryption")
+
+internal fun saveChangesText() = t("Guardar los cambios", "Save the changes")
+
+/** Whoever goes back with what is shared changed, but not saved, is asked first. */
+@Composable
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, isOn: Boolean) =
+    if (isOn) AskBeforeLosing(ui, isChanged, saveChangesText())
+    else AskBeforeLosing(
+        ui, isChanged, t("Sigue apagado", "It is still off"),
+        t("No se comparte nada hasta que pulses «${shareText()}», al final de la pantalla.", "Nothing is shared until you touch “${shareText()}”, at the end of the screen."),
+    )
+
 /** Who will be able to read it. It stands out, because it is the price of turning this on. */
 @Composable
 internal fun NotEncrypted(text: String) = Surface(

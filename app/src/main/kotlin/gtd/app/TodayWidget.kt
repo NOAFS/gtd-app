@@ -122,7 +122,7 @@ class TodayWidget : GlanceAppWidget() {
     ) {
         val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val left = groups.filter { it.isAsked }.sumOf { group -> group.rows.count { !it.isDone } }
+            val left = groups.filter { it.isAsked }.sumOf { it.count }
             Letters(
                 context, colors, if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"), { ink }, 16, isBold = true,
                 modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
@@ -139,7 +139,10 @@ class TodayWidget : GlanceAppWidget() {
                 for (group in groups) {
                     val isOpen = look.isOpen(group)
                     if (look.hasTitle(group)) item(group.name.hashCode().toLong()) { Title(context, group, isOpen, look, colors) }
-                    if (isOpen) items(group.rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(context, it, look, colors, openApp) }
+                    if (isOpen) for ((part, rows) in if (look.groups) group.parts else mapOf(null to group.rows)) {
+                        if (part != null) item("part ${group.name} $part".hashCode().toLong()) { Part(context, part, rows, look, colors, openApp) }
+                        items(rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(context, it, look, colors, openApp) }
+                    }
                 }
             }
         }
@@ -152,12 +155,19 @@ class TodayWidget : GlanceAppWidget() {
             .semantics { contentDescription = if (isOpen) t("${group.title}, abierto", "${group.title}, open") else t("${group.title}, cerrado", "${group.title}, closed") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Letters(context, colors, "${group.title} · ${if (group.name == WidgetGroup.DONE) group.rows.size else group.rows.count { !it.isDone }}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
+        Letters(context, colors, "${group.title} · ${group.count}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
         Drawing(
             if (isOpen) R.drawable.ic_open else R.drawable.ic_closed, if (isOpen) R.drawable.ic_open_shadow else R.drawable.ic_closed_shadow,
             null, colors, { title }, GlanceModifier.size(20.dp),
         )
     }
+
+    /** A title inside a group, quieter than the one of the group. It does not close, so it has no arrow. */
+    @Composable
+    private fun Part(context: Context, title: String, rows: List<WidgetRow>, look: WidgetLook, colors: Palette, openApp: Action) = Letters(
+        context, colors, "$title · ${rows.count { !it.isDone }}", { quiet }, 12,
+        modifier = GlanceModifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (look.isTight) 4.dp else 8.dp, bottom = if (look.isTight) 0.dp else 2.dp).clickable(openApp),
+    )
 
     @Composable
     private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {

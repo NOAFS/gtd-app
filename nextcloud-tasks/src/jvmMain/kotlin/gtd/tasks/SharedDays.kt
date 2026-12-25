@@ -35,6 +35,7 @@ class SharedDays(
         /** The files that are there, with what they said, by their day. Empty while one is on its way, because the answer can be lost. */
         val written: Map<String, String> = emptyMap(),
         val problem: Problem? = null,
+        val writtenAt: Long? = null,
     )
 
     private val lock = Any()
@@ -47,6 +48,9 @@ class SharedDays(
 
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? get() = load()?.problem
+
+    /** When the last file was written, in milliseconds. Null if none was, or if an older version did it. */
+    val writtenAt: Long? get() = load()?.writtenAt
 
     /** Turns it on, or changes what is shared or where. What was there and is no longer wanted is deleted. */
     fun share(sharing: DaySharing, folder: String): Problem? = synchronized(lock) {
@@ -109,7 +113,7 @@ class SharedDays(
         for ((day, text, digest) in changed) {
             load()?.let { save(it.copy(written = it.written + (day to ""))) }
             there.replace("$day.json", text.encodeToByteArray())
-            load()?.let { save(it.copy(written = it.written + (day to digest))) }
+            load()?.let { save(it.copy(written = it.written + (day to digest), writtenAt = db.now())) }
         }
         delete(there, load()?.written.orEmpty().keys.filterTo(HashSet()) { it < "$since" })
     }

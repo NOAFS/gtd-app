@@ -64,6 +64,9 @@ class Navigator {
     /** Set by the platform, to leave the app when something opened from outside is finished. */
     var onLeave: () -> Unit = {}
 
+    /** Set by a screen with changes that would be lost, to ask instead of going back. */
+    var askBeforeLeaving: (() -> Unit)? = null
+
     fun open(route: Route) {
         if (route != this.route) place = place.copy(stack = place.stack + route)
     }
@@ -72,7 +75,11 @@ class Navigator {
         place = Place(tab)
     }
 
-    fun back() {
+    fun back() = askBeforeLeaving?.invoke() ?: leave()
+
+    /** Goes back without asking, when the changes are saved or the person gives them up. */
+    fun leave() {
+        askBeforeLeaving = null
         val leaving = route
         place = if (place.stack.isNotEmpty()) place.copy(stack = place.stack.dropLast(1)) else Place()
         if (leaving is Route.Capture && leaving.fromOutside || leaving is Route.LookOfWidget && leaving.fromOutside) onLeave()

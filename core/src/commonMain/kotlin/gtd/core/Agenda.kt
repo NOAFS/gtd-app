@@ -90,6 +90,8 @@ class Agenda(
         val rested = pausedByRest(day)
         fun isToAvoid(action: Action) = action.routineFor(day)?.direction == Direction.AVOID
         val (avoid, toDo) = active.partition(::isToAvoid)
+        // Choosing a task for the day says that it will be done, also while resting.
+        val (chosen, paused) = rested.filterNot(::isToAvoid).partition { it.id == taskOfTheDay }
         fun asked(from: List<Action>) = from
             .filter { !hasAdvanced(it) }
             .mapNotNull { pendingOn(it, day, it.id == taskOfTheDay) }
@@ -104,7 +106,8 @@ class Agenda(
             )
         return Today(
             day = day,
-            pending = asked(toDo),
+            // Nothing presses while resting.
+            pending = asked(toDo + chosen).map { if (it.isTaskOfTheDay && chosen.isNotEmpty()) it.copy(late = false, lastChance = false) else it },
             done = actions.mapNotNull { a ->
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
@@ -117,8 +120,7 @@ class Agenda(
                 Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
             },
             advanced = (active + rested).filter(::hasAdvanced),
-            // Nothing presses while resting.
-            paused = asked(rested.filterNot(::isToAvoid)).map { it.copy(late = false, lastChance = false) },
+            paused = asked(paused).map { it.copy(late = false, lastChance = false) },
         )
     }
 
@@ -136,7 +138,7 @@ class Agenda(
     /** What would be in [next] if the person were not resting. */
     fun nextPaused(day: LocalDate): List<Action> {
         val rested = pausedByRest(day)
-        return if (rested.isEmpty()) rested else possible(rested, day, today(day).run { paused.map { it.action.id } + advanced.map { it.id } }.toHashSet())
+        return if (rested.isEmpty()) rested else possible(rested, day, today(day).run { (pending + paused).map { it.action.id } + advanced.map { it.id } }.toHashSet())
     }
 
     private fun possible(from: List<Action>, day: LocalDate, today: Set<String>): List<Action> =
