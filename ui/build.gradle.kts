@@ -34,5 +34,7 @@ kotlin {
 
 // ./gradlew :ui:jvmTest --tests '*AtRandom*' -Pseed=7 -Ptouches=2000
 tasks.withType<Test>().configureEach {
+    // The screens take most of the time of all the tests. One core is left for the rest.
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
     for (name in listOf("seed", "touches")) providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
 }

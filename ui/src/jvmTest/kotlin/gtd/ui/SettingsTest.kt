@@ -1,0 +1,573 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import gtd.core.Area
+import gtd.core.DaySharing
+import gtd.core.Goal
+import gtd.core.Settings
+import gtd.sync.Problem
+import gtd.sync.SyncException
+import gtd.sync.SyncResult
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+
+/** What each person sets, and what the app shares with the phone and with other places. */
+@OptIn(ExperimentalTestApi::class)
+class SettingsTest : PhoneTest() {
+    private class FakeSync(val folderHasData: Boolean) : SyncControl {
+        override var view by mutableStateOf(SyncView())
+        val used = ArrayList<String>()
+        override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
+            if ("." !in address) throw SyncException(Problem.NotWebDav)
+            view = view.copy(connecting = Connecting(isWaiting = true))
+        }
+        fun acceptInTheBrowser() { view = view.copy(connecting = Connecting(isWaiting = false, folder = "Urdimbre", hasData = folderHasData)) }
+        override suspend fun connect(address: String, user: String, password: String, folder: String) = acceptInTheBrowser()
+        override suspend fun resume() = Unit
+        override fun openBrowserAgain(openBrowser: (String) -> Unit) = Unit
+        override fun cancelConnecting() { view = view.copy(connecting = null) }
+        override suspend fun folders(path: String) = if (path.isEmpty()) listOf("Datos", "Fotos") else emptyList()
+        private fun inside(path: String) = if (path.isEmpty()) "Urdimbre" else "$path/Urdimbre"
+        override suspend fun chooseFolder(path: String) { view = view.copy(connecting = view.connecting?.copy(folder = inside(path))) }
+        override suspend fun moveTo(path: String): SyncResult {
+            view = view.copy(folder = inside(path), oldFolder = view.folder)
+            return SyncResult(0, 0)
+        }
+        override suspend fun deleteOldFolder(): SyncResult {
+            view = view.copy(oldFolder = null)
+            return SyncResult(0, 0)
+        }
+        private fun finish(password: String): SyncResult {
+            used += password
+            if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
+            view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = view.connecting?.folder ?: view.folder)
+            return SyncResult(0, 0)
+        }
+        override suspend fun start(password: String) = finish(password)
+        override suspend fun sync() = SyncResult(0, 0)
+        override suspend fun changePassword(password: String) = finish(password)
+        override suspend fun enterNewPassword(password: String) = finish(password)
+        /** Why the list of tasks cannot be deleted. */
+        var obstacle: Problem? = null
+        override suspend fun disconnect(leavingTheTasks: Boolean): Problem? {
+            if (!leavingTheTasks) obstacle?.let { return it }
+            view = SyncView()
+            return null
+        }
+        override fun suggestPassword() = "uno dos tres cuatro cinco seis"
+        override fun isAcceptable(password: String) = password.length >= 12
+        override fun writeCopy(password: String) = ByteArray(0)
+        override suspend fun readCopy(password: String, bytes: ByteArray) = SyncResult(0, 0)
+    }
+
+    private fun withSync(sync: FakeSync, test: ComposeUiTest.() -> Unit) =
+        phone(platform = object : Platform.Bare() { override val sync = sync }, test = test)
+
+    private fun ComposeUiTest.field(label: String) = onNode(hasText(label) and hasSetTextAction())
+
+    @Test fun settingsAndLimits() {
+        sample()
+        phone {
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            shot("settings")
+            touch("Planificación")
+            onNodeWithText("Cada día por separado").performScrollTo().performClick()
+            onNodeWithText("Miércoles").performScrollTo().performClick()
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
+            touch("Aceptar")
+            waitForIdle()
+        }
+        assertEquals(mapOf(3 to 30), db.snapshot.settings.minutesPerDay)
+        phone {
+            touch("Siguientes")
+            hold("Pedir cita en la peluquería")
+            touch("Ver detalle")
+            waitForIdle()
+            touch("Una sola vez")
+            onNodeWithText("Con esta, el miércoles suma 1 h. Tu límite es 30 min.").assertExists()
+        }
+    }
+
+    @Test fun appointmentsOnlyWhenAskedFor() {
+        val calendar = object : PhoneCalendar {
+            var isAllowed = false
+            @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { onAnswer(isAllowed) }
+            override suspend fun calendars() = listOf(CalendarName("1", "Personal", "yo"), CalendarName("2", "Cumpleaños", "yo"))
+            override suspend fun appointments(day: LocalDate, without: Set<String>) = listOfNotNull(
+                Appointment("Dentista", LocalTime(17, 30), LocalTime(18, 0)),
+                Appointment("Desayuno", LocalTime(8, 0), LocalTime(8, 30)),
+                Appointment("Cumple de Ana", null, null).takeIf { "2" !in without },
+            )
+            override fun open(day: LocalDate) = Unit
+        }
+        sample()
+        phone(platform = object : Platform.Bare() { override val calendar = calendar }) {
+            onNodeWithText("Dentista", substring = true).assertDoesNotExist()
+            runOnIdle { store.showAppointments(true) }
+            // What has already ended goes away.
+            onNodeWithText("Cumple de Ana · 17:30 Dentista").assertExists()
+            touchIcon("Día anterior")
+            onNodeWithText("Cumple de Ana · 8:00 Desayuno · 17:30 Dentista").assertExists()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
+            onNodeWithText("Calendarios").performScrollTo().performClick()
+            shot("calendars")
+            touch("Cumpleaños")
+            touch("Listo")
+            runOnIdle { nav.back() }
+            onNodeWithText("8:00 Desayuno · 17:30 Dentista").assertExists()
+        }
+    }
+
+    @Test fun daysAreLeftForOtherProgramsOnlyAfterTheWarning() {
+        sample()
+        val days = object : DaysControl {
+            override var view by mutableStateOf(DaysView(isPossible = true))
+            override suspend fun share(sharing: DaySharing, folder: String): Problem? {
+                view = view.copy(sharing = sharing, folder = folder)
+                return null
+            }
+            override suspend fun stop(): Problem? = Problem.Offline
+        }
+        phone(platform = object : Platform.Bare() { override val days = days }) {
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Datos y copias")
+            onNodeWithText("Registro para otros programas").performScrollTo().performClick()
+            onNodeWithText("no van cifrados", substring = true).assertExists()
+            shot("days")
+            touch("Lo que anotas con números")
+            onNodeWithText("Salud").performScrollTo().performClick()
+            touch("Carpeta")
+            onNode(hasSetTextAction()).performTextReplacement("../x")
+            onNodeWithText("Aceptar").assertIsNotEnabled()
+            onNode(hasSetTextAction()).performTextReplacement("Datos/días")
+            touch("Aceptar")
+            onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
+            runOnIdle { assertEquals(DaysView(true, DaySharing(setOf("salud"), withMeasures = true), "Datos/días"), days.view) }
+            onNodeWithText("Guardar los cambios").assertDoesNotExist()
+            onNodeWithText("Dejar de compartir y borrar los archivos").performScrollTo().performClick()
+            onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
+        }
+    }
+
+    @Test fun tasksAreSharedOnlyAfterTheWarning() {
+        sample()
+        val tasks = object : TasksControl {
+            override var view by mutableStateOf(TasksView(isPossible = true))
+            override suspend fun share(privateAreas: Set<String>, withNotes: Boolean): Problem? {
+                view = view.copy(isOn = true, privateAreas = privateAreas, withNotes = withNotes)
+                return null
+            }
+            override suspend fun stop(): Problem? = Problem.Offline
+        }
+        phone(platform = object : Platform.Bare() { override val tasks = tasks }) {
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Datos y copias")
+            onNodeWithText("Tareas en Nextcloud").performScrollTo().performClick()
+            onNodeWithText("no va cifrada", substring = true).assertExists()
+            touch("Salud")
+            shot("tasks")
+            onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
+            runOnIdle { assertEquals(TasksView(true, true, setOf("salud")), tasks.view) }
+            onNodeWithText("Guardar los cambios").assertDoesNotExist()
+            onNodeWithText("Dejar de compartir y borrar la lista").performScrollTo().performClick()
+            onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
+        }
+    }
+
+    @Test fun aTimeAsksForPermissionOnlyOnce() {
+        sample()
+        var asked = 0
+        val reminders = object : Reminders {
+            @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { asked++; onAnswer(true) }
+            override val areOnTime = false
+            override fun askToBeOnTime() = Unit
+        }
+        phone(platform = object : Platform.Bare() { override val reminders = reminders }) {
+            runOnIdle { assertEquals(null, store.remindsHere) }
+            repeat(2) {
+                onNodeWithText("Meditar").performTouchInput { longClick() }
+                touch("Ver detalle")
+                onNodeWithText("Hora").performClick()
+                shot("time")
+                touch("Aceptar")
+                touchIcon("Volver")
+                onNodeWithText("9:00", substring = true).assertExists()
+            }
+            runOnIdle { assertEquals(1 to true, asked to store.remindsHere) }
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Funciones")
+            onNodeWithText("Permitir la hora exacta").performScrollTo().assertExists()
+            shot("reminders")
+            onNodeWithText("Avisos en este teléfono").performScrollTo().performClick()
+            runOnIdle { assertEquals(false, store.remindsHere) }
+        }
+    }
+
+    @Test fun startSynchronising() {
+        val sync = FakeSync(folderHasData = false)
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            field("Dirección de tu Nextcloud").performTextInput("nube")
+            shot("sync-connect")
+            touch("Conectar")
+            onNodeWithText("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.").assertExists()
+            field("Dirección de tu Nextcloud").performTextReplacement("nube.example.org")
+            touch("Conectar")
+            onNodeWithText("Paso 1 de 2", substring = true).assertExists()
+            shot("sync-browser")
+            runOnIdle { sync.acceptInTheBrowser() }
+            onNodeWithText("Empezar a sincronizar").assertIsNotEnabled()
+            touch("Carpeta")
+            touch("Datos")
+            onNodeWithText("Estará en: Datos / Urdimbre").assertExists()
+            shot("sync-folder")
+            touch("Elegir esta")
+            onNodeWithText("Datos / Urdimbre").assertExists()
+            touch("La he apuntado en papel")
+            shot("sync-password")
+            touch("Empezar a sincronizar")
+            onNodeWithText("Con ana en nube.example.org").assertExists()
+            assertEquals(listOf("uno dos tres cuatro cinco seis"), sync.used)
+            shot("sync-connected")
+            runOnIdle { sync.view = sync.view.copy(problem = Problem.PasswordChanged) }
+            touch("Escribir la nueva contraseña")
+            onNode(hasSetTextAction()).performTextInput("otra")
+            onNodeWithText("Ver").assertExists()
+            touch("Aceptar")
+            waitForIdle()
+            assertEquals("otra", sync.used.last())
+            touchIcon("Volver")
+        }
+    }
+
+    @Test fun aLostConnectionIsNotSilent() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView(problem = Problem.ConnectionLost)
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            onNodeWithText("ha perdido la conexión", substring = true).performClick()
+            shot("sync-lost")
+            field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
+            touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
+            field("Contraseña de cifrado").performTextInput("right")
+            touch("Unir este teléfono")
+            onNodeWithText("Sincronizar ahora").assertExists()
+            onNodeWithText("ha perdido la conexión", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun leavingIsPossibleWithoutTheServer() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0)
+        sync.obstacle = Problem.Offline
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Dejar de sincronizar")
+            onAllNodesWithText("Dejar de sincronizar").onLast().performClick()
+            onNodeWithText("seguirán en tu servidor sin cifrar", substring = true).assertExists()
+            runOnIdle { assertNotNull(sync.view.place) }
+            touch("Dejar de sincronizar igualmente")
+            runOnIdle { assertNull(sync.view.place) }
+        }
+    }
+
+    @Test fun joinFromASecondPhone() {
+        val sync = FakeSync(folderHasData = true)
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
+            touch("Conectar")
+            runOnIdle { sync.acceptInTheBrowser() }
+            field("Contraseña de cifrado").performTextInput("wrong")
+            touch("Unir este teléfono")
+            onNodeWithText("Esa contraseña no abre los datos.").assertExists()
+            field("Contraseña de cifrado").performTextReplacement("right")
+            touch("Unir este teléfono")
+            onNodeWithText("Sincronizar ahora").assertExists()
+        }
+    }
+
+    @Test fun theDataGoToAnotherFolder() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            touch("Carpeta")
+            touch("Datos")
+            touch("Elegir esta")
+            onNodeWithText("Irán a Datos / Urdimbre", substring = true).assertExists()
+            shot("sync-move")
+            touch("Llevarlos")
+            onNodeWithText("Tus datos están en la nueva carpeta").assertExists()
+            onNodeWithText("La carpeta anterior, Urdimbre,", substring = true).assertExists()
+            shot("sync-moved")
+            touch("Borrarla ya")
+            touch("Borrar")
+            onNodeWithText("La carpeta anterior", substring = true).assertDoesNotExist()
+            assertEquals("Datos/Urdimbre", sync.view.folder)
+        }
+    }
+
+    @Test fun whatWasLeftHalfwayGoesOn() {
+        val sync = FakeSync(folderHasData = false)
+        sync.acceptInTheBrowser()
+        sample()
+        phone(platform = object : Platform.Bare() { override val sync = sync }) {
+            touch("Falta un paso para empezar a sincronizar")
+            onNodeWithText("Paso 2 de 2", substring = true).assertExists()
+            touch("Cancelar")
+            field("Dirección de tu Nextcloud").assertExists()
+        }
+    }
+
+    @Test fun theColourOfTheAppCanBeChosen() {
+        sample()
+        phone(dark = true) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            onNodeWithText("Rosa").performScrollTo().performClick()
+            runOnIdle { assertEquals("328", db.local("accent")) }
+            onNodeWithContentDescription("Tono del color de la app").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(214f) }
+            runOnIdle { assertEquals(Accent.BLUE to "214", store.accent to db.local("accent")) }
+            onNodeWithText("Azul").performScrollTo().assertIsSelected()
+            shot("accent-dark")
+            runOnIdle { store.changeAccent(Accent.PURPLE) }
+            runOnIdle { nav.open(Route.EditRoutine("Meditar")) }
+            onNodeWithText("Meditar").assertExists()
+            shot("accent-routine")
+            onNodeWithText("Variantes").performScrollTo()
+            onNodeWithText("Meditar").assertIsDisplayed()
+        }
+    }
+
+    @Test fun aWidgetCanBeReadOverAnyWallpaper() {
+        val pictures = listOf(Color.Black, Color.White, Color.Gray, Color(0xFF2060C0), Color(0xFFE0A030), Color(0xFF708090))
+        val shades = listOf(0xFF205080, 0xFFB0D0F0, 0xFFF0F4FA, 0xFF101C28).map { Color(it) }
+        for (picture in pictures) for (isDark in listOf(true, false)) for (background in WidgetBackground.entries) for (accent in WidgetAccent.entries) for (text in WidgetText.entries) {
+            for (opacity in 0..100 step 10) for (isLight in listOf(null, true, false)) {
+                val phone = PhoneColors(picture, isLight, shades[0], shades[1], shades[2], shades[3])
+                val colors = WidgetLook(opacity = opacity, background = background, accent = accent, text = text).colors(isDark, phone)
+                val case = "$picture $isDark $background $accent $text $opacity $isLight"
+                // Any part of the picture can be behind, whatever its main colour.
+                if (opacity < 60) assertNotNull(colors.halo, case)
+                val behind = colors.halo ?: colors.background.compositeOver(picture)
+                val least = if (text == WidgetText.AUTO || colors.halo != null) 4.5f else 3f
+                assertTrue(contrast(colors.ink, behind) >= least, case)
+                assertTrue(contrast(colors.quiet, behind) >= least, case)
+                assertTrue(contrast(colors.accent, behind) >= 3f, case)
+            }
+        }
+        // Without knowing anything of the wallpaper there are colours all the same.
+        WidgetLook(background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, text = WidgetText.WALLPAPER).colors(true, PhoneColors())
+        // A picture with a bit of everything has white letters, and one that is all light has them black.
+        fun ink(isLight: Boolean) = WidgetLook(opacity = 0).colors(false, PhoneColors(Color.Gray, isLight)).ink
+        assertEquals(Color.White to Color.Black, ink(false) to ink(true))
+    }
+
+    @Test fun eachWidgetHasItsOwnLook() {
+        sample()
+        val control = object : WidgetControl {
+            override var looks by mutableStateOf(mapOf(7 to WidgetLook(), 9 to WidgetLook()))
+            override fun change(id: Int, look: WidgetLook) { looks = looks + (id to look) }
+            override val phoneColors = PhoneColors(Color(0xFF2A4B7C))
+        }
+        phone(platform = object : Platform.Bare() { override val widgets = control }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
+            touch("Filas más juntas")
+            onNodeWithText("Oscuro").performScrollTo().performClick()
+            onNodeWithText("Blanco").performScrollTo().performClick()
+            onAllNodesWithText("Naranja").onLast().performScrollTo().performClick()
+            onNode(hasContentDescription("Opacidad del fondo")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+            waitForIdle()
+            shot("widget-look")
+            assertEquals(WidgetLook(), control.looks[7])
+            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, text = WidgetText.WHITE, isTight = true), control.looks[9])
+            assertEquals(listOf("ESSENTIAL", "IMPORTANT", "IMPROVEMENT", "WIDE"), store.widgetGroups().map { it.name })
+        }
+    }
+
+    @Test fun eachLookShowsWhatBelongsTogether() {
+        sample()
+        db.write {
+            put(Area("mente", "Mente", parent = "salud", order = 1.0))
+            put(Goal("g", "Dormir mejor", start, "salud"))
+        }
+        for (look in listOf(Look.LIGHT, Look.DARK, Look.BLACK, Look.INK)) {
+            for ((name, route) in listOf("today" to null, "place" to Route.ShowPlace("salud"), "settings" to Route.Settings, "features" to Route.SettingsOf(SettingsPart.FEATURES), "areas" to Tab.AREAS)) {
+                phone(look = look) {
+                    runOnIdle { if (route is Route) nav.open(route) else if (route is Tab) nav.open(route) }
+                    waitForIdle()
+                    shot("blocks-$name-$look")
+                }
+            }
+        }
+    }
+
+    @Test fun theClosingsCanBeCopied() {
+        sample()
+        var copied = ""
+        phone(platform = object : Platform.Bare() {
+            override val keepsClosings = true
+            override suspend fun closings() = listOf(Closing(0, "La app falló", "java.lang.IllegalStateException"))
+            override fun copy(text: String) { copied = text }
+        }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.ABOUT)) }
+            onNodeWithText("Cierres inesperados").performScrollTo().performClick()
+            onNodeWithText("La app falló").assertExists()
+            shot("closings")
+            touch("Copiar todo")
+            runOnIdle { assertTrue("IllegalStateException" in copied) }
+        }
+    }
+
+    @Test fun onlyWarnsWhenThePersonCanHelp() {
+        val day = 86_400_000L
+        fun warning(problem: Problem?, days: Int) = syncWarning(SyncView("x", lastSuccess = 0, problem = problem), days * day)
+        assertNull(warning(null, 30))
+        assertNull(warning(Problem.Offline, 1))
+        assertNotNull(warning(Problem.Offline, 2))
+        assertNotNull(warning(Problem.AccessDenied, 0))
+        assertNotNull(syncWarning(SyncView(problem = Problem.ConnectionLost), 0))
+    }
+
+    @Test fun settingsChangeWhatIsOffered() {
+        sample()
+        db.write { put(Goal("g", "Tocar la guitarra", start, "salud")) }
+        phone {
+            touch("Áreas")
+            onNodeWithText("Tocar la guitarra").assertExists()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
+            onNodeWithText("Objetivos").performScrollTo().performClick()
+            onNodeWithText("Tarea del día").performScrollTo().performClick()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            onNodeWithText("Tinta electrónica").performScrollTo().performClick()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
+            onAllNodesWithText("Esencial").onFirst().performScrollTo().performClick()
+            onNode(hasSetTextAction()).performTextReplacement("Sin falta")
+            touch("Aceptar")
+            waitForIdle()
+            shot("settings-names")
+            runOnIdle { nav.open(Tab.AREAS) }
+            onNodeWithText("Tocar la guitarra").assertDoesNotExist()
+            runOnIdle { nav.open(Tab.TODAY) }
+            onNodeWithText("Sin falta").assertExists()
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            assertEquals(Look.INK, store.look)
+        }
+        assertEquals(1, db.snapshot.goals.size)
+    }
+
+    @Test fun theLanguageCanBeChosenAndFoundFromTheWrongOne() {
+        val control = object : LanguageControl {
+            override var chosen by mutableStateOf(LanguageChoice.SYSTEM)
+            override fun choose(new: LanguageChoice) {
+                chosen = new
+                Language.isSpanish = new == LanguageChoice.SPANISH
+            }
+        }
+        Language.isSpanish = false
+        phone(platform = object : Platform.Bare() { override val language = control }) {
+            runOnIdle { nav.open(Route.Settings) }
+            touch("Look and language (Idioma)")
+            onNodeWithText("Language (Idioma)").performScrollTo()
+            onNodeWithText("Español").performScrollTo().performClick()
+            onNodeWithText("Aspecto e idioma (Language)").assertExists()
+            shot("settings-language")
+            onNodeWithText("English").performScrollTo().performClick()
+            onNodeWithText("Look and language (Idioma)").assertExists()
+            assertEquals(LanguageChoice.ENGLISH, control.chosen)
+        }
+    }
+
+    @Test fun oneLimitForEveryDayOrOneForEach() {
+        sample()
+        phone {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
+            fun limit(row: String, minutes: String) {
+                onNodeWithText(row).performScrollTo().performClick()
+                // More than an hour can be written as minutes too.
+                onNode(hasSetTextAction() and hasText("Horas")).performTextReplacement("")
+                onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement(minutes)
+                touch("Aceptar")
+                waitForIdle()
+            }
+            limit("Todos los días", "120")
+            onNodeWithText("Cada día por separado").performScrollTo().performClick()
+            limit("Sábado", "240")
+            onNodeWithText("Según el día").assertExists()
+            assertEquals(listOf(120, 120, 120, 120, 120, 240, 120), (1..7).map { store.data.settings.minutesPerDay[it] })
+            limit("Todos los días", "")
+            assertEquals(emptyMap(), store.data.settings.minutesPerDay)
+        }
+    }
+
+    @Test fun electronicInk() {
+        sample()
+        phone(look = Look.INK) {
+            touch("Meditar")
+            shot("ink")
+            touch("Siguientes")
+            shot("ink-next")
+        }
+    }
+
+    @Test fun theNewScreensWithLargeText() {
+        sample()
+        phone(fontScale = 1.8f) {
+            runOnIdle {
+                done("Leer", 3, 5, 9)
+                done("Meditar", 4, 5, 10)
+                nav.open(Route.Stats)
+            }
+            waitForIdle()
+            shot("large-stats")
+            runOnIdle { nav.open(Route.History("Leer")) }
+            waitForIdle()
+            shot("large-history")
+            runOnIdle { nav.open(Route.Upcoming) }
+            waitForIdle()
+            shot("large-upcoming")
+            runOnIdle { nav.open(Tab.TODAY) }
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            shot("large-rest")
+        }
+    }
+}
