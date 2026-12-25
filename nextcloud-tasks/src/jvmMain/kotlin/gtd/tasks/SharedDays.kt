@@ -2,25 +2,18 @@
 package gtd.tasks
 
 import gtd.core.DaySharing
-import gtd.core.effectiveDay
 import gtd.core.reportOf
 import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.Problem
 import gtd.sync.RemoteFolder
-import gtd.sync.SyncException
 import gtd.sync.UPLOADING
 import gtd.sync.WebDavFolder
-import java.security.MessageDigest
-import java.time.Instant
 import java.time.ZoneId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
-import kotlinx.datetime.toKotlinLocalDateTime
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * Leaves one file for each day in a folder of the server, **without encryption**, for other
@@ -54,8 +47,6 @@ class SharedDays(
 
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? get() = load()?.problem
-
-    private fun placeOf(account: Account) = "${account.user} ${account.url}"
 
     /** Turns it on, or changes what is shared or where. What was there and is no longer wanted is deleted. */
     fun share(sharing: DaySharing, folder: String): Problem? = synchronized(lock) {
@@ -131,32 +122,14 @@ class SharedDays(
         }
     }
 
-    private fun trying(work: () -> Unit): Problem? = try {
-        work()
-        null
-    } catch (e: SyncException) {
-        e.problem
-    }
-
-    private fun today(): LocalDate = effectiveDay(
-        Instant.ofEpochMilli(db.now()).atZone(zone()).toLocalDateTime().toKotlinLocalDateTime(), db.snapshot.settings.changeHour,
-    )
+    private fun today(): LocalDate = db.today(zone())
 
     /** The oldest first, so that whoever reads today's has the others up to date. */
     private fun recentDays(): List<LocalDate> = today().let { today -> (DAYS_CORRECTED downTo 0).map { today.minus(it, DateTimeUnit.DAY) } }
 
-    private fun digest(text: String) = MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray())
-        .take(12).joinToString("") { "%02x".format(it) }
+    private fun load(): State? = db.remembered(KEY)
 
-    private fun load(): State? = db.local(KEY)?.let {
-        try {
-            json.decodeFromString<State>(it)
-        } catch (_: SerializationException) {
-            null
-        }
-    }
-
-    private fun save(state: State?) = db.setLocal(KEY, state?.let { json.encodeToString(it) })
+    private fun save(state: State?) = db.remember(KEY, state)
 
     companion object {
         private const val KEY = "sharedDays"
@@ -164,7 +137,6 @@ class SharedDays(
         /** A mark can be corrected, or come from another phone, some days later. */
         const val DAYS_CORRECTED = 7
         const val DAYS_KEPT = 30
-        private val json = Json { ignoreUnknownKeys = true }
 
         private fun pathOf(folder: String) = folder.split('/').map { it.trim() }.filter { it.isNotEmpty() }
 

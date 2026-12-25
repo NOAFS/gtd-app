@@ -69,9 +69,6 @@ fun dayName(isoDay: Int) =
 
 fun monthName(month: Int) = (if (Language.isSpanish) MONTHS_ES else MONTHS_EN)[month - 1]
 
-/** One letter, with X for Wednesday in Spanish, as calendars do. */
-fun dayLetter(isoDay: Int) = if (Language.isSpanish) "LMXJVSD"[isoDay - 1].toString() else "MTWTFSS"[isoDay - 1].toString()
-
 fun shortDate(day: LocalDate) = t("${day.day} de ${monthName(day.month.number)}", "${day.day} ${monthName(day.month.number)}")
 fun longDate(day: LocalDate) = "${dayName(day.dayOfWeek.isoDayNumber)}, ${shortDate(day)}"
 fun tinyDate(day: LocalDate) = "${dayName(day.dayOfWeek.isoDayNumber).take(3)} ${day.day}"

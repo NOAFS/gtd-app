@@ -21,36 +21,51 @@ data class Capture(
 @Serializable
 enum class Origin { APP, WIDGET, SHARED, IMPORTED }
 
+/** What goes on over time, with a name and a state that changes. */
+interface Lasting : Entity {
+    val name: String
+    val status: Timeline<Status>
+    val order: Double
+
+    fun statusAt(day: LocalDate): Status = status.at(day) ?: Status.ACTIVE
+}
+
+/** Where actions live. */
+sealed interface Place : Lasting
+
+/** The order that puts something new after all of these. */
+fun <T> Iterable<T>.orderAfter(orderOf: (T) -> Double): Double = (maxOfOrNull(orderOf) ?: 0.0) + 1
+
 /** A part of life that never finishes. */
 @Serializable
 data class Area(
     override val id: String,
-    val name: String,
+    override val name: String,
     /** Where the person wants it to go, in one sentence. */
     val direction: String = "",
     val parent: String? = null,
-    val status: Timeline<Status> = emptyMap(),
-    val order: Double = 0.0,
+    override val status: Timeline<Status> = emptyMap(),
+    override val order: Double = 0.0,
     /** What a new action in it starts giving. Changing it does not touch those there are. */
     val gain: Gain? = null,
-) : Entity
+) : Place
 
 /** Something that takes more than one action and has an end. */
 @Serializable
 data class Project(
     override val id: String,
-    val name: String,
+    override val name: String,
     val created: LocalDate,
     val place: String? = null,
-    val status: Timeline<Status> = emptyMap(),
+    override val status: Timeline<Status> = emptyMap(),
     /** Only its first open action can be done next. */
     val ordered: Boolean = false,
     /** Where things stand, to pick it up again after a while. */
     val note: String = "",
     val noteDate: LocalDate? = null,
     val goals: Members = emptyMap(),
-    val order: Double = 0.0,
-) : Entity
+    override val order: Double = 0.0,
+) : Place
 
 @Serializable
 data class Tag(override val id: String, val name: String, val order: Double = 0.0) : Entity

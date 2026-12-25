@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +23,7 @@ import gtd.core.Gain
 import gtd.core.Prize
 import gtd.core.Purchase
 import gtd.core.Rewards
+import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
@@ -65,7 +64,7 @@ fun AttributesScreen(ui: Ui) {
                 QuietButton(t("Borrar", "Delete")) { ui.offerUndo(t("${one.name}, borrado", "${one.name}, deleted"), store.delete(one)) }
             }
         }
-        AddField(t("Nuevo atributo", "New attribute")) { store.save(Attribute(Database.newId(), it, (attributes.maxOfOrNull { a -> a.order } ?: 0.0) + 1)) }
+        AddField(t("Nuevo atributo", "New attribute")) { store.save(Attribute(Database.newId(), it, attributes.orderAfter { a -> a.order })) }
     }
     renaming?.let { one -> AskDialog(t("Nombre", "Name"), one.name, onClose = { renaming = null }) { store.save(one.copy(name = it)) } }
 }
@@ -93,23 +92,15 @@ fun PrizesScreen(ui: Ui) {
         for (one in taken.take(30)) Hint("${one.name}, ${one.price} · ${relativeDate(one.day, store.today)}")
     }
     taking?.let { prize ->
-        AlertDialog(
-            onDismissRequest = { taking = null },
-            title = { Text(prize.name) },
-            text = { Text(t("Después tendrás ", "Afterwards you will have ") + coins(balance - prize.price) + ".") },
-            confirmButton = {
-                TextButton({
-                    taking = null
-                    ui.offerUndo(prize.name, store.save(Purchase(Database.newId(), prize.name, prize.price, store.today, prize.id)))
-                }) { Text(t("Canjear", "Take it")) }
-            },
-            dismissButton = { TextButton({ taking = null }) { Text(t("Cancelar", "Cancel")) } },
-        )
+        ConfirmDialog(
+            prize.name, t("Después tendrás ", "Afterwards you will have ") + coins(balance - prize.price) + ".",
+            t("Canjear", "Take it"), onClose = { taking = null },
+        ) { ui.offerUndo(prize.name, store.save(Purchase(Database.newId(), prize.name, prize.price, store.today, prize.id))) }
     }
     pricing?.let { name ->
         AskDialog(t("¿Cuántas monedas cuesta?", "How many coins does it cost?"), isNumber = true, unit = t("Monedas", "Coins"), onClose = { pricing = null }) { answer ->
             val price = readNumber(answer)?.toInt() ?: return@AskDialog
-            store.save(Prize(Database.newId(), name, price, (store.data.prizes.values.maxOfOrNull { it.order } ?: 0.0) + 1))
+            store.save(Prize(Database.newId(), name, price, store.data.prizes.values.orderAfter { it.order }))
         }
     }
 }

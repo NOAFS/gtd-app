@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
+import gtd.core.NextFilter
 import gtd.core.Pending
+import gtd.core.fits
 
 private enum class Asked { GROUPING, TIME, TAG, PLACE }
 
@@ -54,12 +56,8 @@ fun NextScreen(ui: Ui) {
     }
     val shown = tags.filterValues { it }.keys
     val hidden = tags.filterValues { !it }.keys
-    val next = all.filter { a ->
-        (minutes == null || a.minutes?.let { it <= minutes!! } == true) &&
-            (shown.isEmpty() || shown.any { a.tags[it] == true }) &&
-            hidden.none { a.tags[it] == true } &&
-            (place == null || data.placesAbove(a.place).any { it.id == place })
-    }
+    val filter = NextFilter(minutes, shown, hidden, place)
+    val next = all.filter { data.fits(it, filter) }
 
     val grouping = store.grouping.takeIf { it in data.groupings } ?: Grouping.NONE
     val groups = remember(data, next, grouping, shown) { store.groupsOf(next, grouping, shown) }
@@ -173,11 +171,12 @@ private fun TagChip(name: String, isShown: Boolean?, onClick: () -> Unit) = Filt
     leadingIcon = isShown?.let { { if (it) CheckIcon() else MinusIcon() } },
 )
 
-/** Completes an action, or shows its steps if any is left. */
-fun Ui.touch(action: Action) {
-    if (action.steps.values.any { !it.done }) return nav.open(Route.EditAction(action.id))
-    complete(Pending(action, null))
+/** Completes something, or shows its steps if any is left. */
+fun Ui.touch(pending: Pending) {
+    if (pending.action.steps.values.any { !it.done }) nav.open(Route.EditAction(pending.action.id)) else complete(pending)
 }
+
+fun Ui.touch(action: Action) = touch(Pending(action, null))
 
 /** What the title of its group already says, the place or tag [without], is left out. */
 private fun noteOf(ui: Ui, action: Action, without: String): String? = listOfNotNull(

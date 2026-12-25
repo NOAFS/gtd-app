@@ -29,53 +29,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import gtd.core.Agenda
 import gtd.core.Area
-import gtd.core.Entity
 import gtd.core.Goal
+import gtd.core.Lasting
+import gtd.core.Nested
 import gtd.core.Project
 import gtd.core.Status
-import gtd.core.at
-import gtd.core.log.Snapshot
-import gtd.data.Database
+import gtd.core.countLoose
+import gtd.core.tree
 
-fun nameOfPlace(place: Entity?): String = when (place) {
-    is Area -> place.name
-    is Project -> place.name
-    is Goal -> place.name
-    else -> t("Sin sitio", "No place")
-}
-
-/** An area or project and how deep it is inside others. */
-class Nested(val place: Entity, val depth: Int)
-
-private fun statusOf(place: Entity, ui: Ui) =
-    when (place) {
-        is Project -> place.status
-        is Goal -> place.status
-        else -> (place as Area).status
-    }.at(ui.store.today) ?: Status.ACTIVE
-
-/** Areas with what they contain below them. Those that lost their area are at the top. */
-fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
-    val found = ArrayList<Nested>()
-    val seen = HashSet<String>()
-    fun add(area: Area, depth: Int) {
-        if (!seen.add(area.id)) return
-        found += Nested(area, depth)
-        if (withProjects) {
-            if (settings.goals) goals.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
-            projects.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
-        }
-        areas.values.filter { it.parent == area.id }.sortedBy { it.order }.forEach { add(it, depth + 1) }
-    }
-    areas.values.filter { it.parent == null || it.parent !in areas }.sortedBy { it.order }.forEach { add(it, 0) }
-    // Two phones may have put areas inside each other. Show them rather than hide them.
-    areas.values.forEach { add(it, 0) }
-    if (withProjects) {
-        if (settings.goals) goals.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
-        projects.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
-    }
-    return found
-}
+fun nameOfPlace(place: Lasting?): String = place?.name ?: t("Sin sitio", "No place")
 
 @Composable
 fun PlaceDialog(
@@ -101,8 +63,8 @@ fun PlaceDialog(
     }
     val data = ui.store.data
     for (n in data.tree(withProjects)) {
-        if (n.place is Goal || statusOf(n.place, ui) == Status.CLOSED || data.placesAbove(n.place.id).any { it.id == without }) continue
-        Row(Modifier.padding(start = (n.depth * 16).dp)) { OptionRow(nameOfPlace(n.place)) { choose(n.place.id) } }
+        if (n.place is Goal || n.place.statusAt(ui.store.today) == Status.CLOSED || data.placesAbove(n.place.id).any { it.id == without }) continue
+        Row(Modifier.padding(start = (n.depth * 16).dp)) { OptionRow(n.place.name) { choose(n.place.id) } }
     }
 }
 
@@ -116,7 +78,7 @@ fun AreasScreen(ui: Ui) {
     var placing by remember { mutableStateOf<New?>(null) }
     var naming by remember { mutableStateOf<Pair<New, String?>?>(null) }
     val tree = remember(data) { data.tree() }
-    val (closed, open) = tree.partition { statusOf(it.place, ui) == Status.CLOSED }
+    val (closed, open) = tree.partition { it.place.statusAt(ui.store.today) == Status.CLOSED }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") {
@@ -191,7 +153,7 @@ fun AreasScreen(ui: Ui) {
     }
     if (isNaming) {
         AskDialog(t("Nombre del área", "Name of the area"), onClose = { isNaming = false }) { name ->
-            val area = Area(Database.newId(), name, order = (data.areas.values.maxOfOrNull { it.order } ?: 0.0) + 1)
+            val area = ui.store.newArea(name)
             ui.store.save(area)
             ui.nav.open(Route.ShowPlace(area.id))
         }
@@ -201,7 +163,7 @@ fun AreasScreen(ui: Ui) {
 @Composable
 private fun PlaceRow(ui: Ui, nested: Nested) {
     val place = nested.place
-    val status = statusOf(place, ui)
+    val status = place.statusAt(ui.store.today)
     val note = when {
         status == Status.PAUSED || status == Status.WAITING -> listOfNotNull(
             t("Proyecto", "Project").takeIf { place is Project }, t("Objetivo", "Goal").takeIf { place is Goal }, nameOf(status),
@@ -222,7 +184,7 @@ private fun PlaceRow(ui: Ui, nested: Nested) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            nameOfPlace(place),
+            place.name,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (place is Area) FontWeight.SemiBold else null,
         )

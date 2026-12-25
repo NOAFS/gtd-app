@@ -1,0 +1,836 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import gtd.core.Action
+import gtd.core.Agenda
+import gtd.core.Attribute
+import gtd.core.Cadence
+import gtd.core.DayChoice
+import gtd.core.Gain
+import gtd.core.Goal
+import gtd.core.Horizon
+import gtd.core.IfMissed
+import gtd.core.Importance
+import gtd.core.Measure
+import gtd.core.Milestone
+import gtd.core.Period
+import gtd.core.Plan
+import gtd.core.Prize
+import gtd.core.Rest
+import gtd.core.Routine
+import gtd.core.Settings
+import gtd.core.Step
+import gtd.core.Tag
+import gtd.core.VariantRule
+import gtd.core.Variants
+import gtd.core.taskByOrder
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+
+/** Noting, planning and doing: from the inbox to each day and the review of the week. */
+@OptIn(ExperimentalTestApi::class)
+class TodayTest : PhoneTest() {
+    @Test fun oneTouchCompletesAndAnotherUndoes() {
+        sample()
+        phone {
+            shot("today")
+            onNodeWithText("Meditar").assertIsOff().performClick()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            openDone()
+            onNodeWithText("Meditar").assertIsOn()
+            onNodeWithText("Meditar, hecho").assertExists()
+            touch("Meditar")
+            onNodeWithText("Meditar").assertIsOff()
+            touch("Meditar")
+        }
+        reopen()
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
+        time = LocalDateTime(2026, 3, 12, 3, 0)
+        phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
+        time = LocalDateTime(2026, 3, 12, 5, 0)
+        phone { onNodeWithText("Meditar").assertIsOff() }
+    }
+
+    @Test fun theSnackbarUndoes() {
+        sample()
+        phone {
+            touch("Meditar")
+            touch("Deshacer")
+            onNodeWithText("Meditar").assertIsOff()
+        }
+    }
+
+    @Test fun holdingPostponesOrChanges() {
+        sample()
+        phone {
+            hold("Pagar el recibo del agua")
+            shot("options")
+            touch("Mañana")
+            waitForIdle()
+            onNodeWithText("Pagar el recibo del agua").assertDoesNotExist()
+            hold("Ejercicio de fuerza · piernas")
+            touch("Hacer «brazos»")
+            waitForIdle()
+            openDone()
+            onNodeWithText("Ejercicio de fuerza · brazos").assertIsOn()
+        }
+    }
+
+    @Test fun anActionWithStepsOpensThem() {
+        sample()
+        phone {
+            touch("Importante")
+            shot("today-open")
+            touch("Preparar la maleta")
+            onNodeWithText("Ropa").performScrollTo().performClick()
+            onNodeWithText("Ropa").assertIsOn()
+            shot("action")
+        }
+        assertTrue(db.snapshot.actions.getValue("Maleta").steps.getValue("1").done)
+    }
+
+    @Test fun choosingTheTaskOfTheDayDoesNotCompleteIt() {
+        sample()
+        phone {
+            touch("Elegir la tarea del día")
+            shot("choose-task")
+            touch("Pedir cita en la peluquería")
+            onNodeWithText("Tarea del día").assertExists()
+            onNodeWithText("Pedir cita en la peluquería").assertIsOff()
+        }
+    }
+
+    @Test fun anOpenGroupStaysOpen() {
+        sample()
+        phone {
+            onNodeWithText("Leer").assertDoesNotExist()
+            touch("Importante")
+            onNodeWithText("Leer").assertExists()
+        }
+        reopen()
+        phone {
+            onNodeWithText("Leer").assertExists()
+            touch("Importante")
+            onNodeWithText("Leer").assertDoesNotExist()
+        }
+    }
+
+    @Test fun whatHasNoMarginLeftLeavesTheClosedGroup() {
+        sample()
+        db.write { put(Action("Sabanas", "Cambiar las sábanas", start, Importance.ESSENTIAL, routine = mapOf(start to Routine(Cadence.Quota(1, Period.WEEK))))) }
+        phone { onNodeWithText("Cambiar las sábanas").assertDoesNotExist() }
+        time = LocalDateTime(2026, 3, 15, 9, 0)
+        phone {
+            touch("Cambiar las sábanas")
+            openDone()
+            onNodeWithText("Cambiar las sábanas").assertIsOn()
+        }
+    }
+
+    /** As it comes from Todoist, with the date of the end of the week. */
+    @Test fun whatBeginsLaterThisWeekHasMargin() {
+        val sunday = LocalDate(2026, 3, 15)
+        db.write { put(Action("Peinar", "Peinar al gato", start, Importance.ESSENTIAL, routine = mapOf(sunday to Routine(Cadence.Every(1, Period.WEEK, sunday), Period.WEEK)))) }
+        phone {
+            onNodeWithText("Peinar al gato").assertDoesNotExist()
+            touch("Con más margen")
+            touch("Peinar al gato")
+            openDone()
+            onNodeWithText("Peinar al gato").assertIsOn()
+            onNodeWithText("Esencial").assertDoesNotExist()
+        }
+    }
+
+    @Test fun whatIsPlannedTheFirstDaysIsForThisWeek() = phone {
+        touch("Empezar")
+        touch("Revisión")
+        onNodeWithText("La primera revisión toca el domingo, cuando haya una semana que mirar.").assertExists()
+        shot("review-new")
+        write("Qué quieres haber conseguido", "Trastero vacío")
+        time = LocalDateTime(2026, 3, 15, 19, 0)
+        store.refreshDay()
+        touch("Empezar la revisión")
+        onNodeWithText("Trastero vacío").assertExists()
+    }
+
+    @Test fun theLighterWeekStaysWhereItWasWhenTheRoutineChanges() {
+        val rule = VariantRule.EveryWeeks(6, start)
+        db.write { put(daily("Fuerza", Importance.ESSENTIAL) { copy(variants = Variants(listOf("piernas", "brazos", "descarga"), rule), routine = mapOf(start to Routine(Cadence.Weekdays(setOf(start.dayOfWeek))))) }) }
+        phone {
+            hold("Fuerza · piernas")
+            touch("Ver detalle")
+            touch("Repetición")
+            onNodeWithText("Esa semana toca «descarga». Las demás semanas, las otras van por orden.").performScrollTo()
+            shot("lighter-week")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+            waitForIdle()
+        }
+        assertEquals(rule, db.snapshot.actions.getValue("Fuerza").variants!!.rule)
+        assertEquals(2, db.snapshot.actions.getValue("Fuerza").routine.size)
+    }
+
+    @Test fun minimumDayLeavesOnlyTheEssential() {
+        sample()
+        phone {
+            onNodeWithText("Importante").assertExists()
+            touchIcon("Más opciones")
+            touch("Día mínimo")
+            onNodeWithText("Importante").assertDoesNotExist()
+            onNodeWithText("Meditar").assertExists()
+        }
+    }
+
+    @Test fun capturingAndClarifying() {
+        sample()
+        phone {
+            touchIcon("Capturar")
+            onNode(hasSetTextAction()).performTextInput("Llamar al dentista")
+            shot("capture")
+            touch("Guardar")
+            touch("Siguientes")
+            shot("next")
+            touch("Bandeja")
+            shot("inbox")
+            touch("Una acción")
+            touch("Un proyecto, con varias acciones")
+            onNode(hasSetTextAction()).performTextInput("Buscar una receta")
+            touch("Aceptar")
+            waitForIdle()
+            shot("project-new")
+            onNodeWithText("Buscar una receta").assertExists()
+        }
+        assertEquals(listOf("Llamar al dentista"), db.snapshot.captures.values.map { it.text })
+        assertTrue(db.snapshot.actions.values.any { it.name == "Comprar un filtro para la cafetera" })
+        val bread = db.snapshot.projects.values.single { it.name == "Aprender a hacer pan" }
+        assertEquals("Buscar una receta", db.snapshot.actions.values.single { it.place == bread.id }.name)
+    }
+
+    @Test fun leavingCaptureKeepsTheText() {
+        sample()
+        phone {
+            touchIcon("Capturar")
+            onNode(hasSetTextAction()).performTextInput("A medias")
+            touchIcon("Volver")
+        }
+        reopen()
+        phone {
+            touchIcon("Capturar")
+            onNodeWithText("A medias").assertExists()
+            // Another app shares something with the box open.
+            runOnIdle { store.addToDraft("Compartido") }
+            onNodeWithText("A medias\nCompartido").assertExists()
+            touch("Guardar")
+            touchIcon("Capturar")
+            onNodeWithText("Compartido", substring = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun anEarlierDayCanBeCorrected() {
+        sample()
+        phone(dark = true) {
+            shot("today-dark")
+            touchIcon("Día anterior")
+            touch("Meditar")
+            touch("Volver a hoy")
+            onNodeWithText("Meditar").assertIsOff()
+        }
+        assertEquals(LocalDate(2026, 3, 10), db.snapshot.records.of("Meditar").single().day)
+    }
+
+    @Test fun whatWasAvoidedCanBeTakenBackLater() {
+        sample()
+        phone {
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Evitar"))
+            touch("Evitar")
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Bebidas azucaradas"))
+            touch("Bebidas azucaradas")
+            touch("Bebidas azucaradas")
+            onNodeWithText("Ha ocurrido 2 veces").assertExists()
+            touchIcon("Bebidas azucaradas: quitar una vez")
+            onNodeWithText("Ha ocurrido 1 vez").assertExists()
+            touchIcon("Bebidas azucaradas: quitar una vez")
+            onNodeWithText("Toca solo si ocurre").assertExists()
+        }
+        assertEquals(emptyList(), db.snapshot.records.of("Bebidas azucaradas"))
+    }
+
+    @Test fun aNewDateReplacesWhatWasPostponed() {
+        sample()
+        phone {
+            runOnIdle {
+                store.postpone(store.data.agenda.today(store.today).pending.first { it.action.id == "Pagar" }, LocalDate(2026, 3, 20))
+                store.reschedule(store.data.actions.getValue("Pagar"), due = store.today)
+            }
+            onNodeWithText("Pagar el recibo del agua").assertExists()
+            runOnIdle { store.reschedule(store.data.actions.getValue("Pagar"), due = null) }
+            onNodeWithText("Pagar el recibo del agua").assertDoesNotExist()
+        }
+    }
+
+    @Test fun creatingARoutine() {
+        sample()
+        phone {
+            touch("Siguientes")
+            hold("Pedir cita en la peluquería")
+            touch("Ver detalle")
+            waitForIdle()
+            touch("Una sola vez")
+            touch("Días de la semana")
+            touch("vie")
+            touch("Caduca")
+            shot("routine")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+        }
+        val routine = db.snapshot.actions.getValue("Cita").routine.values.single()
+        assertEquals(setOf(3, 5), (routine.cadence as Cadence.Weekdays).days.map { it.ordinal + 1 }.toSet())
+        assertEquals(IfMissed.EXPIRES, routine.ifMissed)
+    }
+
+    @Test fun theWholeReview() {
+        sample()
+        val old = LocalDate(2026, 2, 1)
+        db.write { put(daily("Tocar el piano", Importance.IMPORTANT) { copy(created = old, routine = mapOf(old to routine.values.single())) }) }
+        time = LocalDateTime(2026, 3, 8, 19, 0)
+        phone {
+            touch("Revisión")
+            shot("review")
+            touch("Empezar la revisión")
+            touch("No ha salido")
+            touch("Dependía de otros")
+            shot("review-1")
+            touch("Siguiente")
+            repeat(2) { touch("Tirar") }
+            touch("Siguiente")
+            onNodeWithText("Proyectos parados").assertExists()
+            write("Siguiente acción", "Mirar billetes")
+            onNodeWithText("Organizar el viaje").assertDoesNotExist()
+            touch("Siguiente")
+            onNodeWithText("A la espera").assertExists()
+            shot("review-4")
+            touch("Siguiente")
+            onNodeWithText("Áreas sin movimiento").assertExists()
+            touch("Siguiente")
+            onNodeWithText("Hábitos que no salen").assertExists()
+            touch("Siguiente")
+            touch("Repetir: Dejar el baño decidido")
+            write("Qué quieres haber conseguido", "Billetes comprados")
+            shot("review-7")
+            touch("Terminar")
+            waitForIdle()
+            onNodeWithText("La revisión de esta semana está hecha.").assertExists()
+            onNodeWithText("Billetes comprados").assertExists()
+        }
+        assertEquals(2, db.snapshot.plans.getValue("week-2026-03-09").outcomes.size)
+    }
+
+    @Test fun advancingIsEnoughForToday() {
+        sample()
+        db.write { put(daily("Tarea diaria", Importance.IMPORTANT)) }
+        phone {
+            touch("Elegir la tarea del día")
+            touch("Pedir cita en la peluquería")
+            shot("task-of-the-day")
+            touch("He avanzado")
+            shot("task-routine")
+            onAllNodesWithText("Tarea diaria").onLast().performClick()
+            waitForIdle()
+            assertEquals("Tarea diaria", store.data.settings.taskRoutine)
+            onNodeWithText("He avanzado").assertDoesNotExist()
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            onNodeWithText("Tarea diaria").assertDoesNotExist()
+            onNodeWithText("Hechas").performScrollTo().performClick()
+            shot("today-done")
+            onNodeWithText("Tarea diaria").performScrollTo().assertIsOn()
+            onNodeWithText("Pedir cita en la peluquería").performScrollTo().assertIsOn()
+            assertTrue(gtd.core.Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records))
+            assertTrue(store.data.agenda.next(store.today).none { it.id == "Cita" })
+
+            // A touch takes both back. The message with Undo is over the row for a few seconds.
+            onNodeWithText("Pedir cita en la peluquería").performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("He avanzado").performScrollTo().assertExists()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("Tarea diaria"), store.data.agenda.today(store.today).done.map { it.action.id })
+        }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        phone {
+            touch("Seguir con «Pedir cita en la peluquería»")
+            touch("Pedir cita en la peluquería")
+            waitForIdle()
+            // Finishing it also counts as having worked on it.
+            assertEquals(setOf("Tarea diaria", "Cita"), store.data.agenda.today(store.today).done.map { it.action.id }.toSet())
+            onNodeWithText("Elegir la tarea del día").assertDoesNotExist()
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            onNodeWithText("He avanzado").assertExists()
+        }
+    }
+
+    @Test fun advancingWithoutARoutine() {
+        db.write { put(Action("x", "Escribir el informe", start)) }
+        phone {
+            runOnIdle { store.chooseTaskOfTheDay(store.data.actions.getValue("x")) }
+            touch("He avanzado")
+            waitForIdle()
+            assertEquals(listOf("x"), store.data.agenda.today(store.today).advanced.map { it.id })
+            touch("Deshacer")
+            waitForIdle()
+            assertTrue(store.data.agenda.today(store.today).advanced.isEmpty())
+            // From the widget, too.
+            runOnIdle {
+                store.advance(store.data.actions.getValue("x"))
+                assertTrue(store.widgetRows().single().isDone)
+                store.touchWidgetRow("x", wasDone = true)
+                assertFalse(store.widgetRows().single().isDone)
+            }
+        }
+    }
+
+    @Test fun whatAdvancesForDaysAsksForTheNextStep() {
+        db.write {
+            put(Action("x", "Escribir el informe", start))
+            for (day in 9..11) put(DayChoice("2026-03-$day".replace("-9", "-09"), task = "x", advanced = mapOf("x" to true)))
+        }
+        phone {
+            runOnIdle {
+                assertEquals(listOf("x"), store.review.dragging.map { it.id })
+                nav.open(Route.WeeklyReview)
+                store.goToReviewStep(Horizon.WEEK, 3)
+            }
+            onNodeWithText("Tareas que se alargan").assertExists()
+            write("¿Cuál es el siguiente paso concreto?", "Hacer el índice")
+            onNodeWithText("Apuntado en Siguientes: Hacer el índice").assertExists()
+            shot("review-dragging")
+        }
+    }
+
+    @Test fun aWeekLeftOutCanBeTakenBackLater() {
+        sample()
+        db.write { put(store0().actions.getValue("Limpiar").copy(routine = mapOf(start to Routine(Cadence.Quota(3, Period.WEEK))))) }
+        phone {
+            fun isPending() = store.data.agenda.today(store.today).pending.any { it.action.id == "Limpiar" }
+            touch("Con más margen")
+            hold("Limpiar el horno")
+            touch("Esta semana no")
+            runOnIdle { assertEquals(false, isPending()) }
+            runOnIdle { nav.open(Route.EditAction("Limpiar")) }
+            onNodeWithText("Esta vez no toca").performClick()
+            runOnIdle { assertTrue(isPending()) }
+            onNodeWithText("Esta vez no toca").assertDoesNotExist()
+        }
+    }
+
+    @Test fun aRestPausesUntilTheDayOfComingBack() {
+        sample()
+        phone {
+            fun essentialAndOther() = store.data.agenda.today(store.today).pending.map { it.action.importance }.let { all ->
+                all.any { it == Importance.ESSENTIAL } to all.any { it != Importance.ESSENTIAL }
+            }
+            runOnIdle { assertEquals(true to true, essentialAndOther()) }
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            shot("rest")
+            touch("Dejar solo lo esencial")
+            runOnIdle { store.rest(Rest.ONLY_ESSENTIAL, LocalDate(2026, 3, 16)) }
+            touch("Cancelar")
+            onNodeWithText("Solo lo esencial hasta el", substring = true).assertExists()
+            shot("resting")
+            runOnIdle { assertEquals(true to false, essentialAndOther()) }
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16)) }
+            runOnIdle { assertEquals(false to false, essentialAndOther()) }
+            time = LocalDateTime(2026, 3, 16, 9, 0)
+            runOnIdle { store.refreshDay() }
+            onNodeWithText("Volver ya").assertDoesNotExist()
+            runOnIdle { assertEquals(true to true, essentialAndOther()) }
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 20)) }
+            touch("Volver ya")
+            runOnIdle { assertEquals(true to true, essentialAndOther()) }
+            // The days off are not misses.
+            runOnIdle {
+                val meditate = store.data.actionsInPlace.first { it.id == "Meditar" }
+                assertEquals(0, store.data.agenda.consistency(meditate, LocalDate(2026, 3, 12), LocalDate(2026, 3, 15), store.today).missed)
+            }
+        }
+    }
+
+    @Test fun aRestCanBeginInThePastAndSayWhy() {
+        sample()
+        phone {
+            fun missed() = store.data.agenda.consistency(store.data.actionsInPlace.first { it.id == "Meditar" }, start, LocalDate(2026, 3, 10), store.today).missed
+            runOnIdle { assertEquals(9, missed()) }
+            // An older rest, which a new one must not take away.
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 9), LocalDate(2026, 3, 8), "Viaje") }
+            runOnIdle { assertEquals(8, missed()) }
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            touch("Motivo")
+            onNodeWithText("Viaje").assertExists()
+            touch("Otro")
+            onNode(hasSetTextAction()).performTextInput("Mudanza")
+            touch("Aceptar")
+            onNodeWithText("Mudanza").assertExists()
+            shot("rest-reason")
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 5), LocalDate(2026, 3, 3), "Mudanza") }
+            touch("Cancelar")
+            // It is over, so today is a normal day, and the older one is still there.
+            onNodeWithText("Volver ya").assertDoesNotExist()
+            runOnIdle { assertEquals(6, missed()) }
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16), LocalDate(2026, 3, 10), "Enfermedad") }
+            onNodeWithText("· Enfermedad", substring = true).assertExists()
+            runOnIdle { assertEquals(listOf("Enfermedad", "Viaje", "Mudanza"), store.pastRestReasons) }
+            touch("Volver ya")
+            runOnIdle {
+                assertEquals("", store.restReason)
+                assertEquals(5, missed())
+            }
+        }
+    }
+
+    @Test fun whatIsNotedWhenDoingSomething() {
+        db.write {
+            put(daily("Mañana", Importance.ESSENTIAL))
+            put(daily("Tarde", Importance.ESSENTIAL))
+        }
+        phone {
+            fun marks(id: String) = store.data.records.of(id)
+            hold("Mañana")
+            touch("Ver detalle")
+            touch("Más opciones")
+            write("Añadir algo que anotar", "Energía")
+            write("Añadir algo que anotar", "Pasos")
+            onNodeWithText("Pasos").performScrollTo().performClick()
+            onNode(hasText("Hasta") and hasSetTextAction()).performTextReplacement("30000")
+            onNode(hasText("Desde") and hasSetTextAction()).performTextReplacement("40000")
+            onNodeWithText("Guardar").assertIsNotEnabled()
+            onNode(hasText("Desde") and hasSetTextAction()).performTextReplacement("0")
+            shot("measure-dialog")
+            touch("Guardar")
+            onNodeWithText("de 0 a 30000").assertExists()
+            shot("measures-of-action")
+            runOnIdle { nav.back() }
+
+            // The other one takes the same ones, with the same keys.
+            hold("Tarde")
+            touch("Ver detalle")
+            touch("Más opciones")
+            onNodeWithText("Lo mismo que «Mañana»").performScrollTo().performClick()
+            runOnIdle {
+                assertEquals(store.data.actions["Mañana"]!!.measures, store.data.actions["Tarde"]!!.measures)
+                nav.back()
+            }
+
+            // Closing it does nothing.
+            touch("Mañana")
+            touch("Cancelar")
+            runOnIdle { assertEquals(0, marks("Mañana").size) }
+            touch("Mañana")
+            touchIcon("Energía: 4")
+            onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextInput("40000")
+            onNodeWithText("Hecho").assertIsNotEnabled()
+            onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextReplacement("")
+            onNode(hasText("Nota") and hasSetTextAction()).performTextInput("He dormido bien")
+            shot("noting")
+            touch("Hecho")
+            val energy = store.data.actions["Mañana"]!!.measuresAsked.first().first
+            runOnIdle {
+                val mark = marks("Mañana").single()
+                assertEquals(mapOf(energy to 4), mark.measures) // What is blank is missing, not zero.
+                assertEquals("He dormido bien", mark.note)
+            }
+
+            // What was noted can be changed afterwards, or taken back.
+            touch("Hechas")
+            onNodeWithText("Energía 4 · He dormido bien").assertExists()
+            shot("noted")
+            touch("Mañana")
+            touchIcon("Energía: 2")
+            touch("Guardar")
+            onNodeWithText("Deshacer").assertDoesNotExist()
+            runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            // With another scale since then, the note can still be changed, and the value stays.
+            runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 3, to = 9) })) } }
+            touch("Mañana")
+            onNodeWithText("Guardar").assertIsEnabled()
+            touch("Guardar")
+            runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 1, to = 5) })) } }
+            runOnIdle { nav.open(Route.History("Mañana")) }
+            onNodeWithText("Energía, media de 28 días").assertExists()
+            onNodeWithText("Energía 2 · He dormido bien").assertExists()
+            shot("noted-history")
+
+            // What is no longer asked for keeps its name in what was noted.
+            runOnIdle { nav.open(Route.EditAction("Mañana")) }
+            onNodeWithText("Energía").performScrollTo().performClick()
+            touch("Dejar de anotarlo")
+            onNodeWithText("Energía").assertDoesNotExist()
+            runOnIdle { nav.open(Route.History("Mañana")) }
+            onNodeWithText("Energía 2 · He dormido bien").assertExists()
+            runOnIdle { nav.open(Tab.TODAY) }
+            touch("Mañana")
+            touch("Quitar de hechas")
+            runOnIdle { assertEquals(0, marks("Mañana").size) }
+        }
+        // Everything is as it was after opening the app again.
+        reopen()
+        assertEquals(2, db.snapshot.actions["Mañana"]!!.measures.size)
+    }
+
+    @Test fun changingWhatWasNotedKeepsTheMarkOfTheTaskOfTheDay() {
+        db.write {
+            put(daily("Diaria", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure("Energía"))) })
+            put(Action("Informe", "Informe", start))
+            put(Settings(taskRoutine = "Diaria"))
+        }
+        store = AppStore(db) { time }
+        val report = store.data.actions["Informe"]!!
+        store.chooseTaskOfTheDay(report)
+        store.advance(report)
+        store.note(store.data.agenda.today(store.today).done.single(), mapOf("e" to 3), "")
+        assertEquals(mapOf("e" to 3), store.data.records.of("Diaria").single().measures)
+        store.takeBackAdvance(report)
+        assertEquals(0, store.data.records.of("Diaria").size)
+    }
+
+    @Test fun theComingDaysLeaveOutTheDailyOnes() {
+        sample()
+        db.write {
+            put(Action("tren", "Tren a Bilbao", start, due = LocalDate(2026, 3, 14), time = LocalTime(8, 15)))
+            put(Action("itv", "Pasar la ITV", start, due = LocalDate(2026, 6, 1)))
+            put(Action("alquiler", "Pagar el alquiler", start, routine = mapOf(start to Routine(Cadence.Every(1, Period.WEEK, LocalDate(2026, 3, 12))))))
+        }
+        phone {
+            touchIcon("Próximos días")
+            shot("upcoming")
+            onNodeWithText("Tren a Bilbao").assertExists()
+            assertEquals(2, onAllNodesWithText("Pagar el alquiler").fetchSemanticsNodes().size)
+            onNodeWithText("Pasar la ITV").assertExists()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            onNodeWithText("Tren a Bilbao").performClick()
+            onNodeWithText("8:15").assertExists()
+        }
+    }
+
+    @Test fun aReminderOfYesterdayIsDoneForYesterday() {
+        sample()
+        phone {
+            time = LocalDateTime(2026, 3, 12, 9, 0)
+            runOnIdle { store.completeFor(LocalDate(2026, 3, 11), "Meditar") }
+            runOnIdle {
+                assertTrue(store.data.agenda.today(LocalDate(2026, 3, 11)).done.any { it.action.id == "Meditar" })
+                assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Meditar" })
+            }
+        }
+    }
+
+    @Test fun aTaskIsOfferedByTheOrderOfThePerson() {
+        sample()
+        db.write { put(Tag("t", "recados")); put(Action("Zapatos", "Recoger los zapatos", start, tags = mapOf("t" to true))) }
+        phone {
+            onNodeWithText("Tarea del día: ¿", substring = true).assertDoesNotExist()
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Funciones")
+            onNodeWithText("Proponer una según un orden").performScrollTo().performClick()
+            touch("Añadir un área o una etiqueta")
+            touch("Hogar")
+            touch("Añadir un área o una etiqueta")
+            touch("#recados")
+            shot("task-order")
+            runOnIdle { assertEquals("Medidas", store.data.taskByOrder(store.today)?.id) }
+            touchIcon("Subir #recados")
+            runOnIdle { assertEquals(listOf("t", "casa"), store.data.settings.taskOrder) }
+            repeat(3) { runOnIdle { nav.back() } }
+            shot("task-offered")
+            onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").performScrollTo().performClick()
+            runOnIdle { assertEquals("Zapatos", store.data.days[store.today.toString()]?.task) }
+        }
+    }
+
+    @Test fun attributesAndCoins() {
+        sample()
+        db.write {
+            put(store0().settings.copy(attributes = true, coins = true))
+            put(Attribute("f", "Fuerza"))
+            put(Prize("cine", "Tarde de cine", 5))
+            put(store0().actions.getValue("Meditar").copy(gains = mapOf(start to Gain(mapOf("f" to 2), coins = 6))))
+        }
+        phone {
+            touch("Meditar")
+            touch("Revisión")
+            onNodeWithText("Atributos").performScrollTo().performClick()
+            touch("Fuerza")
+            onNodeWithText("Meditar: +2").assertExists()
+            shot("attributes")
+            touchIcon("Volver")
+            onNodeWithText("Recompensas").performScrollTo().performClick()
+            onNodeWithText("6 monedas").assertExists()
+            shot("prizes")
+            touch("Tarde de cine")
+            touch("Canjear")
+            onNodeWithText("1 moneda").assertExists()
+            touch("Deshacer")
+            onNodeWithText("6 monedas").assertExists()
+        }
+    }
+
+    @Test fun theMonthGoesOnFromTheWeek() {
+        sample()
+        db.write {
+            put(Goal("g", "Aprender guitarra", LocalDate(2026, 2, 1), milestones = mapOf("m" to Milestone("Tocar una canción", LocalDate(2026, 2, 1)))))
+            put(Action("old", "Algo de febrero", LocalDate(2026, 2, 3)))
+            put(Plan("week-2026-02-16", learned = "Los jueves, nada pesado"))
+        }
+        phone {
+            touch("Revisión")
+            onNodeWithText("Revisión de febrero").performClick()
+            onNodeWithText("«Los jueves, nada pesado»").assertExists()
+            shot("month")
+            touch("Siguiente")
+            onNodeWithText("Aprender guitarra").assertExists()
+            shot("month-goals")
+            touch("Siguiente")
+            onNodeWithText("Marzo").assertExists()
+            touch("Meta: Tocar una canción")
+            touch("Terminar")
+            onNodeWithText("Resultados de marzo").performScrollTo().assertExists()
+            assertEquals("Tocar una canción", store.data.plans.getValue("month-2026-03-01").outcomes.values.single().text)
+        }
+    }
+
+    @Test fun theLastStepCompletes() {
+        sample()
+        phone {
+            runOnIdle {
+                val action = store.data.actions.getValue("Maleta")
+                store.toggleStep(action, "1")
+                assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Maleta" })
+                store.toggleStep(store.data.actions.getValue("Maleta"), "2")
+                assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Maleta" })
+            }
+        }
+    }
+
+    @Test fun theStepsOfARoutineStartAgainEachDay() {
+        sample()
+        db.write { put(store0().actions.getValue("Meditar").copy(steps = mapOf("1" to Step("Sentarse"), "2" to Step("Respirar", 1.0)))) }
+        fun done() = store.data.agenda.today(store.today).pending.first { it.action.id == "Meditar" }.action.steps.values.count { it.done }
+        phone {
+            runOnIdle {
+                fun toggle(step: String) = store.toggleStep(store.data.actions.getValue("Meditar"), step)
+                toggle("1")
+                assertEquals(1, done())
+                time = LocalDateTime(2026, 3, 12, 9, 0)
+                store.refreshDay()
+                assertEquals(0, done())
+                toggle("2")
+                assertEquals(1, done())
+                toggle("1")
+                assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Meditar" })
+            }
+        }
+    }
+
+    @Test fun theHistoryLeadsBackToEachDay() {
+        sample()
+        phone {
+            runOnIdle {
+                done("Leer", 3, 5, 9)
+                done("Meditar", 4, 5, 10)
+                done("Pagar", 10)
+                nav.open(Tab.REVIEW)
+            }
+            touch("Estadísticas")
+            waitForIdle()
+            shot("stats")
+            touchIcon("Periodo anterior")
+            onNodeWithText("La semana anterior completa", substring = true).assertDoesNotExist()
+            touch("Año")
+            waitForIdle()
+            shot("stats-year")
+            onNodeWithText("Leer").performScrollTo().performClick()
+            waitForIdle()
+            shot("history")
+            onNodeWithText("3 veces · 60 páginas").assertExists()
+            touch("Jueves, 5 de marzo")
+            onNodeWithText("Jueves, 5 de marzo").assertExists()
+            openDone()
+            onNodeWithText("Leer").assertIsOn()
+        }
+    }
+
+    @Test fun theDateGoesToAnyEarlierDay() {
+        sample()
+        phone {
+            touch("miércoles, 11 de marzo")
+            shot("go-to-day")
+            onNode(hasText(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.sql.Date.valueOf("2026-03-04")), substring = true) and hasAnyAncestor(isDialog())).performClick()
+            touch("Aceptar")
+            onNodeWithText("Miércoles, 4 de marzo").assertExists()
+        }
+    }
+
+    @Test fun aDayThatDoesNotFitIsSaidWhenGivingATime() {
+        sample()
+        db.write { put(db.snapshot.settings.copy(minutesPerDay = (1..7).associateWith { 60 })) }
+        phone {
+            runOnIdle { nav.open(Route.EditAction("Maleta")) }
+            onNodeWithText("Con esta", substring = true).assertDoesNotExist()
+            touch("Tiempo")
+            onNode(hasSetTextAction() and hasText("Minutos")).performTextReplacement("30")
+            touch("Aceptar")
+            onNodeWithText("Con esta, el miércoles, 11 de marzo suma 1 h 25 min. Tu límite es 1 h.").assertExists()
+        }
+    }
+
+    @Test fun theCandidatesOfTheWeekAreOfferedFirst() {
+        sample()
+        time = LocalDateTime(2026, 3, 15, 19, 0)
+        phone {
+            runOnIdle {
+                nav.open(Route.WeeklyReview)
+                store.goToReviewStep(Horizon.WEEK, 7)
+            }
+            onNodeWithText("Elegir candidatas").performScrollTo().performClick()
+            onNodeWithText("Tomar medidas").performClick()
+            shot("candidates")
+            touch("Listo")
+            onNodeWithText("Tomar medidas").assertExists()
+            touch("Terminar")
+            waitForIdle()
+        }
+        time = LocalDateTime(2026, 3, 16, 9, 0)
+        phone {
+            touch("Elegir la tarea del día")
+            val tops = listOf("Tomar medidas", "Pedir cita en la peluquería").map { onNode(hasText(it) and hasAnyAncestor(isDialog())).fetchSemanticsNode().boundsInRoot.top }
+            assertTrue(tops[0] < tops[1])
+        }
+    }
+}

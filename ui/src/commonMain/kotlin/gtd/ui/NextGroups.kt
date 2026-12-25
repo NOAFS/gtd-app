@@ -5,6 +5,7 @@ import gtd.core.Action
 import gtd.core.Area
 import gtd.core.Importance
 import gtd.core.log.Snapshot
+import gtd.core.tree
 
 /** What the actions of Next are put together by. */
 enum class Grouping { NONE, IMPORTANCE, AREA, TAG }

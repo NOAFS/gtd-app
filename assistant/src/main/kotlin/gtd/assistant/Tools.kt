@@ -3,10 +3,8 @@ package gtd.assistant
 
 import gtd.core.Action
 import gtd.core.Agenda
-import gtd.core.Area
-import gtd.core.Goal
 import gtd.core.Importance
-import gtd.core.Project
+import gtd.core.Lasting
 import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.RecordType
@@ -65,11 +63,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     private fun action(id: String): Action = data.actions[id]?.takeUnless { isPrivate(it.place) }
         ?: throw ToolException("There is no action with the id $id")
 
-    private fun placeName(id: String?) = when (val place = data.place(id)) {
-        is Project -> place.name
-        is Area -> place.name
-        else -> null
-    }
+    private fun placeName(id: String?) = data.place(id)?.name
 
     private fun JsonObjectBuilder.about(action: Action) {
         put("id", action.id)
@@ -154,9 +148,9 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     }
 
     private fun places() = buildJsonObject {
-        fun visible(status: Map<LocalDate, Status>) = status.at(today) != Status.CLOSED
+        fun visible(one: Lasting) = one.statusAt(today) != Status.CLOSED
         putJsonArray("areas") {
-            for (area in data.areas.values.filter { visible(it.status) && !isPrivate(it.id) }.sortedBy { it.order }) addJsonObject {
+            for (area in data.areas.values.filter { visible(it) && !isPrivate(it.id) }.sortedBy { it.order }) addJsonObject {
                 put("id", area.id)
                 put("name", area.name)
                 if (area.direction.isNotEmpty()) put("direction", area.direction)
@@ -164,18 +158,18 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
             }
         }
         putJsonArray("projects") {
-            for (project in data.projects.values.filter { visible(it.status) && !isPrivate(it.id) }.sortedBy { it.order }) addJsonObject {
+            for (project in data.projects.values.filter { visible(it) && !isPrivate(it.id) }.sortedBy { it.order }) addJsonObject {
                 put("id", project.id)
                 put("name", project.name)
                 placeName(project.place)?.let { put("area", it) }
-                (project.status.at(today) ?: Status.ACTIVE).let { if (it != Status.ACTIVE) put("status", it.name.lowercase()) }
+                project.statusAt(today).let { if (it != Status.ACTIVE) put("status", it.name.lowercase()) }
                 if (project.note.isNotEmpty()) put("where_things_stand", project.note)
                 put("open_actions", data.actions.values.count { it.place == project.id && !it.isRoutine && Agenda.isOpen(it, data.records) })
             }
         }
         // Who has turned them off does not want to hear about them.
         if (data.settings.goals) putJsonArray("goals") {
-            for (goal in data.goals.values.filter { visible(it.status) && !isPrivate(it.place) }.sortedBy { it.order }) addJsonObject {
+            for (goal in data.goals.values.filter { visible(it) && !isPrivate(it.place) }.sortedBy { it.order }) addJsonObject {
                 put("id", goal.id)
                 put("name", goal.name)
                 placeName(goal.place)?.let { put("area", it) }
@@ -254,10 +248,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     /** What is put in something closed is not seen again, and the person would not know why. */
     private fun checkOpenPlace(id: String) {
         checkPlace(id)
-        val isClosed = data.placesAbove(id).any { place ->
-            (if (place is Project) place.status else (place as Area).status).at(today) == Status.CLOSED
-        }
-        if (isClosed) throw ToolException("The area or project with the id $id is closed")
+        if (data.placesAbove(id).any { it.statusAt(today) == Status.CLOSED }) throw ToolException("The area or project with the id $id is closed")
     }
 
     private fun propose(kind: ProposalKind, a: Arguments, by: String): JsonObject {

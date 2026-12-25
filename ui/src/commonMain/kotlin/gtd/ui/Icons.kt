@@ -94,13 +94,6 @@ fun TabIcon(tab: Tab) = when (tab) {
 }
 
 @Composable
-fun InboxIcon() = Drawn { color ->
-    val u = size.width / 24
-    drawRoundRect(color, Offset(4 * u, 4 * u), Size(16 * u, 16 * u), CornerRadius(3 * u), line())
-    drawPath(path(4f to 13f, 8.5f to 13f, 10f to 16f, 14f to 16f, 15.5f to 13f, 20f to 13f), color, style = line())
-}
-
-@Composable
 fun SearchIcon() = Drawn { color ->
     val u = size.width / 24
     drawCircle(color, 6.5f * u, Offset(10.5f * u, 10.5f * u), style = line())
