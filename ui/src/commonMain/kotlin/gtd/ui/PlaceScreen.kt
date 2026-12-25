@@ -24,7 +24,7 @@ import gtd.core.Status
 import gtd.core.actionsAt
 import gtd.core.movableFrom
 import gtd.core.orderAfter
-import gtd.core.orderToMoveUp
+import gtd.core.orderToMove
 import gtd.core.routineFor
 import gtd.data.Database
 
@@ -57,7 +57,7 @@ fun PlaceScreen(ui: Ui, id: String) {
         MoreMenu {
             Item(t("Cambiar el nombre", "Rename")) { asking = PlaceQuestion.NAME }
             Item(t("Mover", "Move")) { asking = PlaceQuestion.PLACE }
-            Item(t("Subir en la lista", "Move up")) { ui.moveUp(place) }
+            ItemsToMove(ui, place)
             if (data.movableFrom(id).size > 1) {
                 Item(t("Mover varias acciones", "Move several actions")) { ui.nav.open(Route.MoveSeveral(id)) }
             }
@@ -161,8 +161,16 @@ internal fun AskNewGoal(ui: Ui, place: String?, onClose: () -> Unit) =
         ui.nav.open(Route.ShowGoal(goal.id))
     }
 
-internal fun Ui.moveUp(one: Entity) {
-    store.data.orderToMoveUp(one)?.let { order ->
+/** One step up or down among what is on the same list. What cannot be done is not offered. */
+@Composable
+internal fun MenuScope.ItemsToMove(ui: Ui, one: Entity) {
+    val data = ui.store.data
+    if (data.orderToMove(one, down = false) != null) Item(t("Subir en la lista", "Move up")) { ui.move(one, down = false) }
+    if (data.orderToMove(one, down = true) != null) Item(t("Bajar en la lista", "Move down")) { ui.move(one, down = true) }
+}
+
+internal fun Ui.move(one: Entity, down: Boolean) {
+    store.data.orderToMove(one, down)?.let { order ->
         when (one) {
             is Project -> store.save(one.copy(order = order))
             is Area -> store.save(one.copy(order = order))

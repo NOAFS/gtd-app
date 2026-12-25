@@ -40,16 +40,16 @@ fun Snapshot.movableFrom(place: String?): List<Action> =
 
 fun Snapshot.countLoose(): Int = movableFrom(null).size
 
-/** Where something has to go to be just before the one above it. Only it changes, and not its neighbours. */
-fun orderAbove(orders: List<Double>, at: Int): Double =
-    if (at < 2) orders[0] - 1 else (orders[at - 2] + orders[at - 1]) / 2
+/** Where something moves one step up, or [down]. Only it changes, and not its neighbours. Null if it is already at the end. */
+fun orderToMove(orders: List<Double>, at: Int, down: Boolean): Double? = when {
+    at !in orders.indices || at == (if (down) orders.lastIndex else 0) -> null
+    down -> if (at + 2 > orders.lastIndex) orders.last() + 1 else (orders[at + 1] + orders[at + 2]) / 2
+    else -> if (at < 2) orders[0] - 1 else (orders[at - 2] + orders[at - 1]) / 2
+}
 
-/** The order that puts [one] before what is above it on its screen. Null if it is already the first. */
-fun Snapshot.orderToMoveUp(one: Entity): Double? {
-    fun <T : Entity> among(list: List<T>, order: (T) -> Double): Double? {
-        val at = list.indexOfFirst { it.id == one.id }
-        return if (at < 1) null else orderAbove(list.map(order), at)
-    }
+/** The order that moves [one] one step up, or [down], on its screen. Null if it cannot go further. */
+fun Snapshot.orderToMove(one: Entity, down: Boolean): Double? {
+    fun <T : Entity> among(list: List<T>, order: (T) -> Double) = orderToMove(list.map(order), list.indexOfFirst { it.id == one.id }, down)
     return when (one) {
         is Project -> among(projects.values.filter { it.place == one.place }.sortedBy { it.order }) { it.order }
         is Area -> among(areas.values.filter { it.parent == one.parent }.sortedBy { it.order }) { it.order }

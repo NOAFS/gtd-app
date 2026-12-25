@@ -30,7 +30,7 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
-import gtd.core.orderAbove
+import gtd.core.orderToMove
 import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
@@ -139,7 +139,7 @@ private fun MenuScope.ItemsOf(ui: Ui, action: Action, isDone: Boolean, onWait: (
     }
     if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
     Item(t("Historial", "History")) { ui.nav.open(Route.History(action.id)) }
-    if (!isDone) Item(t("Subir en la lista", "Move up")) { ui.moveUp(action) }
+    if (!isDone) ItemsToMove(ui, action)
     Item(t("Copiar enlace", "Copy link")) { ui.copyLink(action) }
     Item(t("Borrar", "Delete")) {
         ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
@@ -281,9 +281,9 @@ private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.()
                 renaming = id
                 held = null
             }
-            if (at > 0) {
-                OptionRow(t("Subir en la lista", "Move up")) {
-                    val order = orderAbove(steps.map { it.value.order }, at)
+            for (down in listOf(false, true)) {
+                val order = orderToMove(steps.map { it.value.order }, at, down) ?: continue
+                OptionRow(if (down) t("Bajar en la lista", "Move down") else t("Subir en la lista", "Move up")) {
                     change { copy(steps = this.steps.mapValues { if (it.key == id) it.value.copy(order = order) else it.value }) }
                     held = null
                 }

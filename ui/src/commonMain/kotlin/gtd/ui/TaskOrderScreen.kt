@@ -43,14 +43,17 @@ fun TaskOrderScreen(ui: Ui) {
             val name = nameOf(id)!!
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. $name", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (i > 0) IconButton(
-                    { save(order.toMutableList().apply { add(i - 1, removeAt(i)) }) },
-                    Modifier.semantics { contentDescription = t("Subir $name", "Move $name up") },
-                ) { ExpandIcon(true) }
+                fun moveTo(at: Int) = save(order.toMutableList().apply { add(at, removeAt(i)) })
+                // Both are always there, so that they are in the same place in every row.
+                IconButton({ moveTo(i - 1) }, Modifier.semantics { contentDescription = t("Subir $name", "Move $name up") }, i > 0) { ExpandIcon(true) }
+                IconButton({ moveTo(i + 1) }, Modifier.semantics { contentDescription = t("Bajar $name", "Move $name down") }, i < order.lastIndex) { ExpandIcon(false) }
                 IconButton({ save(order - id) }, Modifier.semantics { contentDescription = t("Quitar $name", "Remove $name") }) { CloseIcon() }
             }
         }
         OptionRow(t("Añadir un área o una etiqueta", "Add an area or a tag")) { isChoosing = true }
+        AddField(t("Nueva etiqueta", "New tag")) { name ->
+            if (name.any { it.isLetterOrDigit() }) store.tag(name).id.let { if (it !in order) save(order + it) }
+        }
     }
     if (isChoosing) ListDialog(t("Añadir", "Add"), { isChoosing = false }) {
         fun add(id: String) {

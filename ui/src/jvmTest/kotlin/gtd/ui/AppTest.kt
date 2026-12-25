@@ -709,10 +709,20 @@ class AppTest : PhoneTest() {
             touch("Aceptar")
             waitForIdle()
             assertEquals(listOf("Cargadores", "Ropa"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
-            runOnIdle { ui().moveUp(store.data.actions.getValue("t3")) }
-            runOnIdle { ui().moveUp(store.data.actions.getValue("t3")) }
+            repeat(2) { runOnIdle { ui().move(store.data.actions.getValue("t3"), down = false) } }
             fun order() = store.data.actions.values.filter { it.place == "bano" }.sortedBy { it.order }.map { it.id }.filter { it.startsWith("t") }
             assertEquals(listOf("t3", "t1", "t2"), order())
+            runOnIdle { nav.open(Route.EditAction("t3")) }
+            touchIcon("Más opciones")
+            // It is the first of the ones that were added, but not of all that are in the place.
+            touch("Bajar en la lista")
+            waitForIdle()
+            assertEquals(listOf("t1", "t3", "t2"), order())
+            runOnIdle { nav.open(Route.EditAction("Maleta")) }
+            hold("Cargadores")
+            touch("Bajar en la lista")
+            waitForIdle()
+            assertEquals(listOf("Ropa", "Cargadores"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
         }
     }
 

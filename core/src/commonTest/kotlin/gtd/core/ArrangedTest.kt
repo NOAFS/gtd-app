@@ -59,12 +59,24 @@ class ArrangedTest {
             Action("a", "a", start, order = 1.0), Action("b", "b", start, order = 2.0), Action("c", "c", start, order = 3.0),
             daily("habit", order = 0.0), Area("one", "one", order = 1.0), Area("two", "two", order = 2.0),
         )
-        assertEquals(1.5, data.orderToMoveUp(data.actions.getValue("c")))
-        assertEquals(0.0, data.orderToMoveUp(data.actions.getValue("b")))
+        assertEquals(1.5, data.orderToMove(data.actions.getValue("c"), down = false))
+        assertEquals(0.0, data.orderToMove(data.actions.getValue("b"), down = false))
         // It is the first of the actions, although a routine has a lower order.
-        assertNull(data.orderToMoveUp(data.actions.getValue("a")))
-        assertEquals(0.0, data.orderToMoveUp(data.areas.getValue("two")))
-        assertNull(data.orderToMoveUp(Tag("t", "t")))
+        assertNull(data.orderToMove(data.actions.getValue("a"), down = false))
+        assertEquals(0.0, data.orderToMove(data.areas.getValue("two"), down = false))
+        assertNull(data.orderToMove(Tag("t", "t"), down = false))
+    }
+
+    @Test fun movingDownGoesJustAfterTheOneBelow() {
+        val data = of(
+            Action("a", "a", start, order = 1.0), Action("b", "b", start, order = 2.0), Action("c", "c", start, order = 3.0),
+            daily("habit", order = 9.0), Area("one", "one", order = 1.0), Area("two", "two", order = 2.0),
+        )
+        assertEquals(2.5, data.orderToMove(data.actions.getValue("a"), down = true))
+        assertEquals(4.0, data.orderToMove(data.actions.getValue("b"), down = true))
+        // It is the last of the actions, although a routine has a higher order.
+        assertNull(data.orderToMove(data.actions.getValue("c"), down = true))
+        assertEquals(3.0, data.orderToMove(data.areas.getValue("one"), down = true))
     }
 
     @Test fun searchingFindsWithoutAccentsAndTheNameComesFirst() {

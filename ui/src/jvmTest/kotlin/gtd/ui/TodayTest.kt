@@ -878,6 +878,16 @@ class TodayTest : PhoneTest() {
             runOnIdle { assertEquals("Medidas", store.data.taskByOrder(store.today)?.id) }
             touchIcon("Subir #recados")
             runOnIdle { assertEquals(listOf("t", "casa"), store.data.settings.taskOrder) }
+            touchIcon("Bajar #recados")
+            runOnIdle { assertEquals(listOf("casa", "t"), store.data.settings.taskOrder) }
+            write("Nueva etiqueta", "#papeleo")
+            // One that is already in the list is not repeated.
+            write("Nueva etiqueta", "Recados")
+            waitForIdle()
+            val made = store.data.tags.values.single { it.name == "papeleo" }.id
+            assertEquals(listOf("casa", "t", made), store.data.settings.taskOrder)
+            shot("task-order-new-tag")
+            touchIcon("Subir #recados")
             repeat(3) { runOnIdle { nav.back() } }
             shot("task-offered")
             onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").performScrollTo().performClick()
