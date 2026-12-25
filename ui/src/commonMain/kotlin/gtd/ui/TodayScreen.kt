@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,8 @@ fun TodayScreen(ui: Ui) {
     var isAskingRoutine by remember { mutableStateOf<Action?>(null) }
     var options by remember { mutableStateOf<Pending?>(null) }
     var pausedOptions by remember { mutableStateOf<Pending?>(null) }
+    // Whoever opens what is paused is looking for something, so its groups begin open.
+    var closedPaused by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
     fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
 
@@ -120,7 +123,7 @@ fun TodayScreen(ui: Ui) {
             if (isOpen) rows(group)
         }
 
-        paused(ui, today.paused) { pausedOptions = it }
+        paused(ui, today.paused, closedPaused, { closedPaused = if (it in closedPaused) closedPaused - it else closedPaused + it }) { pausedOptions = it }
         avoided(ui, today.avoid)
         finished(ui, today)
     }
@@ -160,18 +163,24 @@ internal fun pausedText() = t("En pausa", "Paused")
 
 internal fun pausedHelp() = t("Si haces algo, márcalo y cuenta. Lo demás no cuenta como fallo.", "If you do something, mark it and it counts. The rest does not count as missed.")
 
-/** What a rest has left out, for whoever does something of it all the same. */
-private fun LazyListScope.paused(ui: Ui, paused: List<Pending>, onHold: (Pending) -> Unit) {
+/** What a rest has left out, for whoever does something of it all the same. Each thing is in the same group as without the rest. */
+private fun LazyListScope.paused(ui: Ui, paused: List<Pending>, closed: List<String>, onToggle: (String) -> Unit, onHold: (Pending) -> Unit) {
     if (paused.isEmpty()) return
     val store = ui.store
     val isOpen = PAUSED in store.openGroups
     item(key = PAUSED) { GroupHeader(pausedText(), "${paused.size}", isOpen) { store.toggleGroup(PAUSED) } }
     if (!isOpen) return
     item(key = "paused-help") { Hint(pausedHelp()) }
-    items(paused.size, key = { "$PAUSED-${paused[it].action.id}" }) { i ->
-        val p = paused[i]
-        InBlock(i == 0, i == paused.lastIndex) {
-            ActionRow(titleOf(p.action, p.variant), noteOf(p, store.shownDay), false, { ui.touch(p) }, { onHold(p) })
+    for ((group, left) in paused.groupBy { groupOf(it, store.shownDay) }.entries.sortedBy { it.key }) {
+        val isGroupOpen = group.name !in closed
+        item(key = "$PAUSED-${group.name}") {
+            GroupHeader(store.titleOf(group), "${left.size}", isGroupOpen, isInside = true) { onToggle(group.name) }
+        }
+        if (isGroupOpen) items(left.size, key = { "$PAUSED-${group.name}-${left[it].action.id}" }) { i ->
+            val p = left[i]
+            InBlock(i == 0, i == left.lastIndex) {
+                ActionRow(titleOf(p.action, p.variant), noteOf(p, store.shownDay), false, { ui.touch(p) }, { onHold(p) })
+            }
         }
     }
 }
@@ -212,13 +221,15 @@ private fun LazyListScope.finished(ui: Ui, today: Today) {
                 val d = finished[i]
                 InBlock(i == 0 && today.advanced.isEmpty(), i == finished.lastIndex) {
                     val asks = d.action.measuresAsked.isNotEmpty()
+                    val note = d.note.split(' ', '\n').filter { it.isNotBlank() }.joinToString(" ").ifEmpty { null }
                     ActionRow(
                         titleOf(d.action, d.variant),
-                        noted(d.action, d.measures, d.note) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks },
+                        notedValues(d.action, d.measures) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks && note == null },
                         true,
                         { if (asks) ui.changeNoted(d) else store.undo(d) },
                         { ui.nav.open(Route.EditAction(d.action.id)) },
                         clickLabel = if (asks) t("Cambiar lo anotado", "Change what was noted") else t("Deshacer", "Undo"),
+                        beginning = note,
                     )
                 }
             }

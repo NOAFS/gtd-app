@@ -41,25 +41,84 @@ touch_text updated Next
 shows kept 'Inbox' updated Next
 
 echo "== Touching the widget, which the shrinking has broken before"
-start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Walk
-shows dated 'Walk'
-touch_text dated Today
-touch_text dated Save
+for task in Swim Walk; do
+  start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT $task
+  shows dated "$task"
+  touch_text dated Today
+  touch_text dated Save
+done
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 "$adb" shell appwidget grantbind --package $app.test --user 0
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows widget 'Complete Walk'
 touch_text widget 'Complete Walk'
 shows widget-done 'Done, closed'
+if grep -q 'Walk' build/phone/widget-done.xml; then
+  status=1
+  echo "What was completed does not go away" >&2
+fi
 # Another touch, which opens the group.
 touch_text widget-done 'Done, closed'
 shows widget-open 'Done: Walk'
+# From there it can be taken back, and completing it again leaves it marked in its place for a moment.
+# Both touches go without looking in between, because the moment is shorter than a look.
+touch_text widget-open 'Done: Walk. Undo'
+shows widget-back 'Complete Walk'
+place=$(tools/place-of.py build/phone/widget-back.xml 'Complete Walk')
+# What is seen in the meantime goes in the log, to look at it without downloading anything.
+"$adb" shell "cd /data/local/tmp; screencap -p touch-0.png; input tap $place; sleep 0.1; screencap -p touch-1.png; sleep 0.9; screencap -p touch-2.png; input tap $place; sleep 1; screencap -p touch-3.png"
+for picture in 0 1 2 3; do
+  "$adb" pull /data/local/tmp/touch-$picture.png build/phone/ > /dev/null
+  echo "PICTURE touch-$picture $(base64 -w 0 build/phone/touch-$picture.png)"
+done
+sleep 6
+shows widget-taken 'Complete Walk'
+touch_text widget-taken 'Complete Walk'
+shows widget-gone 'Done: Walk'
 start
 shows walked 'Today'
 if grep -q 'text="Walk"' build/phone/walked.xml && ! grep -q 'text="Done"' build/phone/walked.xml; then
   status=1
   echo "What was completed in the widget is not done in the app" >&2
 fi
+echo "== A rest, and what it pauses in the widget"
+touch_text walked 'More options'
+shows rest-menu 'Rest until'
+touch_text rest-menu 'Rest until…'
+shows rest 'Choose when you come back'
+touch_text rest 'All but the essential'
+shows rest-what 'Everything'
+touch_text rest-what 'Everything'
+shows rest-all 'Choose when you come back'
+touch_text rest-all 'Choose when you come back'
+# The calendar opens in the month of the first day that can be chosen, so the day after tomorrow may not be in it.
+back=$("$adb" shell date +%s)
+back=$(LC_ALL=C date -u -d "@$((back + 86400))" '+%B %-d, %Y')
+shows rest-back "$back"
+# With the day of the week, and maybe something more.
+back=$({ grep -oP "text=\"\K[^\"]*$back[^\"]*" build/phone/rest-back.xml || true; } | head -1)
+touch_text rest-back "$back"
+touch_text rest-back OK
+shows resting 'Everything paused'
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows paused 'Paused, closed'
+if grep -q 'Complete Swim' build/phone/paused.xml; then
+  status=1
+  echo "What is paused begins open" >&2
+fi
+touch_text paused 'Paused, closed'
+shows paused-open 'Complete Swim'
+touch_text paused-open 'Complete Swim'
+# It stays marked for a moment, and then it goes with what is done.
+sleep 6
+shows paused-done 'Done, '
+if grep -q 'Complete Swim' build/phone/paused-done.xml; then
+  status=1
+  echo "What was paused is not completed" >&2
+fi
+start
+shows rested 'Come back now'
+touch_text rested 'Come back now'
 "$adb" uninstall $app.test
 
 if [ "$api" -ge 33 ]; then

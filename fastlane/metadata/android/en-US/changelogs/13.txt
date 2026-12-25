@@ -1,0 +1,1 @@
+When you complete something in the widget, its circle fills at once and the task stays there, marked, for about three seconds. Touch it again to take it back, just as it was. Afterwards it goes to Done, where you can take it back too.

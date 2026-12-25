@@ -225,7 +225,7 @@ private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>) = C
     val lately = counted.map { it.first }.filter { it.day > store.today.minus(MEASURED_DAYS, DateTimeUnit.DAY) }
     for ((key, measure) in action.measuresAsked) {
         val values = lately.mapNotNull { it.measures[key] }
-        if (values.isNotEmpty()) Figure(t("${measure.name}, media de $MEASURED_DAYS días", "${measure.name}, average of $MEASURED_DAYS days"), number((values.average() * 10).roundToInt() / 10.0))
+        if (values.isNotEmpty()) Figure(t("${measure.title}, media de $MEASURED_DAYS días", "${measure.title}, average of $MEASURED_DAYS days"), number((values.average() * 10).roundToInt() / 10.0))
     }
     if (action.isRoutine) {
         val c = remember(store.data, store.today) {

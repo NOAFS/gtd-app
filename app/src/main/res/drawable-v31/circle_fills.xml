@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle fills from its centre. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:strokeColor="#FF000000" android:strokeWidth="1.8" android:pathData="M12,3 a9,9 0 1,0 0.01,0 z" />
+            <group android:name="disc" android:pivotX="12" android:pivotY="12">
+                <path android:fillColor="#FF000000" android:fillType="evenOdd"
+                    android:pathData="M12,2 a10,10 0 1,0 0.01,0 z M10.3,16.6 L5.9,12.2 L7.3,10.8 L10.3,13.8 L16.7,7.4 L18.1,8.8 z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="disc">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:duration="180" android:valueFrom="0" android:valueTo="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:duration="180" android:valueFrom="0" android:valueTo="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

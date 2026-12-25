@@ -22,9 +22,13 @@ import gtd.core.Goal
 import gtd.core.Project
 import gtd.core.Status
 import gtd.core.actionsAt
+import gtd.core.areasIn
+import gtd.core.goalsIn
+import gtd.core.listWith
 import gtd.core.movableFrom
+import gtd.core.moved
 import gtd.core.orderAfter
-import gtd.core.orderToMoveUp
+import gtd.core.projectsIn
 import gtd.core.routineFor
 import gtd.data.Database
 
@@ -36,6 +40,7 @@ fun LooseScreen(ui: Ui) = Page(ui, nameOfPlace(null)) {
     if (ui.store.data.movableFrom(null).size > 1) {
         QuietButton(t("Mover varias a la vez", "Move several at once")) { ui.nav.open(Route.MoveSeveral(null)) }
     }
+    if (ui.store.data.hasOrder(null)) QuietButton(t("Ordenar", "Put in order")) { ui.nav.open(Route.Arrange(null)) }
     ActionsOf(ui, null)
 }
 
@@ -57,7 +62,8 @@ fun PlaceScreen(ui: Ui, id: String) {
         MoreMenu {
             Item(t("Cambiar el nombre", "Rename")) { asking = PlaceQuestion.NAME }
             Item(t("Mover", "Move")) { asking = PlaceQuestion.PLACE }
-            Item(t("Subir en la lista", "Move up")) { ui.moveUp(place) }
+            ItemsToMove(ui, place)
+            if (data.hasOrder(id)) Item(t("Ordenar lo de dentro", "Put what is inside in order")) { ui.nav.open(Route.Arrange(id)) }
             if (data.movableFrom(id).size > 1) {
                 Item(t("Mover varias acciones", "Move several actions")) { ui.nav.open(Route.MoveSeveral(id)) }
             }
@@ -104,8 +110,8 @@ fun PlaceScreen(ui: Ui, id: String) {
         }
         ActionsOf(ui, id)
         if (place is Area) {
-            val projects = data.projects.values.filter { it.place == id }.sortedBy { it.order }
-            val goals = data.goals.values.filter { it.place == id }.sortedBy { it.order }
+            val projects = data.projectsIn(id)
+            val goals = data.goalsIn(id)
             if (data.settings.goals) {
                 GroupHeader(t("Objetivos", "Goals"), "${goals.size}")
                 for (g in goals) OptionRow(g.name) { ui.nav.open(Route.ShowGoal(g.id)) }
@@ -114,7 +120,7 @@ fun PlaceScreen(ui: Ui, id: String) {
             GroupHeader(t("Proyectos", "Projects"), "${projects.size}")
             for (p in projects) OptionRow(p.name) { ui.nav.open(Route.ShowPlace(p.id)) }
             QuietButton(t("Nuevo proyecto", "New project")) { asking = PlaceQuestion.NEW_PROJECT }
-            val areas = data.areas.values.filter { it.parent == id }.sortedBy { it.order }
+            val areas = data.areasIn(id)
             GroupHeader(t("Áreas dentro", "Areas inside"), "${areas.size}")
             for (a in areas) OptionRow(a.name) { ui.nav.open(Route.ShowPlace(a.id)) }
             QuietButton(t("Nueva área dentro", "New area inside")) { asking = PlaceQuestion.NEW_AREA }
@@ -161,14 +167,14 @@ internal fun AskNewGoal(ui: Ui, place: String?, onClose: () -> Unit) =
         ui.nav.open(Route.ShowGoal(goal.id))
     }
 
-internal fun Ui.moveUp(one: Entity) {
-    store.data.orderToMoveUp(one)?.let { order ->
-        when (one) {
-            is Project -> store.save(one.copy(order = order))
-            is Area -> store.save(one.copy(order = order))
-            is Action -> store.save(one.copy(order = order))
-        }
-    }
+/** One step up or down among what is on the same list. What cannot be done is not offered. */
+@Composable
+internal fun MenuScope.ItemsToMove(ui: Ui, one: Entity) {
+    val list = ui.store.data.listWith(one)
+    val at = list.indexOfFirst { it.id == one.id }
+    fun to(new: Int) { ui.store.save(*moved(list, at, new).toTypedArray()) }
+    if (at > 0) Item(t("Subir en la lista", "Move up")) { to(at - 1) }
+    if (at in 0..<list.lastIndex) Item(t("Bajar en la lista", "Move down")) { to(at + 1) }
 }
 
 @Composable

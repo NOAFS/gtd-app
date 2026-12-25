@@ -1,0 +1,1 @@
+En el widget solo se rellena el círculo que tocas, al momento, y el texto de lo hecho sale tachado. Sigue ahí unos tres segundos y otro toque lo deshace. Con el fondo transparente vuelve a verse la nota de debajo de cada tarea.

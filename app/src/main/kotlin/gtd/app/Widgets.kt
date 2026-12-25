@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import gtd.ui.PhoneColors
 import gtd.ui.WidgetControl
+import gtd.ui.WidgetHeld
 import gtd.ui.WidgetLook
 import kotlinx.serialization.json.Json
 
@@ -59,6 +60,24 @@ class Widgets(private val context: Context, private val onChange: () -> Unit) : 
         saved = saved - ids.toSet()
         placed = placed - ids.toSet()
         kept.edit().apply { ids.forEach { remove("$it") } }.apply()
+    }
+
+    /** What was completed in a widget a moment ago, and is still seen where it was. */
+    var held by mutableStateOf(emptyList<WidgetHeld>())
+        private set
+
+    @Synchronized
+    fun hold(line: WidgetHeld) {
+        held = held + line
+        onChange()
+    }
+
+    /** Lets [line] go where it belongs. */
+    @Synchronized
+    fun release(line: WidgetHeld) {
+        if (line !in held) return
+        held = held - line
+        onChange()
     }
 
     private companion object {

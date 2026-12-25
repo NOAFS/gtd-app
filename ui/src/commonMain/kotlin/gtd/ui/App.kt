@@ -159,6 +159,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Upcoming -> UpcomingScreen(ui)
     Route.Loose -> LooseScreen(ui)
     is Route.MoveSeveral -> MoveScreen(ui, route.from)
+    is Route.Arrange -> ArrangeScreen(ui, route.place)
     Route.Stats -> StatsScreen(ui)
     is Route.History -> HistoryScreen(ui, route.id)
     Route.WeeklyReview -> WeeklyReviewScreen(ui)

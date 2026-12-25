@@ -33,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -94,7 +96,11 @@ fun TopBar(ui: Ui, title: String, over: String? = null, actions: @Composable Row
 fun Page(ui: Ui, title: String, over: String? = null, actions: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit) =
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, title, over, actions)
-        Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content)
+        val state = rememberScrollState()
+        val scroll = remember(state) { PageScroll(state) }
+        CompositionLocalProvider(LocalPageScroll provides scroll) {
+            Blocks(Modifier.fillMaxSize().onGloballyPositioned { scroll.view = it }.verticalScroll(state).padding(bottom = 32.dp), content)
+        }
     }
 
 /** A screen that asks [question], the one [at] of [count], with the [buttons] to go on always in sight. */

@@ -235,6 +235,7 @@ class AppTest : PhoneTest() {
             override suspend fun fetch(url: String, token: String) = when {
                 token != "good" -> throw FetchException(401)
                 "projects" in url -> """{"results":[{"id":"h","name":"Hogar"}]}"""
+                "labels" in url -> """{"results":[{"name":"jardin"},{"name":"x_viaje"},{"name":"3-30min"}]}"""
                 else -> """{"results":[
                     {"id":"1","content":"Meditar","project_id":"h","labels":["B1-Esencial","F1-Diaria"],"due":{"date":"2026-03-10","string":"every day","is_recurring":true}},
                     {"id":"2","content":"Pintar la valla","project_id":"h","labels":["jardin"]}]}"""
@@ -260,8 +261,28 @@ class AppTest : PhoneTest() {
             onNodeWithText("Añadir").assertIsNotEnabled()
             touch("Ahora no")
             onNodeWithText("Meditar").assertExists()
-            assertEquals(setOf("jardin"), store.data.tags.values.map { it.name }.toSet())
+            fun tags() = store.data.tags.values.map { it.name }.toSet()
+            assertEquals(setOf("jardin", "x_viaje"), tags())
             assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
+            assertEquals(5, store.imported.size)
+
+            // As if it had come from a version that only brought the labels in use.
+            runOnIdle {
+                store.delete(store.data.tags.values.first { it.name == "x_viaje" })
+                nav.open(Route.Import)
+            }
+            onNode(hasSetTextAction()).performTextInput("good")
+            onNodeWithText("Traer solo etiquetas").performScrollTo().performClick()
+            onNodeWithText("jardin").assertDoesNotExist()
+            shot("import-labels")
+            touch("3-30min")
+            touch("Añadir 2")
+            waitForIdle()
+            assertEquals(setOf("jardin", "x_viaje", "3-30min"), tags())
+            assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
+            touch("Deshacer")
+            waitForIdle()
+            assertEquals(setOf("jardin"), tags())
             assertEquals(4, store.imported.size)
             runOnIdle { store.undoImport() }
             assertTrue(store.data.actions.isEmpty() && store.data.areas.isEmpty() && store.imported.isEmpty())
@@ -679,8 +700,8 @@ class AppTest : PhoneTest() {
         phone {
             runOnIdle { nav.open(Route.EditAction("Maleta")) }
             onNodeWithText("Cargador").performScrollTo()
-            hold("Cargador")
-            touch("Subir en la lista")
+            touchIcon("Cambiar de sitio Cargador")
+            touch("Subir")
             waitForIdle()
             hold("Cargador")
             touch("Cambiar el nombre")
@@ -688,10 +709,28 @@ class AppTest : PhoneTest() {
             touch("Aceptar")
             waitForIdle()
             assertEquals(listOf("Cargadores", "Ropa"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
-            runOnIdle { ui().moveUp(store.data.actions.getValue("t3")) }
-            runOnIdle { ui().moveUp(store.data.actions.getValue("t3")) }
+            runOnIdle { nav.open(Route.ShowPlace("bano")) }
+            touchIcon("Más opciones")
+            touch("Ordenar lo de dentro")
+            shot("arrange")
+            touchIcon("Cambiar de sitio Tarea 3")
+            touch("Al principio")
+            waitForIdle()
             fun order() = store.data.actions.values.filter { it.place == "bano" }.sortedBy { it.order }.map { it.id }.filter { it.startsWith("t") }
             assertEquals(listOf("t3", "t1", "t2"), order())
+            drag("Cambiar de sitio Tarea 2", -60f)
+            assertEquals(listOf("t3", "t2", "t1"), order())
+            drag("Cambiar de sitio Tarea 2", 60f)
+            runOnIdle { nav.open(Route.EditAction("t1")) }
+            touchIcon("Más opciones")
+            touch("Bajar en la lista")
+            waitForIdle()
+            assertEquals(listOf("t3", "t2", "t1"), order())
+            runOnIdle { nav.open(Route.EditAction("Maleta")) }
+            onNodeWithContentDescription("Cambiar de sitio Cargadores").performScrollTo()
+            drag("Cambiar de sitio Cargadores", 60f)
+            waitForIdle()
+            assertEquals(listOf("Ropa", "Cargadores"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
         }
     }
 

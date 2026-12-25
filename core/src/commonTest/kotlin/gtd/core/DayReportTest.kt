@@ -69,7 +69,7 @@ class DayReportTest {
 
     @Test
     fun `values and notes come out only if asked and private areas never`() {
-        val mood = routine("Ánimo", place = "vida").copy(measures = mapOf("e" to Measure("Energía", 1, 5, 1.0), "s" to Measure("Estrés", 0, 10, 2.0)))
+        val mood = routine("Ánimo", place = "vida").copy(measures = mapOf("e" to Measure("Energía: cómo estás\n1 nada, 5 mucha", 1, 5, 1.0), "s" to Measure("Estrés", 0, 10, 2.0)))
         val it = of(
             Area("vida", "Vida"), Area("salud", "Salud"), Area("dentro", "Dentro", parent = "salud"), mood, routine("Oculta", place = "dentro"),
             Action("tarea", "Tarea", start, place = "dentro"), DayChoice(march(3).toString(), "tarea"),

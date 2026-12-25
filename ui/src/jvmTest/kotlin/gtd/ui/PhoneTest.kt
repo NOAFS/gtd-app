@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.ComposeUiTest
@@ -130,6 +131,15 @@ abstract class PhoneTest {
     protected fun ComposeUiTest.touchIcon(name: String) = onNodeWithContentDescription(name).performClick()
     protected fun ComposeUiTest.hold(text: String) {
         onNodeWithText(text).performTouchInput { longClick() }
+        waitForIdle()
+    }
+    /** Drags by [dp] what is moved by the icon with this [name]. */
+    protected fun ComposeUiTest.drag(name: String, dp: Float) {
+        onNodeWithContentDescription(name).performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, dp * density / 10)) }
+            up()
+        }
         waitForIdle()
     }
     protected fun ComposeUiTest.write(hint: String, text: String) {

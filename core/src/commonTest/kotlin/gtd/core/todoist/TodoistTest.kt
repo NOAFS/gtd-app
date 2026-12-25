@@ -147,6 +147,14 @@ class TodoistTest {
         assertEquals(1, made.filterIsInstance<Capture>().size)
     }
 
+    @Test fun theLabelsThatAreMissing() {
+        val labels = listOf("t_casa", "Rato", "x_viaje", "B1-Esencial", "calle").map(::TodoistLabel)
+        assertEquals(
+            mapOf("B1-Esencial" to false, "t_casa" to false, "x_viaje" to true),
+            ImportPlan.missing(labels, listOf(Tag("1", "rato"), Tag("2", "Calle")), listOf(Area("c", "Casa"))),
+        )
+    }
+
     private val answers = mapOf(
         "projects" to """{"results":[
             {"id":"inbox","name":"Inbox","inbox_project":true,"child_order":0,"color":"grey"},
@@ -157,6 +165,9 @@ class TodoistTest {
             {"id":"1","content":"Loose","project_id":"inbox","labels":["street","2-15min"],"priority":4,"due":null,"checked":false},
             {"id":"2","content":"Sheets","project_id":"home","labels":["ventana"],"description":"Both beds",
              "due":{"date":"2026-03-22","string":"every 2 weeks","lang":"en","is_recurring":true}}],"next_cursor":"more"}""",
+        "labels" to """{"results":[
+            {"id":"l1","name":"street","color":"grey","order":1,"is_favorite":false},
+            {"id":"l2","name":"unused","order":2},{"id":"l3","name":"3-30min","order":3}],"next_cursor":null}""",
         "more" to """{"results":[
             {"id":"3","content":"Bag","project_id":"home","due":{"date":"2026-03-12T10:00:00","string":"12 mar 10:00","is_recurring":false}},
             {"id":"4","content":"Clothes","parent_id":"3","project_id":"home","child_order":1},
@@ -185,7 +196,8 @@ class TodoistTest {
         assertEquals(Importance.ESSENTIAL, loose.importance)
         assertEquals(15, loose.minutes)
         assertEquals(setOf("t"), loose.tags.keys)
-        assertTrue(made.none { it is Tag })
+        // Also the one that no task has, but not what says how long something takes.
+        assertEquals(listOf("unused"), made.filterIsInstance<Tag>().map { it.name })
 
         val home = made.first { it is Area && it.name == "Home" }.id
         assertEquals(home, made.first { it is Area && it.name == "Garden" }.let { (it as Area).parent })

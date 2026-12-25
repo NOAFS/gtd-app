@@ -1,0 +1,1 @@
+Al completar algo en el widget, el círculo se rellena enseguida y la tarea sigue ahí, marcada, unos tres segundos. Tócala otra vez y vuelve a estar como estaba. Después pasa a Hechas, donde también la puedes desmarcar.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The circle of a line of the widget. The home screen fills it by itself as soon as it is touched. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/circle_full" android:state_checked="true" android:drawable="@drawable/ic_circle_done" />
+    <item android:id="@+id/circle_empty" android:drawable="@drawable/ic_circle" />
+    <transition android:fromId="@id/circle_empty" android:toId="@id/circle_full" android:drawable="@drawable/circle_fills" />
+    <transition android:fromId="@id/circle_full" android:toId="@id/circle_empty" android:drawable="@drawable/circle_empties" />
+</animated-selector>
