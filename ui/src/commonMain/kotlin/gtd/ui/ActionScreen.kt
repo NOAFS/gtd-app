@@ -26,6 +26,7 @@ import gtd.core.Direction
 import gtd.core.Gain
 import gtd.core.Importance
 import gtd.core.Pending
+import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
@@ -38,7 +39,6 @@ import kotlinx.datetime.plus
 private enum class Question { PLACE, DATE, TIME, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
 
 /** Everything about an action. Each change is saved as it is made. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActionScreen(ui: Ui, id: String) {
     val store = ui.store
@@ -55,6 +55,7 @@ fun ActionScreen(ui: Ui, id: String) {
     val routine = action.routine.at(today) ?: action.routine.values.lastOrNull()
     val isDone = !action.isRoutine && !Agenda.isOpen(action, data.records)
 
+    // Here, because the answer of the system can arrive once the question is closed.
     val turnOnReminders = ui.platform.reminders?.let { rememberTurnOnReminders(ui, it) }
 
     fun change(edit: Action.() -> Action) {
@@ -63,18 +64,7 @@ fun ActionScreen(ui: Ui, id: String) {
 
     Page(ui, if (action.isRoutine) t("Rutina", "Routine") else t("Acción", "Action"), actions = {
         MoreMenu {
-            if (status != Status.ACTIVE) Item(t("Activar", "Activate")) { store.setStatus(action, Status.ACTIVE) }
-            if (status != Status.WAITING) Item(t("Poner a la espera", "Set as waiting")) { asking = Question.WAITING }
-            if (status != Status.PAUSED) Item(if (action.isRoutine) t("Pausar", "Pause") else t("Algún día", "Someday")) {
-                store.setStatus(action, Status.PAUSED)
-            }
-            if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
-            Item(t("Historial", "History")) { ui.nav.open(Route.History(id)) }
-            if (!isDone) Item(t("Subir en la lista", "Move up")) { ui.moveUp(action) }
-            Item(t("Copiar enlace", "Copy link")) { ui.copyLink(action) }
-            Item(t("Borrar", "Delete")) {
-                ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
-            }
+            ItemsOf(ui, action, isDone) { asking = Question.WAITING }
         }
     }) {
         SavedText(action.name, null, { change { copy(name = it.trim()) } }, required = true)
@@ -98,16 +88,7 @@ fun ActionScreen(ui: Ui, id: String) {
                 asking = Question.DATE
             }
         }
-        if (action.isRoutine && routine?.direction != Direction.AVOID || action.due != null || action.time != null) {
-            ValueRow(t("Hora", "Time of day"), action.time?.let(::shortTime) ?: t("Sin hora", "None")) { asking = Question.TIME }
-            if (action.time.let { it != null && it.hour < data.settings.changeHour }) {
-                val due = action.due.takeIf { !action.isRoutine }
-                Hint(
-                    if (due == null) t("De madrugada, al final del día que toca.", "In the small hours, at the end of its day.")
-                    else t("La madrugada del ${shortDate(due)} al ${shortDate(due.plus(1, DateTimeUnit.DAY))}.", "In the small hours, from ${shortDate(due)} to ${shortDate(due.plus(1, DateTimeUnit.DAY))}."),
-                )
-            }
-        }
+        TimeOfDay(store, action, routine) { asking = Question.TIME }
         ValueRow(t("Importancia", "Importance"), store.nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
         if (action.minutes != null) {
@@ -118,57 +99,11 @@ fun ActionScreen(ui: Ui, id: String) {
         if (remember(data, today) { action.isRoutine && store.skipsNow(action).isNotEmpty() }) {
             ValueRow(t("Esta vez no toca", "Left out this time"), t("Deshacer", "Undo")) { store.takeBackSkips(action) }
         }
-        if (action.isRoutine) {
-            val c = remember(data, today) {
-                // As its project and areas leave it, so that what they paused is not a miss.
-                val inPlace = data.actionsInPlace.first { it.id == id }
-                data.agenda.consistency(inPlace, today.minus(28, DateTimeUnit.DAY), today, today)
-            }
-            if (c.fulfilled + c.missed > 0) {
-                val what = if (routine?.direction == Direction.AVOID) t("Superado", "Overcome") else t("Hecho", "Done")
-                ValueRow(what, nameOf(c)) { ui.nav.open(Route.History(id)) }
-            }
-        }
+        if (action.isRoutine) HowItGoes(ui, action, routine)
 
         GroupHeader(t("Más opciones", "More options"), null, showMore) { showMore = !showMore }
         if (showMore) {
-            SavedText(action.note, t("Nota", "Note"), { change { copy(note = it) } })
-            Steps(data.agenda.withStepsOn(store.shownDay, action), { store.data.actions[id]?.let { now -> store.toggleStep(now, it) } }, ::change)
-            if (routine?.direction != Direction.AVOID) Measures(store, action, ::change)
-            GroupHeader(t("Etiquetas", "Tags"), null)
-            FlowRow(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (tag in action.tags.keys.mapNotNull { data.tags[it] }) {
-                    InputChip(true, { change { copy(tags = tags - tag.id) } }, { Text(tag.name) }, trailingIcon = { CloseIcon() })
-                }
-                for (tag in data.tags.values.filter { it.id !in action.tags }.sortedBy { it.name.lowercase() }) {
-                    InputChip(false, { change { copy(tags = tags + (tag.id to true)) } }, { Text(tag.name) })
-                }
-            }
-            AddField(t("Nueva etiqueta", "New tag")) { name ->
-                val tag = store.tag(name)
-                change { copy(tags = tags + (tag.id to true)) }
-            }
-            NewBlock()
-            if (data.goals.isNotEmpty() && data.settings.goals) ValueRow(t("Ayuda a", "It helps"), namesOf(action.goals, store)) { asking = Question.GOALS }
-            if (data.settings.attributes || data.settings.coins) {
-                ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { asking = Question.GAINS }
-            }
-            ValueRow(
-                t("Cantidad", "Amount"),
-                action.quantity?.let { amount(it, action.unit) } ?: t("Ninguna", "None"),
-            ) { asking = Question.QUANTITY }
-            if (action.quantity != null) {
-                ValueRow(t("Unidad", "Unit"), action.unit.ifBlank { t("Ninguna", "None") }) { asking = Question.UNIT }
-            }
-            if (!action.isRoutine) {
-                ValueRow(
-                    t("No enseñar hasta", "Do not show until"),
-                    action.visibleFrom?.let { relativeDate(it, today) } ?: t("Se ve ya", "Shown now"),
-                ) { asking = Question.FROM }
-            }
+            MoreOptions(ui, action, routine, ::change) { asking = it }
         }
         if (!action.isRoutine) {
             Spacer(Modifier.afterBlock.height(16.dp))
@@ -183,13 +118,116 @@ fun ActionScreen(ui: Ui, id: String) {
         }
     }
 
-    val close = { asking = null }
-    when (asking) {
+    asking?.let { question ->
+        Answer(ui, action, question, { asking = null }, ::change) { if (store.remindsHere == null) turnOnReminders?.invoke() }
+    }
+}
+
+@Composable
+private fun MenuScope.ItemsOf(ui: Ui, action: Action, isDone: Boolean, onWait: () -> Unit) {
+    val store = ui.store
+    val status = action.statusAt(store.today)
+    if (status != Status.ACTIVE) Item(t("Activar", "Activate")) { store.setStatus(action, Status.ACTIVE) }
+    if (status != Status.WAITING) Item(t("Poner a la espera", "Set as waiting"), onWait)
+    if (status != Status.PAUSED) Item(if (action.isRoutine) t("Pausar", "Pause") else t("Algún día", "Someday")) {
+        store.setStatus(action, Status.PAUSED)
+    }
+    if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
+    Item(t("Historial", "History")) { ui.nav.open(Route.History(action.id)) }
+    if (!isDone) Item(t("Subir en la lista", "Move up")) { ui.moveUp(action) }
+    Item(t("Copiar enlace", "Copy link")) { ui.copyLink(action) }
+    Item(t("Borrar", "Delete")) {
+        ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
+    }
+}
+
+@Composable
+private fun TimeOfDay(store: AppStore, action: Action, routine: Routine?, onChange: () -> Unit) {
+    val isAsked = action.isRoutine && routine?.direction != Direction.AVOID || action.due != null || action.time != null
+    if (!isAsked) return
+    ValueRow(t("Hora", "Time of day"), action.time?.let(::shortTime) ?: t("Sin hora", "None"), onChange)
+    if (action.time.let { it != null && it.hour < store.data.settings.changeHour }) {
+        val due = action.due.takeIf { !action.isRoutine }
+        Hint(
+            if (due == null) t("De madrugada, al final del día que toca.", "In the small hours, at the end of its day.")
+            else t("La madrugada del ${shortDate(due)} al ${shortDate(due.plus(1, DateTimeUnit.DAY))}.", "In the small hours, from ${shortDate(due)} to ${shortDate(due.plus(1, DateTimeUnit.DAY))}."),
+        )
+    }
+}
+
+/** How often it has been done lately. */
+@Composable
+private fun HowItGoes(ui: Ui, action: Action, routine: Routine?) {
+    val data = ui.store.data
+    val today = ui.store.today
+    val c = remember(data, today) {
+        // As its project and areas leave it, so that what they paused is not a miss.
+        val inPlace = data.actionsInPlace.first { it.id == action.id }
+        data.agenda.consistency(inPlace, today.minus(28, DateTimeUnit.DAY), today, today)
+    }
+    if (c.fulfilled + c.missed > 0) {
+        val what = if (routine?.direction == Direction.AVOID) t("Superado", "Overcome") else t("Hecho", "Done")
+        ValueRow(what, nameOf(c)) { ui.nav.open(Route.History(action.id)) }
+    }
+}
+
+/** What most actions do not need, so it starts closed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoreOptions(ui: Ui, action: Action, routine: Routine?, change: (Action.() -> Action) -> Unit, ask: (Question) -> Unit) {
+    val store = ui.store
+    val data = store.data
+    val today = store.today
+    SavedText(action.note, t("Nota", "Note"), { change { copy(note = it) } })
+    Steps(data.agenda.withStepsOn(store.shownDay, action), { store.data.actions[action.id]?.let { now -> store.toggleStep(now, it) } }, change)
+    if (routine?.direction != Direction.AVOID) Measures(store, action, change)
+    GroupHeader(t("Etiquetas", "Tags"), null)
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (tag in action.tags.keys.mapNotNull { data.tags[it] }) {
+            InputChip(true, { change { copy(tags = tags - tag.id) } }, { Text(tag.name) }, trailingIcon = { CloseIcon() })
+        }
+        for (tag in data.tags.values.filter { it.id !in action.tags }.sortedBy { it.name.lowercase() }) {
+            InputChip(false, { change { copy(tags = tags + (tag.id to true)) } }, { Text(tag.name) })
+        }
+    }
+    AddField(t("Nueva etiqueta", "New tag")) { name ->
+        val tag = store.tag(name)
+        change { copy(tags = tags + (tag.id to true)) }
+    }
+    NewBlock()
+    if (data.goals.isNotEmpty() && data.settings.goals) ValueRow(t("Ayuda a", "It helps"), namesOf(action.goals, store)) { ask(Question.GOALS) }
+    if (data.settings.attributes || data.settings.coins) {
+        ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { ask(Question.GAINS) }
+    }
+    ValueRow(
+        t("Cantidad", "Amount"),
+        action.quantity?.let { amount(it, action.unit) } ?: t("Ninguna", "None"),
+    ) { ask(Question.QUANTITY) }
+    if (action.quantity != null) {
+        ValueRow(t("Unidad", "Unit"), action.unit.ifBlank { t("Ninguna", "None") }) { ask(Question.UNIT) }
+    }
+    if (!action.isRoutine) {
+        ValueRow(
+            t("No enseñar hasta", "Do not show until"),
+            action.visibleFrom?.let { relativeDate(it, today) } ?: t("Se ve ya", "Shown now"),
+        ) { ask(Question.FROM) }
+    }
+}
+
+/** Asks for one of the values and changes it. */
+@Composable
+private fun Answer(ui: Ui, action: Action, question: Question, close: () -> Unit, change: (Action.() -> Action) -> Unit, onTimeSet: () -> Unit) {
+    val store = ui.store
+    val today = store.today
+    when (question) {
         Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }) } }
         Question.DATE -> DateDialog(action.due, onClose = close, onClear = { store.reschedule(action, due = null) }) { store.reschedule(action, due = it) }
         Question.TIME -> TimeDialog(action.time, close) { time ->
             change { copy(time = time) }
-            if (time != null && store.remindsHere == null) turnOnReminders?.invoke()
+            if (time != null) onTimeSet()
         }
         Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { store.reschedule(action, visibleFrom = null) }) {
             store.reschedule(action, visibleFrom = it)
@@ -215,7 +253,6 @@ fun ActionScreen(ui: Ui, id: String) {
         ) { store.setStatus(action, Status.WAITING, it) }
         Question.GOALS -> GoalsDialog(ui, action.goals, close) { change { copy(goals = it) } }
         Question.GAINS -> GainDialog(ui, action.gains.at(today) ?: Gain(), close) { change { copy(gains = gains + (today to it)) } }
-        null -> Unit
     }
 }
 

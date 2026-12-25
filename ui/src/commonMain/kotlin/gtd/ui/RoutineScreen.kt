@@ -90,6 +90,14 @@ private data class Draft(
             },
         )
     }
+
+    /** [action] with this from [today] on. */
+    fun applyTo(action: Action, today: LocalDate): Action {
+        val routine = routine()
+        // Whatever was going to hold later is replaced too.
+        val timeline = if (routine == null) emptyMap() else action.routine.filterKeys { it < today } + (today to routine)
+        return action.copy(routine = timeline, variants = if (routine == null || avoid) null else variants(), due = action.due.takeIf { routine == null })
+    }
 }
 
 private fun draftOf(action: Action, today: LocalDate): Draft {
@@ -134,12 +142,7 @@ fun RoutineScreen(ui: Ui, id: String) {
     val today = store.today
     var d by remember { mutableStateOf(draftOf(action, today)) }
     var isPickingDate by remember { mutableStateOf(false) }
-    val result = remember(d) {
-        val routine = d.routine()
-        // Whatever was going to hold later is replaced too.
-        val timeline = if (routine == null) emptyMap() else action.routine.filterKeys { it < today } + (today to routine)
-        action.copy(routine = timeline, variants = if (routine == null || d.avoid) null else d.variants(), due = action.due.takeIf { routine == null })
-    }
+    val result = remember(d) { d.applyTo(action, today) }
 
     Page(ui, action.name, over = t("Repetición", "Repeats")) {
         Choices(
@@ -187,32 +190,12 @@ fun RoutineScreen(ui: Ui, id: String) {
 
         if (d.canBeWide) {
             GroupHeader(t("Cuándo se puede hacer", "When it can be done"), null)
-            Choices(
-                listOf(
-                    Period.DAY to t("Ese día", "That day"),
-                    Period.WEEK to t("Cualquier día de esa semana", "Any day of that week"),
-                    Period.MONTH to t("Cualquier día de ese mes", "Any day of that month"),
-                ).filter { it.first != Period.MONTH || d.unit == Period.MONTH },
-                { it == d.window }, { d = d.copy(window = it) },
-            )
+            WindowChoice(d) { d = d.copy(window = it) }
         }
 
         if (d.shape != Shape.ONCE && d.shape != Shape.AFTER && !d.avoid) {
             GroupHeader(t("Si no se hace", "If it is not done"), null)
-            Choices(
-                listOf(true to t("Caduca", "Expires"), false to t("Sigue pendiente", "Stays pending")),
-                { it == d.expires }, { d = d.copy(expires = it) },
-            )
-            Hint(
-                if (d.expires) t(
-                    "Es un hábito: si pasa el momento, se deja pasar. Si el lunes no meditas, el martes no te lo reclama y el lunes queda sin hacer.",
-                    "It is a habit: when the moment is gone, it is gone. If you do not meditate on Monday, Tuesday does not ask you for it, and Monday stays undone.",
-                )
-                else t(
-                    "Es una tarea que vuelve: sigue pendiente hasta hacerla, y nunca se acumulan dos. Si el lunes no sacas la basura, el martes sigue en Hoy.",
-                    "It is a task that comes back: it stays until done, and two never pile up. If you do not take the rubbish out on Monday, it is still in Today on Tuesday.",
-                ),
-            )
+            ExpiresChoice(d.expires) { d = d.copy(expires = it) }
         }
         if (d.shape == Shape.EVERY || d.shape == Shape.WEEKDAYS) {
             NewBlock()
@@ -248,6 +231,34 @@ fun RoutineScreen(ui: Ui, id: String) {
         }
     }
     if (isPickingDate) DateDialog(d.start, onClose = { isPickingDate = false }) { d = d.copy(start = it) }
+}
+
+@Composable
+private fun WindowChoice(d: Draft, onChange: (Period) -> Unit) = Choices(
+    listOf(
+        Period.DAY to t("Ese día", "That day"),
+        Period.WEEK to t("Cualquier día de esa semana", "Any day of that week"),
+        Period.MONTH to t("Cualquier día de ese mes", "Any day of that month"),
+    ).filter { it.first != Period.MONTH || d.unit == Period.MONTH },
+    { it == d.window }, onChange,
+)
+
+@Composable
+private fun ExpiresChoice(expires: Boolean, onChange: (Boolean) -> Unit) {
+    Choices(
+        listOf(true to t("Caduca", "Expires"), false to t("Sigue pendiente", "Stays pending")),
+        { it == expires }, onChange,
+    )
+    Hint(
+        if (expires) t(
+            "Es un hábito: si pasa el momento, se deja pasar. Si el lunes no meditas, el martes no te lo reclama y el lunes queda sin hacer.",
+            "It is a habit: when the moment is gone, it is gone. If you do not meditate on Monday, Tuesday does not ask you for it, and Monday stays undone.",
+        )
+        else t(
+            "Es una tarea que vuelve: sigue pendiente hasta hacerla, y nunca se acumulan dos. Si el lunes no sacas la basura, el martes sigue en Hoy.",
+            "It is a task that comes back: it stays until done, and two never pile up. If you do not take the rubbish out on Monday, it is still in Today on Tuesday.",
+        ),
+    )
 }
 
 @Composable

@@ -321,13 +321,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     val view = control.view
     var isChanging by remember { mutableStateOf(false) }
     var isEntering by remember { mutableStateOf(false) }
-    var isLeaving by remember { mutableStateOf(false) }
-    var isChoosing by remember { mutableStateOf(false) }
-    var destination by remember { mutableStateOf<String?>(null) }
     var isMoving by remember { mutableStateOf(false) }
-    var isDeletingOld by remember { mutableStateOf(false) }
-    /** Why the list of tasks could not be deleted when leaving. */
-    var obstacle by remember { mutableStateOf<Problem?>(null) }
 
     if (isChanging) {
         CreatePassword(t("Cambiar la contraseña", "Change the password"), control) { password ->
@@ -352,6 +346,25 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
         else -> MainButton(t("Sincronizar ahora", "Synchronise now"), !view.running && !isMoving) { ui.launch { control.sync() } }
     }
     NewBlock()
+    FolderRows(ui, control, isMoving) { isMoving = it }
+    OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isChanging = true }
+    LeaveRow(ui, control)
+
+    if (isEntering) {
+        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
+            ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
+        }
+    }
+}
+
+/** Where the data are in the server, and how to take them to another folder. */
+@Composable
+private fun FolderRows(ui: Ui, control: SyncControl, isMoving: Boolean, onMoving: (Boolean) -> Unit) {
+    val view = control.view
+    var isChoosing by remember { mutableStateOf(false) }
+    var destination by remember { mutableStateOf<String?>(null) }
+    var isDeletingOld by remember { mutableStateOf(false) }
+
     ValueRow(t("Carpeta", "Folder"), shownFolder(view.folder)) { isChoosing = true }
     if (isMoving) {
         Hint(t("Llevando tus datos a la otra carpeta", "Taking your data to the other folder"))
@@ -366,8 +379,6 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
         )
         QuietButton(t("Borrarla ya", "Delete it now")) { isDeletingOld = true }
     }
-    OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isChanging = true }
-    OptionRow(t("Dejar de sincronizar", "Stop synchronising")) { isLeaving = true }
 
     if (isChoosing) {
         FolderDialog(control, view.folder, { isChoosing = false }) { path ->
@@ -384,10 +395,10 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
             ),
             t("Llevarlos", "Take them"), onClose = { destination = null },
         ) {
-            isMoving = true
+            onMoving(true)
             ui.launch {
                 val problem = control.moveTo(path).problem
-                isMoving = false
+                onMoving(false)
                 ui.say(
                     when (problem) {
                         null -> t("Tus datos están en la nueva carpeta", "Your data are in the new folder")
@@ -408,11 +419,15 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
             t("Borrar", "Delete"), onClose = { isDeletingOld = false },
         ) { ui.launch { control.deleteOldFolder().problem?.let { ui.say(explain(it)) } } }
     }
-    if (isEntering) {
-        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
-            ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
-        }
-    }
+}
+
+@Composable
+private fun LeaveRow(ui: Ui, control: SyncControl) {
+    var isLeaving by remember { mutableStateOf(false) }
+    /** Why the list of tasks could not be deleted when leaving. */
+    var obstacle by remember { mutableStateOf<Problem?>(null) }
+
+    OptionRow(t("Dejar de sincronizar", "Stop synchronising")) { isLeaving = true }
     if (isLeaving) {
         ConfirmDialog(
             t("¿Dejar de sincronizar?", "Stop synchronising?"),
