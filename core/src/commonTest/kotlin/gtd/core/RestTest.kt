@@ -101,6 +101,22 @@ class RestTest {
     }
 
     @Test
+    fun `the task of the day can be something that is paused`() {
+        val it = of(
+            Action("bill", "bill", start, due = march(9)), Action("shelf", "shelf", start), Action("roof", "roof", start), Area("house", "house"),
+            Action("door", "door", start, place = "house"), rest(Rest.EVERYTHING).copy(taskOrder = listOf("house")),
+            DayChoice("${march(11)}", task = "shelf"), DayChoice("${march(12)}", task = "bill"),
+        )
+        assertEquals(listOf("shelf") to listOf("bill"), it.pending(11) to it.paused(11))
+        assertEquals(setOf("roof", "door"), it.agenda.nextPaused(march(11)).mapTo(HashSet()) { a -> a.id })
+        assertEquals(listOf("bill") to emptyList(), it.pending(12) to it.paused(12))
+        assertEquals(false, it.agenda.today(march(12)).pending.single().late)
+        assertEquals("shelf", it.reportOf(march(11), march(11), DaySharing()).taskOfTheDay?.name)
+        // Nothing is offered while everything rests.
+        assertEquals(emptyList<String>() to null, it.pending(13) to it.reportOf(march(13), march(13), DaySharing()).offeredTask)
+    }
+
+    @Test
     fun `what is paused is not recalled`() {
         val timed = routine("a", tag = "home").copy(time = LocalTime(9, 0))
         val it = of(timed, rest(Rest.CHOSEN, "home"))

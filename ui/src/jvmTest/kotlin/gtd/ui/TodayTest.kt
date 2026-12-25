@@ -695,7 +695,7 @@ class TodayTest : PhoneTest() {
             // Nothing has to be postponed, but it can be done in another way.
             hold("Ejercicio de fuerza · piernas")
             onNodeWithText("Esta vez no").assertDoesNotExist()
-            onNodeWithText("Elegir como tarea del día").assertDoesNotExist()
+            onNodeWithText("Elegir como tarea del día").assertExists()
             shot("paused-options")
             touch("Hacer «brazos»")
             runOnIdle {
@@ -710,6 +710,24 @@ class TodayTest : PhoneTest() {
             shot("paused-next")
             touch("Pedir cita en la peluquería")
             runOnIdle { assertFalse(Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records)) }
+        }
+    }
+
+    @Test fun theTaskOfTheDayCanBeChosenWhileResting() {
+        sample()
+        phone {
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16)) }
+            shot("paused-no-task")
+            touch("Elegir la tarea del día")
+            shot("paused-choosing")
+            touch("Pedir cita en la peluquería")
+            onNodeWithText("He avanzado").assertExists()
+            shot("paused-task")
+            runOnIdle { assertEquals(listOf("Cita"), store.data.agenda.today(store.today).pending.map { it.action.id }) }
+            hold("Pedir cita en la peluquería")
+            touch("Quitar como tarea del día")
+            onNodeWithText("Elegir la tarea del día").assertExists()
+            runOnIdle { assertEquals(0, store.data.agenda.today(store.today).pending.size) }
         }
     }
 
