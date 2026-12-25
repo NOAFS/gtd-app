@@ -90,6 +90,23 @@ class SharedTasksTest {
     private fun names() = list.tasks().map { it.name }.sorted()
 
     @Test
+    fun `a task with an impossible date does not stop the others`() {
+        save(action("a"))
+        assertNull(shared.share(Sharing(), "Urdimbre"))
+        for ((n, date) in listOf("+9999999991231T235959Z", "-9999999990101T000000Z", "+9999999991231T235959", "99999999").withIndex()) {
+            val dates = listOf("DUE", "COMPLETED", "LAST-MODIFIED").joinToString("\r\n") { "$it:$date" }
+            list.files["$n.ics"] = ++list.version to
+                "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:$n\r\nSUMMARY:odd $n\r\nSTATUS:NEEDS-ACTION\r\n$dates\r\nEND:VTODO\r\nEND:VCALENDAR"
+        }
+        save(action("b"))
+        for (zone in listOf("Europe/Madrid", "America/Los_Angeles")) {
+            assertNull(SharedTasks(db, { account }, { ZoneId.of(zone) }) { list }.update(), zone)
+        }
+        assertEquals(listOf("a", "b"), names())
+        assertEquals(4, db.snapshot.captures.size)
+    }
+
+    @Test
     fun `it does nothing until it is turned on`() {
         save(action("a"))
         assertNull(shared.update())
@@ -133,6 +150,18 @@ class SharedTasksTest {
         save(Area("home", "Casa"), db.snapshot.actions.getValue("b").copy(place = "home"))
         assertNull(shared.update())
         assertEquals(listOf("b", "c"), names())
+    }
+
+    @Test
+    fun `deleting something inside a private area does not share what was in it`() {
+        save(Area("health", "Salud"), Area("mind", "Mente", parent = "health"), Area("deep", "Terapia", parent = "mind"))
+        save(action("a").copy(place = "deep"), action("b"))
+        shared.share(Sharing(privateAreas = setOf("health")), "GTD")
+        for (area in listOf("deep", "mind", "health")) {
+            db.write { delete(db.snapshot.areas.getValue(area)) }
+            assertNull(shared.update())
+            assertEquals(listOf("b"), names(), area)
+        }
     }
 
     @Test

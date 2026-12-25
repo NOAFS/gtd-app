@@ -84,6 +84,7 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
     // A window can start up to a month before the first day asked for.
     var day = startOf(Period.WEEK, startOf(Period.MONTH, from))
     val last = maxOf(endOf(Period.MONTH, to), endOf(Period.WEEK, to))
+    val first = routine.keys.min()
     while (day <= last) {
         val rule = routineFor(day)
         val startsHalfway = rule != null && quotaStartsHalfway(rule, day)
@@ -95,8 +96,8 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
             val end = endOf(window, day)
             if (start <= to && end >= from && start !in found) {
                 val length = start.daysUntil(end) + 1
-                val active = (0 until length).count { isActive(start.plusDays(it)) }
-                if (active > 0 || rule.outlastsAPause && start >= routine.keys.min()) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length)
+                val active = (0 until length).count { val d = start.plusDays(it); d >= first && statusAt(d) == Status.ACTIVE }
+                if (active > 0 || rule.outlastsAPause && start >= first) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length)
             }
         }
         day = day.plusDays(1)
@@ -134,6 +135,3 @@ fun Action.routineFor(day: LocalDate): Routine? {
     val window = (first.cadence as? Cadence.Quota)?.per ?: first.window
     return first.takeIf { day >= startOf(window, from) }
 }
-
-private fun Action.isActive(day: LocalDate) =
-    day >= routine.keys.min() && statusAt(day) == Status.ACTIVE

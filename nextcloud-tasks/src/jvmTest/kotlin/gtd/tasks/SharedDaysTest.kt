@@ -3,6 +3,7 @@ package gtd.tasks
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Action
+import gtd.core.Area
 import gtd.core.Cadence
 import gtd.core.DaySharing
 import gtd.core.Entity
@@ -32,6 +33,9 @@ class SharedDaysTest {
     private val folders = HashSet<String>()
     private var writes = 0
     private var failAfter = Int.MAX_VALUE
+    /** The server does it, but its answer is lost: of the upload, or of giving the file its name. */
+    private var isAnswerLost = false
+    private var isNameLost = false
 
     private inner class Folder(private val root: String) : RemoteFolder {
         private fun call() {
@@ -44,8 +48,13 @@ class SharedDaysTest {
         override fun replace(path: String, bytes: ByteArray) {
             call()
             check(root in folders)
+            if (isNameLost) {
+                files["$root/$path.tmp"] = bytes.decodeToString()
+                throw SyncException(Problem.Offline)
+            }
             files["$root/$path"] = bytes.decodeToString()
             writes++
+            if (isAnswerLost) throw SyncException(Problem.Offline)
         }
         override fun delete(path: String) { call(); files -= "$root/$path" }
         override fun makeFolder(path: String) { call(); folders += root }
@@ -141,6 +150,51 @@ class SharedDaysTest {
         failAfter = Int.MAX_VALUE
         assertNull(days.stop())
         assertTrue(files.isEmpty())
+    }
+
+    @Test
+    fun `stopping also deletes what was cut off on its way`() {
+        isAnswerLost = true
+        assertEquals(Problem.Offline, days.share(DaySharing(), "d"))
+        isAnswerLost = false
+        assertEquals(1, files.size)
+        assertNull(days.stop())
+        assertTrue(files.isEmpty(), "${files.keys}")
+        isNameLost = true
+        assertEquals(Problem.Offline, days.share(DaySharing(), "d"))
+        isNameLost = false
+        assertNull(days.stop())
+        assertTrue(files.isEmpty(), "${files.keys}")
+    }
+
+    @Test
+    fun `what is moved to a private area goes also from the older files`() {
+        save(Area("health", "Salud"), Action("b", "Terapia", LocalDate(2026, 12, 1)))
+        db.write { add(Record(Database.newId(), "b", RecordType.DONE, LocalDate(2026, 12, 16), 0)) }
+        days.share(DaySharing(privateAreas = setOf("health")), "d")
+        assertTrue("Terapia" in files.getValue("d/2026-12-16.json"))
+        now += Duration.ofDays(10)
+        days.update()
+        save(db.snapshot.actions.getValue("b").copy(place = "health"))
+        days.update()
+        assertTrue(files.values.none { "Terapia" in it })
+    }
+
+    @Test
+    fun `a quantity is a number too`() {
+        save(db.snapshot.actions.getValue("a").copy(unit = "kg"))
+        db.write { add(Record(Database.newId(), "a", RecordType.DONE, day, 0, day, quantity = 82.5)) }
+        days.share(DaySharing(), "d")
+        assertTrue(files.values.none { "82.5" in it || "kg" in it })
+        days.share(DaySharing(withMeasures = true), "d")
+        assertTrue("82.5" in files.values.last())
+    }
+
+    @Test
+    fun `with the encrypted files at the top any other folder is good`() {
+        account = account!!.copy(folder = "")
+        assertNull(newDays().share(DaySharing(), "Urdimbre-días"))
+        assertTrue(files.isNotEmpty())
     }
 
     @Test

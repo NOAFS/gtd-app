@@ -14,6 +14,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -388,6 +389,14 @@ class AppTest {
             touchIcon("Capturar")
             onNodeWithText("Compartido", substring = true).assertDoesNotExist()
         }
+    }
+
+    @Test fun whatIsSharedManyTimesDoesNotFillTheBox() {
+        store = AppStore(db) { time }
+        store.draft = "A medias"
+        repeat(5) { store.addToDraft("x".repeat(60_000)) }
+        assertTrue(store.draft.startsWith("A medias\nx"))
+        assertTrue(store.draft.length <= 100_001)
     }
 
     @Test fun anEarlierDayCanBeCorrected() {
@@ -1130,6 +1139,13 @@ class AppTest {
             touch("Guardar")
             onNodeWithText("Deshacer").assertDoesNotExist()
             runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            // With another scale since then, the note can still be changed, and the value stays.
+            runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 3, to = 9) })) } }
+            touch("Mañana")
+            onNodeWithText("Guardar").assertIsEnabled()
+            touch("Guardar")
+            runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 1, to = 5) })) } }
             runOnIdle { nav.open(Route.History("Mañana")) }
             onNodeWithText("Energía, media de 28 días").assertExists()
             onNodeWithText("Energía 2 · He dormido bien").assertExists()

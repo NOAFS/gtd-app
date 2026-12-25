@@ -60,8 +60,8 @@ fun DaysScreen(ui: Ui) {
     Page(ui, t("Registro para otros programas", "Record for other programs")) {
         Hint(
             t(
-                "Deja en tu servidor un archivo por día con tus rutinas y cómo quedaron, lo hecho y la tarea del día, para que lo lea otro programa tuyo. Se guardan los últimos 30 días.",
-                "Leaves a file for each day in your server with your routines and how they went, what was done and the task of the day, for another program of yours to read. The last 30 days are kept.",
+                "Deja en tu servidor un archivo por día con tus rutinas y cómo quedaron, lo hecho, lo que quieres evitar y la tarea del día, para que lo lea otro programa tuyo. Se guardan los últimos 30 días.",
+                "Leaves a file for each day in your server with your routines and how they went, what was done, what you want to avoid and the task of the day, for another program of yours to read. The last 30 days are kept.",
             ),
         )
         Surface(
@@ -79,7 +79,7 @@ fun DaysScreen(ui: Ui) {
         NewBlock()
         ValueRow(t("Carpeta", "Folder"), folder) { isNaming = true }
         GroupHeader(t("Incluir también", "Include as well"), null)
-        SwitchRow(t("Lo que anotas con números", "What you note with numbers"), t("Por ejemplo, energía o peso.", "For example, energy or weight."), sharing.withMeasures) { sharing = sharing.copy(withMeasures = it) }
+        SwitchRow(t("Lo que anotas con números", "What you note with numbers"), t("Por ejemplo, energía, peso o cantidades.", "For example, energy, weight or quantities."), sharing.withMeasures) { sharing = sharing.copy(withMeasures = it) }
         SwitchRow(t("Las notas al marcar algo", "The notes when marking something"), null, sharing.withNotes) { sharing = sharing.copy(withNotes = it) }
         SwitchRow(t("El motivo de los descansos", "The reason for the rests"), null, sharing.withReasons) { sharing = sharing.copy(withReasons = it) }
         val areas = ui.store.data.areas.values.filter { ui.store.data.place(it.parent) == null }.sortedBy { it.order }
