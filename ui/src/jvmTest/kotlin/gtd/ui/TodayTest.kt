@@ -748,15 +748,22 @@ class TodayTest : PhoneTest() {
         sample()
         store = AppStore(db) { time }
         store.completeFor(store.today, "Caligrafía")
-        val before = store.widgetGroups().dropLast(1).flatMap { it.rows }.map { it.title }
+        val groups = store.widgetGroups().dropLast(1)
+        val before = groups.flatMap { it.rows }.map { it.title }
         store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16))
         fun shown(held: List<WidgetHeld> = emptyList()) = store.widgetGroups(held)
         assertEquals(listOf("En pausa", "Hechas"), shown().map { it.title })
         assertEquals(before, shown().first().rows.map { it.title })
         assertTrue(shown().none { it.isAsked })
+        // Under the same titles as without resting, which what is not paused does not need.
+        fun parts(held: List<WidgetHeld> = emptyList()) = shown(held).first().parts.map { (part, rows) -> part to rows.map { it.title } }
+        val usual = groups.map { group -> group.title to group.rows.map { it.title } }
+        assertTrue(usual.size > 1)
+        assertEquals<List<Pair<String?, List<String>>>>(usual, parts())
+        assertEquals(setOf(null), (groups + shown().last()).flatMap { it.parts.keys }.toSet())
         // It stays there for a moment, marked, as anything else in the widget.
         val held = assertNotNull(store.completeInWidget("Meditar", emptyList()))
-        assertEquals(before, shown(listOf(held)).first().rows.map { it.title })
+        assertEquals<List<Pair<String?, List<String>>>>(usual, parts(listOf(held)))
         assertEquals(listOf("Meditar"), shown(listOf(held)).first().rows.filter { it.isDone }.map { it.title })
         assertEquals(before - "Meditar", shown().first().rows.map { it.title })
         held.undo()
