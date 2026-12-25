@@ -145,7 +145,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     /** What the routine of the task of the day needs to be done on [day], if there is one and it is its turn. */
     private fun routineMark(day: LocalDate): Record? {
         val routine = data.settings.taskRoutine?.ifEmpty { null } ?: return null
-        val pending = data.agenda.today(day).pending.firstOrNull { it.action.id == routine } ?: return null
+        val pending = data.agenda.today(day).toDo(routine) ?: return null
         return record(pending.action, RecordType.DONE, pending.occasion?.start, day, pending.variant, quantity = pending.action.quantity)
     }
 
@@ -191,7 +191,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     /** The last task that advanced in the days before the one on screen, if it is still open. */
     val taskToGoOnWith: Action? get() = (1..DAYS_TO_GO_ON).firstNotNullOfOrNull { back ->
-        data.days[shownDay.minus(back, DateTimeUnit.DAY).toString()]?.advanced?.keys?.firstNotNullOfOrNull { data.actions[it] }
+        data.days[shownDay.minus(back, DateTimeUnit.DAY).toString()]?.advanced?.keys?.firstNotNullOfOrNull { id -> data.actionsInPlace.firstOrNull { it.id == id } }
     }?.takeIf { Agenda.isOpen(it, data.records) && it.statusAt(shownDay) == Status.ACTIVE }
 
     /** Ticks a step. The last one completes the action, if it is its turn. */
@@ -202,7 +202,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
         val new = before.copy(steps = before.steps + (step to now.copy(done = !now.done, occasion = agenda.occasionOn(shownDay, action))))
         save(new)
         if (new.steps.values.any { !it.done }) return
-        val pending = if (action.isRoutine) data.agenda.today(shownDay).pending.firstOrNull { it.action.id == action.id }
+        val pending = if (action.isRoutine) data.agenda.today(shownDay).toDo(action.id)
         else Pending(new, null).takeIf { Agenda.isOpen(new, data.records) }
         pending?.let(::complete)
     }

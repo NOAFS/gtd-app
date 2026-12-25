@@ -4,6 +4,7 @@ package gtd.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -23,7 +24,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import gtd.core.Rest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -73,16 +73,18 @@ internal fun DateHeader(ui: Ui) {
         }
         if (isDayAsked) DateDialog(day, last = store.today, onClose = { isDayAsked = false }, onPick = store::show)
         if (isRestAsked) RestDialog(ui) { isRestAsked = false }
-        store.resting?.let { (rest, back) ->
-            val until = back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()
+        store.resting?.let { now ->
+            val until = now.back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()
             Text(
-                (if (rest == Rest.EVERYTHING) t("Todo en pausa", "Everything paused") else t("Solo lo esencial", "Only the essential")) + until +
-                    store.restReason.let { if (it.isEmpty()) "" else " · $it" },
+                store.describe(now.choice) + until + now.reason.let { if (it.isEmpty()) "" else " · $it" },
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            QuietButton(t("Volver ya", "Come back now")) { store.endRest() }
+            FlowRow {
+                QuietButton(t("Volver ya", "Come back now")) { store.endRest() }
+                QuietButton(t("Cambiar el descanso", "Change the rest")) { isRestAsked = true }
+            }
         }
         if (!isToday) QuietButton(t("Volver a hoy", "Back to today")) { store.show(store.today) }
         if (store.isMinimumDay) {

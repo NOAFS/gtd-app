@@ -371,11 +371,17 @@ fun TimeDialog(title: String, initial: Int?, onClose: () -> Unit, onAnswer: (Int
 fun readNumber(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && it < 1e9 }
 
 @Composable
-fun ListDialog(title: String, onClose: () -> Unit, closeText: String = t("Cancelar", "Cancel"), content: @Composable ColumnScope.() -> Unit) = AlertDialog(
+fun ListDialog(
+    title: String,
+    onClose: () -> Unit,
+    closeText: String = t("Cancelar", "Cancel"),
+    confirmButton: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = AlertDialog(
     onDismissRequest = onClose,
     title = { Text(title) },
     text = { Column(Modifier.verticalScroll(rememberScrollState()), content = content) },
-    confirmButton = {},
+    confirmButton = confirmButton,
     dismissButton = { TextButton(onClose) { Text(closeText) } },
 )
 

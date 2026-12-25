@@ -50,6 +50,7 @@ private fun groupOf(action: Action, day: LocalDate, isTaskOfTheDay: Boolean, isP
 
 private const val AVOID = "AVOID"
 private const val DONE = "DONE"
+private const val PAUSED = "PAUSED"
 
 internal fun hasAdvancedText() = t("Has avanzado. Sigue abierta.", "It advanced. It is still open.")
 
@@ -64,6 +65,7 @@ fun TodayScreen(ui: Ui) {
     var isChoosingTask by remember { mutableStateOf(false) }
     var isAskingRoutine by remember { mutableStateOf<Action?>(null) }
     var options by remember { mutableStateOf<Pending?>(null) }
+    var pausedOptions by remember { mutableStateOf<Pending?>(null) }
 
     fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
 
@@ -118,6 +120,7 @@ fun TodayScreen(ui: Ui) {
             if (isOpen) rows(group)
         }
 
+        paused(ui, today.paused) { pausedOptions = it }
         avoided(ui, today.avoid)
         finished(ui, today)
     }
@@ -129,6 +132,7 @@ fun TodayScreen(ui: Ui) {
         }
     }
     options?.let { p -> OptionsSheet(ui, p, onClose = { options = null }) }
+    pausedOptions?.let { p -> OptionsSheet(ui, p, isPaused = true, onClose = { pausedOptions = null }) }
     if (isChoosingTask) {
         val possible = today.pending.map { it.action }.filter { !it.isRoutine } + store.data.agenda.next(day)
         val first = store.data.candidates(store.plan(startOf(Period.WEEK, day))).mapTo(HashSet()) { it.id }
@@ -149,6 +153,26 @@ private fun LazyListScope.taskToChoose(store: AppStore, onChoose: () -> Unit) {
     }
     item(key = "choose") {
         QuietButton(if (next == null) t("Elegir la tarea del día", "Choose the task of the day") else t("Elegir otra", "Choose another"), onChoose)
+    }
+}
+
+internal fun pausedText() = t("En pausa", "Paused")
+
+internal fun pausedHelp() = t("Si haces algo, márcalo y cuenta. Lo demás no cuenta como fallo.", "If you do something, mark it and it counts. The rest does not count as missed.")
+
+/** What a rest has left out, for whoever does something of it all the same. */
+private fun LazyListScope.paused(ui: Ui, paused: List<Pending>, onHold: (Pending) -> Unit) {
+    if (paused.isEmpty()) return
+    val store = ui.store
+    val isOpen = PAUSED in store.openGroups
+    item(key = PAUSED) { GroupHeader(pausedText(), "${paused.size}", isOpen) { store.toggleGroup(PAUSED) } }
+    if (!isOpen) return
+    item(key = "paused-help") { Hint(pausedHelp()) }
+    items(paused.size, key = { "$PAUSED-${paused[it].action.id}" }) { i ->
+        val p = paused[i]
+        InBlock(i == 0, i == paused.lastIndex) {
+            ActionRow(titleOf(p.action, p.variant), noteOf(p, store.shownDay), false, { ui.touch(p) }, { onHold(p) })
+        }
     }
 }
 

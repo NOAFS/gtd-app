@@ -98,6 +98,8 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
                 one.variant?.let { put("variant", it) }
             }
         }
+        // Not asked for, but it can be done all the same.
+        if (agenda.paused.isNotEmpty()) actions("paused_by_rest", agenda.paused.map { it.action })
         actions("done", agenda.done.map { it.action })
         actions("avoid", agenda.avoid.map { it.action })
         put("minutes_left", pending.sumOf { it.action.minutes ?: 0 })

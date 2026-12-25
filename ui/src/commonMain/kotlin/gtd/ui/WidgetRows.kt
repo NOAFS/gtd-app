@@ -43,7 +43,7 @@ fun AppStore.widgetRows(): List<WidgetRow> = widgetGroups().flatMap { it.rows }
 /** Completes what was asked for on [day], from a reminder that may have been there since then. */
 fun AppStore.completeFor(day: LocalDate, actionId: String) {
     refreshDay()
-    data.agenda.today(day).pending.firstOrNull { it.action.id == actionId }?.let { complete(it, day = day) }
+    data.agenda.today(day).toDo(actionId)?.let { complete(it, day = day) }
 }
 
 /** Completes a line of the widget, or takes it back. The widget may be showing something old. */
@@ -54,6 +54,6 @@ fun AppStore.touchWidgetRow(actionId: String, wasDone: Boolean) {
         now.done.firstOrNull { it.action.id == actionId }?.let { return undo(it, today) }
         now.advanced.firstOrNull { it.id == actionId }?.let { takeBackAdvance(it, today) }
     } else {
-        now.pending.firstOrNull { it.action.id == actionId }?.let { complete(it, day = today) }
+        now.toDo(actionId)?.let { complete(it, day = today) }
     }
 }

@@ -2,16 +2,22 @@
 package gtd.ui
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
@@ -37,12 +43,14 @@ import gtd.core.Period
 import gtd.core.Plan
 import gtd.core.Prize
 import gtd.core.Rest
+import gtd.core.RestChoice
 import gtd.core.Routine
 import gtd.core.Settings
 import gtd.core.Step
 import gtd.core.Tag
 import gtd.core.VariantRule
 import gtd.core.Variants
+import gtd.core.at
 import gtd.core.taskByOrder
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -457,9 +465,8 @@ class TodayTest : PhoneTest() {
             touchIcon("Más opciones")
             touch("Descansar hasta…")
             shot("rest")
-            touch("Dejar solo lo esencial")
-            runOnIdle { store.rest(Rest.ONLY_ESSENTIAL, LocalDate(2026, 3, 16)) }
-            touch("Cancelar")
+            touch("Elegir cuándo vuelves")
+            pickDay(16)
             onNodeWithText("Solo lo esencial hasta el", substring = true).assertExists()
             shot("resting")
             runOnIdle { assertEquals(true to false, essentialAndOther()) }
@@ -507,8 +514,148 @@ class TodayTest : PhoneTest() {
             runOnIdle { assertEquals(listOf("Enfermedad", "Viaje", "Mudanza"), store.pastRestReasons) }
             touch("Volver ya")
             runOnIdle {
-                assertEquals("", store.restReason)
+                assertEquals(null, store.resting)
                 assertEquals(5, missed())
+            }
+        }
+    }
+
+    /** In the calendar, whose days are said in the language of the computer. */
+    private fun ComposeUiTest.pickDay(day: Int) {
+        val isDay = SemanticsMatcher("is the day $day") { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { Regex("\\b$day\\b") in it.text }
+        }
+        onNode(isDay and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
+        onNode(hasText("Aceptar") and isEnabled()).performClick()
+        waitForIdle()
+    }
+
+    /** Exercise is essential, but it can only be done at home. */
+    @Test fun aReasonRemembersWhatItPauses() {
+        sample()
+        db.write {
+            put(Tag("c", "en casa"))
+            put(store0().actions.getValue("Ejercicio de fuerza").copy(tags = mapOf("c" to true)))
+        }
+        val back = LocalDate(2026, 3, 16)
+        phone {
+            fun pending() = store.data.agenda.today(store.today).pending.map { it.action.id }.toSet()
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            touch("Motivo")
+            touch("Vacaciones")
+            touch("Y también")
+            shot("rest-also")
+            touch("#en casa")
+            touch("Listo")
+            onNodeWithText("#en casa").assertExists()
+            shot("rest-chosen")
+            touch("Elegir cuándo vuelves")
+            pickDay(16)
+            onNodeWithText("Solo lo esencial, menos #en casa hasta el lunes, 16 de marzo · Vacaciones").assertExists()
+            shot("resting-chosen")
+            runOnIdle {
+                assertEquals(setOf("Meditar", "Pagar"), pending())
+                assertEquals(RestChoice(Rest.ONLY_ESSENTIAL, setOf("c")), store.resting?.choice)
+            }
+            // Changing it keeps its days, and what is not saved changes nothing.
+            touch("Cambiar el descanso")
+            onNodeWithText("Vuelves").assertExists()
+            touch("Se pausa")
+            touch("Solo lo que elijas")
+            shot("rest-change")
+            touch("Guardar")
+            runOnIdle {
+                assertEquals(Resting(RestChoice(Rest.CHOSEN, setOf("c")), store.today, back, "Vacaciones"), store.resting)
+                assertEquals(6, pending().size)
+            }
+            touch("Volver ya")
+            runOnIdle { assertEquals(7, pending().size) }
+            // Although that rest lasted nothing, the next one begins like it.
+            touchIcon("Más opciones")
+            touch("Descansar hasta…")
+            touch("Motivo")
+            onNodeWithText("En pausa: #en casa").assertExists()
+            touch("Vacaciones")
+            onNodeWithText("Solo lo que elijas").assertExists()
+            touch("Se pausa")
+            touch("Todo")
+            onNodeWithText("Y también").assertDoesNotExist()
+            touch("Cancelar")
+            runOnIdle { assertEquals(null, store.resting) }
+        }
+    }
+
+    @Test fun aRestCanEndBeforeOrBeginLaterThanItWasSaid() {
+        phone {
+            runOnIdle {
+                store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 9), LocalDate(2026, 3, 4), "Viaje")
+                store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 20), LocalDate(2026, 3, 9), "Gripe")
+                val undo = store.rest(Rest.ONLY_ESSENTIAL, LocalDate(2026, 3, 13), LocalDate(2026, 3, 10), "Gripe", instead = store.resting)
+                val rests = store.data.settings.rests
+                assertEquals(
+                    listOf(Rest.EVERYTHING, Rest.NONE, Rest.ONLY_ESSENTIAL, Rest.ONLY_ESSENTIAL, Rest.NONE, Rest.NONE),
+                    listOf(8, 9, 10, 12, 13, 19).map { rests.at(LocalDate(2026, 3, it)) },
+                )
+                undo()
+                assertEquals(LocalDate(2026, 3, 9) to LocalDate(2026, 3, 20), store.resting?.let { it.from to it.back })
+            }
+        }
+    }
+
+    @Test fun whatIsPausedCanBeDone() {
+        sample()
+        phone {
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16), reason = "Vacaciones") }
+            onNodeWithText("Nada más por hoy").assertExists()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            shot("paused-closed")
+            touch("En pausa")
+            shot("paused")
+            touch("Meditar")
+            onNodeWithText("Meditar, hecho").assertExists()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            val list = onNode(hasScrollToNodeAction())
+            list.performScrollToNode(hasText("Hechas"))
+            touch("Hechas")
+            list.performScrollToNode(hasText("Meditar"))
+            onNodeWithText("Meditar").assertIsOn().performClick()
+            list.performScrollToNode(hasText("Meditar"))
+            onNodeWithText("Meditar").assertIsOff()
+            // Nothing has to be postponed, but it can be done in another way.
+            hold("Ejercicio de fuerza · piernas")
+            onNodeWithText("Esta vez no").assertDoesNotExist()
+            onNodeWithText("Elegir como tarea del día").assertDoesNotExist()
+            shot("paused-options")
+            touch("Hacer «brazos»")
+            runOnIdle {
+                assertEquals(listOf("brazos"), store.data.agenda.today(store.today).done.map { it.variant })
+                // The widget only shows what is asked for and what is done, but a reminder that was there still works.
+                assertEquals(listOf(WidgetGroup.DONE), store.widgetGroups().map { it.name })
+                store.completeFor(store.today, "Leer")
+                assertEquals(setOf("Ejercicio de fuerza", "Leer"), store.data.agenda.today(store.today).done.mapTo(HashSet()) { it.action.id })
+                nav.open(Tab.NEXT)
+            }
+            onNodeWithText("Lo que hay aquí está en pausa").assertExists()
+            touch("En pausa")
+            shot("paused-next")
+            touch("Pedir cita en la peluquería")
+            runOnIdle { assertFalse(Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records)) }
+        }
+    }
+
+    @Test fun theRoutineOfTheTaskIsDoneAlsoWhileResting() {
+        sample()
+        phone {
+            runOnIdle {
+                store.save(store.data.settings.copy(taskRoutine = "Leer"))
+                store.chooseTaskOfTheDay(store.data.actions.getValue("Cita"))
+                store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16))
+                val task = store.data.agenda.today(store.today).toDo("Cita")!!
+                val undo = store.complete(task)
+                assertEquals(setOf("Cita", "Leer"), store.data.agenda.today(store.today).done.mapTo(HashSet()) { it.action.id })
+                undo()
+                assertEquals(0, store.data.agenda.today(store.today).done.size)
             }
         }
     }

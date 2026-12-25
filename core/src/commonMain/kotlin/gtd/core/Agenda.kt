@@ -46,7 +46,12 @@ data class Today(
     val avoid: List<Avoided>,
     /** What advanced without being finished. */
     val advanced: List<Action> = emptyList(),
+    /** What would be asked for if the person were not resting. It can still be done. */
+    val paused: List<Pending> = emptyList(),
 ) {
+    /** What can be done today, whether it is asked for or not. */
+    fun toDo(actionId: String): Pending? = pending.firstOrNull { it.action.id == actionId } ?: paused.firstOrNull { it.action.id == actionId }
+
     val minutesLeft: Int get() = pending.sumOf { it.action.minutes ?: 0 }
 }
 
@@ -66,6 +71,8 @@ class Agenda(
     private val choices: Map<String, DayChoice> = emptyMap(),
     /** Actions of ordered projects whose turn has not come. They only appear if they have a date. */
     private val held: Set<String> = emptySet(),
+    /** Those of [actions] that a rest pauses at some time, as they are without any rest, by their id. */
+    private val withoutRests: Map<String, Action> = emptyMap(),
 ) {
     /** The screen, the widget and the reminders ask for the same day after each change. */
     @Volatile
@@ -80,8 +87,10 @@ class Agenda(
         val advances = choice?.advanced?.filterValues { it }?.keys.orEmpty()
         fun hasAdvanced(action: Action) = action.id in advances && !action.isRoutine && isOpen(action)
         val active = actions.filter { it.created <= day && it.statusAt(day) == Status.ACTIVE }
-        val (avoid, toDo) = active.partition { it.routineFor(day)?.direction == Direction.AVOID }
-        val pending = toDo
+        val rested = pausedByRest(day)
+        fun isToAvoid(action: Action) = action.routineFor(day)?.direction == Direction.AVOID
+        val (avoid, toDo) = active.partition(::isToAvoid)
+        fun asked(from: List<Action>) = from
             .filter { !hasAdvanced(it) }
             .mapNotNull { pendingOn(it, day, it.id == taskOfTheDay) }
             .filter {
@@ -95,7 +104,7 @@ class Agenda(
             )
         return Today(
             day = day,
-            pending = pending,
+            pending = asked(toDo),
             done = actions.mapNotNull { a ->
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
@@ -107,18 +116,33 @@ class Agenda(
                 val happened = of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id }
                 Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
             },
-            advanced = active.filter(::hasAdvanced),
+            advanced = (active + rested).filter(::hasAdvanced),
+            // Nothing presses while resting.
+            paused = asked(rested.filterNot(::isToAvoid)).map { it.copy(late = false, lastChance = false) },
         )
+    }
+
+    /** What only a rest pauses on [day], as it would be without it. */
+    private fun pausedByRest(day: LocalDate): List<Action> = if (withoutRests.isEmpty()) emptyList() else actions.mapNotNull { action ->
+        withoutRests[action.id]?.takeIf { it.created <= day && action.statusAt(day) != Status.ACTIVE && it.statusAt(day) == Status.ACTIVE }
     }
 
     /** One-off actions that can be done now but are not asked for today. */
     fun next(day: LocalDate): List<Action> {
         val today = today(day).run { pending.map { it.action.id } + advanced.map { it.id } }.toHashSet()
-        return actions.filter {
-            !it.isRoutine && it.id !in held && it.created <= day && it.id !in today && it.statusAt(day) == Status.ACTIVE &&
-                isOpen(it) && (hiddenUntil(it) ?: day) <= day
-        }.sortedWith(compareBy({ it.importance }, { it.due == null }, { it.due }, { it.order }, { it.created }, { it.id }))
+        return possible(actions.filter { it.created <= day && it.statusAt(day) == Status.ACTIVE }, day, today)
     }
+
+    /** What would be in [next] if the person were not resting. */
+    fun nextPaused(day: LocalDate): List<Action> {
+        val rested = pausedByRest(day)
+        return if (rested.isEmpty()) rested else possible(rested, day, today(day).run { paused.map { it.action.id } + advanced.map { it.id } }.toHashSet())
+    }
+
+    private fun possible(from: List<Action>, day: LocalDate, today: Set<String>): List<Action> =
+        from.filter {
+            !it.isRoutine && it.id !in held && it.id !in today && isOpen(it) && (hiddenUntil(it) ?: day) <= day
+        }.sortedWith(compareBy({ it.importance }, { it.due == null }, { it.due }, { it.order }, { it.created }, { it.id }))
 
     /** The action with its steps as they stand on [day]: in a routine, each occasion starts with none done. */
     fun withStepsOn(day: LocalDate, action: Action): Action =
@@ -183,10 +207,23 @@ class Agenda(
 
     private fun daysFrom(day: LocalDate) = generateSequence(day) { it.plusDays(1) }
 
+    /**
+     * The occasions of [action] between [from] and [to]. Those that a rest paused from start to end
+     * do not exist, unless something was done in them all the same.
+     */
+    fun occasionsOf(action: Action, from: LocalDate, to: LocalDate): List<Occasion> {
+        val asked = action.occasions(from, to)
+        val free = withoutRests[action.id] ?: return asked
+        val done = records.doneDays(action.id).keys - asked.mapTo(HashSet()) { it.start }
+        if (done.isEmpty()) return asked
+        val others = free.occasions(from, to).filter { it.start in done }
+        return if (others.isEmpty()) asked else (asked + others.map { it.copy(excused = true) }).sortedBy { it.start }
+    }
+
     /** Occasions that had already ended by [today], between [from] and [to], and how they came out. */
     fun results(action: Action, from: LocalDate, to: LocalDate, today: LocalDate): List<Pair<Occasion, Result>> {
         val avoiding = action.routineFor(to)?.direction == Direction.AVOID
-        return action.occasions(from, to).filter { it.end < today && it.start >= from && it.end <= to }.map { o ->
+        return occasionsOf(action, from, to).filter { it.end < today && it.start >= from && it.end <= to }.map { o ->
             val failed = if (avoiding) {
                 of(action).any { it.type == RecordType.HAPPENED && it.day in o }
             } else {

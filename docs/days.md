@@ -38,7 +38,7 @@ missing or still say `"complete": false`: read it as "not known yet", not as "no
     "format": "urdimbre day 1",
     "day": "2026-03-04",
     "complete": true,
-    "rest": { "paused": "all_but_essential", "reason": "Travel" },
+    "rest": { "paused": "all_but_essential", "reason": "Travel", "also_paused": ["home"] },
     "minimum_day": false,
     "task_of_the_day": { "id": "…", "name": "Paint the door", "done": false, "advanced": true },
     "routines": [
@@ -59,8 +59,10 @@ missing or still say `"complete": false`: read it as "not known yet", not as "no
 }
 ```
 
-- `rest`: only when resting. `paused` is `everything` or `all_but_essential`. What a rest pauses for
-  the whole of its time may not be in `routines` at all.
+- `rest`: only when resting. `paused` is `everything`, `all_but_essential` or, since version 0.3.9,
+  `chosen`: only what is in `also_paused`. That has the names of the areas and tags that are paused
+  besides, essential things included. What a rest pauses for the whole of its time is not in
+  `routines`, unless it was done all the same.
 - `minimum_day`: the person chose to do only the essential.
 - `task_of_the_day`: `advanced` is that it was worked on without finishing it.
 - `offered_task`: only in today's file, while no task of the day has been chosen: the `id` and `name`
