@@ -124,7 +124,7 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         unit = action.unit.takeIf { sharing.withMeasures && record.quantity != null && it.isNotBlank() },
         measures = if (!sharing.withMeasures) emptyList() else action.measures.entries
             .sortedWith(compareBy({ it.value.order }, { it.key }))
-            .mapNotNull { (key, m) -> record.measures[key]?.let { DayMeasure(m.name, it, m.from, m.to) } },
+            .mapNotNull { (key, m) -> record.measures[key]?.let { DayMeasure(m.title, it, m.from, m.to) } },
         note = record.note.takeIf { sharing.withNotes && it.isNotBlank() },
     )
 

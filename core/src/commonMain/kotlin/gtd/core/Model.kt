@@ -168,7 +168,35 @@ data class Measure(
     val order: Double = 0.0,
     /** No longer asked for. It stays to give a name to what was noted. */
     val retired: Boolean = false,
-)
+) {
+    /** Its name in one short line. Until 0.3.11 a whole explanation could be written as the name. */
+    val title: String get() = shortName(name)
+}
+
+const val LONGEST_MEASURE = 40
+
+/** Where a name ends and its explanation begins, as in "Energy: from 1, worn out, to 5" or "Energy 1 = worn out". */
+private val EXPLAINS = Regex("""\s*[:;,.(\[=\u2013\u2014]|\s+[-/]\s|\s+\d+\s*[=:-]""")
+
+/** The [text] itself if it is short, and otherwise the name that it begins with. */
+fun shortName(text: String): String {
+    val whole = text.trim()
+    if (whole.length <= LONGEST_MEASURE && whole.none { it == '\n' || it == '\r' }) return whole
+    val line = whole.lineSequence().map { line -> line.trim().trimStart { !it.isLetterOrDigit() } }.firstOrNull { it.isNotEmpty() } ?: return whole.take(LONGEST_MEASURE)
+    val name = EXPLAINS.find(line)?.let { line.take(it.range.first) }?.trim()?.trimEnd('*', '_') ?: line
+    if (name.length <= LONGEST_MEASURE) return name
+    val cut = name.take(LONGEST_MEASURE + 1)
+    return cut.substringBeforeLast(' ', cut.take(LONGEST_MEASURE)).trim()
+}
+
+/** Adds or changes a measure. An explanation written as its name goes to the note of the action, so that nothing is lost. */
+fun Action.withMeasure(key: String, measure: Measure): Action {
+    val explained = listOfNotNull(measures[key]?.name, measure.name).filter { shortName(it) != it.trim() }.map { it.trim() }.distinct()
+    return copy(
+        measures = measures + (key to measure.copy(name = measure.title)),
+        note = explained.fold(note) { all, text -> if (text in all) all else if (all.isBlank()) text else all.trimEnd() + "\n\n" + text },
+    )
+}
 
 @Serializable
 data class Variants(val names: List<String>, val rule: VariantRule) {

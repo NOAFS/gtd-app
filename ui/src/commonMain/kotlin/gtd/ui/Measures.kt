@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Measure
 import gtd.core.orderAfter
+import gtd.core.shortName
+import gtd.core.withMeasure
 import gtd.data.Database
 
 /** What is being noted about [action], with what it had if it was already done. */
@@ -45,7 +47,7 @@ class Noting(
 
 /** What was noted, in one line, or null if it was nothing. */
 internal fun noted(action: Action, measures: Map<String, Int>, note: String): String? {
-    val values = action.measures.entries.sortedWith(compareBy({ it.value.order }, { it.key })).mapNotNull { (key, m) -> measures[key]?.let { "${m.name} $it" } }
+    val values = action.measures.entries.sortedWith(compareBy({ it.value.order }, { it.key })).mapNotNull { (key, m) -> measures[key]?.let { "${m.title} $it" } }
     return (values + note).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null }
 }
 
@@ -70,22 +72,29 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
         title = { Text(noting.action.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (noting.action.note.isNotBlank()) {
+                    var isExplained by remember(noting) { mutableStateOf(false) }
+                    if (isExplained) Text(noting.action.note, style = MaterialTheme.typography.bodyMedium)
+                    TextButton({ isExplained = !isExplained }) {
+                        Text(if (isExplained) t("Ocultar la nota de la acción", "Hide the note of the action") else t("Ver la nota de la acción", "Show the note of the action"))
+                    }
+                }
                 for ((key, m) in asked) {
                     if (m.to.toLong() - m.from < MANY_VALUES) {
-                        Text(m.name, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                        Text(m.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (value in m.from..m.to) {
                                 val isChosen = texts[key] == "$value"
                                 FilterChip(
                                     isChosen, { if (isChosen) texts -= key else texts[key] = "$value" }, { Text("$value") },
-                                    Modifier.semantics { contentDescription = "${m.name}: $value" },
+                                    Modifier.semantics { contentDescription = "${m.title}: $value" },
                                 )
                             }
                         }
                     } else {
                         OutlinedTextField(
                             texts[key].orEmpty(), { texts[key] = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
-                            label = { Text("${m.name}, ${scaleOf(m)}") },
+                            label = { Text("${m.title}, ${scaleOf(m)}") },
                             singleLine = true, shape = MaterialTheme.shapes.medium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
@@ -121,7 +130,7 @@ internal fun Measures(store: AppStore, action: Action, change: (Action.() -> Act
     val asked = action.measuresAsked
     var changing by remember { mutableStateOf<String?>(null) }
     GroupHeader(t("Qué anotar al hacerla", "What to note when doing it"), null)
-    for ((key, m) in asked) ValueRow(m.name, scaleOf(m)) { changing = key }
+    for ((key, m) in asked) ValueRow(m.title, scaleOf(m)) { changing = key }
     if (asked.isEmpty()) {
         Hint(t("Por ejemplo, energía de 1 a 5. Al marcarla podrás tocar el valor y añadir una nota.", "For example, energy from 1 to 5. When you mark it you can touch the value and add a note."))
         // The same keys, so that what is noted in one can be compared with the other.
@@ -132,7 +141,10 @@ internal fun Measures(store: AppStore, action: Action, change: (Action.() -> Act
             }
     }
     AddField(t("Añadir algo que anotar", "Add something to note")) { name ->
-        change { copy(measures = measures + (Database.newId() to Measure(name, order = measures.values.orderAfter { it.order }))) }
+        val key = Database.newId()
+        change { withMeasure(key, Measure(name, order = measures.values.orderAfter { it.order })) }
+        // So that what was made of a long text is seen, and can be changed.
+        if (shortName(name) != name) changing = key
     }
     changing?.let { key ->
         // Another phone may have removed it.
@@ -143,18 +155,24 @@ internal fun Measures(store: AppStore, action: Action, change: (Action.() -> Act
                 val isUsed = store.data.records.of(action.id).any { key in it.measures }
                 change { copy(measures = if (isUsed) measures + (key to measure.copy(retired = true)) else measures - key) }
             },
-        ) { new -> change { copy(measures = measures + (key to new)) } }
+        ) { new -> change { withMeasure(key, new) } }
     }
 }
 
 @Composable
 private fun MeasureDialog(measure: Measure, onClose: () -> Unit, onRemove: () -> Unit, onSave: (Measure) -> Unit) {
-    var name by remember { mutableStateOf(measure.name) }
+    var name by remember { mutableStateOf(measure.title) }
     var from by remember { mutableStateOf("${measure.from}") }
     var to by remember { mutableStateOf("${measure.to}") }
+    val short = shortName(name)
+    val help = when {
+        short != name.trim() -> t("Se llamará «$short», y el texto entero irá a la nota de la acción.", "It will be called “$short”, and the whole text will go to the note of the action.")
+        measure.title != measure.name -> t("El texto entero que tenía irá a la nota de la acción.", "The whole text that it had will go to the note of the action.")
+        else -> t("Una o dos palabras. Lo que significa cada valor va en la nota de la acción.", "One or two words. What each value means goes in the note of the action.")
+    }
     val first = from.trim().toIntOrNull()
     val last = to.trim().toIntOrNull()
-    val isValid = name.isNotBlank() && first != null && last != null && first < last
+    val isValid = short.isNotBlank() && first != null && last != null && first < last
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(t("Qué anotar", "What to note")) },
@@ -162,6 +180,7 @@ private fun MeasureDialog(measure: Measure, onClose: () -> Unit, onRemove: () ->
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     name, { name = it }, Modifier.fillMaxWidth(), label = { Text(t("Nombre", "Name")) },
+                    supportingText = { Text(help) },
                     singleLine = true, shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )

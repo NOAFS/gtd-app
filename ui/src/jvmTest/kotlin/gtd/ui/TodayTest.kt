@@ -923,6 +923,33 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun anExplanationWrittenAsTheNameOfAMeasureGoesToTheNote() {
+        val long = "Energía: de 1 a 5. " + "Uno es sin fuerzas y cinco con ganas de todo. ".repeat(4).trim()
+        db.write { put(daily("Mañana", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure(long))) }) }
+        fun saved() = store.data.actions.getValue("Mañana")
+        phone {
+            // As it was before, it can already be read.
+            touch("Mañana")
+            touchIcon("Energía: 4")
+            touch("Hecho")
+            runOnIdle { nav.open(Route.EditAction("Mañana")) }
+            onNodeWithText("Energía").performScrollTo().performClick()
+            shot("measure-long-name")
+            touch("Guardar")
+            waitForIdle()
+            assertEquals("Energía", saved().measures.getValue("e").name)
+            assertEquals(long, saved().note)
+            assertEquals(mapOf("e" to 4), store.data.records.of("Mañana").single().measures)
+
+            write("Añadir algo que anotar", "Ánimo\n1 fatal\n5 genial")
+            onNode(hasText("Ánimo") and hasSetTextAction()).assertExists()
+            touch("Guardar")
+            waitForIdle()
+            assertEquals(listOf("Energía", "Ánimo"), saved().measuresAsked.map { it.second.name })
+            assertEquals("$long\n\nÁnimo\n1 fatal\n5 genial", saved().note)
+        }
+    }
+
     @Test fun attributesAndCoins() {
         sample()
         db.write {
