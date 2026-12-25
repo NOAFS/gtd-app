@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,23 +30,20 @@ fun TaskOrderScreen(ui: Ui) {
     Page(ui, t("Orden para la tarea del día", "Order for the task of the day")) {
         Hint(
             t(
-                "Hoy te propondrá la tarea más antigua de lo primero de esta lista que tenga alguna. Tú decides si la eliges. Lo que no esté aquí no se propone.",
-                "Today will offer the oldest task of the first thing in this list that has any. You decide whether to choose it. What is not here is not offered.",
+                "Hoy te propondrá la tarea más antigua de lo primero de esta lista que tenga alguna. Tú decides si la eliges. Lo que no esté aquí no se propone. Para ordenar, arrastra por las rayas.",
+                "Today will offer the oldest task of the first thing in this list that has any. You decide whether to choose it. What is not here is not offered. To put it in order, drag by the lines.",
             ),
         )
         NewBlock()
-        order.forEachIndexed { i, id ->
+        Sortable(order, { it }, { nameOf(it)!! }, { from, to -> save(order.toMutableList().apply { add(to, removeAt(from)) }) }) { i, id ->
             val name = nameOf(id)!!
-            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${i + 1}. $name", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (i > 0) IconButton(
-                    { save(order.toMutableList().apply { add(i - 1, removeAt(i)) }) },
-                    Modifier.semantics { contentDescription = t("Subir $name", "Move $name up") },
-                ) { ExpandIcon(true) }
-                IconButton({ save(order - id) }, Modifier.semantics { contentDescription = t("Quitar $name", "Remove $name") }) { CloseIcon() }
-            }
+            Text("${i + 1}. $name", Modifier.weight(1f).padding(start = 20.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyLarge)
+            IconButton({ save(order - id) }, Modifier.semantics { contentDescription = t("Quitar $name", "Remove $name") }) { CloseIcon() }
         }
         OptionRow(t("Añadir un área o una etiqueta", "Add an area or a tag")) { isChoosing = true }
+        AddField(t("Nueva etiqueta", "New tag")) { name ->
+            if (name.any { it.isLetterOrDigit() }) store.tag(name).id.let { if (it !in order) save(order + it) }
+        }
     }
     if (isChoosing) ListDialog(t("Añadir", "Add"), { isChoosing = false }) {
         fun add(id: String) {

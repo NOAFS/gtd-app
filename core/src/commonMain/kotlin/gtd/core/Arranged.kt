@@ -40,20 +40,44 @@ fun Snapshot.movableFrom(place: String?): List<Action> =
 
 fun Snapshot.countLoose(): Int = movableFrom(null).size
 
-/** Where something has to go to be just before the one above it. Only it changes, and not its neighbours. */
-fun orderAbove(orders: List<Double>, at: Int): Double =
-    if (at < 2) orders[0] - 1 else (orders[at - 2] + orders[at - 1]) / 2
+/**
+ * The orders to change so that what is at [from] goes to [to]. Only its own, and not those of its neighbours, unless
+ * there is no room between them: two phones may have given the same order to two things.
+ */
+fun ordersToMove(orders: List<Double>, from: Int, to: Int): Map<Int, Double> {
+    if (from == to || from !in orders.indices || to !in orders.indices) return emptyMap()
+    val moved = orders.indices.toMutableList().apply { add(to, removeAt(from)) }
+    val above = moved.getOrNull(to - 1)?.let { orders[it] }
+    val below = moved.getOrNull(to + 1)?.let { orders[it] }
+    val between = if (above == null) below!! - 1 else if (below == null) above + 1 else (above + below) / 2
+    val fits = (above == null || above < between) && (below == null || between < below)
+    if (fits) return mapOf(from to between)
+    return moved.withIndex().associate { (at, i) -> i to at + 1.0 }.filter { (i, order) -> orders[i] != order }
+}
 
-/** The order that puts [one] before what is above it on its screen. Null if it is already the first. */
-fun Snapshot.orderToMoveUp(one: Entity): Double? {
-    fun <T : Entity> among(list: List<T>, order: (T) -> Double): Double? {
-        val at = list.indexOfFirst { it.id == one.id }
-        return if (at < 1) null else orderAbove(list.map(order), at)
-    }
-    return when (one) {
-        is Project -> among(projects.values.filter { it.place == one.place }.sortedBy { it.order }) { it.order }
-        is Area -> among(areas.values.filter { it.parent == one.parent }.sortedBy { it.order }) { it.order }
-        is Action -> among(actionsAt(place(one.place)?.id).filter { it.isRoutine == one.isRoutine && (it.isRoutine || Agenda.isOpen(it, records)) }) { it.order }
-        else -> null
+/** What is on the same list of its screen as [one], in order. */
+fun Snapshot.listWith(one: Entity): List<Entity> = when (one) {
+    is Area -> areasIn(one.parent?.takeIf { it in areas })
+    is Project -> projectsIn(one.place?.takeIf { it in areas })
+    is Goal -> goalsIn(one.place?.takeIf { it in areas })
+    is Action -> actionsAt(place(one.place)?.id).filter { it.isRoutine == one.isRoutine && (it.isRoutine || Agenda.isOpen(it, records)) }
+    else -> emptyList()
+}
+
+/** What is in [area] or, if it is null, in none that still exists. */
+fun Snapshot.areasIn(area: String?): List<Area> = areas.values.filter { it.parent?.takeIf(areas::containsKey) == area }.sortedBy { it.order }
+fun Snapshot.projectsIn(area: String?): List<Project> = projects.values.filter { it.place?.takeIf(areas::containsKey) == area }.sortedBy { it.order }
+fun Snapshot.goalsIn(area: String?): List<Goal> = goals.values.filter { it.place?.takeIf(areas::containsKey) == area }.sortedBy { it.order }
+
+/** What changes in [list], which is in order, when what is at [from] goes to [to]. */
+fun moved(list: List<Entity>, from: Int, to: Int): List<Entity> = ordersToMove(list.map(::orderOf), from, to).map { (i, order) ->
+    when (val one = list[i]) {
+        is Area -> one.copy(order = order)
+        is Project -> one.copy(order = order)
+        is Goal -> one.copy(order = order)
+        is Action -> one.copy(order = order)
+        else -> one
     }
 }
+
+private fun orderOf(one: Entity): Double = if (one is Action) one.order else (one as? Lasting)?.order ?: 0.0

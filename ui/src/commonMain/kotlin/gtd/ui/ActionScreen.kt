@@ -2,6 +2,7 @@
 package gtd.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -30,8 +31,8 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
-import gtd.core.orderAbove
 import gtd.core.orderAfter
+import gtd.core.ordersToMove
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
@@ -139,7 +140,7 @@ private fun MenuScope.ItemsOf(ui: Ui, action: Action, isDone: Boolean, onWait: (
     }
     if (action.isRoutine && status != Status.CLOSED) Item(t("Retirar", "Retire")) { store.setStatus(action, Status.CLOSED) }
     Item(t("Historial", "History")) { ui.nav.open(Route.History(action.id)) }
-    if (!isDone) Item(t("Subir en la lista", "Move up")) { ui.moveUp(action) }
+    if (!isDone) ItemsToMove(ui, action)
     Item(t("Copiar enlace", "Copy link")) { ui.copyLink(action) }
     Item(t("Borrar", "Delete")) {
         ui.offerUndo(t("${action.name}, borrada", "${action.name}, deleted"), store.delete(action))
@@ -267,7 +268,13 @@ private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.()
     var held by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     if (steps.isNotEmpty()) GroupHeader(t("Pasos", "Steps"), "${steps.count { it.value.done }} / ${steps.size}")
-    for ((id, step) in steps) ActionRow(step.name, null, step.done, onClick = { onToggle(id) }, onLongClick = { held = id })
+    fun move(from: Int, to: Int) {
+        val orders = ordersToMove(steps.map { it.value.order }, from, to).mapKeys { (i) -> steps[i].key }
+        change { copy(steps = this.steps.mapValues { (id, step) -> step.copy(order = orders[id] ?: step.order) }) }
+    }
+    Sortable(steps, { it.key }, { it.value.name }, ::move) { _, (id, step) ->
+        Box(Modifier.weight(1f)) { ActionRow(step.name, null, step.done, onClick = { onToggle(id) }, onLongClick = { held = id }) }
+    }
     if (steps.isNotEmpty()) Hint(t("Mantén pulsado un paso para cambiarlo o borrarlo.", "Hold a step to change it or delete it."))
     AddField(t("Añadir un paso", "Add a step")) { name ->
         change { copy(steps = this.steps + (Database.newId() to Step(name, this.steps.values.orderAfter { it.order }))) }
@@ -280,13 +287,6 @@ private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.()
             OptionRow(t("Cambiar el nombre", "Rename")) {
                 renaming = id
                 held = null
-            }
-            if (at > 0) {
-                OptionRow(t("Subir en la lista", "Move up")) {
-                    val order = orderAbove(steps.map { it.value.order }, at)
-                    change { copy(steps = this.steps.mapValues { if (it.key == id) it.value.copy(order = order) else it.value }) }
-                    held = null
-                }
             }
             OptionRow(t("Borrar", "Delete")) {
                 change { copy(steps = this.steps - id) }

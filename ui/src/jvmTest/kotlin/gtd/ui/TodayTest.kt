@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Attribute
@@ -63,6 +66,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.json.Json
 import kotlinx.datetime.plus
 
 /** Noting, planning and doing: from the inbox to each day and the review of the week. */
@@ -681,10 +685,12 @@ class TodayTest : PhoneTest() {
             onNodeWithText("Meditar").assertDoesNotExist()
             val list = onNode(hasScrollToNodeAction())
             list.performScrollToNode(hasText("Hechas"))
-            touch("Hechas")
+            // The notice that offers to undo is on top of it.
+            runOnIdle { store.toggleGroup("DONE") }
             list.performScrollToNode(hasText("Meditar"))
             onNodeWithText("Meditar").assertIsOn().performClick()
-            list.performScrollToNode(hasText("Meditar"))
+            // It is now above what is on the screen.
+            list.performScrollToNode(hasText("Esencial"))
             onNodeWithText("Meditar").assertIsOff()
             // Nothing has to be postponed, but it can be done in another way.
             hold("Ejercicio de fuerza · piernas")
@@ -694,8 +700,7 @@ class TodayTest : PhoneTest() {
             touch("Hacer «brazos»")
             runOnIdle {
                 assertEquals(listOf("brazos"), store.data.agenda.today(store.today).done.map { it.variant })
-                // The widget only shows what is asked for and what is done, but a reminder that was there still works.
-                assertEquals(listOf(WidgetGroup.DONE), store.widgetGroups().map { it.name })
+                // A reminder that was there still works.
                 store.completeFor(store.today, "Leer")
                 assertEquals(setOf("Ejercicio de fuerza", "Leer"), store.data.agenda.today(store.today).done.mapTo(HashSet()) { it.action.id })
                 nav.open(Tab.NEXT)
@@ -706,6 +711,66 @@ class TodayTest : PhoneTest() {
             touch("Pedir cita en la peluquería")
             runOnIdle { assertFalse(Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records)) }
         }
+    }
+
+    @Test fun whatIsPausedIsWhereItWasBefore() {
+        sample()
+        db.write { put(store0().actions.getValue("Medidas").copy(importance = Importance.ESSENTIAL)) }
+        phone {
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16)) }
+            touch("En pausa")
+            shot("paused-groups")
+            // The same groups as in Today without resting, all open and in the same order.
+            fun top(text: String) = onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+            val seen = listOf("Esencial", "Pagar el recibo del agua", "Meditar", "Importante", "Leer")
+            val places = seen.map(::top)
+            assertEquals(places.sorted(), places)
+            touch("Importante")
+            onNodeWithText("Leer").assertDoesNotExist()
+            onNodeWithText("Meditar").assertExists()
+            touch("Importante")
+            onNodeWithText("Leer").performClick()
+            runOnIdle {
+                assertEquals(listOf("Leer"), store.data.agenda.today(store.today).done.map { it.action.id })
+                store.groupBy(Grouping.IMPORTANCE)
+                nav.open(Tab.NEXT)
+            }
+            touch("En pausa")
+            shot("paused-next-groups")
+            onNodeWithText("Tomar medidas").assertExists()
+            touch("Esencial")
+            onNodeWithText("Tomar medidas").assertDoesNotExist()
+            onNodeWithText("Pedir cita en la peluquería").assertExists()
+        }
+    }
+
+    @Test fun theWidgetHasWhatIsPausedAboveWhatIsDone() {
+        sample()
+        store = AppStore(db) { time }
+        store.completeFor(store.today, "Caligrafía")
+        val before = store.widgetGroups().dropLast(1).flatMap { it.rows }.map { it.title }
+        store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16))
+        fun shown(held: List<WidgetHeld> = emptyList()) = store.widgetGroups(held)
+        assertEquals(listOf("En pausa", "Hechas"), shown().map { it.title })
+        assertEquals(before, shown().first().rows.map { it.title })
+        assertTrue(shown().none { it.isAsked })
+        // It stays there for a moment, marked, as anything else in the widget.
+        val held = assertNotNull(store.completeInWidget("Meditar", emptyList()))
+        assertEquals(before, shown(listOf(held)).first().rows.map { it.title })
+        assertEquals(listOf("Meditar"), shown(listOf(held)).first().rows.filter { it.isDone }.map { it.title })
+        assertEquals(before - "Meditar", shown().first().rows.map { it.title })
+        held.undo()
+        assertEquals(before, shown().first().rows.map { it.title })
+    }
+
+    @Test fun whatIsPausedBeginsClosedInWidgetsThatWereThereBefore() {
+        val (paused, important) = listOf(WidgetGroup.PAUSED, "IMPORTANT").map { WidgetGroup(it, it, emptyList()) }
+        val old = Json.decodeFromString<WidgetLook>("""{"groups":false,"closed":["IMPORTANT"]}""")
+        assertEquals(false to true, old.isOpen(paused) to old.isOpen(important))
+        assertTrue(old.folding(WidgetGroup.PAUSED).isOpen(paused))
+        assertEquals(old, old.folding(WidgetGroup.PAUSED).folding(WidgetGroup.PAUSED))
+        assertFalse(old.copy(groups = true).isOpen(important))
+        assertTrue(old.copy(groups = true).folding("IMPORTANT").isOpen(important))
     }
 
     @Test fun theRoutineOfTheTaskIsDoneAlsoWhileResting() {
@@ -778,7 +843,8 @@ class TodayTest : PhoneTest() {
 
             // What was noted can be changed afterwards, or taken back.
             touch("Hechas")
-            onNodeWithText("Energía 4 · He dormido bien").assertExists()
+            onNodeWithText("Energía 4").assertExists()
+            onNodeWithText("He dormido bien").assertExists()
             shot("noted")
             touch("Mañana")
             touchIcon("Energía: 2")
@@ -876,12 +942,93 @@ class TodayTest : PhoneTest() {
             touch("#recados")
             shot("task-order")
             runOnIdle { assertEquals("Medidas", store.data.taskByOrder(store.today)?.id) }
-            touchIcon("Subir #recados")
+            drag("Cambiar de sitio #recados", -60f)
             runOnIdle { assertEquals(listOf("t", "casa"), store.data.settings.taskOrder) }
+            touchIcon("Cambiar de sitio #recados")
+            touch("Bajar")
+            runOnIdle { assertEquals(listOf("casa", "t"), store.data.settings.taskOrder) }
+            write("Nueva etiqueta", "#papeleo")
+            // One that is already in the list is not repeated.
+            write("Nueva etiqueta", "Recados")
+            waitForIdle()
+            val made = store.data.tags.values.single { it.name == "papeleo" }.id
+            assertEquals(listOf("casa", "t", made), store.data.settings.taskOrder)
+            shot("task-order-new-tag")
+            touchIcon("Cambiar de sitio #recados")
+            touch("Subir")
             repeat(3) { runOnIdle { nav.back() } }
             shot("task-offered")
             onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").performScrollTo().performClick()
             runOnIdle { assertEquals("Zapatos", store.data.days[store.today.toString()]?.task) }
+        }
+    }
+
+    @Test fun aLongOrderScrollsWhileDragging() {
+        val tags = (1..30).map { Tag("t$it", "etiqueta $it") }
+        db.write { for (tag in tags) put(tag); put(Settings(taskOrder = tags.map { it.id })) }
+        phone {
+            runOnIdle { nav.open(Route.TaskOrder) }
+            val lines = onNodeWithContentDescription("Cambiar de sitio #etiqueta 30").performScrollTo()
+            // Only the finger at the edge takes it to the top, without touching the list again.
+            lines.performTouchInput {
+                down(center)
+                moveBy(Offset(0f, -100f))
+            }
+            waitForIdle()
+            val top = lines.fetchSemanticsNode().positionInRoot.y
+            lines.performTouchInput { moveBy(Offset(0f, 150f - top)) }
+            mainClock.advanceTimeBy(300)
+            shot("task-order-dragging")
+            mainClock.advanceTimeBy(5_000)
+            lines.performTouchInput { up() }
+            waitForIdle()
+            assertEquals(listOf("t30") + tags.dropLast(1).map { it.id }, store.data.settings.taskOrder)
+        }
+    }
+
+    @Test fun whatEachValueMeansIsSeenWhenMarking() {
+        val energy = "**Energía (1–5)**\n" + listOf("Agotado: muy poca", "Baja: menos de lo habitual", "Normal: la de siempre", "Alta: más de lo habitual", "Muy alta: con ganas de todo")
+            .withIndex().joinToString("\n") { (i, text) -> "- ${i + 1} = $text" }
+        val fatigue = "**Fatiga / agujetas (0–4)**\n" + listOf("Nada", "Ligera", "Moderada", "Alta", "Limitante").withIndex().joinToString("\n") { (i, text) -> "- $i = $text: se nota" }
+        db.write { put(daily("Mañana", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure(energy, order = 1.0), "f" to Measure(fatigue, order = 2.0))) }) }
+        fun saved() = store.data.actions.getValue("Mañana")
+        phone {
+            // With what was written before, and without touching anything.
+            touch("Mañana")
+            touch("2 · Baja")
+            onNodeWithText("Baja: menos de lo habitual").assertExists()
+            onNodeWithText("Su explicación va de 0 a 4", substring = true).assertExists()
+            touchIcon("Fatiga: 4")
+            shot("noting-meanings")
+            onNode(hasText("Nota") and hasSetTextAction()).performScrollTo().performTextInput("Una nota larga\n\n" + "que sigue y sigue ".repeat(20))
+            touch("Hecho")
+            openDone()
+            onNodeWithText("Energía 2 · Fatiga 4").assertExists()
+            shot("done-noted")
+
+            runOnIdle { nav.open(Route.EditAction("Mañana")) }
+            // Out from under the message.
+            onNodeWithText("Añadir algo que anotar").performScrollTo()
+            repeat(2) { mainClock.advanceTimeBy(6_000) }
+            onNodeWithText("Fatiga").performScrollTo().performClick()
+            shot("measure-other-scale")
+            onNodeWithText("Repartirlo en orden: 0 pasa a ser 1").performScrollTo().performClick()
+            touch("Guardar")
+            onNodeWithText("Energía").performScrollTo().performClick()
+            touch("Guardar")
+            waitForIdle()
+            assertEquals(listOf("Energía", "Fatiga"), saved().measuresAsked.map { it.second.name })
+            assertEquals("Alta: se nota", saved().measures.getValue("f").meanings[4])
+            assertEquals("Baja: menos de lo habitual", saved().measures.getValue("e").meanings[2])
+            assertEquals("Fatiga / agujetas", saved().note)
+            assertEquals(mapOf("e" to 2, "f" to 4), store.data.records.of("Mañana").single().measures)
+
+            write("Añadir algo que anotar", "Ánimo\n0 = fatal\n3 = genial")
+            onNode(hasText("fatal") and hasSetTextAction()).assertExists()
+            touch("Guardar")
+            waitForIdle()
+            val mood = saved().measuresAsked.last().second
+            assertEquals(Measure("Ánimo", 0, 3, mood.order, meanings = mapOf(0 to "fatal", 3 to "genial")), mood)
         }
     }
 

@@ -48,7 +48,21 @@ data class WidgetLook(
     val isTight: Boolean = false,
     /** The groups that are closed, by name. */
     val closed: Set<String> = setOf(WidgetGroup.DONE),
-)
+    /** Apart from [closed], because the widgets there were before did not know that it had to begin closed. */
+    val isPausedOpen: Boolean = false,
+) {
+    /** What is not asked for can always be put away. */
+    fun hasTitle(group: WidgetGroup): Boolean = groups || !group.isAsked
+
+    fun isOpen(group: WidgetGroup): Boolean = !hasTitle(group) || if (group.name == WidgetGroup.PAUSED) isPausedOpen else group.name !in closed
+
+    /** With the group called [name] closed if it was open, or open if it was closed. */
+    fun folding(name: String): WidgetLook = when (name) {
+        WidgetGroup.PAUSED -> copy(isPausedOpen = !isPausedOpen)
+        in closed -> copy(closed = closed - name)
+        else -> copy(closed = closed + name)
+    }
+}
 
 /** With its colour when the phone is light and when it is dark. */
 @Serializable

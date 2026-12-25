@@ -26,6 +26,7 @@ sealed interface Route {
     @Serializable data object Upcoming : Route
     @Serializable data object Loose : Route
     @Serializable data class MoveSeveral(val from: String?) : Route
+    @Serializable data class Arrange(val place: String?) : Route
     @Serializable data object Stats : Route
     @Serializable data class History(val id: String) : Route
     @Serializable data object WeeklyReview : Route

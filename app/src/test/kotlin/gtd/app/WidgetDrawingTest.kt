@@ -83,12 +83,33 @@ class WidgetDrawingTest {
         assertTrue(name, note.isShown && note.height > 0)
     }
 
+    @Test fun whatIsPausedBeginsClosedAndCanBeOpened() = looks.forEach { (name, look) ->
+        val groups = listOf(WidgetGroup(WidgetGroup.PAUSED, "Paused", listOf(row("Swim"))), WidgetGroup(WidgetGroup.DONE, "Done", listOf(row("Walk"))))
+        fun texts(look: WidgetLook): List<String> {
+            show(look, groups)
+            draw("$name-paused-${look.isPausedOpen}")
+            return all<TextView>(all<ListView>(host).single()).filter { it.isShown && it !is CheckBox }.map { it.text.toString() }.filter { it.isNotEmpty() }
+        }
+        // Also without titles for the rest, and what is paused is not counted as left.
+        for (one in listOf(look, look.copy(groups = false))) {
+            assertEquals(name, listOf("Paused · 1", "Done · 1"), texts(one))
+            assertEquals(name, listOf("Paused · 1", "Swim", "Done · 1"), texts(one.folding(WidgetGroup.PAUSED)))
+            assertTrue(name, all<TextView>(host).none { it.text.toString() == "Today · 1" })
+        }
+    }
+
+    private fun row(name: String) = WidgetRow(name, name, null, isDone = false, needsApp = false)
+
     private fun show(look: WidgetLook, done: String?) {
         val rows = TASKS.map { WidgetRow(it, it, if (it == "Read") "30 min" else null, isDone = it == done, needsApp = false) }
+        show(look, listOf(WidgetGroup("ROUTINES", "Routines", rows)))
+    }
+
+    private fun show(look: WidgetLook, groups: List<WidgetGroup>) {
         val views = runBlocking {
             object : GlanceAppWidget() {
                 override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
-                    TodayWidget().Content(context, look, Palette(look, PhoneColors(isLight = false), isDark = true), listOf(WidgetGroup("ROUTINES", "Routines", rows)))
+                    TodayWidget().Content(context, look, Palette(look, PhoneColors(isLight = false), isDark = true), groups)
                 }
             }.compose(activity, size = DpSize((WIDTH / 2).dp, (HEIGHT / 2).dp))
         }

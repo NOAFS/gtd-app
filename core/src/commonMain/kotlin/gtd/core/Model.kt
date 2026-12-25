@@ -156,20 +156,6 @@ data class Step(
     val occasion: LocalDate? = null,
 )
 
-/**
- * Something to note with a number each time an action is done, such as energy from 1 to 5. Actions
- * with the same measure under the same key can be compared.
- */
-@Serializable
-data class Measure(
-    val name: String,
-    val from: Int = 1,
-    val to: Int = 5,
-    val order: Double = 0.0,
-    /** No longer asked for. It stays to give a name to what was noted. */
-    val retired: Boolean = false,
-)
-
 @Serializable
 data class Variants(val names: List<String>, val rule: VariantRule) {
     init { require(names.isNotEmpty()) { "At least one variant is needed" } }

@@ -65,6 +65,9 @@ fun ExpandIcon(open: Boolean) =
     if (open) Lines(listOf(6f to 15f, 12f to 9f, 18f to 15f)) else Lines(listOf(6f to 9f, 12f to 15f, 18f to 9f))
 
 @Composable
+fun LinesIcon() = Lines(listOf(5f to 9f, 19f to 9f), listOf(5f to 15f, 19f to 15f))
+
+@Composable
 fun MoreIcon() {
     val color = LocalContentColor.current
     Canvas(Modifier.size(24.dp)) {

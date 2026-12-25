@@ -1,0 +1,1 @@
+Ordena las listas arrastrando y crea etiquetas desde el orden de la tarea del día. Cada valor de una medida puede decir qué significa, y lo ves al marcar: pega una explicación y se reparte sola. Lo hecho ocupa menos líneas. Lo que está en pausa sale por grupos, y también en el widget. Al importar de Todoist vienen también las etiquetas que no usa ninguna tarea.
