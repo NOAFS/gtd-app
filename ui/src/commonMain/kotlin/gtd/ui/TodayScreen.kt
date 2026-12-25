@@ -212,13 +212,15 @@ private fun LazyListScope.finished(ui: Ui, today: Today) {
                 val d = finished[i]
                 InBlock(i == 0 && today.advanced.isEmpty(), i == finished.lastIndex) {
                     val asks = d.action.measuresAsked.isNotEmpty()
+                    val note = d.note.split(' ', '\n').filter { it.isNotBlank() }.joinToString(" ").ifEmpty { null }
                     ActionRow(
                         titleOf(d.action, d.variant),
-                        noted(d.action, d.measures, d.note) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks },
+                        notedValues(d.action, d.measures) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks && note == null },
                         true,
                         { if (asks) ui.changeNoted(d) else store.undo(d) },
                         { ui.nav.open(Route.EditAction(d.action.id)) },
                         clickLabel = if (asks) t("Cambiar lo anotado", "Change what was noted") else t("Deshacer", "Undo"),
+                        beginning = note,
                     )
                 }
             }

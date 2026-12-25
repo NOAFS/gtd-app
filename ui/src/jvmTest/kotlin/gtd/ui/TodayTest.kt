@@ -781,7 +781,8 @@ class TodayTest : PhoneTest() {
 
             // What was noted can be changed afterwards, or taken back.
             touch("Hechas")
-            onNodeWithText("Energía 4 · He dormido bien").assertExists()
+            onNodeWithText("Energía 4").assertExists()
+            onNodeWithText("He dormido bien").assertExists()
             shot("noted")
             touch("Mañana")
             touchIcon("Energía: 2")
@@ -923,30 +924,49 @@ class TodayTest : PhoneTest() {
         }
     }
 
-    @Test fun anExplanationWrittenAsTheNameOfAMeasureGoesToTheNote() {
-        val long = "Energía: de 1 a 5. " + "Uno es sin fuerzas y cinco con ganas de todo. ".repeat(4).trim()
-        db.write { put(daily("Mañana", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure(long))) }) }
+    @Test fun whatEachValueMeansIsSeenWhenMarking() {
+        val energy = "**Energía (1–5)**\n" + listOf("Agotado: muy poca", "Baja: menos de lo habitual", "Normal: la de siempre", "Alta: más de lo habitual", "Muy alta: con ganas de todo")
+            .withIndex().joinToString("\n") { (i, text) -> "- ${i + 1} = $text" }
+        val fatigue = "**Fatiga / agujetas (0–4)**\n" + listOf("Nada", "Ligera", "Moderada", "Alta", "Limitante").withIndex().joinToString("\n") { (i, text) -> "- $i = $text: se nota" }
+        db.write { put(daily("Mañana", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure(energy, order = 1.0), "f" to Measure(fatigue, order = 2.0))) }) }
         fun saved() = store.data.actions.getValue("Mañana")
         phone {
-            // As it was before, it can already be read.
+            // With what was written before, and without touching anything.
             touch("Mañana")
-            touchIcon("Energía: 4")
+            touch("2 · Baja")
+            onNodeWithText("Baja: menos de lo habitual").assertExists()
+            onNodeWithText("Su explicación va de 0 a 4", substring = true).assertExists()
+            touchIcon("Fatiga: 4")
+            shot("noting-meanings")
+            onNode(hasText("Nota") and hasSetTextAction()).performScrollTo().performTextInput("Una nota larga\n\n" + "que sigue y sigue ".repeat(20))
             touch("Hecho")
-            runOnIdle { nav.open(Route.EditAction("Mañana")) }
-            onNodeWithText("Energía").performScrollTo().performClick()
-            shot("measure-long-name")
-            touch("Guardar")
-            waitForIdle()
-            assertEquals("Energía", saved().measures.getValue("e").name)
-            assertEquals(long, saved().note)
-            assertEquals(mapOf("e" to 4), store.data.records.of("Mañana").single().measures)
+            openDone()
+            onNodeWithText("Energía 2 · Fatiga 4").assertExists()
+            shot("done-noted")
 
-            write("Añadir algo que anotar", "Ánimo\n1 fatal\n5 genial")
-            onNode(hasText("Ánimo") and hasSetTextAction()).assertExists()
+            runOnIdle { nav.open(Route.EditAction("Mañana")) }
+            // Out from under the message.
+            onNodeWithText("Añadir algo que anotar").performScrollTo()
+            repeat(2) { mainClock.advanceTimeBy(6_000) }
+            onNodeWithText("Fatiga").performScrollTo().performClick()
+            shot("measure-other-scale")
+            onNodeWithText("Repartirlo en orden: 0 pasa a ser 1").performScrollTo().performClick()
+            touch("Guardar")
+            onNodeWithText("Energía").performScrollTo().performClick()
             touch("Guardar")
             waitForIdle()
-            assertEquals(listOf("Energía", "Ánimo"), saved().measuresAsked.map { it.second.name })
-            assertEquals("$long\n\nÁnimo\n1 fatal\n5 genial", saved().note)
+            assertEquals(listOf("Energía", "Fatiga"), saved().measuresAsked.map { it.second.name })
+            assertEquals("Alta: se nota", saved().measures.getValue("f").meanings[4])
+            assertEquals("Baja: menos de lo habitual", saved().measures.getValue("e").meanings[2])
+            assertEquals("Fatiga / agujetas", saved().note)
+            assertEquals(mapOf("e" to 2, "f" to 4), store.data.records.of("Mañana").single().measures)
+
+            write("Añadir algo que anotar", "Ánimo\n0 = fatal\n3 = genial")
+            onNode(hasText("fatal") and hasSetTextAction()).assertExists()
+            touch("Guardar")
+            waitForIdle()
+            val mood = saved().measuresAsked.last().second
+            assertEquals(Measure("Ánimo", 0, 3, mood.order, meanings = mapOf(0 to "fatal", 3 to "genial")), mood)
         }
     }
 

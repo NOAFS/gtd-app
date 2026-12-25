@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -36,6 +37,8 @@ fun ActionRow(
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String = t("Más opciones", "More options"),
     clickLabel: String = if (done) t("Deshacer", "Undo") else t("Marcar como hecho", "Mark as done"),
+    /** A longer text, of which only the beginning is seen. */
+    beginning: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -65,6 +68,14 @@ fun ActionRow(
                     note,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (beginning != null) {
+                Text(
+                    beginning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
