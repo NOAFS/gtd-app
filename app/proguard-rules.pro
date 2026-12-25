@@ -4,3 +4,7 @@
 # connecting with Nextcloud. Kept apart, the table stays out of it. Others have seen the same:
 # https://github.com/anomalyco/opencode-android/pull/262
 -keep,allowobfuscation class okhttp3.internal.idn.** { *; }
+
+# Glance makes what answers a touch on the widget from the name of its class. Its own rule keeps the
+# class but, in this version of the Android plugin, not the way to make it, and the touch did nothing.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
