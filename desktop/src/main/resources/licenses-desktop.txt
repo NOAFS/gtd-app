@@ -1,0 +1,7 @@
+The program for the computer also carries these.
+
+Java Native Access (JNA) is under the Apache License 2.0, at the choice that it gives.
+
+Skia and Skiko: Skiko is under the Apache License 2.0. Skia, inside it, is Copyright (c) 2011 Google Inc. All rights reserved, under the same three conditions as Protocol Buffers above.
+
+The Java that comes inside is OpenJDK, under the GNU General Public License version 2 with the Classpath Exception. Its notices are in the folder "legal" of its runtime.

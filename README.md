@@ -12,6 +12,7 @@ The code keeps the provisional name in its packages (`gtd.*`), which nobody sees
 - The same module can leave a file for each day for other programs to read, also off by default and without encryption. See [docs/days.md](docs/days.md).
 - `assistant`: optional program for the computer, so that an AI or a script can read and make suggestions. See [docs/assistant.md](docs/assistant.md).
 - `ui`: the screens, in Compose Multiplatform. They are tested without a phone and leave pictures in `ui/build/screens`.
+- `desktop`: the same app in a window, for Windows and Linux. See [docs/desktop.md](docs/desktop.md).
 - `app`: what only Android has: the widget, the calendar and the files.
 
 Run the tests with `./gradlew jvmTest` (Java 21) and build the app with `./gradlew :app:assembleRelease`.

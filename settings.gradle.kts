@@ -24,4 +24,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "gtd-app"
-include(":core", ":data", ":sync", ":sync-android", ":nextcloud-tasks", ":assistant", ":ui", ":app")
+include(":core", ":data", ":sync", ":sync-android", ":nextcloud-tasks", ":assistant", ":ui", ":app", ":desktop")

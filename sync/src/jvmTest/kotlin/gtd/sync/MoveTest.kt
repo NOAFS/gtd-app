@@ -363,6 +363,61 @@ class MoveTest {
     }
 
     @Test
+    fun aNewDeviceFindsWhereTheDataAre() {
+        val phone = Phone().apply { write(2); create() }
+        val computer = Phone()
+        server.at("Fotos/2026").makeFolder("Verano")
+        assertEquals("Urdimbre", computer.sync.find(account).getOrThrow())
+        assertNull(phone.sync.moveTo("Datos/Mis cosas/Urdimbre").problem)
+        assertEquals("Datos/Mis cosas/Urdimbre", computer.sync.find(account).getOrThrow())
+        // Looking for it leaves nothing kept.
+        assertNull(computer.secrets.secret)
+        computer.join(account.copy(folder = "Datos/Mis cosas/Urdimbre"))
+        assertEquals(phone.log.all, computer.log.all)
+    }
+
+    @Test
+    fun aNewDeviceIsNotStoppedByWhatIsLeftOfTheOldFolder() {
+        val phone = Phone().apply { write(2); create() }
+        val late = Phone().join()
+        assertNull(phone.sync.moveTo("Datos/Urdimbre").problem)
+        // The late one has not come yet, so the old folder is still there, with its notice.
+        val computer = Phone().join(account.copy(folder = Phone().sync.find(account).getOrThrow()!!))
+        assertNull(computer.sync.sync().problem)
+        assertEquals("Datos/Urdimbre", computer.folder)
+        assertNull(phone.sync.deleteOldFolders().problem)
+        assertEquals("Datos/Urdimbre", Phone().sync.find(account).getOrThrow())
+        late.write()
+        assertNull(late.sync.sync().problem)
+        assertEquals("Datos/Urdimbre", late.folder)
+    }
+
+    @Test
+    fun amongSeveralFoldersWithDataItPrefersTheOneOfTheApp() {
+        val old = account.copy(folder = "Antes")
+        assertNull(Phone().sync.create(old, PASSWORD).problem)
+        assertEquals("Antes", Phone().sync.find(account).getOrThrow())
+        assertNull(Phone().sync.create(account.copy(folder = "Datos/Urdimbre"), PASSWORD).problem)
+        assertEquals("Datos/Urdimbre", Phone().sync.find(account).getOrThrow())
+    }
+
+    @Test
+    fun itSaysThatThereAreNoDataOrThatItCouldNotLook() {
+        server.at("Fotos/2026").makeFolder("Verano")
+        assertNull(Phone().sync.find(account).getOrThrow())
+        server.failAfter = 2
+        assertEquals(Problem.Offline, (Phone().sync.find(account).exceptionOrNull() as SyncException).problem)
+    }
+
+    @Test
+    fun lookingInAnEnormousServerEnds() {
+        for (a in 1..30) for (b in 1..30) server.makeFolder("a$a").also { server.makeFolder("a$a/b$b") }
+        server.calls = 0
+        assertNull(Phone().sync.find(account).getOrThrow())
+        assertTrue(server.calls <= 151, "${server.calls}")
+    }
+
+    @Test
     fun aPhoneCutOffWhileFollowingDoesNotGoOnAlone() {
         for (cut in 1..40) {
             server.files.keys.toList().forEach(server::delete)

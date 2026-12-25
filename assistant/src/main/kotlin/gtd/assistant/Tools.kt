@@ -307,7 +307,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
         val tool = all.firstOrNull { it.name == name } ?: throw ToolException("There is no tool called ${clean(name, 60)}")
         val known = (tool.schema["properties"] as JsonObject).keys
         arguments.keys.firstOrNull { it !in known }?.let { throw ToolException("$name has no argument called ${clean(it, 60)}") }
-        return tool.run(this, Arguments(arguments), by)
+        return visible(tool.run(this, Arguments(arguments), by)) as JsonObject
     }
 
     companion object {
@@ -413,15 +413,28 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
 private val OTHER_LINES = Regex("[\u2028\u2029]")
 
 /**
- * Text that nobody sees on the screen, but that another assistant would read. The joiners of some
- * scripts and of emoji stay.
+ * Text that nobody sees on the screen, but that an assistant would read. The joiners of some
+ * scripts and of emoji stay, but not many in a row, which could be a message.
  */
-private val INVISIBLE = Regex("[\\u00ad\\u180e\\u200b\\u2060-\\u2065\\u206a-\\u206f\\ufeff\\ufff9-\\ufffb\\x{e0000}-\\x{e0fff}]")
+private val INVISIBLE = Regex(
+    "[\\u00ad\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b\\u2060-\\u2065\\u206a-\\u206f\\u3164\\ufe00-\\ufe0d\\ufeff\\uffa0\\ufff0-\\ufffb" +
+        "\\x{e0000}-\\x{e0fff}]|[\\u200c\\u200d\\ufe0e\\ufe0f]{3,}",
+)
 
 /** Without the characters that could make a text look like something else on the screen. */
 internal fun clean(text: String, limit: Int): String = text.replace("\r\n", "\n").replace(OTHER_LINES, "\n").replace(INVISIBLE, "").filterNot { c ->
     c.isISOControl() && c != '\n' || c in '\u202a'..'\u202e' || c in '\u2066'..'\u2069' || c in '\u200e'..'\u200f' || c == '\u061c'
 }.trim().take(limit).trimEnd { it.isHighSurrogate() }
+
+/** Only what the person can see too: a task that came from somebody else could bring hidden orders. */
+private fun visible(element: JsonElement): JsonElement = when (element) {
+    is JsonObject -> JsonObject(element.mapValues { visible(it.value) })
+    is JsonArray -> JsonArray(element.map(::visible))
+    is JsonPrimitive -> if (element.isString) JsonPrimitive(clean(element.content, Int.MAX_VALUE)) else element
+}
+
+/** Without its message, which can quote what was being read, such as the token. */
+internal fun traceOf(e: Exception) = "${e.javaClass.name}${e.stackTrace.firstOrNull()?.let { " at $it" }.orEmpty()}"
 
 /** What comes from outside, checked piece by piece. */
 class Arguments(private val values: JsonObject) {
