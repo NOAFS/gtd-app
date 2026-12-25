@@ -1,0 +1,1 @@
+Drag lists to put them in order, and make tags from the order for the task of the day. Each value of a measure can say what it means, and you see it when noting it: paste an explanation and it is shared out. What is done is shown in fewer lines. The paused things of a rest are grouped. Importing from Todoist also brings the labels that no task uses.

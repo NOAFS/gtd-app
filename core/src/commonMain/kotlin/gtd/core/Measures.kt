@@ -18,7 +18,7 @@ data class Measure(
     /** What some of its values mean, if the person wants to be told when noting them. */
     val meanings: Map<Int, String> = emptyMap(),
 ) {
-    /** Its name in one short line. Until 0.3.11 a whole explanation could be written as the name. */
+    /** Its name in one short line. Until 0.3.11, a whole explanation could be written as the name. */
     val title: String get() = shortName(name)
     val scale: IntRange get() = from..to
 
