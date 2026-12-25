@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.noafs.urdimbre"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.3.9"
+        versionCode = 13
+        versionName = "0.3.10"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         // With -Pabi=arm64-v8a, an app for one kind only, which takes up a quarter less.
         ndk { abiFilters += providers.gradleProperty("abi").orNull?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
