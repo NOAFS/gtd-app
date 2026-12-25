@@ -1,0 +1,1 @@
+En un descanso puedes elegir la tarea del día, aunque la app no proponga ninguna. En el widget, lo que está en pausa lleva sus títulos de siempre. El registro para otros programas dice si está encendido y cuándo escribió el último archivo, y las tareas en Nextcloud, si están encendidas. Si sales de ahí o de la repetición con cambios sin guardar, la app te pregunta antes.
