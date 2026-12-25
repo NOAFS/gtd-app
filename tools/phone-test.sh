@@ -81,6 +81,44 @@ if grep -q 'text="Walk"' build/phone/walked.xml && ! grep -q 'text="Done"' build
   status=1
   echo "What was completed in the widget is not done in the app" >&2
 fi
+echo "== A rest, and what it pauses in the widget"
+touch_text walked 'More options'
+shows rest-menu 'Rest until'
+touch_text rest-menu 'Rest until…'
+shows rest 'Choose when you come back'
+touch_text rest 'All but the essential'
+shows rest-what 'Everything'
+touch_text rest-what 'Everything'
+shows rest-all 'Choose when you come back'
+touch_text rest-all 'Choose when you come back'
+# The calendar opens in the month of the first day that can be chosen, so the day after tomorrow may not be in it.
+back=$("$adb" shell date +%s)
+back=$(LC_ALL=C date -u -d "@$((back + 86400))" '+%B %-d, %Y')
+shows rest-back "$back"
+# With the day of the week, and maybe something more.
+back=$({ grep -oP "text=\"\K[^\"]*$back[^\"]*" build/phone/rest-back.xml || true; } | head -1)
+touch_text rest-back "$back"
+touch_text rest-back OK
+shows resting 'Everything paused'
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows paused 'Paused, closed'
+if grep -q 'Complete Swim' build/phone/paused.xml; then
+  status=1
+  echo "What is paused begins open" >&2
+fi
+touch_text paused 'Paused, closed'
+shows paused-open 'Complete Swim'
+touch_text paused-open 'Complete Swim'
+# It stays marked for a moment, and then it goes with what is done.
+sleep 6
+shows paused-done 'Done, '
+if grep -q 'Complete Swim' build/phone/paused-done.xml; then
+  status=1
+  echo "What was paused is not completed" >&2
+fi
+start
+shows rested 'Come back now'
+touch_text rested 'Come back now'
 "$adb" uninstall $app.test
 
 if [ "$api" -ge 33 ]; then

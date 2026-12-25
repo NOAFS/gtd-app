@@ -65,6 +65,7 @@ fun NextScreen(ui: Ui) {
 
     val grouping = store.grouping.takeIf { it in data.groupings } ?: Grouping.NONE
     val groups = remember(data, next, grouping, shown) { store.groupsOf(next, grouping, shown) }
+    val pausedGroups = remember(data, paused, grouping, shown) { store.groupsOf(paused, grouping, shown) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") { ScreenTitle(nameOf(Tab.NEXT)) }
@@ -128,10 +129,17 @@ fun NextScreen(ui: Ui) {
         }
         if (paused.isNotEmpty()) {
             item(key = "paused") { GroupHeader(pausedText(), "${paused.size}", isPausedOpen) { isPausedOpen = !isPausedOpen } }
-            if (isPausedOpen) items(paused.size, key = { "paused-${paused[it].id}" }) { i ->
-                val action = paused[i]
-                InBlock(i == 0, i == paused.lastIndex) {
-                    ActionRow(action.name, noteOf(ui, action, without = ""), false, { ui.touch(action) }, { pausedOptions = action })
+            if (isPausedOpen) for (group in pausedGroups) {
+                val id = "paused-$grouping-${group.id}"
+                val isOpen = id !in closed
+                if (grouping != Grouping.NONE) item(key = id) {
+                    GroupHeader(group.title, "${group.actions.size}", isOpen, isInside = true) { closed = if (isOpen) closed + id else closed - id }
+                }
+                if (isOpen) items(group.actions.size, key = { "$id-${group.actions[it].id}" }) { i ->
+                    val action = group.actions[i]
+                    InBlock(i == 0, i == group.actions.lastIndex) {
+                        ActionRow(action.name, noteOf(ui, action, without = group.id), false, { ui.touch(action) }, { pausedOptions = action })
+                    }
                 }
             }
         }

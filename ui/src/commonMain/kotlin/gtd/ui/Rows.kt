@@ -82,12 +82,12 @@ fun ActionRow(
     }
 }
 
-/** The title of a group. With [onClick] it opens and closes. */
+/** The title of a group. With [onClick] it opens and closes. If it [isInside] another group, it is quieter than its title. */
 @Composable
-fun GroupHeader(title: String, count: String?, open: Boolean = true, onClick: (() -> Unit)? = null) {
+fun GroupHeader(title: String, count: String?, open: Boolean = true, isInside: Boolean = false, onClick: (() -> Unit)? = null) {
     val click = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
     Row(
-        modifier = Modifier.blockTitle.fillMaxWidth().padding(top = 12.dp).then(click)
+        modifier = Modifier.blockTitle.fillMaxWidth().padding(top = if (isInside) 4.dp else 12.dp).then(click)
             .semantics {
                 heading()
                 if (onClick != null) stateDescription = if (open) t("abierto", "open") else t("cerrado", "closed")
@@ -96,7 +96,12 @@ fun GroupHeader(title: String, count: String?, open: Boolean = true, onClick: ((
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        Text(
+            title, Modifier.weight(1f),
+            style = if (isInside) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isInside) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        )
         if (count != null) {
             Text(
                 count,

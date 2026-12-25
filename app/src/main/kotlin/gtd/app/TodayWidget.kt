@@ -122,7 +122,7 @@ class TodayWidget : GlanceAppWidget() {
     ) {
         val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val left = groups.sumOf { group -> group.rows.count { !it.isDone } }
+            val left = groups.filter { it.isAsked }.sumOf { group -> group.rows.count { !it.isDone } }
             Letters(
                 context, colors, if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"), { ink }, 16, isBold = true,
                 modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
@@ -137,10 +137,8 @@ class TodayWidget : GlanceAppWidget() {
         } else {
             LazyColumn(GlanceModifier.fillMaxSize()) {
                 for (group in groups) {
-                    // What is done can always be put away.
-                    val hasTitle = look.groups || group.name == WidgetGroup.DONE
-                    val isOpen = !hasTitle || group.name !in look.closed
-                    if (hasTitle) item(group.name.hashCode().toLong()) { Title(context, group, isOpen, look, colors) }
+                    val isOpen = look.isOpen(group)
+                    if (look.hasTitle(group)) item(group.name.hashCode().toLong()) { Title(context, group, isOpen, look, colors) }
                     if (isOpen) items(group.rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(context, it, look, colors, openApp) }
                 }
             }
@@ -250,8 +248,7 @@ class TodayWidget : GlanceAppWidget() {
             val widgets = (context.applicationContext as GtdApplication).widgets
             val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
             val group = parameters[GROUP] ?: return
-            val look = widgets.of(id)
-            widgets.change(id, look.copy(closed = if (group in look.closed) look.closed - group else look.closed + group))
+            widgets.change(id, widgets.of(id).folding(group))
         }
     }
 

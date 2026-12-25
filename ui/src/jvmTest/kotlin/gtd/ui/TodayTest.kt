@@ -66,6 +66,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.json.Json
 import kotlinx.datetime.plus
 
 /** Noting, planning and doing: from the inbox to each day and the review of the week. */
@@ -684,10 +685,12 @@ class TodayTest : PhoneTest() {
             onNodeWithText("Meditar").assertDoesNotExist()
             val list = onNode(hasScrollToNodeAction())
             list.performScrollToNode(hasText("Hechas"))
-            touch("Hechas")
+            // The notice that offers to undo is on top of it.
+            runOnIdle { store.toggleGroup("DONE") }
             list.performScrollToNode(hasText("Meditar"))
             onNodeWithText("Meditar").assertIsOn().performClick()
-            list.performScrollToNode(hasText("Meditar"))
+            // It is now above what is on the screen.
+            list.performScrollToNode(hasText("Esencial"))
             onNodeWithText("Meditar").assertIsOff()
             // Nothing has to be postponed, but it can be done in another way.
             hold("Ejercicio de fuerza · piernas")
@@ -697,8 +700,7 @@ class TodayTest : PhoneTest() {
             touch("Hacer «brazos»")
             runOnIdle {
                 assertEquals(listOf("brazos"), store.data.agenda.today(store.today).done.map { it.variant })
-                // The widget only shows what is asked for and what is done, but a reminder that was there still works.
-                assertEquals(listOf(WidgetGroup.DONE), store.widgetGroups().map { it.name })
+                // A reminder that was there still works.
                 store.completeFor(store.today, "Leer")
                 assertEquals(setOf("Ejercicio de fuerza", "Leer"), store.data.agenda.today(store.today).done.mapTo(HashSet()) { it.action.id })
                 nav.open(Tab.NEXT)
@@ -709,6 +711,66 @@ class TodayTest : PhoneTest() {
             touch("Pedir cita en la peluquería")
             runOnIdle { assertFalse(Agenda.isOpen(store.data.actions.getValue("Cita"), store.data.records)) }
         }
+    }
+
+    @Test fun whatIsPausedIsWhereItWasBefore() {
+        sample()
+        db.write { put(store0().actions.getValue("Medidas").copy(importance = Importance.ESSENTIAL)) }
+        phone {
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16)) }
+            touch("En pausa")
+            shot("paused-groups")
+            // The same groups as in Today without resting, all open and in the same order.
+            fun top(text: String) = onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+            val seen = listOf("Esencial", "Pagar el recibo del agua", "Meditar", "Importante", "Leer")
+            val places = seen.map(::top)
+            assertEquals(places.sorted(), places)
+            touch("Importante")
+            onNodeWithText("Leer").assertDoesNotExist()
+            onNodeWithText("Meditar").assertExists()
+            touch("Importante")
+            onNodeWithText("Leer").performClick()
+            runOnIdle {
+                assertEquals(listOf("Leer"), store.data.agenda.today(store.today).done.map { it.action.id })
+                store.groupBy(Grouping.IMPORTANCE)
+                nav.open(Tab.NEXT)
+            }
+            touch("En pausa")
+            shot("paused-next-groups")
+            onNodeWithText("Tomar medidas").assertExists()
+            touch("Esencial")
+            onNodeWithText("Tomar medidas").assertDoesNotExist()
+            onNodeWithText("Pedir cita en la peluquería").assertExists()
+        }
+    }
+
+    @Test fun theWidgetHasWhatIsPausedAboveWhatIsDone() {
+        sample()
+        store = AppStore(db) { time }
+        store.completeFor(store.today, "Caligrafía")
+        val before = store.widgetGroups().dropLast(1).flatMap { it.rows }.map { it.title }
+        store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16))
+        fun shown(held: List<WidgetHeld> = emptyList()) = store.widgetGroups(held)
+        assertEquals(listOf("En pausa", "Hechas"), shown().map { it.title })
+        assertEquals(before, shown().first().rows.map { it.title })
+        assertTrue(shown().none { it.isAsked })
+        // It stays there for a moment, marked, as anything else in the widget.
+        val held = assertNotNull(store.completeInWidget("Meditar", emptyList()))
+        assertEquals(before, shown(listOf(held)).first().rows.map { it.title })
+        assertEquals(listOf("Meditar"), shown(listOf(held)).first().rows.filter { it.isDone }.map { it.title })
+        assertEquals(before - "Meditar", shown().first().rows.map { it.title })
+        held.undo()
+        assertEquals(before, shown().first().rows.map { it.title })
+    }
+
+    @Test fun whatIsPausedBeginsClosedInWidgetsThatWereThereBefore() {
+        val (paused, important) = listOf(WidgetGroup.PAUSED, "IMPORTANT").map { WidgetGroup(it, it, emptyList()) }
+        val old = Json.decodeFromString<WidgetLook>("""{"groups":false,"closed":["IMPORTANT"]}""")
+        assertEquals(false to true, old.isOpen(paused) to old.isOpen(important))
+        assertTrue(old.folding(WidgetGroup.PAUSED).isOpen(paused))
+        assertEquals(old, old.folding(WidgetGroup.PAUSED).folding(WidgetGroup.PAUSED))
+        assertFalse(old.copy(groups = true).isOpen(important))
+        assertTrue(old.copy(groups = true).folding("IMPORTANT").isOpen(important))
     }
 
     @Test fun theRoutineOfTheTaskIsDoneAlsoWhileResting() {

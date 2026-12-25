@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import gtd.core.Pending
 import kotlinx.datetime.LocalDate
 
 /** A line of the home screen widget. */
@@ -20,7 +21,13 @@ data class WidgetGroup(
     val title: String,
     val rows: List<WidgetRow>,
 ) {
-    companion object { const val DONE = "DONE" }
+    /** Neither what is done nor what a rest pauses is asked for. */
+    val isAsked: Boolean get() = name != DONE && name != PAUSED
+
+    companion object {
+        const val PAUSED = "PAUSED"
+        const val DONE = "DONE"
+    }
 }
 
 /**
@@ -36,7 +43,7 @@ class WidgetHeld(
     val actionId: String get() = row.actionId
 }
 
-/** Today in the order of its screen: first what is left, with what is [held] among it, and then what is done. */
+/** Today in the order of its screen: first what is left, with what is [held] among it, then what a rest pauses, and then what is done. */
 fun AppStore.widgetGroups(held: List<WidgetHeld> = emptyList()): List<WidgetGroup> {
     val ids = held.map { it.actionId }
     val groups = groupsNow().map { group -> group.copy(rows = group.rows.filter { it.actionId !in ids }) }.associateByTo(LinkedHashMap()) { it.name }
@@ -47,22 +54,21 @@ fun AppStore.widgetGroups(held: List<WidgetHeld> = emptyList()): List<WidgetGrou
         val at = rows.indexOfLast { it.actionId in above } + 1
         groups[h.group.name] = h.group.copy(rows = rows.take(at) + h.row + rows.drop(at))
     }
-    val order = Group.entries.map { it.name } + WidgetGroup.DONE
+    val order = Group.entries.map { it.name } + WidgetGroup.PAUSED + WidgetGroup.DONE
     return groups.values.filter { it.rows.isNotEmpty() }.sortedBy { order.indexOf(it.name) }
 }
 
 private fun AppStore.groupsNow(): List<WidgetGroup> {
     val now = data.agenda.today(today)
-    val left = now.pending.groupBy { groupOf(it, today) }.entries.sortedBy { it.key }.map { (group, pending) ->
-        WidgetGroup(group.name, titleOf(group), pending.map { p ->
-            WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today), false, p.action.steps.values.any { !it.done })
-        })
-    }
+    fun row(p: Pending) = WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today), false, p.action.steps.values.any { !it.done })
+    val left = now.pending.groupBy { groupOf(it, today) }.entries.sortedBy { it.key }
+        .map { (group, pending) -> WidgetGroup(group.name, titleOf(group), pending.map(::row)) }
+    val paused = WidgetGroup(WidgetGroup.PAUSED, pausedText(), now.paused.sortedBy { groupOf(it, today) }.map(::row))
     val finished = now.done.filter { d -> now.pending.none { it.action.id == d.action.id } }
         .map { WidgetRow(it.action.id, titleOf(it.action, it.variant), null, isDone = true, needsApp = false) }
     val advanced = now.advanced.map { WidgetRow(it.id, it.name, hasAdvancedText(), isDone = true, needsApp = false) }
     val done = WidgetGroup(WidgetGroup.DONE, t("Hechas", "Done"), advanced + finished)
-    return if (done.rows.isEmpty()) left else left + done
+    return (left + paused + done).filter { it.rows.isNotEmpty() }
 }
 
 /** Completes a line of the widget, to be [held] with those that already are. Null if there is nothing to do. */
