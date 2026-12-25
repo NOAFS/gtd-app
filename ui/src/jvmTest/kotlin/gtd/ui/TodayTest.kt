@@ -233,7 +233,12 @@ class TodayTest : PhoneTest() {
             shot("next")
             touch("Bandeja")
             shot("inbox")
+            // Looking decides nothing, and only what is touched is clarified.
+            onNodeWithText("Aprender a hacer pan").assertExists()
+            touch("Comprar un filtro para la cafetera")
             touch("Una acción")
+            touch("Aprender a hacer pan")
+            shot("clarify")
             touch("Un proyecto, con varias acciones")
             onNode(hasSetTextAction()).performTextInput("Buscar una receta")
             touch("Aceptar")

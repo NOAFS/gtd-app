@@ -19,6 +19,8 @@ enum class SettingsPart { PLANNING, LOOK, FEATURES, DATA, ABOUT }
 sealed interface Route {
     @Serializable data class Capture(val fromOutside: Boolean = false) : Route
     @Serializable data object Inbox : Route
+    /** The note with this [id], or all of them one after another. */
+    @Serializable data class Clarify(val id: String? = null) : Route
     @Serializable data class EditAction(val id: String) : Route
     @Serializable data class EditRoutine(val id: String) : Route
     @Serializable data class ShowPlace(val id: String) : Route

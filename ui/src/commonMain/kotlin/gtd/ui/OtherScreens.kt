@@ -36,7 +36,11 @@ import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Tag
 import gtd.core.orderAfter
+import gtd.core.RecordType
+import gtd.core.Status
+import gtd.core.isOver
 import gtd.core.search
+import gtd.core.statusOf
 import gtd.core.title
 import gtd.data.Database
 
@@ -51,6 +55,36 @@ private fun kindOf(entity: Entity): String = when (entity) {
     is Prize -> t("Recompensa", "Reward")
     else -> ""
 }
+
+/** What [entity] is and how it is, to tell what is done or paused from what is still to do. */
+private fun kindAndStatus(store: AppStore, entity: Entity): String {
+    val status = store.data.statusOf(entity, store.today)
+    val how = when {
+        store.data.isOver(entity) -> {
+            val day = store.data.records.of(entity.id).lastOrNull { it.type == RecordType.DONE }?.day
+            if (day == null) t("Cerrada", "Closed") else t("Hecha · ", "Done · ") + relativeDate(day, store.today)
+        }
+        entity is Action && status == Status.CLOSED -> t("Cerrada", "Closed")
+        entity is Action && !entity.isRoutine && status == Status.ACTIVE -> t("Pendiente", "To do")
+        else -> status?.takeIf { it != Status.ACTIVE }?.let(::nameOf)
+    }
+    return listOfNotNull(kindOf(entity), how).joinToString(" · ")
+}
+
+/** Something that was found, which opens when it is touched. */
+@Composable
+internal fun FoundRow(ui: Ui, entity: Entity, beforeOpening: () -> Unit = {}) =
+    OptionRow(entity.title.orEmpty(), kindAndStatus(ui.store, entity), lines = 3) {
+        beforeOpening()
+        ui.nav.open(
+            when (entity) {
+                is Action -> Route.EditAction(entity.id)
+                is Capture -> Route.Clarify(entity.id)
+                is Goal -> Route.ShowGoal(entity.id)
+                else -> Route.ShowPlace(entity.id)
+            },
+        )
+    }
 
 @Composable
 fun SearchScreen(ui: Ui) {
@@ -70,16 +104,7 @@ fun SearchScreen(ui: Ui) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (found.isEmpty() && text.isNotBlank()) item { Empty(t("No hay nada con ese texto", "There is nothing with that text")) }
             items(found, key = { it.id }) { entity ->
-                OptionRow(entity.title.orEmpty(), kindOf(entity)) {
-                    ui.nav.open(
-                        when (entity) {
-                            is Action -> Route.EditAction(entity.id)
-                            is Capture -> Route.Inbox
-                            is Goal -> Route.ShowGoal(entity.id)
-                            else -> Route.ShowPlace(entity.id)
-                        },
-                    )
-                }
+                FoundRow(ui, entity)
             }
         }
     }
