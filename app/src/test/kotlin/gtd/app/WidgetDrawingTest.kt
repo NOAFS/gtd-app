@@ -98,6 +98,19 @@ class WidgetDrawingTest {
         }
     }
 
+    @Test fun whatIsPausedHasItsTitlesInside() = looks.forEach { (name, look) ->
+        val rows = listOf(row("Swim").copy(part = "Essential"), row("Study").copy(part = "Important", note = "30 min"), row("Read").copy(part = "Important", isDone = true))
+        val groups = listOf(WidgetGroup(WidgetGroup.PAUSED, "Paused", rows), WidgetGroup(WidgetGroup.DONE, "Done", listOf(row("Walk"))))
+        fun texts(look: WidgetLook): List<String> {
+            show(look.folding(WidgetGroup.PAUSED), groups)
+            draw("$name-parts-${look.groups}")
+            return all<TextView>(all<ListView>(host).single()).filter { it.isShown && it !is CheckBox }.map { it.text.toString() }.filter { it.isNotEmpty() }
+        }
+        assertEquals(name, listOf("Paused · 2", "Essential · 1", "Swim", "Important · 1", "Study", "30 min", "Read", "Done · 1"), texts(look))
+        // Who does not want titles in the widget does not have them here either.
+        assertEquals(name, listOf("Paused · 2", "Swim", "Study", "30 min", "Read", "Done · 1"), texts(look.copy(groups = false)))
+    }
+
     private fun row(name: String) = WidgetRow(name, name, null, isDone = false, needsApp = false)
 
     private fun show(look: WidgetLook, done: String?) {
