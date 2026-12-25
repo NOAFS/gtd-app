@@ -30,6 +30,12 @@ data class Account(val url: String, val user: String, val password: String, val 
     /** The whole path of the folder in the server. */
     fun path(): List<String> = pathOf(url) + segments(folder)
 
+    /** Whether only the password of the server can be different. */
+    fun isSamePlace(other: Account): Boolean {
+        val (mine, theirs) = listOf(this, other).map { it.url.toHttpUrlOrNull() ?: return false }
+        return mine.host == theirs.host && mine.port == theirs.port && user == other.user && path() == other.path()
+    }
+
     /** The same server and user, in the folder with that whole [path]. */
     fun at(path: List<String>): Account {
         val base = pathOf(url)

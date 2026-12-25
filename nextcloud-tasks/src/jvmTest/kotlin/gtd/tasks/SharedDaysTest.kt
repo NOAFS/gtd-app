@@ -191,6 +191,13 @@ class SharedDaysTest {
     }
 
     @Test
+    fun `with the encrypted files at the top any other folder is good`() {
+        account = account!!.copy(folder = "")
+        assertNull(newDays().share(DaySharing(), "Urdimbre-días"))
+        assertTrue(files.isNotEmpty())
+    }
+
+    @Test
     fun `never among the encrypted files nor out of the place`() {
         for (folder in listOf("", "/", "Datos/Urdimbre", "Datos/Urdimbre/x", "a/../b", "..")) {
             assertNotNull(days.share(DaySharing(), folder), folder)

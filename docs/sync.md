@@ -32,8 +32,11 @@ file, so a file moved or renamed by the server is rejected. The others are chang
 The folder is chosen when connecting and can be changed later. The phone that moves it uploads a full
 copy to the new folder, with the same password, checks it, and only then leaves `moved.age` in the
 old one. The other devices read it, upload there what they had pending, and go on in the new folder.
-Each one deletes its own files from the old folder, which disappears when nobody's are left, after 90
-days without news of the rest, or when the person says so. Until the notice is written nothing has
+Each one deletes its own files from the old folder, which disappears when nobody's are left. After 90
+days without news of the rest, or when the person says so, everything in it is deleted except
+`moved.age`, so that a device that comes late still finds the way. From then on the folders left by
+those devices keep it too. It can be deleted by hand once all have come. If the notice leads to a
+folder that is no longer there, the device stops and asks instead of going on alone. Until the notice is written nothing has
 changed for anybody, so being cut off at any point either leaves everything as it was or is finished
 later. Versions before 0.3.5 do not know the notice: they would put their files back in the old folder.
 

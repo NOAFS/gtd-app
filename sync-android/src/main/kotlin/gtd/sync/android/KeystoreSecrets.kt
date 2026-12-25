@@ -57,6 +57,8 @@ class KeystoreSecrets(context: Context, private val name: String = "sync") : Sec
             cache = null
             return
         }
+        // Synchronising saves its state at each step, and nearly always nothing has changed.
+        if (secret == cache && file.baseFile.exists()) return
         val sealed = sealed(secret.encodeToByteArray())
         val out = file.startWrite()
         try {

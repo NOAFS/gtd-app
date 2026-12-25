@@ -4,6 +4,7 @@ package gtd.sync
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -98,26 +99,99 @@ class MoveTest {
         world.time += 100 * DAY
         a.sync.sync()
         assertNull(a.sync.status.oldFolder)
-        assertNull(server.list("Urdimbre"))
+        assertOnlyTheNotice("Urdimbre")
+        // An older version puts its part back there, and once updated it goes after the rest.
+        old.log.write("más tarde")
+        oldEngine().sync()
+        assertEquals(listOf("Datos"), assertFailsWith<FolderMoved> {
+            SyncEngine(old.log, old.store, server.at("Urdimbre"), world.crypto, { world.time }).sync()
+        }.to.takeLast(1))
     }
+
+    private fun assertOnlyTheNotice(folder: String) =
+        assertEquals(listOf(MOVED_FILE), filesIn(folder).map { it.substringAfterLast('/') })
 
     private class Blind(private val real: RemoteFolder) : RemoteFolder by real {
         override fun list(path: String) = real.list(path)?.filter { it.name != MOVED_FILE }
+        override fun get(path: String) = if (path.endsWith(MOVED_FILE)) null else real.get(path)
     }
 
     @Test
     fun thePersonCanDeleteTheOldFolderWithoutWaiting() {
         val a = Phone().apply { write(2); create() }
         val b = Phone().join()
+        val c = Phone().join()
         a.sync.moveTo("Datos")
         assertNull(a.sync.deleteOldFolders().problem)
         assertNull(a.sync.status.oldFolder)
-        assertEquals(emptyList(), filesIn("Urdimbre"))
-        // Whoever comes late can be connected again, and nothing of theirs is lost.
+        assertOnlyTheNotice("Urdimbre")
+        // Whoever comes late still finds the way, and nothing of theirs is lost.
         b.write()
-        b.join(account.copy(folder = "Datos"))
-        a.sync.sync()
-        assertEquals(3, a.log.texts().size)
+        assertNull(b.sync.sync().problem)
+        assertEquals("Datos", b.folder)
+        assertNull(b.sync.status.oldFolder)
+        c.write()
+        assertNull(c.sync.sync().problem)
+        assertEquals("Datos", c.folder)
+        repeat(2) { problems(a, b, c) }
+        assertEquals(4, a.log.texts().size)
+        assertEquals(a.log.all, b.log.all)
+        assertEquals(a.log.all, c.log.all)
+        assertOnlyTheNotice("Urdimbre")
+    }
+
+    @Test
+    fun oneCanGoBackToAFolderDeletedWithoutWaiting() {
+        for (cut in 0..60) {
+            server.files.keys.toList().forEach(server::delete)
+            server.list("")?.filter { it.isFolder }?.forEach { server.delete(it.name) }
+            val a = Phone().apply { write(); create() }
+            val b = Phone().join()
+            a.sync.moveTo("Datos")
+            a.sync.deleteOldFolders()
+            server.failAfter = cut
+            a.sync.moveTo("Urdimbre")
+            server.failAfter = Int.MAX_VALUE
+            b.write()
+            repeat(4) { problems(b, a) }
+            assertEquals(listOf(null, null), problems(b, a), "cut $cut")
+            assertEquals(a.folder, b.folder, "cut $cut")
+            assertEquals(2, a.log.texts().size, "cut $cut")
+            assertEquals(a.log.all, b.log.all, "cut $cut")
+        }
+    }
+
+    @Test
+    fun whoComesLateGoesThroughAllTheMoves() {
+        val a = Phone().apply { write(); create() }
+        val b = Phone().join()
+        a.sync.moveTo("Datos")
+        a.sync.deleteOldFolders()
+        a.sync.moveTo("Lejos")
+        assertOnlyTheNotice("Datos")
+        // And with a move that started from a place where b had never been.
+        a.sync.moveTo("Urdimbre")
+        a.sync.moveTo("Cerca")
+        b.write()
+        assertNull(b.sync.sync().problem)
+        assertEquals("Cerca", b.folder)
+        assertEquals(2, b.log.texts().size)
+    }
+
+    @Test
+    fun ifTheDataAreNotWhereTheNoticeSaysThePersonIsAsked() {
+        val a = Phone().apply { write(); create() }
+        val b = Phone().join()
+        a.sync.moveTo("Datos")
+        server.delete("Datos")
+        b.write()
+        assertEquals(Problem.Moved, b.sync.sync().problem)
+        assertNull(server.list("Datos"))
+        // The one that was already there puts everything back, and then b finds it.
+        assertNull(a.sync.sync().problem)
+        assertNull(b.sync.sync().problem)
+        assertEquals("Datos", b.folder)
+        assertEquals(2, b.log.texts().size)
     }
 
     @Test
@@ -285,6 +359,63 @@ class MoveTest {
                 assertEquals(phones[0].log.all, phone.log.all, "seed $seed")
             }
             assertNotNull(phones[0].folder)
+        }
+    }
+
+    @Test
+    fun aPhoneCutOffWhileFollowingDoesNotGoOnAlone() {
+        for (cut in 1..40) {
+            server.files.keys.toList().forEach(server::delete)
+            server.list("")?.filter { it.isFolder }?.forEach { server.delete(it.name) }
+            val a = Phone().apply { write(); create() }
+            val b = Phone().join().apply { write(); sync.sync() }
+            a.sync.moveTo("Uno")
+            server.failAfter = cut
+            b.sync.sync()
+            server.failAfter = Int.MAX_VALUE
+            assertNull(a.sync.moveTo("Dos").problem)
+            b.write()
+            if (b.sync.sync().problem == Problem.Moved) b.join(account.copy(folder = "Dos"))
+            repeat(3) { assertEquals(listOf(null, null), problems(a, b), "cut $cut") }
+            assertEquals("Dos", b.folder, "cut $cut")
+            assertEquals(3, a.log.texts().distinct().size, "cut $cut")
+            assertEquals(a.log.all, b.log.all, "cut $cut")
+        }
+    }
+
+    /** Deleting old folders at any time may leave a phone asking where to go, but never writing on its own. */
+    @Test
+    fun manyLivesDeletingOldFolders() {
+        for (seed in 1..(System.getProperty("lives")?.toInt() ?: 60)) {
+            server.files.keys.toList().forEach(server::delete)
+            server.list("")?.filter { it.isFolder }?.forEach { server.delete(it.name) }
+            val random = Random(seed)
+            val phones = listOf(Phone().apply { write(); create() }, Phone().join(), Phone().join())
+            var written = 1
+            server.failures = random
+            repeat(40) {
+                val phone = phones.random(random)
+                when (random.nextInt(10)) {
+                    in 0..3 -> { phone.write(); written++ }
+                    4 -> phone.sync.moveTo(listOf("Urdimbre", "Uno", "Dos/Tres").random(random))
+                    5 -> phone.sync.deleteOldFolders()
+                    else -> phone.sync.sync()
+                }
+                world.time += 60_000
+            }
+            server.failures = null
+            repeat(12) { problems(*phones.toTypedArray()) }
+            val folder = phones.first { it.sync.sync().problem == null }.folder!!
+            for (phone in phones) {
+                val problem = phone.sync.sync().problem
+                assertTrue(problem == null || problem == Problem.Moved, "seed $seed: $problem")
+                if (problem == null) assertEquals(folder, phone.folder, "seed $seed") else phone.join(account.copy(folder = folder))
+            }
+            repeat(3) { problems(*phones.toTypedArray()) }
+            for (phone in phones) {
+                assertEquals(written, phone.log.texts().distinct().size, "seed $seed")
+                assertEquals(phones[0].log.all, phone.log.all, "seed $seed")
+            }
         }
     }
 }

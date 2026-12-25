@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.core
 
+import kotlin.concurrent.Volatile
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -66,15 +67,25 @@ class Agenda(
     /** Actions of ordered projects whose turn has not come. They only appear if they have a date. */
     private val held: Set<String> = emptySet(),
 ) {
-    fun today(day: LocalDate): Today {
-        val taskOfTheDay = choices[day.toString()]?.task
+    /** The screen, the widget and the reminders ask for the same day after each change. */
+    @Volatile
+    private var latest: Today? = null
+
+    fun today(day: LocalDate): Today = latest?.takeIf { it.day == day } ?: findToday(day).also { latest = it }
+
+    private fun findToday(day: LocalDate): Today {
+        val choice = choices[day.toString()]
+        val taskOfTheDay = choice?.task
+        // Nearly always there are none, so the rest is not looked at.
+        val advances = choice?.advanced?.filterValues { it }?.keys.orEmpty()
+        fun hasAdvanced(action: Action) = action.id in advances && !action.isRoutine && isOpen(action)
         val active = actions.filter { it.created <= day && it.statusAt(day) == Status.ACTIVE }
         val (avoid, toDo) = active.partition { it.routineFor(day)?.direction == Direction.AVOID }
         val pending = toDo
-            .filter { !hasAdvanced(it, day) }
+            .filter { !hasAdvanced(it) }
             .mapNotNull { pendingOn(it, day, it.id == taskOfTheDay) }
             .filter {
-                !isMinimum(day) || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
+                choice?.minimum != true || it.isTaskOfTheDay || it.action.importance == Importance.ESSENTIAL
             }
             .sortedWith(
                 compareBy(
@@ -96,7 +107,7 @@ class Agenda(
                 val happened = of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id }
                 Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
             },
-            advanced = active.filter { hasAdvanced(it, day) },
+            advanced = active.filter(::hasAdvanced),
         )
     }
 
@@ -136,7 +147,8 @@ class Agenda(
      * then. What is done nearly every day is left out: it would hide the rest.
      */
     fun upcoming(today: LocalDate, days: Int): List<Pair<LocalDate, List<Pending>>> {
-        val others = Agenda(actions.filterNot { it.isRoutine && it.routineFor(today)?.cadence?.isFrequent == true }, records, held = held)
+        val rare = actions.filter { if (it.isRoutine) it.routineFor(today)?.cadence?.isFrequent != true else isOpen(it) }
+        val others = Agenda(rare, records, held = held)
         // Variants take turns, so each one counts on the ones before being done.
         var turns = records
         fun Pending.withTurn(day: LocalDate): Pending {
@@ -203,9 +215,6 @@ class Agenda(
     private fun isMinimum(day: LocalDate) = choices[day.toString()]?.minimum ?: false
 
     private fun isOpen(action: Action) = isOpen(action, records)
-
-    private fun hasAdvanced(action: Action, day: LocalDate) =
-        choices[day.toString()]?.advanced?.get(action.id) == true && !action.isRoutine && isOpen(action)
 
     private fun postponedTo(action: Action, occasion: Occasion?) =
         of(action).lastOrNull { it.type == RecordType.POSTPONED && it.occasion == occasion?.start }?.postponedTo

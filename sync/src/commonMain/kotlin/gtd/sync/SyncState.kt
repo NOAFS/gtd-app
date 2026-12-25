@@ -20,6 +20,8 @@ data class SyncState(
     val isFresh: Boolean = false,
     /** It has not left any file in the folder yet, so if the others take the folder away they do not wait for it. */
     val isUnseen: Boolean = false,
+    /** It has followed the others here and has left nothing yet. If this has gone too, it cannot know where to. */
+    val isArriving: Boolean = false,
     /** Files this phone has uploaded, by name. */
     val own: Map<String, OwnFile> = emptyMap(),
     /** The furthest this phone may have uploaded of its own changes, even if it was cut off. */
@@ -55,7 +57,7 @@ data class SyncState(
     data class Previous(val epoch: String, val key: String)
 
     /** The same data and password in another folder, where nothing has been uploaded yet. */
-    fun elsewhere() = SyncState(epoch, key, keyFile, device, published = published, known = known)
+    fun elsewhere() = SyncState(epoch, key, keyFile, device, published = published, known = known, isArriving = true)
 
     // Keeps the key out of logs and error messages.
     override fun toString() = "SyncState(epoch=$epoch)"

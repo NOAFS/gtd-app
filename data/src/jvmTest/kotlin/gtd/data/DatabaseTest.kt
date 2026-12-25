@@ -69,6 +69,30 @@ class DatabaseTest {
         folder.deleteRecursively()
     }
 
+    /** What is read in a shorter way must give the same, and what is not as the app writes it must not pass. */
+    @Test fun changesAreReadTheSameHoweverTheyAreWritten() {
+        phone("a").close()
+        fun insert(device: String, seq: Int, body: String) = BundledSQLiteDriver().open(File(folder, "a").path).use { db ->
+            db.prepare("INSERT INTO change (device, seq, time, kind, entity, body) VALUES (?, ?, 5, '', '', ?)").use {
+                it.bindText(1, device)
+                it.bindLong(2, seq.toLong())
+                it.bindText(3, body)
+                it.step()
+            }
+        }
+        insert("one", 1, """{"type":"set","kind":"action","id":"x","field":"name","value":"}\"{"}""")
+        insert("one", 2, """{"kind":"action","type":"set","id":"x","field":"created","value":"2026-03-02"}""")
+        insert("two", 1, """{"type":"record","record":{"id":"r","actionId":"x","type":"DONE","day":"2026-03-02","sequence":1}}""")
+        insert("two", 2, """{"record":{"id":"s","actionId":"x","type":"DONE","day":"2026-03-03","sequence":2},"type":"record"}""")
+        val a = phone("a")
+        assertEquals("}\"{" to DAY, a.action().run { name to created })
+        assertEquals(listOf("r", "s"), a.snapshot.records.of("x").map { it.id })
+        assertEquals(mapOf("one" to 2L, "two" to 2L), a.heads())
+        a.close()
+        insert("two", 3, """{"type":"record","record":{"id":"t","actionId":"x","type":"DONE","day":"2026-03-03","sequence":2},"new":1}""")
+        assertFailsWith<IllegalArgumentException> { phone("a") }
+    }
+
     @Test fun everythingIsThereAfterReopening() {
         val a = phone("a")
         val action = Action(
