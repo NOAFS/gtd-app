@@ -58,12 +58,20 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     var noting by mutableStateOf<Noting?>(null)
 
     /** Completes [pending]. If it has something to note, it asks first. */
-    fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null) {
+    fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null, startsAgain: Boolean = false) {
         val name = pending.action.name
-        fun done(measures: Map<String, Int>, note: String) =
-            offerUndo(message ?: t("$name, hecho", "$name, done"), store.complete(pending, variant, quantity, measures = measures, note = note))
+        fun done(measures: Map<String, Int>, note: String) {
+            val undo = if (startsAgain) store.startReviewsAgain(pending, measures, note) else store.complete(pending, variant, quantity, measures = measures, note = note)
+            offerUndo((message ?: t("$name, hecho", "$name, done")) + nextReview(pending.action.id), undo)
+        }
         if (pending.action.measuresAsked.isEmpty()) done(emptyMap(), "")
         else noting = Noting(pending.action, onSave = ::done)
+    }
+
+    private fun nextReview(id: String): String {
+        val action = store.data.actions[id]?.takeIf { it.isSpaced(store.today) } ?: return ""
+        val day = store.data.agenda.comesBack(action, store.today) ?: return ""
+        return t(". Próximo repaso: ", ". Next review: ") + relativeDate(day, store.today)
     }
 
     /** Shows what was noted when [done] was, to change it or to take the whole back. */

@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,8 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import gtd.core.Agenda
@@ -38,7 +30,6 @@ import gtd.core.Members
 import gtd.core.Project
 import gtd.core.Question
 import gtd.core.Status
-import gtd.core.at
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -55,7 +46,7 @@ fun GoalScreen(ui: Ui, id: String) {
     LaunchedEffect(goal == null) { if (goal == null) ui.nav.back() }
     if (goal == null) return
     var asking by remember { mutableStateOf<Ask?>(null) }
-    val status = goal.status.at(store.today) ?: Status.ACTIVE
+    val status = goal.statusAt(store.today)
     fun change(edit: Goal.() -> Goal): Undo = store.data.goals[id]?.let { store.save(it.edit()) } ?: {}
 
     Page(ui, t("Objetivo", "Goal"), actions = {
@@ -174,7 +165,7 @@ private fun WhatHelps(ui: Ui, goal: Goal) {
 fun GoalsDialog(ui: Ui, chosen: Members, onClose: () -> Unit, onChange: (Members) -> Unit) = ListDialog(
     t("Ayuda a", "It helps"), onClose, closeText = t("Listo", "Done"),
 ) {
-    val goals = ui.store.data.goals.values.filter { (it.status.at(ui.store.today) ?: Status.ACTIVE) != Status.CLOSED || it.id in chosen }
+    val goals = ui.store.data.goals.values.filter { it.statusAt(ui.store.today) != Status.CLOSED || it.id in chosen }
     for (goal in goals.sortedBy { it.order }) {
         val isOn = goal.id in chosen
         SwitchRow(goal.name, null, isOn) { onChange(if (isOn) chosen - goal.id else chosen + (goal.id to true)) }
@@ -234,56 +225,51 @@ fun ConcretizeScreen(ui: Ui, id: String) {
         if (first != null && firstAs == FirstAs.HABIT) ui.nav.open(Route.EditRoutine(first.id))
     }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar(ui, goal.name)
-        LinearProgressIndicator({ (at + 1f) / Question.entries.size }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
-        Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Text(
-                textOf(question),
-                Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            if (question == Question.TIME) {
-                val day = runCatching { LocalDate.parse(answer) }.getOrNull()
-                Choices(
-                    listOf(1, 3, 6, 12).map { n ->
-                        store.today.plus(n, DateTimeUnit.MONTH).toString() to if (n == 1) t("En un mes", "In a month") else t("En $n meses", "In $n months")
-                    },
-                    { it == answer },
-                ) { answer = it }
-                ValueRow(t("Fecha", "Date"), day?.let { relativeDate(it, store.today) } ?: t("Elegir", "Choose")) { isPickingDate = true }
-            } else if (question == Question.ACHIEVABLE) {
-                TimeFields(readNumber(answer)?.toInt(), Modifier.padding(horizontal = 20.dp)) { answer = it?.toString().orEmpty() }
+    QuestionPage(
+        ui, goal.name, textOf(question), at, Question.entries.size,
+        buttons = {
+            if (at < Question.entries.lastIndex) {
+                MainButton(if (answer.isBlank()) t("Saltar", "Skip") else t("Siguiente", "Next")) {
+                    keep()
+                    at++
+                }
             } else {
-                OutlinedTextField(
-                    answer, { answer = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-                )
+                MainButton(t("Crear la meta", "Create the milestone"), onClick = ::finish)
             }
-            Help(ui, goal, question)
-            if (question == Question.FIRST_ACTION && answer.isNotBlank()) {
-                GroupHeader(t("Se creará como", "It will be created as"), null)
-                Choices(
-                    listOf(
-                        FirstAs.ACTION to t("Una acción", "One action"), FirstAs.HABIT to t("Algo que se repite", "Something that repeats"),
-                        FirstAs.PROJECT to t("El principio de un proyecto", "The start of a project"),
-                    ),
-                    { it == firstAs },
-                ) { firstAs = it }
-            }
-        }
-        if (at < Question.entries.lastIndex) {
-            MainButton(if (answer.isBlank()) t("Saltar", "Skip") else t("Siguiente", "Next")) {
+            if (at > 0) QuietButton(t("Pregunta anterior", "Previous question")) {
                 keep()
-                at++
+                at--
             }
+        },
+    ) {
+        if (question == Question.TIME) {
+            val day = runCatching { LocalDate.parse(answer) }.getOrNull()
+            Choices(
+                listOf(1, 3, 6, 12).map { n ->
+                    store.today.plus(n, DateTimeUnit.MONTH).toString() to if (n == 1) t("En un mes", "In a month") else t("En $n meses", "In $n months")
+                },
+                { it == answer },
+            ) { answer = it }
+            ValueRow(t("Fecha", "Date"), day?.let { relativeDate(it, store.today) } ?: t("Elegir", "Choose")) { isPickingDate = true }
+        } else if (question == Question.ACHIEVABLE) {
+            TimeFields(readNumber(answer)?.toInt(), Modifier.padding(horizontal = 20.dp)) { answer = it?.toString().orEmpty() }
         } else {
-            MainButton(t("Crear la meta", "Create the milestone"), onClick = ::finish)
+            OutlinedTextField(
+                answer, { answer = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                shape = MaterialTheme.shapes.medium,
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+            )
         }
-        if (at > 0) QuietButton(t("Pregunta anterior", "Previous question")) {
-            keep()
-            at--
+        Help(ui, goal, question)
+        if (question == Question.FIRST_ACTION && answer.isNotBlank()) {
+            GroupHeader(t("Se creará como", "It will be created as"), null)
+            Choices(
+                listOf(
+                    FirstAs.ACTION to t("Una acción", "One action"), FirstAs.HABIT to t("Algo que se repite", "Something that repeats"),
+                    FirstAs.PROJECT to t("El principio de un proyecto", "The start of a project"),
+                ),
+                { it == firstAs },
+            ) { firstAs = it }
         }
     }
     if (isPickingDate) DateDialog(runCatching { LocalDate.parse(answer) }.getOrNull(), onClose = { isPickingDate = false }, onClear = null) { answer = "$it" }

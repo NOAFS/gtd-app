@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.noafs.urdimbre"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.7"
+        versionCode = 11
+        versionName = "0.3.8"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         // With -Pabi=arm64-v8a, an app for one kind only, which takes up a quarter less.
         ndk { abiFilters += providers.gradleProperty("abi").orNull?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -23,7 +23,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     // The libraries bring their few texts in eighty languages. These are the ones of the app, and

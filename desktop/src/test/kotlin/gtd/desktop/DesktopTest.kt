@@ -11,6 +11,9 @@ import gtd.sync.SyncException
 import gtd.sync.Problem
 import gtd.sync.UnreadableSecrets
 import gtd.sync.WebDavFolder
+import gtd.ui.capture
+import gtd.ui.clarify
+import gtd.ui.inbox
 import gtd.ui.Clarified
 import java.io.File
 import java.nio.file.Files

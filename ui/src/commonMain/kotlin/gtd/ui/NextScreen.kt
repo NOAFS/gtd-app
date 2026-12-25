@@ -26,9 +26,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
+import gtd.core.NextFilter
 import gtd.core.Pending
+import gtd.core.fits
 
-private enum class Filter { TIME, TAG, PLACE }
+private enum class Asked { GROUPING, TIME, TAG, PLACE }
 
 /** What can be done at any moment, for when there is some time to spare. */
 @Composable
@@ -39,8 +41,10 @@ fun NextScreen(ui: Ui) {
     // Of each tag that filters, whether only those that have it are shown, or they are hidden.
     var tagFilter by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     var place by rememberSaveable { mutableStateOf<String?>(null) }
-    var choosing by remember { mutableStateOf<Filter?>(null) }
+    var choosing by remember { mutableStateOf<Asked?>(null) }
     var options by remember { mutableStateOf<Action?>(null) }
+    // What is closed is only for a while: something not seen here would be forgotten.
+    var closed by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val all = remember(data, store.today) { data.agenda.next(store.today) }
     val tags = tagFilter.filterKeys { it in data.tags }
     fun turn(tag: String) {
@@ -52,12 +56,11 @@ fun NextScreen(ui: Ui) {
     }
     val shown = tags.filterValues { it }.keys
     val hidden = tags.filterValues { !it }.keys
-    val next = all.filter { a ->
-        (minutes == null || a.minutes?.let { it <= minutes!! } == true) &&
-            (shown.isEmpty() || shown.any { a.tags[it] == true }) &&
-            hidden.none { a.tags[it] == true } &&
-            (place == null || data.placesAbove(a.place).any { it.id == place })
-    }
+    val filter = NextFilter(minutes, shown, hidden, place)
+    val next = all.filter { data.fits(it, filter) }
+
+    val grouping = store.grouping.takeIf { it in data.groupings } ?: Grouping.NONE
+    val groups = remember(data, next, grouping, shown) { store.groupsOf(next, grouping, shown) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") { ScreenTitle(nameOf(Tab.NEXT)) }
@@ -74,15 +77,18 @@ fun NextScreen(ui: Ui) {
                     Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(minutes != null, { if (minutes == null) choosing = Filter.TIME else minutes = null }, {
+                    FilterChip(grouping != Grouping.NONE, { choosing = Asked.GROUPING }, {
+                        Text(if (grouping == Grouping.NONE) t("Agrupar", "Group") else nameOf(grouping))
+                    })
+                    FilterChip(minutes != null, { if (minutes == null) choosing = Asked.TIME else minutes = null }, {
                         Text(minutes?.let { t("Hasta ", "Up to ") + duration(it) } ?: t("Tiempo", "Time"))
                     })
                     if (data.tags.isNotEmpty()) {
                         for ((tag, isShown) in tags) TagChip("#" + data.tags.getValue(tag).name, isShown) { turn(tag) }
-                        FilterChip(false, { choosing = Filter.TAG }, { Text(if (tags.isEmpty()) t("Etiquetas", "Tags") else t("Más etiquetas", "More tags")) })
+                        FilterChip(false, { choosing = Asked.TAG }, { Text(if (tags.isEmpty()) t("Etiquetas", "Tags") else t("Más etiquetas", "More tags")) })
                     }
                     if (data.areas.isNotEmpty() || data.projects.isNotEmpty()) {
-                        FilterChip(place != null, { if (place == null) choosing = Filter.PLACE else place = null }, {
+                        FilterChip(place != null, { if (place == null) choosing = Asked.PLACE else place = null }, {
                             Text(place?.let { nameOfPlace(data.place(it)) } ?: t("Sitio", "Place"))
                         })
                     }
@@ -101,16 +107,33 @@ fun NextScreen(ui: Ui) {
                 }
             }
         }
-        items(next.size, key = { next[it].id }) { i ->
-            val action = next[i]
-            InBlock(i == 0, i == next.lastIndex) { ActionRow(action.name, noteOf(ui, action), false, { ui.touch(action) }, { options = action }) }
+        if (next.isNotEmpty()) for (group in groups) {
+            val id = "$grouping-${group.id}"
+            val isOpen = id !in closed
+            if (grouping != Grouping.NONE) item(key = id) {
+                GroupHeader(group.title, "${group.actions.size}", isOpen) { closed = if (isOpen) closed + id else closed - id }
+            }
+            if (isOpen) items(group.actions.size, key = { "$id-${group.actions[it].id}" }) { i ->
+                val action = group.actions[i]
+                InBlock(i == 0, i == group.actions.lastIndex) {
+                    ActionRow(action.name, noteOf(ui, action, without = group.id), false, { ui.touch(action) }, { options = action })
+                }
+            }
         }
     }
 
     options?.let { OptionsSheet(ui, Pending(it, null), onClose = { options = null }) }
     val close = { choosing = null }
     when (choosing) {
-        Filter.TIME -> ListDialog(t("¿Cuánto tiempo tienes?", "How much time do you have?"), close) {
+        Asked.GROUPING -> ListDialog(t("Agrupar", "Group"), close) {
+            for (one in data.groupings) {
+                OptionRow(nameOf(one)) {
+                    store.groupBy(one)
+                    close()
+                }
+            }
+        }
+        Asked.TIME -> ListDialog(t("¿Cuánto tiempo tienes?", "How much time do you have?"), close) {
             for (n in listOf(5, 15, 30, 60)) {
                 OptionRow(duration(n)) {
                     minutes = n
@@ -118,7 +141,7 @@ fun NextScreen(ui: Ui) {
                 }
             }
         }
-        Filter.TAG -> ListDialog(t("Etiquetas", "Tags"), close, closeText = t("Listo", "Done")) {
+        Asked.TAG -> ListDialog(t("Etiquetas", "Tags"), close, closeText = t("Listo", "Done")) {
             Text(
                 t("Un toque muestra solo esas. Otro las oculta. El tercero quita el filtro.", "One touch shows only those. Another hides them. The third removes the filter."),
                 Modifier.padding(bottom = 8.dp),
@@ -128,7 +151,7 @@ fun NextScreen(ui: Ui) {
                 for (one in data.tags.values.sortedBy { it.name.lowercase() }) TagChip(one.name, tags[one.id]) { turn(one.id) }
             }
         }
-        Filter.PLACE -> PlaceDialog(ui, withNone = false, onClose = close) { place = it }
+        Asked.PLACE -> PlaceDialog(ui, withNone = false, onClose = close) { place = it }
         null -> Unit
     }
 }
@@ -148,15 +171,17 @@ private fun TagChip(name: String, isShown: Boolean?, onClick: () -> Unit) = Filt
     leadingIcon = isShown?.let { { if (it) CheckIcon() else MinusIcon() } },
 )
 
-/** Completes an action, or shows its steps if any is left. */
-fun Ui.touch(action: Action) {
-    if (action.steps.values.any { !it.done }) return nav.open(Route.EditAction(action.id))
-    complete(Pending(action, null))
+/** Completes something, or shows its steps if any is left. */
+fun Ui.touch(pending: Pending) {
+    if (pending.action.steps.values.any { !it.done }) nav.open(Route.EditAction(pending.action.id)) else complete(pending)
 }
 
-private fun noteOf(ui: Ui, action: Action): String? = listOfNotNull(
-    ui.store.data.place(action.place)?.let(::nameOfPlace),
+fun Ui.touch(action: Action) = touch(Pending(action, null))
+
+/** What the title of its group already says, the place or tag [without], is left out. */
+private fun noteOf(ui: Ui, action: Action, without: String): String? = listOfNotNull(
+    ui.store.data.place(action.place)?.takeIf { it.id != without }?.let(::nameOfPlace),
     action.minutes?.let(::duration),
     action.due?.let { t("antes del ", "by ") + relativeDate(it, ui.store.today) },
-    action.tags.keys.mapNotNull { id -> ui.store.data.tags[id]?.let { "#${it.name}" } }.joinToString(" ").ifEmpty { null },
+    action.tags.keys.filter { it != without }.mapNotNull { id -> ui.store.data.tags[id]?.let { "#${it.name}" } }.joinToString(" ").ifEmpty { null },
 ).joinToString(" · ").ifEmpty { null }

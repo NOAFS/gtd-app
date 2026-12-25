@@ -14,8 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
-import gtd.core.Area
-import gtd.core.Project
 import gtd.core.Proposal
 import gtd.core.ProposalKind
 import kotlinx.coroutines.delay
@@ -78,11 +76,7 @@ private fun details(ui: Ui, proposal: Proposal, action: Action?): List<Pair<Stri
         if (new == null || new == old) return
         add(name to if (old == null || show(old).isEmpty()) show(new) else "${show(old)} → ${show(new)}")
     }
-    fun placeName(id: String) = when (val place = ui.store.data.place(id)) {
-        is Project -> place.name
-        is Area -> place.name
-        else -> t("un sitio que ya no existe", "a place that no longer exists")
-    }
+    fun placeName(id: String) = ui.store.data.place(id)?.name ?: t("un sitio que ya no existe", "a place that no longer exists")
     if (proposal.kind == ProposalKind.CHANGE) change(t("Nombre", "Name"), proposal.name, action?.name) { it }
     change(t("En", "In"), proposal.place, action?.place, ::placeName)
     change(t("Fecha límite", "Deadline"), proposal.due, action?.due) { "${shortDate(it)}, ${it.year}" }

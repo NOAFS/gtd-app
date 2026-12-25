@@ -11,11 +11,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Goal(
     override val id: String,
-    val name: String,
+    override val name: String,
     val created: LocalDate,
     /** The area it lives in. */
     val place: String? = null,
-    val status: Timeline<Status> = emptyMap(),
+    override val status: Timeline<Status> = emptyMap(),
     /** Why it was closed, in the person's words. */
     val closing: String = "",
     /** How it is going, as the person sees it. */
@@ -24,8 +24,8 @@ data class Goal(
     val milestones: Map<String, Milestone> = emptyMap(),
     /** Answers of a «Concretar» left halfway, by the name of the [Question]. */
     val answers: Map<String, String> = emptyMap(),
-    val order: Double = 0.0,
-) : Entity {
+    override val order: Double = 0.0,
+) : Lasting {
     /** The one being worked on, if there is one. */
     val current: Map.Entry<String, Milestone>?
         get() = milestones.entries.filter { it.value.result == null }.minWithOrNull(compareBy({ it.value.created }, { it.key }))

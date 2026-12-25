@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.assistant
 
-import gtd.core.Area
-import gtd.core.Project
 import gtd.sync.Account
 import gtd.sync.NextcloudLogin
 import gtd.sync.Problem
@@ -172,13 +170,7 @@ private fun status(session: Session) {
         println("Connected to ${status.account?.server}, folder ${status.account?.folder}.")
         status.lastSuccess?.let { println("Up to date: ${java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0)}") }
         status.problem?.let { println("The last time, ${explain(it)}.") }
-        val hidden = session.settings.privatePlaces.map { id ->
-            when (val place = db.snapshot.place(id)) {
-                is Area -> place.name
-                is Project -> place.name
-                else -> "something already deleted"
-            }
-        } + listOfNotNull("the inbox".takeIf { session.settings.privateInbox })
+        val hidden = session.settings.privatePlaces.map { db.snapshot.place(it)?.name ?: "something already deleted" } + listOfNotNull("the inbox".takeIf { session.settings.privateInbox })
         println("Hidden from the assistant: ${hidden.ifEmpty { listOf("nothing") }.joinToString()}.")
     }
 }

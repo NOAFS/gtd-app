@@ -21,8 +21,10 @@ import gtd.core.Gain
 import gtd.core.Goal
 import gtd.core.Project
 import gtd.core.Status
-import gtd.core.at
-import gtd.core.log.Snapshot
+import gtd.core.actionsAt
+import gtd.core.movableFrom
+import gtd.core.orderAfter
+import gtd.core.orderToMoveUp
 import gtd.core.routineFor
 import gtd.data.Database
 
@@ -37,12 +39,6 @@ fun LooseScreen(ui: Ui) = Page(ui, nameOfPlace(null)) {
     ActionsOf(ui, null)
 }
 
-/** What is still to be done in [place], or in none, in the order of its screen. */
-internal fun Snapshot.movableFrom(place: String?) =
-    actionsAt(place).filter { it.isRoutine || Agenda.isOpen(it, records) }.sortedBy { it.isRoutine }
-
-internal fun Snapshot.countLoose() = movableFrom(null).size
-
 /** An area or a project, with everything in it. */
 @Composable
 fun PlaceScreen(ui: Ui, id: String) {
@@ -53,12 +49,11 @@ fun PlaceScreen(ui: Ui, id: String) {
     LaunchedEffect(place == null) { if (place == null) ui.nav.back() }
     if (place == null) return
     var asking by remember { mutableStateOf<PlaceQuestion?>(null) }
-    val own = if (place is Project) place.status else (place as Area).status
-    val status = own.at(store.today) ?: Status.ACTIVE
+    val status = place.statusAt(store.today)
 
-    fun change(to: Status) = ui.offerUndo("${nameOfPlace(place)}: ${nameOf(to).lowercase()}", store.setStatus(place, to))
+    fun change(to: Status) = ui.offerUndo("${place.name}: ${nameOf(to).lowercase()}", store.setStatus(place, to))
 
-    Page(ui, nameOfPlace(place), actions = {
+    Page(ui, place.name, actions = {
         MoreMenu {
             Item(t("Cambiar el nombre", "Rename")) { asking = PlaceQuestion.NAME }
             Item(t("Mover", "Move")) { asking = PlaceQuestion.PLACE }
@@ -72,7 +67,7 @@ fun PlaceScreen(ui: Ui, id: String) {
             if (status != Status.CLOSED) Item(t("Cerrar", "Close")) { change(Status.CLOSED) }
             Item(t("Copiar enlace", "Copy link")) { ui.copyLink(place) }
             Item(t("Borrar", "Delete")) {
-                ui.offerUndo(t("${nameOfPlace(place)}, borrado", "${nameOfPlace(place)}, deleted"), store.deletePlace(place))
+                ui.offerUndo(t("${place.name}, borrado", "${place.name}, deleted"), store.deletePlace(place))
             }
         }
     }) {
@@ -128,7 +123,7 @@ fun PlaceScreen(ui: Ui, id: String) {
 
     val close = { asking = null }
     when (asking) {
-        PlaceQuestion.NAME -> AskDialog(t("Nombre", "Name"), nameOfPlace(place), onClose = close) {
+        PlaceQuestion.NAME -> AskDialog(t("Nombre", "Name"), place.name, onClose = close) {
             store.save(if (place is Project) place.copy(name = it) else (place as Area).copy(name = it))
         }
         PlaceQuestion.PLACE -> PlaceDialog(ui, withProjects = false, without = id, onClose = close) {
@@ -136,7 +131,7 @@ fun PlaceScreen(ui: Ui, id: String) {
         }
         PlaceQuestion.NEW_PROJECT -> AskNewProject(ui, id, close)
         PlaceQuestion.NEW_AREA -> AskDialog(t("Nombre del área", "Name of the area"), onClose = close) {
-            store.save(Area(Database.newId(), it, parent = id, order = (data.areas.values.maxOfOrNull { a -> a.order } ?: 0.0) + 1))
+            store.save(store.newArea(it, parent = id))
         }
         PlaceQuestion.NEW_GOAL -> AskNewGoal(ui, id, close)
         PlaceQuestion.GOALS -> GoalsDialog(ui, (place as Project).goals, close) { goals ->
@@ -152,7 +147,8 @@ fun PlaceScreen(ui: Ui, id: String) {
 @Composable
 internal fun AskNewProject(ui: Ui, place: String?, onClose: () -> Unit) =
     AskDialog(t("Nombre del proyecto", "Name of the project"), help = t("Algo que se termina y necesita varias acciones.", "Something that finishes and needs several actions."), onClose = onClose) {
-        val project = Project(Database.newId(), it, ui.store.today, place, order = ui.store.nextProjectOrder(place))
+        val others = ui.store.data.projects.values.filter { p -> p.place == place }
+        val project = Project(Database.newId(), it, ui.store.today, place, order = others.orderAfter { p -> p.order })
         ui.store.save(project)
         ui.nav.open(Route.ShowPlace(project.id))
     }
@@ -160,35 +156,20 @@ internal fun AskNewProject(ui: Ui, place: String?, onClose: () -> Unit) =
 @Composable
 internal fun AskNewGoal(ui: Ui, place: String?, onClose: () -> Unit) =
     AskDialog(t("¿Qué quieres lograr?", "What do you want to achieve?"), onClose = onClose) {
-        val goal = Goal(Database.newId(), it, ui.store.today, place, order = (ui.store.data.goals.values.maxOfOrNull { g -> g.order } ?: 0.0) + 1)
+        val goal = Goal(Database.newId(), it, ui.store.today, place, order = ui.store.data.goals.values.orderAfter { g -> g.order })
         ui.store.save(goal)
         ui.nav.open(Route.ShowGoal(goal.id))
     }
 
-private fun AppStore.nextProjectOrder(place: String?) =
-    (data.projects.values.filter { it.place == place }.maxOfOrNull { it.order } ?: 0.0) + 1
-
-/** Where something has to go to be just before the one above it. Only it changes, and not its neighbours. */
-internal fun orderAbove(orders: List<Double>, at: Int): Double =
-    if (at < 2) orders[0] - 1 else (orders[at - 2] + orders[at - 1]) / 2
-
 internal fun Ui.moveUp(one: Entity) {
-    val data = store.data
-    fun <T : Entity> among(list: List<T>, order: (T) -> Double): Double? {
-        val at = list.indexOfFirst { it.id == one.id }
-        return if (at < 1) null else orderAbove(list.map(order), at)
-    }
-    when (one) {
-        is Project -> among(data.projects.values.filter { it.place == one.place }.sortedBy { it.order }) { it.order }?.let { store.save(one.copy(order = it)) }
-        is Area -> among(data.areas.values.filter { it.parent == one.parent }.sortedBy { it.order }) { it.order }?.let { store.save(one.copy(order = it)) }
-        is Action -> among(
-            data.actionsAt(data.place(one.place)?.id).filter { it.isRoutine == one.isRoutine && (it.isRoutine || Agenda.isOpen(it, data.records)) },
-        ) { it.order }?.let { store.save(one.copy(order = it)) }
+    store.data.orderToMoveUp(one)?.let { order ->
+        when (one) {
+            is Project -> store.save(one.copy(order = order))
+            is Area -> store.save(one.copy(order = order))
+            is Action -> store.save(one.copy(order = order))
+        }
     }
 }
-
-/** What is in [place] or, if it is null, in none that still exists. */
-private fun Snapshot.actionsAt(place: String?) = actions.values.filter { if (place == null) place(it.place) == null else it.place == place }.sortedWith(compareBy({ it.order }, { it.created }))
 
 @Composable
 private fun ActionsOf(ui: Ui, place: String?) {

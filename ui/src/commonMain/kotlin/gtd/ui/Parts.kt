@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +26,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -96,6 +96,30 @@ fun Page(ui: Ui, title: String, over: String? = null, actions: @Composable RowSc
         TopBar(ui, title, over, actions)
         Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp), content)
     }
+
+/** A screen that asks [question], the one [at] of [count], with the [buttons] to go on always in sight. */
+@Composable
+internal fun QuestionPage(
+    ui: Ui,
+    title: String,
+    question: String,
+    at: Int,
+    count: Int,
+    buttons: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) = Column(Modifier.fillMaxSize().imePadding()) {
+    TopBar(ui, title)
+    LinearProgressIndicator({ (at + 1f) / count }, Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+    Blocks(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Text(
+            question,
+            Modifier.padding(horizontal = 20.dp, vertical = 16.dp).semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        content()
+    }
+    buttons()
+}
 
 class MenuScope(private val close: () -> Unit) {
     @Composable
@@ -210,7 +234,7 @@ fun SavedText(
 
 /** Adds something with a line of text. Stays ready to add another. */
 @Composable
-fun AddField(hint: String, modifier: Modifier = Modifier, onAdd: (String) -> Unit) {
+fun AddField(hint: String, modifier: Modifier = Modifier, isNumber: Boolean = false, onAdd: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     fun add() {
         if (text.isNotBlank()) onAdd(text.trim())
@@ -222,7 +246,10 @@ fun AddField(hint: String, modifier: Modifier = Modifier, onAdd: (String) -> Uni
         placeholder = { Text(hint) },
         singleLine = true,
         shape = MaterialTheme.shapes.medium,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            keyboardType = if (isNumber) KeyboardType.Number else KeyboardType.Text, imeAction = ImeAction.Done,
+        ),
         keyboardActions = KeyboardActions(onDone = { add() }),
         trailingIcon = {
             if (text.isNotBlank()) {
@@ -360,6 +387,25 @@ fun Notice(title: String, text: String, onClose: () -> Unit) = AlertDialog(
     text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
     confirmButton = { TextButton(onClose) { Text(t("Entendido", "Got it")) } },
 )
+
+/** Asks before doing something. The button that does it says what it is: [action]. */
+@Composable
+fun ConfirmDialog(title: String, text: String, action: String, onClose: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+    onDismissRequest = onClose,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = {
+        TextButton({
+            onClose()
+            onConfirm()
+        }) { Text(action) }
+    },
+    dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+)
+
+/** Something is being done, and nobody knows how long it will take. */
+@Composable
+fun WorkingBar() = LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
 
 @Composable
 fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Unit) = Button(

@@ -97,6 +97,15 @@ fun OptionsSheet(ui: Ui, pending: Pending, onClose: () -> Unit) {
                     onClose()
                 }
             }
+            if (action.isSpaced(today)) {
+                OptionRow(
+                    t("Hecho, y volver a empezar", "Done, and start again"),
+                    t("Si ya no te acordabas. Los repasos vuelven a ir seguidos.", "If you had forgotten it. The reviews are close together again."),
+                ) {
+                    ui.complete(pending, startsAgain = true)
+                    onClose()
+                }
+            }
             if (action.quantity != null) {
                 OptionRow(t("Hecho, con otra cantidad", "Done, with another amount")) { asking = Asking.QUANTITY }
             }

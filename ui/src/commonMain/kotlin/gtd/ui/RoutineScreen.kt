@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
+import gtd.core.Agenda
 import gtd.core.Cadence
 import gtd.core.Direction
 import gtd.core.IfMissed
@@ -28,13 +33,22 @@ import gtd.core.VariantRule
 import gtd.core.Variants
 import gtd.core.at
 import gtd.core.occasions
+import gtd.core.routineFor
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 
-private enum class Shape { ONCE, WEEKDAYS, EVERY, AFTER, QUOTA }
+private enum class Shape { ONCE, WEEKDAYS, EVERY, AFTER, SPACED, QUOTA }
+
+/** Days between one review and the next, for whoever does not want to think about it. */
+private val USUAL_WAITS = listOf(1, 2, 3, 7, 14, 30, 60)
+
+private const val LONGEST_WAIT = 3650
+
+/** Whether it is reviewed after waits that grow. */
+internal fun Action.isSpaced(day: LocalDate) = (routineFor(day)?.cadence as? Cadence.AfterLast)?.isSpaced == true
 
 private enum class Turn { ORDER, WEEKS, HAND }
 
@@ -44,6 +58,8 @@ private data class Draft(
     val days: Set<DayOfWeek>,
     val n: Int,
     val unit: Period,
+    /** The days between reviews, from the shortest wait to the longest. */
+    val waits: List<Int>,
     val times: Int,
     val per: Period,
     val start: LocalDate,
@@ -70,12 +86,13 @@ private data class Draft(
             Shape.WEEKDAYS -> Cadence.Weekdays(days)
             Shape.EVERY -> Cadence.Every(n, unit, start)
             Shape.AFTER -> Cadence.AfterLast(n, unit, start)
+            Shape.SPACED -> Cadence.AfterLast(waits.last(), Period.DAY, start, waits.dropLast(1))
             Shape.QUOTA -> Cadence.Quota(times, per)
         }
         return Routine(
             cadence,
             window = if (shape == Shape.QUOTA) per else if (canBeWide) window else Period.DAY,
-            ifMissed = if (shape != Shape.AFTER && (expires || avoid)) IfMissed.EXPIRES else IfMissed.WAITS,
+            ifMissed = if (shape != Shape.AFTER && shape != Shape.SPACED && (expires || avoid)) IfMissed.EXPIRES else IfMissed.WAITS,
             direction = if (avoid) Direction.AVOID else Direction.DO,
         )
     }
@@ -90,6 +107,14 @@ private data class Draft(
             },
         )
     }
+
+    /** [action] with this from [today] on. */
+    fun applyTo(action: Action, today: LocalDate): Action {
+        val routine = routine()
+        // Whatever was going to hold later is replaced too.
+        val timeline = if (routine == null) emptyMap() else action.routine.filterKeys { it < today } + (today to routine)
+        return action.copy(routine = timeline, variants = if (routine == null || avoid) null else variants(), due = action.due.takeIf { routine == null })
+    }
 }
 
 private fun draftOf(action: Action, today: LocalDate): Draft {
@@ -101,12 +126,13 @@ private fun draftOf(action: Action, today: LocalDate): Draft {
             null -> Shape.EVERY
             is Cadence.Weekdays -> Shape.WEEKDAYS
             is Cadence.Every -> Shape.EVERY
-            is Cadence.AfterLast -> Shape.AFTER
+            is Cadence.AfterLast -> if (cadence.isSpaced) Shape.SPACED else Shape.AFTER
             is Cadence.Quota -> Shape.QUOTA
         },
         days = (cadence as? Cadence.Weekdays)?.days ?: setOf(today.dayOfWeek),
         n = (cadence as? Cadence.Every)?.n ?: (cadence as? Cadence.AfterLast)?.n ?: 1,
         unit = (cadence as? Cadence.Every)?.unit ?: (cadence as? Cadence.AfterLast)?.unit ?: Period.DAY,
+        waits = (cadence as? Cadence.AfterLast)?.takeIf { it.isSpaced }?.let { it.before + it.n } ?: USUAL_WAITS,
         times = (cadence as? Cadence.Quota)?.times ?: 2,
         per = (cadence as? Cadence.Quota)?.per ?: Period.WEEK,
         start = (cadence as? Cadence.Every)?.anchor ?: (cadence as? Cadence.AfterLast)?.first ?: action.due ?: today,
@@ -134,12 +160,7 @@ fun RoutineScreen(ui: Ui, id: String) {
     val today = store.today
     var d by remember { mutableStateOf(draftOf(action, today)) }
     var isPickingDate by remember { mutableStateOf(false) }
-    val result = remember(d) {
-        val routine = d.routine()
-        // Whatever was going to hold later is replaced too.
-        val timeline = if (routine == null) emptyMap() else action.routine.filterKeys { it < today } + (today to routine)
-        action.copy(routine = timeline, variants = if (routine == null || d.avoid) null else d.variants(), due = action.due.takeIf { routine == null })
-    }
+    val result = remember(d) { d.applyTo(action, today) }
 
     Page(ui, action.name, over = t("Repetición", "Repeats")) {
         Choices(
@@ -148,9 +169,14 @@ fun RoutineScreen(ui: Ui, id: String) {
                 Shape.WEEKDAYS to t("Días de la semana", "Days of the week"),
                 Shape.EVERY to t("Cada cierto tiempo", "Every so often"),
                 Shape.AFTER to t("Después de la última vez", "After the last time"),
+                Shape.SPACED to t("Repasos, cada vez más separados", "Reviews, further and further apart"),
                 Shape.QUOTA to t("Varias veces por semana o mes", "Several times a week or month"),
             ),
-            { it == d.shape }, { d = d.copy(shape = it, avoid = d.avoid && (it == Shape.EVERY || it == Shape.WEEKDAYS)) },
+            { it == d.shape }, {
+                // Reviews count what was done since they start, so what was done for another reason stays out.
+                val start = if (it == Shape.SPACED && !action.isSpaced(today)) today else d.start
+                d = d.copy(shape = it, start = start, avoid = d.avoid && (it == Shape.EVERY || it == Shape.WEEKDAYS))
+            },
         )
 
         when (d.shape) {
@@ -175,6 +201,18 @@ fun RoutineScreen(ui: Ui, id: String) {
                 )
                 ValueRow(t("Empieza", "Starts"), relativeDate(d.start, today)) { isPickingDate = true }
             }
+            Shape.SPACED -> {
+                GroupHeader(t("Días entre un repaso y el siguiente", "Days between one review and the next"), null)
+                WaitsEditor(d.waits) { d = d.copy(waits = it) }
+                Hint(
+                    if (d.waits.last() == 1) t("Vuelve al día siguiente de hacerlo.", "It comes back the day after you do it.")
+                    else t(
+                        "Cada vez que lo haces, tarda un poco más en volver. Al llegar al final sigue cada ${d.waits.last()} días.",
+                        "Each time you do it, it takes a little longer to come back. At the end it goes on every ${d.waits.last()} days.",
+                    ),
+                )
+                ValueRow(t("Empieza", "Starts"), relativeDate(d.start, today)) { isPickingDate = true }
+            }
             Shape.QUOTA -> {
                 NewBlock()
                 Stepper(t("Veces", "Times"), d.times, 1..(if (d.per == Period.WEEK) 7 else 28)) { d = d.copy(times = it) }
@@ -187,32 +225,12 @@ fun RoutineScreen(ui: Ui, id: String) {
 
         if (d.canBeWide) {
             GroupHeader(t("Cuándo se puede hacer", "When it can be done"), null)
-            Choices(
-                listOf(
-                    Period.DAY to t("Ese día", "That day"),
-                    Period.WEEK to t("Cualquier día de esa semana", "Any day of that week"),
-                    Period.MONTH to t("Cualquier día de ese mes", "Any day of that month"),
-                ).filter { it.first != Period.MONTH || d.unit == Period.MONTH },
-                { it == d.window }, { d = d.copy(window = it) },
-            )
+            WindowChoice(d) { d = d.copy(window = it) }
         }
 
-        if (d.shape != Shape.ONCE && d.shape != Shape.AFTER && !d.avoid) {
+        if (d.shape != Shape.ONCE && d.shape != Shape.AFTER && d.shape != Shape.SPACED && !d.avoid) {
             GroupHeader(t("Si no se hace", "If it is not done"), null)
-            Choices(
-                listOf(true to t("Caduca", "Expires"), false to t("Sigue pendiente", "Stays pending")),
-                { it == d.expires }, { d = d.copy(expires = it) },
-            )
-            Hint(
-                if (d.expires) t(
-                    "Es un hábito: si pasa el momento, se deja pasar. Si el lunes no meditas, el martes no te lo reclama y el lunes queda sin hacer.",
-                    "It is a habit: when the moment is gone, it is gone. If you do not meditate on Monday, Tuesday does not ask you for it, and Monday stays undone.",
-                )
-                else t(
-                    "Es una tarea que vuelve: sigue pendiente hasta hacerla, y nunca se acumulan dos. Si el lunes no sacas la basura, el martes sigue en Hoy.",
-                    "It is a task that comes back: it stays until done, and two never pile up. If you do not take the rubbish out on Monday, it is still in Today on Tuesday.",
-                ),
-            )
+            ExpiresChoice(d.expires) { d = d.copy(expires = it) }
         }
         if (d.shape == Shape.EVERY || d.shape == Shape.WEEKDAYS) {
             NewBlock()
@@ -226,10 +244,13 @@ fun RoutineScreen(ui: Ui, id: String) {
         if (d.shape != Shape.ONCE && !d.avoid) VariantsEditor(d) { d = it }
 
         if (d.shape != Shape.ONCE) {
-            val next = remember(result) { nextDays(result, today) }
+            val next = remember(result, store.data) {
+                if (d.shape == Shape.SPACED) nextReviews(Agenda(listOf(result), store.data.records), result, today) else nextDays(result, today)
+            }
             GroupHeader(t("Próximas", "Coming"), null)
+            if (d.shape == Shape.SPACED) Hint(t("Si haces cada repaso el día que toca:", "If you do each review on its day:"))
             Hint(next.ifEmpty { t("Según cuándo se haga", "Depending on when it is done") })
-            val busy = remember(result, store.data) { fullDays(store.review, result, today) }
+            val busy = remember(result, store.data) { fullDays(store.review, result) }
             if (busy.isNotEmpty()) {
                 Text(
                     busy.joinToString("\n"),
@@ -248,6 +269,49 @@ fun RoutineScreen(ui: Ui, id: String) {
         }
     }
     if (isPickingDate) DateDialog(d.start, onClose = { isPickingDate = false }) { d = d.copy(start = it) }
+}
+
+/** The waits as chips, always from the shortest to the longest. */
+@Composable
+private fun WaitsEditor(waits: List<Int>, onChange: (List<Int>) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (n in waits) InputChip(
+            false, { onChange(waits - n) }, { Text("$n") },
+            Modifier.semantics { contentDescription = t("Quitar la espera de $n días", "Remove the wait of $n days") },
+            enabled = waits.size > 1, trailingIcon = { CloseIcon() },
+        )
+    }
+    AddField(t("Añadir otra espera, en días", "Add another wait, in days"), isNumber = true) { text ->
+        text.toIntOrNull()?.takeIf { it in 1..LONGEST_WAIT }?.let { onChange((waits + it).distinct().sorted()) }
+    }
+}
+
+@Composable
+private fun WindowChoice(d: Draft, onChange: (Period) -> Unit) = Choices(
+    listOf(
+        Period.DAY to t("Ese día", "That day"),
+        Period.WEEK to t("Cualquier día de esa semana", "Any day of that week"),
+        Period.MONTH to t("Cualquier día de ese mes", "Any day of that month"),
+    ).filter { it.first != Period.MONTH || d.unit == Period.MONTH },
+    { it == d.window }, onChange,
+)
+
+@Composable
+private fun ExpiresChoice(expires: Boolean, onChange: (Boolean) -> Unit) {
+    Choices(
+        listOf(true to t("Caduca", "Expires"), false to t("Sigue pendiente", "Stays pending")),
+        { it == expires }, onChange,
+    )
+    Hint(
+        if (expires) t(
+            "Es un hábito: si pasa el momento, se deja pasar. Si el lunes no meditas, el martes no te lo reclama y el lunes queda sin hacer.",
+            "It is a habit: when the moment is gone, it is gone. If you do not meditate on Monday, Tuesday does not ask you for it, and Monday stays undone.",
+        )
+        else t(
+            "Es una tarea que vuelve: sigue pendiente hasta hacerla, y nunca se acumulan dos. Si el lunes no sacas la basura, el martes sigue en Hoy.",
+            "It is a task that comes back: it stays until done, and two never pile up. If you do not take the rubbish out on Monday, it is still in Today on Tuesday.",
+        ),
+    )
 }
 
 @Composable
@@ -310,26 +374,21 @@ fun Stepper(name: String, value: Int, range: IntRange, onChange: (Int) -> Unit) 
     ) { PlusIcon() }
 }
 
+private fun nextReviews(agenda: Agenda, action: Action, today: LocalDate): String =
+    agenda.comingIfDone(action, today, 6).joinToString(", ") { relativeDate(it, today) }
+
 private fun nextDays(action: Action, today: LocalDate): String =
     action.occasions(today, today.plus(400, DateTimeUnit.DAY)).take(4).joinToString(", ") {
         if (it.start == it.end) relativeDate(it.start, today)
         else t("del ${shortDate(it.start)} al ${shortDate(it.end)}", "${shortDate(it.start)} to ${shortDate(it.end)}")
     }
 
-/**
- * The days that would go over the time there is: those of a week in a routine, and its date in a
- * one-off action. If [isNew], only those that it makes worse than they already are.
- */
-internal fun fullDays(review: Review, action: Action, today: LocalDate, isNew: Boolean = true): List<String> {
-    val days = if (action.isRoutine) (0..6).map { today.plus(it, DateTimeUnit.DAY) } else listOfNotNull(action.due?.takeIf { it >= today })
-    return days.mapNotNull { day ->
-        val load = review.load(day, action)
-        val before = (if (isNew) review.load(day) else review.load(day, action.copy(minutes = null))).minutes
-        if (!load.isTooMuch || load.minutes <= before) return@mapNotNull null
-        val name = if (action.isRoutine) dayName(day.dayOfWeek.isoDayNumber) else longDate(day)
+/** Says which days [action] leaves with more than fits in them. */
+internal fun fullDays(review: Review, action: Action, isNew: Boolean = true): List<String> =
+    review.overloadedBy(action, isNew).map { load ->
+        val name = if (action.isRoutine) dayName(load.day.dayOfWeek.isoDayNumber) else longDate(load.day)
         t(
             "Con esta, el $name suma ${duration(load.minutes)}. Tu límite es ${duration(load.limit!!)}.",
             "With this one, $name adds up to ${duration(load.minutes)}. Your limit is ${duration(load.limit!!)}.",
         )
     }
-}

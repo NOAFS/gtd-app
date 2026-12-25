@@ -69,9 +69,6 @@ fun dayName(isoDay: Int) =
 
 fun monthName(month: Int) = (if (Language.isSpanish) MONTHS_ES else MONTHS_EN)[month - 1]
 
-/** One letter, with X for Wednesday in Spanish, as calendars do. */
-fun dayLetter(isoDay: Int) = if (Language.isSpanish) "LMXJVSD"[isoDay - 1].toString() else "MTWTFSS"[isoDay - 1].toString()
-
 fun shortDate(day: LocalDate) = t("${day.day} de ${monthName(day.month.number)}", "${day.day} ${monthName(day.month.number)}")
 fun longDate(day: LocalDate) = "${dayName(day.dayOfWeek.isoDayNumber)}, ${shortDate(day)}"
 fun tinyDate(day: LocalDate) = "${dayName(day.dayOfWeek.isoDayNumber).take(3)} ${day.day}"
@@ -140,6 +137,10 @@ private fun amountOf(n: Int, unit: Period) = when (unit) {
     Period.MONTH -> if (n == 1) t("1 mes", "1 month") else t("$n meses", "$n months")
 }
 
+/** The days between one review and the next. */
+internal fun describeWaits(days: List<Int>): String =
+    (days.dropLast(1).joinToString(", ") + t(" y ", " and ") + amountOf(days.last(), Period.DAY)).takeIf { days.size > 1 } ?: amountOf(days.last(), Period.DAY)
+
 fun describe(cadence: Cadence): String = when (cadence) {
     is Cadence.Weekdays -> {
         val days = cadence.days.map { it.isoDayNumber }.sorted()
@@ -150,7 +151,7 @@ fun describe(cadence: Cadence): String = when (cadence) {
         }
     }
     is Cadence.Every -> every(cadence.n, cadence.unit)
-    is Cadence.AfterLast -> amountOf(cadence.n, cadence.unit) + t(" después de la última vez", " after the last time")
+    is Cadence.AfterLast -> if (cadence.isSpaced) t("repasos: ", "reviews: ") + describeWaits(cadence.before + cadence.n) else amountOf(cadence.n, cadence.unit) + t(" después de la última vez", " after the last time")
     is Cadence.Quota -> {
         val times = if (cadence.times == 1) t("1 vez", "once") else t("${cadence.times} veces", "${cadence.times} times")
         times + if (cadence.per == Period.WEEK) t(" por semana", " a week") else t(" al mes", " a month")

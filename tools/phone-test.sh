@@ -40,6 +40,28 @@ shows updated 'Next'
 touch_text updated Next
 shows kept 'Inbox' updated Next
 
+echo "== Touching the widget, which the shrinking has broken before"
+start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Walk
+shows dated 'Walk'
+touch_text dated Today
+touch_text dated Save
+"$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+"$adb" shell appwidget grantbind --package $app.test --user 0
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows widget 'Complete Walk'
+touch_text widget 'Complete Walk'
+shows widget-done 'Done, closed'
+# Another touch, which opens the group.
+touch_text widget-done 'Done, closed'
+shows widget-open 'Done: Walk'
+start
+shows walked 'Today'
+if grep -q 'text="Walk"' build/phone/walked.xml && ! grep -q 'text="Done"' build/phone/walked.xml; then
+  status=1
+  echo "What was completed in the widget is not done in the app" >&2
+fi
+"$adb" uninstall $app.test
+
 if [ "$api" -ge 33 ]; then
   echo "== Another language only for the app, also after closing it"
   "$adb" shell cmd locale set-app-locales $app --locales es

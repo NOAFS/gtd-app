@@ -294,11 +294,31 @@ class Agenda(
     private fun isAway(action: Action, o: Occasion, day: LocalDate) =
         postponedTo(action, o)?.let { it > day } ?: false
 
+    /** When something counted from the last time comes back, or null if it is not counted so. */
+    fun comesBack(action: Action, day: LocalDate): LocalDate? {
+        val rule = action.routineFor(day) ?: return null
+        val o = afterLast(action, rule.cadence as? Cadence.AfterLast ?: return null, rule.window)
+        return postponedTo(action, o) ?: o.start
+    }
+
+    /** The next [count] days of something counted from the last time, if it is always done on its day. */
+    fun comingIfDone(action: Action, today: LocalDate, count: Int): List<LocalDate> {
+        var book = records
+        return (1..count).mapNotNull { n ->
+            val day = Agenda(listOf(action), book).comesBack(action, today)?.let { maxOf(it, today) }
+            if (day != null) book += listOf(Record("coming-$n", action.id, RecordType.DONE, day, Long.MAX_VALUE))
+            day
+        }
+    }
+
     private fun afterLast(action: Action, cadence: Cadence.AfterLast, window: Period): Occasion {
-        val last = of(action)
-            .filter { it.type == RecordType.DONE || it.type == RecordType.SKIPPED }
-            .maxOfOrNull { it.day }
-        val due = last?.plusPeriods(cadence.n, cadence.unit) ?: cadence.first
+        val marks = of(action).filter {
+            // What was done before beginning to review, or before beginning again, does not count.
+            (it.type == RecordType.DONE || it.type == RecordType.SKIPPED) && (!cadence.isSpaced || it.day >= cadence.first)
+        }
+        val last = marks.maxOfOrNull { it.day }
+        val wait = if (!cadence.isSpaced) cadence.n else cadence.waitAfter(marks.filter { it.type == RecordType.DONE }.distinctBy { it.day }.size)
+        val due = last?.plusPeriods(wait, cadence.unit) ?: cadence.first
         val start = startOf(window, due)
         return Occasion(if (last != null) maxOf(start, last.plusDays(1)) else start, endOf(window, due))
     }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -119,7 +118,7 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
             }
         }
     }
-    if (isReading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp))
+    if (isReading) WorkingBar()
 }
 
 @Composable

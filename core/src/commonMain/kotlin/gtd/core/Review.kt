@@ -30,6 +30,11 @@ private fun startOfPlan(id: String, horizon: Horizon): LocalDate? {
     return if (id.startsWith(prefix)) runCatching { LocalDate.parse(id.removePrefix(prefix)) }.getOrNull() else null
 }
 
+/** Those of [plan] that are still to be done. */
+fun Snapshot.candidates(plan: Plan): List<Action> =
+    plan.candidates.keys.mapNotNull { actions[it] }.filter { !it.isRoutine && Agenda.isOpen(it, records) }
+        .sortedWith(compareBy({ it.importance }, { it.order }, { it.id }))
+
 /** What the reviews show. Everything is computed from [now] as it stands on [today]. */
 class Review(private val now: Snapshot, private val today: LocalDate) {
     private val open: List<Action> by lazy {
@@ -112,7 +117,7 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
     /** Goals in force, with those that still have to be made concrete at the end. */
     val goals: List<Goal>
         get() = now.goals.values.filter { goal ->
-            now.settings.goals && (goal.status.at(today) ?: Status.ACTIVE) == Status.ACTIVE && (goal.place == null || isActive(goal.place, emptyMap()))
+            now.settings.goals && goal.statusAt(today) == Status.ACTIVE && (goal.place == null || isActive(goal.place))
         }.sortedWith(compareBy({ it.current == null }, { it.current?.value?.checkOn ?: LocalDate(9999, 1, 1) }, { it.order }))
 
     /** How many times something that helps [goal] was done, and how many different things. */
@@ -126,7 +131,7 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
     /** Active projects in which there is nothing to do next. */
     val stalled: List<Project>
         get() = now.projects.values.filter { project ->
-            isActive(project.id, project.status) &&
+            isActive(project.id) &&
                 open.none { it.place == project.id && it.statusAt(today) != Status.CLOSED && it.statusAt(today) != Status.PAUSED }
         }.sortedBy { it.order }
 
@@ -143,7 +148,7 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
         get() = open.filter { it.statusAt(today) == Status.WAITING }.sortedBy { waitingSince(it) }
 
     val waitingProjects: List<Project>
-        get() = now.projects.values.filter { (it.status.at(today) ?: Status.ACTIVE) == Status.WAITING }
+        get() = now.projects.values.filter { it.statusAt(today) == Status.WAITING }
 
     fun waitingSince(action: Action): LocalDate? =
         action.status.filter { it.key <= today && it.value == Status.WAITING }.keys.maxOrNull()
@@ -153,7 +158,7 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
         get() {
             val moving = HashSet<String>()
             for (a in open) if (a.statusAt(today) == Status.ACTIVE) now.placesAbove(a.place).mapTo(moving) { it.id }
-            return now.areas.values.filter { it.id !in moving && isActive(it.id, it.status) }.sortedBy { it.order }
+            return now.areas.values.filter { it.id !in moving && isActive(it.id) }.sortedBy { it.order }
         }
 
     /** Habits that came out less than half of the times in the last four weeks. */
@@ -184,21 +189,26 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
         )
     }
 
+    /**
+     * The days that [action] leaves over the time there is: those of a week in a routine, and its date
+     * in a one-off action. If [isNew], only those that it makes worse than they already are.
+     */
+    fun overloadedBy(action: Action, isNew: Boolean = true): List<Load> {
+        val days = if (action.isRoutine) (0..6).map { today.plusDays(it) } else listOfNotNull(action.due?.takeIf { it >= today })
+        return days.mapNotNull { day ->
+            val before = if (isNew) load(day) else load(day, action.copy(minutes = null))
+            load(day, action).takeIf { it.isTooMuch && it.minutes > before.minutes }
+        }
+    }
+
     /** Whether [day] is precisely when it has to be done. What has a wider window can go on any day. */
     private fun asksFor(action: Action, day: LocalDate): Boolean {
         val rule = action.routineFor(day) ?: return action.due == day
         return rule.direction == Direction.DO && action.occasions(day, day).any { it.start == it.end }
     }
 
-    private fun isActive(id: String, own: Timeline<Status>) =
-        (own.at(today) ?: Status.ACTIVE) == Status.ACTIVE && now.placesAbove(id).all { place ->
-            val status = when (place) {
-                is Project -> place.status
-                is Area -> place.status
-                else -> emptyMap()
-            }
-            (status.at(today) ?: Status.ACTIVE) == Status.ACTIVE
-        }
+    /** Whether the place and all those above it are under way. */
+    private fun isActive(place: String) = now.placesAbove(place).all { it.statusAt(today) == Status.ACTIVE }
 
     private companion object {
         const val DRAGGING_DAYS = 14
