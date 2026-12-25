@@ -31,37 +31,13 @@ import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Goal
 import gtd.core.Lasting
+import gtd.core.Nested
 import gtd.core.Project
 import gtd.core.Status
-import gtd.core.log.Snapshot
+import gtd.core.countLoose
+import gtd.core.tree
 
 fun nameOfPlace(place: Lasting?): String = place?.name ?: t("Sin sitio", "No place")
-
-/** An area, a goal or a project, and how deep it is inside others. */
-class Nested(val place: Lasting, val depth: Int)
-
-/** Areas with what they contain below them. Those that lost their area are at the top. */
-fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
-    val found = ArrayList<Nested>()
-    val seen = HashSet<String>()
-    fun add(area: Area, depth: Int) {
-        if (!seen.add(area.id)) return
-        found += Nested(area, depth)
-        if (withProjects) {
-            if (settings.goals) goals.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
-            projects.values.filter { it.place == area.id }.sortedBy { it.order }.forEach { found += Nested(it, depth + 1) }
-        }
-        areas.values.filter { it.parent == area.id }.sortedBy { it.order }.forEach { add(it, depth + 1) }
-    }
-    areas.values.filter { it.parent == null || it.parent !in areas }.sortedBy { it.order }.forEach { add(it, 0) }
-    // Two phones may have put areas inside each other. Show them rather than hide them.
-    areas.values.forEach { add(it, 0) }
-    if (withProjects) {
-        if (settings.goals) goals.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
-        projects.values.filter { it.place == null || it.place !in areas }.sortedBy { it.order }.forEach { found += Nested(it, 0) }
-    }
-    return found
-}
 
 @Composable
 fun PlaceDialog(

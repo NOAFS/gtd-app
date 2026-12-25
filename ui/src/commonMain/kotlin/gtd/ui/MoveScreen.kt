@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import gtd.core.Area
+import gtd.core.movableFrom
 import gtd.core.todoist.ImportPlan
 
 private enum class MoveQuestion { PLACE, NEW_AREA }

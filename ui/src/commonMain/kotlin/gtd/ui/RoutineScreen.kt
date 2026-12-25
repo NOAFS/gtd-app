@@ -212,7 +212,7 @@ fun RoutineScreen(ui: Ui, id: String) {
             val next = remember(result) { nextDays(result, today) }
             GroupHeader(t("Próximas", "Coming"), null)
             Hint(next.ifEmpty { t("Según cuándo se haga", "Depending on when it is done") })
-            val busy = remember(result, store.data) { fullDays(store.review, result, today) }
+            val busy = remember(result, store.data) { fullDays(store.review, result) }
             if (busy.isNotEmpty()) {
                 Text(
                     busy.joinToString("\n"),
@@ -327,20 +327,12 @@ private fun nextDays(action: Action, today: LocalDate): String =
         else t("del ${shortDate(it.start)} al ${shortDate(it.end)}", "${shortDate(it.start)} to ${shortDate(it.end)}")
     }
 
-/**
- * The days that would go over the time there is: those of a week in a routine, and its date in a
- * one-off action. If [isNew], only those that it makes worse than they already are.
- */
-internal fun fullDays(review: Review, action: Action, today: LocalDate, isNew: Boolean = true): List<String> {
-    val days = if (action.isRoutine) (0..6).map { today.plus(it, DateTimeUnit.DAY) } else listOfNotNull(action.due?.takeIf { it >= today })
-    return days.mapNotNull { day ->
-        val load = review.load(day, action)
-        val before = (if (isNew) review.load(day) else review.load(day, action.copy(minutes = null))).minutes
-        if (!load.isTooMuch || load.minutes <= before) return@mapNotNull null
-        val name = if (action.isRoutine) dayName(day.dayOfWeek.isoDayNumber) else longDate(day)
+/** Says which days [action] leaves with more than fits in them. */
+internal fun fullDays(review: Review, action: Action, isNew: Boolean = true): List<String> =
+    review.overloadedBy(action, isNew).map { load ->
+        val name = if (action.isRoutine) dayName(load.day.dayOfWeek.isoDayNumber) else longDate(load.day)
         t(
             "Con esta, el $name suma ${duration(load.minutes)}. Tu límite es ${duration(load.limit!!)}.",
             "With this one, $name adds up to ${duration(load.minutes)}. Your limit is ${duration(load.limit!!)}.",
         )
     }
-}

@@ -21,7 +21,7 @@ import gtd.core.Plan
 import gtd.core.Reason
 import gtd.core.Review
 import gtd.core.Status
-import gtd.core.log.Snapshot
+import gtd.core.candidates
 import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
@@ -351,10 +351,6 @@ private fun Candidates(ui: Ui, plan: Plan) {
         }
     }
 }
-
-/** Those of [plan] that are still to be done. */
-internal fun Snapshot.candidates(plan: Plan): List<Action> =
-    plan.candidates.keys.mapNotNull { actions[it] }.filter { !it.isRoutine && Agenda.isOpen(it, records) }.sortedWith(compareBy({ it.importance }, { it.order }, { it.id }))
 
 private const val MANY = 30
 

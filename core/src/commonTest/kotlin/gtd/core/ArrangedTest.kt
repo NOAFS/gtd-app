@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.core
+
+import gtd.core.log.Kinds
+import gtd.core.log.Snapshot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+
+/** What the screens show and in which order, without opening them. */
+class ArrangedTest {
+    private val start = LocalDate(2026, 1, 1)
+    private val monday = LocalDate(2026, 3, 2)
+
+    private fun of(vararg entities: Entity) = Snapshot().with(entities.associateBy { Kinds.of(it).name to it.id })
+
+    private fun daily(id: String, minutes: Int? = null, order: Double = 0.0, place: String? = null) = Action(
+        id, id, start, minutes = minutes, order = order, place = place,
+        routine = mapOf(start to Routine(Cadence.Every(1, Period.DAY, start), ifMissed = IfMissed.EXPIRES)),
+    )
+
+    private fun List<Nested>.shown() = map { it.place.id to it.depth }
+
+    @Test fun eachAreaHoldsWhatIsInIt() {
+        val data = of(
+            Area("home", "Home", order = 2.0), Area("health", "Health", order = 1.0), Area("garden", "Garden", parent = "home"),
+            Project("bath", "Bath", start, "home"), Goal("run", "Run", start, "health"), Project("trip", "Trip", start),
+        )
+        assertEquals(listOf("health" to 0, "run" to 1, "home" to 0, "bath" to 1, "garden" to 1, "trip" to 0), data.tree().shown())
+        assertEquals(listOf("health" to 0, "home" to 0, "garden" to 1), data.tree(withProjects = false).shown())
+        val withoutGoals = data.with(mapOf((Kinds.SETTINGS.name to Settings.ID) to Settings(goals = false)))
+        assertFalse(withoutGoals.tree().any { it.place.id == "run" })
+    }
+
+    @Test fun nothingIsHiddenWhenItsAreaIsLost() {
+        val lost = of(Area("a", "a", parent = "gone"), Project("p", "p", start, "gone"))
+        assertEquals(listOf("a" to 0, "p" to 0), lost.tree().shown())
+        val inEachOther = of(Area("a", "a", parent = "b"), Area("b", "b", parent = "a"))
+        assertEquals(setOf("a", "b"), inEachOther.tree().map { it.place.id }.toSet())
+        assertEquals(2, inEachOther.tree().size)
+    }
+
+    @Test fun whatCanBeMovedIsWhatIsLeftToDo() {
+        val data = of(
+            Area("home", "Home"), daily("habit", place = "home"), Action("b", "b", start, place = "home", order = 2.0),
+            Action("a", "a", start, place = "home", order = 1.0), Action("done", "done", start, place = "home"),
+            Action("lost", "lost", start, place = "gone"), Action("loose", "loose", start),
+        ).with(listOf(Record("r", "done", RecordType.DONE, start, 1)))
+        assertEquals(listOf("a", "b", "habit"), data.movableFrom("home").map { it.id })
+        assertEquals(setOf("lost", "loose"), data.movableFrom(null).map { it.id }.toSet())
+        assertEquals(2, data.countLoose())
+    }
+
+    @Test fun movingUpGoesJustBeforeTheOneAbove() {
+        val data = of(
+            Action("a", "a", start, order = 1.0), Action("b", "b", start, order = 2.0), Action("c", "c", start, order = 3.0),
+            daily("habit", order = 0.0), Area("one", "one", order = 1.0), Area("two", "two", order = 2.0),
+        )
+        assertEquals(1.5, data.orderToMoveUp(data.actions.getValue("c")))
+        assertEquals(0.0, data.orderToMoveUp(data.actions.getValue("b")))
+        // It is the first of the actions, although a routine has a lower order.
+        assertNull(data.orderToMoveUp(data.actions.getValue("a")))
+        assertEquals(0.0, data.orderToMoveUp(data.areas.getValue("two")))
+        assertNull(data.orderToMoveUp(Tag("t", "t")))
+    }
+
+    @Test fun searchingFindsWithoutAccentsAndTheNameComesFirst() {
+        val data = of(
+            Action("note", "Llamar", start, note = "Preguntar por la música"), Action("name", "Música nueva", start),
+            Project("p", "Fiesta", start, note = "musica y comida"), Tag("t", "música"), Capture("c", "Otra cosa", start),
+        )
+        val found = data.search("MUSICA").map { it.id }
+        assertEquals("name", found.first())
+        assertEquals(setOf("name", "note", "p"), found.toSet())
+        assertEquals(listOf("p"), data.search("comida  fiesta").map { it.id })
+        assertTrue(data.search("  ").isEmpty() && data.search("nada").isEmpty())
+    }
+
+    @Test fun nextFiltersByTimeTagsAndPlace() {
+        val data = of(Area("home", "Home"), Project("bath", "Bath", start, "home"))
+        val action = Action("a", "a", start, place = "bath", minutes = 15, tags = mapOf("phone" to true, "old" to false))
+        fun fits(filter: NextFilter) = data.fits(action, filter)
+        assertTrue(fits(NextFilter()))
+        assertEquals(listOf(false, true), listOf(5, 15).map { fits(NextFilter(minutes = it)) })
+        assertFalse(data.fits(action.copy(minutes = null), NextFilter(minutes = 60)))
+        assertTrue(fits(NextFilter(shown = setOf("phone", "other"))))
+        assertFalse(fits(NextFilter(shown = setOf("old"))))
+        assertFalse(fits(NextFilter(hidden = setOf("phone"))))
+        assertTrue(fits(NextFilter(hidden = setOf("old"))))
+        assertEquals(listOf(true, true, false), listOf("bath", "home", "work").map { fits(NextFilter(place = it)) })
+    }
+
+    @Test fun onlyTheDaysMadeWorseAreSaid() {
+        val data = of(Settings(minutesPerDay = mapOf(1 to 30, 2 to 60)), daily("there", minutes = 25))
+        val review = Review(data, monday)
+        assertEquals(listOf(monday), review.overloadedBy(daily("new", minutes = 10)).map { it.day })
+        assertTrue(review.overloadedBy(daily("new")).isEmpty())
+        val once = Action("once", "once", start, due = monday.plusDays(1), minutes = 40)
+        assertEquals(listOf(65), review.overloadedBy(once).map { it.minutes })
+        assertTrue(review.overloadedBy(once.copy(due = monday.minusDays(6))).isEmpty())
+        assertTrue(review.overloadedBy(data.actions.getValue("there"), isNew = false).isEmpty())
+    }
+
+    @Test fun theCandidatesLeftAreThoseStillToDo() {
+        val data = of(
+            Action("later", "later", start, Importance.IMPROVEMENT), Action("first", "first", start, Importance.ESSENTIAL),
+            Action("done", "done", start), daily("habit"),
+        ).with(listOf(Record("r", "done", RecordType.DONE, start, 1)))
+        val plan = Plan("p", candidates = listOf("later", "first", "done", "habit", "gone").associateWith { true })
+        assertEquals(listOf("first", "later"), data.candidates(plan).map { it.id })
+    }
+}

@@ -30,6 +30,11 @@ private fun startOfPlan(id: String, horizon: Horizon): LocalDate? {
     return if (id.startsWith(prefix)) runCatching { LocalDate.parse(id.removePrefix(prefix)) }.getOrNull() else null
 }
 
+/** Those of [plan] that are still to be done. */
+fun Snapshot.candidates(plan: Plan): List<Action> =
+    plan.candidates.keys.mapNotNull { actions[it] }.filter { !it.isRoutine && Agenda.isOpen(it, records) }
+        .sortedWith(compareBy({ it.importance }, { it.order }, { it.id }))
+
 /** What the reviews show. Everything is computed from [now] as it stands on [today]. */
 class Review(private val now: Snapshot, private val today: LocalDate) {
     private val open: List<Action> by lazy {
@@ -182,6 +187,18 @@ class Review(private val now: Snapshot, private val today: LocalDate) {
             asked.count { it.minutes == null },
             now.settings.minutesPerDay[day.dayOfWeek.isoDayNumber],
         )
+    }
+
+    /**
+     * The days that [action] leaves over the time there is: those of a week in a routine, and its date
+     * in a one-off action. If [isNew], only those that it makes worse than they already are.
+     */
+    fun overloadedBy(action: Action, isNew: Boolean = true): List<Load> {
+        val days = if (action.isRoutine) (0..6).map { today.plusDays(it) } else listOfNotNull(action.due?.takeIf { it >= today })
+        return days.mapNotNull { day ->
+            val before = if (isNew) load(day) else load(day, action.copy(minutes = null))
+            load(day, action).takeIf { it.isTooMuch && it.minutes > before.minutes }
+        }
     }
 
     /** Whether [day] is precisely when it has to be done. What has a wider window can go on any day. */

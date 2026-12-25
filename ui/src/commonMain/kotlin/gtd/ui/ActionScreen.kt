@@ -30,6 +30,7 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
+import gtd.core.orderAbove
 import gtd.core.orderAfter
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
@@ -92,7 +93,7 @@ fun ActionScreen(ui: Ui, id: String) {
         ValueRow(t("Importancia", "Importance"), store.nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
         if (action.minutes != null) {
-            val busy = remember(data, today) { fullDays(store.review, action, today, isNew = false) }
+            val busy = remember(data, today) { fullDays(store.review, action, isNew = false) }
             if (busy.isNotEmpty()) Hint(busy.joinToString("\n"))
         }
 

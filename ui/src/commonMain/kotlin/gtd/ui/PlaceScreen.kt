@@ -21,8 +21,10 @@ import gtd.core.Gain
 import gtd.core.Goal
 import gtd.core.Project
 import gtd.core.Status
-import gtd.core.log.Snapshot
+import gtd.core.actionsAt
+import gtd.core.movableFrom
 import gtd.core.orderAfter
+import gtd.core.orderToMoveUp
 import gtd.core.routineFor
 import gtd.data.Database
 
@@ -36,12 +38,6 @@ fun LooseScreen(ui: Ui) = Page(ui, nameOfPlace(null)) {
     }
     ActionsOf(ui, null)
 }
-
-/** What is still to be done in [place], or in none, in the order of its screen. */
-internal fun Snapshot.movableFrom(place: String?) =
-    actionsAt(place).filter { it.isRoutine || Agenda.isOpen(it, records) }.sortedBy { it.isRoutine }
-
-internal fun Snapshot.countLoose() = movableFrom(null).size
 
 /** An area or a project, with everything in it. */
 @Composable
@@ -165,27 +161,15 @@ internal fun AskNewGoal(ui: Ui, place: String?, onClose: () -> Unit) =
         ui.nav.open(Route.ShowGoal(goal.id))
     }
 
-/** Where something has to go to be just before the one above it. Only it changes, and not its neighbours. */
-internal fun orderAbove(orders: List<Double>, at: Int): Double =
-    if (at < 2) orders[0] - 1 else (orders[at - 2] + orders[at - 1]) / 2
-
 internal fun Ui.moveUp(one: Entity) {
-    val data = store.data
-    fun <T : Entity> among(list: List<T>, order: (T) -> Double): Double? {
-        val at = list.indexOfFirst { it.id == one.id }
-        return if (at < 1) null else orderAbove(list.map(order), at)
-    }
-    when (one) {
-        is Project -> among(data.projects.values.filter { it.place == one.place }.sortedBy { it.order }) { it.order }?.let { store.save(one.copy(order = it)) }
-        is Area -> among(data.areas.values.filter { it.parent == one.parent }.sortedBy { it.order }) { it.order }?.let { store.save(one.copy(order = it)) }
-        is Action -> among(
-            data.actionsAt(data.place(one.place)?.id).filter { it.isRoutine == one.isRoutine && (it.isRoutine || Agenda.isOpen(it, data.records)) },
-        ) { it.order }?.let { store.save(one.copy(order = it)) }
+    store.data.orderToMoveUp(one)?.let { order ->
+        when (one) {
+            is Project -> store.save(one.copy(order = order))
+            is Area -> store.save(one.copy(order = order))
+            is Action -> store.save(one.copy(order = order))
+        }
     }
 }
-
-/** What is in [place] or, if it is null, in none that still exists. */
-private fun Snapshot.actionsAt(place: String?) = actions.values.filter { if (place == null) place(it.place) == null else it.place == place }.sortedWith(compareBy({ it.order }, { it.created }))
 
 @Composable
 private fun ActionsOf(ui: Ui, place: String?) {

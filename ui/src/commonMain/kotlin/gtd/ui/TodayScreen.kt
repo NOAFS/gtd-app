@@ -19,6 +19,7 @@ import gtd.core.Importance
 import gtd.core.Pending
 import gtd.core.Period
 import gtd.core.Today
+import gtd.core.candidates
 import gtd.core.routineFor
 import gtd.core.startOf
 import gtd.core.taskByOrder

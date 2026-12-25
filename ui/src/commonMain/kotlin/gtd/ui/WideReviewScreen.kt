@@ -9,6 +9,7 @@ import gtd.core.Area
 import gtd.core.Horizon
 import gtd.core.Review
 import gtd.core.Status
+import gtd.core.tree
 
 private enum class WideStep { LOOK_BACK, DIRECTIONS, GOALS, PLAN }
 

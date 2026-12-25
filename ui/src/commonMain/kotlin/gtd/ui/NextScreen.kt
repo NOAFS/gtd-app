@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
+import gtd.core.NextFilter
 import gtd.core.Pending
+import gtd.core.fits
 
 private enum class Filter { TIME, TAG, PLACE }
 
@@ -52,12 +54,8 @@ fun NextScreen(ui: Ui) {
     }
     val shown = tags.filterValues { it }.keys
     val hidden = tags.filterValues { !it }.keys
-    val next = all.filter { a ->
-        (minutes == null || a.minutes?.let { it <= minutes!! } == true) &&
-            (shown.isEmpty() || shown.any { a.tags[it] == true }) &&
-            hidden.none { a.tags[it] == true } &&
-            (place == null || data.placesAbove(a.place).any { it.id == place })
-    }
+    val filter = NextFilter(minutes, shown, hidden, place)
+    val next = all.filter { data.fits(it, filter) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") { ScreenTitle(nameOf(Tab.NEXT)) }

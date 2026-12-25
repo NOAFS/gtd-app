@@ -36,19 +36,9 @@ import gtd.core.Prize
 import gtd.core.Project
 import gtd.core.Tag
 import gtd.core.orderAfter
+import gtd.core.search
+import gtd.core.title
 import gtd.data.Database
-
-private fun nameOf(entity: Entity): String? = when (entity) {
-    is Action -> entity.name
-    is Project -> entity.name
-    is Area -> entity.name
-    is Capture -> entity.text
-    is Tag -> entity.name
-    is Goal -> entity.name
-    is Attribute -> entity.name
-    is Prize -> entity.name
-    else -> null
-}
 
 private fun kindOf(entity: Entity): String = when (entity) {
     is Action -> if (entity.isRoutine) t("Rutina", "Routine") else t("Acción", "Action")
@@ -62,34 +52,13 @@ private fun kindOf(entity: Entity): String = when (entity) {
     else -> ""
 }
 
-/** Letters without accents or capitals, to find «música» by writing «musica». */
-internal fun plain(text: String) = text.lowercase().map { c ->
-    when (c) {
-        'á', 'à', 'ä', 'â' -> 'a'
-        'é', 'è', 'ë', 'ê' -> 'e'
-        'í', 'ì', 'ï', 'î' -> 'i'
-        'ó', 'ò', 'ö', 'ô' -> 'o'
-        'ú', 'ù', 'ü', 'û' -> 'u'
-        else -> c
-    }
-}.joinToString("")
-
 @Composable
 fun SearchScreen(ui: Ui) {
     var text by rememberSaveable { mutableStateOf("") }
     val data = ui.store.data
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val found = remember(text, data) {
-        val words = plain(text).split(' ').filter { it.isNotBlank() }
-        if (words.isEmpty()) return@remember emptyList()
-        val everything = data.areas.values + data.goals.values + data.projects.values + data.actions.values + data.captures.values
-        everything.mapNotNull { entity ->
-            val name = plain(nameOf(entity).orEmpty())
-            val rest = plain((entity as? Action)?.note ?: (entity as? Project)?.note.orEmpty())
-            if (words.all { it in name || it in rest }) entity to words.count { it in name } else null
-        }.sortedByDescending { it.second }.take(100).map { it.first }
-    }
+    val found = remember(text, data) { data.search(text) }
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(ui, t("Buscar", "Search"))
         OutlinedTextField(
@@ -101,7 +70,7 @@ fun SearchScreen(ui: Ui) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (found.isEmpty() && text.isNotBlank()) item { Empty(t("No hay nada con ese texto", "There is nothing with that text")) }
             items(found, key = { it.id }) { entity ->
-                OptionRow(nameOf(entity).orEmpty(), kindOf(entity)) {
+                OptionRow(entity.title.orEmpty(), kindOf(entity)) {
                     ui.nav.open(
                         when (entity) {
                             is Action -> Route.EditAction(entity.id)
@@ -138,13 +107,13 @@ fun TagsScreen(ui: Ui) {
 @Composable
 fun TrashScreen(ui: Ui) {
     val store = ui.store
-    val deleted = remember(store.data) { store.recentlyDeleted().filter { nameOf(it) != null } }
+    val deleted = remember(store.data) { store.recentlyDeleted().filter { it.title != null } }
     Page(ui, t("Papelera", "Trash")) {
         Hint(t("Lo borrado en los últimos 30 días. Toca algo para recuperarlo.", "What was deleted in the last 30 days. Touch something to bring it back."))
         if (deleted.isEmpty()) Empty(t("No hay nada borrado", "Nothing was deleted"))
         NewBlock()
         for (entity in deleted) {
-            OptionRow(nameOf(entity).orEmpty(), kindOf(entity)) {
+            OptionRow(entity.title.orEmpty(), kindOf(entity)) {
                 ui.offerUndo(t("Recuperado", "Brought back"), store.save(entity))
             }
         }
