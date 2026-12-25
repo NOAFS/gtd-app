@@ -2,8 +2,11 @@
 package gtd.app
 
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
 import android.app.WallpaperManager
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +28,7 @@ import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
 import gtd.ui.Language
 import gtd.ui.Platform
+import gtd.ui.WidgetHeld
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -143,6 +147,21 @@ class GtdApplication : Application(), SyncHost {
         }
     }
 
+    /** Lets a [line] that was completed in the widget go, after the moment that the person has to take it back. */
+    fun releaseLater(line: WidgetHeld) {
+        scope.launch {
+            delay(TIME_TO_TAKE_BACK)
+            widgets.release(line)
+        }
+        // The system can stop the app before that, and the line would stay on the home screen. Android
+        // may be late with it, but it only counts then.
+        val intent = PendingIntent.getBroadcast(
+            this, 0, Intent(this, TodayWidgetReceiver::class.java).setAction(TodayWidgetReceiver.RELEASE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, System.currentTimeMillis() + 2 * TIME_TO_TAKE_BACK, intent)
+    }
+
     private var isDark = false
 
     private fun isDark(now: Configuration) = now.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -165,5 +184,9 @@ class GtdApplication : Application(), SyncHost {
         val phone = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
         val digest = MessageDigest.getInstance("SHA-256").digest("${file.readText()} $phone".encodeToByteArray())
         return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        const val TIME_TO_TAKE_BACK = 3_500L
     }
 }

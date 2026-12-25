@@ -23,8 +23,35 @@ data class WidgetGroup(
     companion object { const val DONE = "DONE" }
 }
 
-/** Today in the order of its screen: first what is left, and then what is done. */
-fun AppStore.widgetGroups(): List<WidgetGroup> {
+/**
+ * Something just completed in the widget. It is saved as done, but its line stays where it was for a
+ * moment, marked, so that the person sees it and can take it back with another touch.
+ */
+class WidgetHeld(
+    internal val row: WidgetRow,
+    /** Where it was, with the lines that there were. */
+    internal val group: WidgetGroup,
+    val undo: Undo,
+) {
+    val actionId: String get() = row.actionId
+}
+
+/** Today in the order of its screen: first what is left, with what is [held] among it, and then what is done. */
+fun AppStore.widgetGroups(held: List<WidgetHeld> = emptyList()): List<WidgetGroup> {
+    val ids = held.map { it.actionId }
+    val groups = groupsNow().map { group -> group.copy(rows = group.rows.filter { it.actionId !in ids }) }.associateByTo(LinkedHashMap()) { it.name }
+    for (h in held) {
+        val rows = groups[h.group.name]?.rows.orEmpty()
+        // After the nearest line that it had above and is still there.
+        val above = h.group.rows.map { it.actionId }.takeWhile { it != h.actionId }
+        val at = rows.indexOfLast { it.actionId in above } + 1
+        groups[h.group.name] = h.group.copy(rows = rows.take(at) + h.row + rows.drop(at))
+    }
+    val order = Group.entries.map { it.name } + WidgetGroup.DONE
+    return groups.values.filter { it.rows.isNotEmpty() }.sortedBy { order.indexOf(it.name) }
+}
+
+private fun AppStore.groupsNow(): List<WidgetGroup> {
     val now = data.agenda.today(today)
     val left = now.pending.groupBy { groupOf(it, today) }.entries.sortedBy { it.key }.map { (group, pending) ->
         WidgetGroup(group.name, titleOf(group), pending.map { p ->
@@ -36,6 +63,14 @@ fun AppStore.widgetGroups(): List<WidgetGroup> {
     val advanced = now.advanced.map { WidgetRow(it.id, it.name, hasAdvancedText(), isDone = true, needsApp = false) }
     val done = WidgetGroup(WidgetGroup.DONE, t("Hechas", "Done"), advanced + finished)
     return if (done.rows.isEmpty()) left else left + done
+}
+
+/** Completes a line of the widget, to be [held] with those that already are. Null if there is nothing to do. */
+fun AppStore.completeInWidget(actionId: String, held: List<WidgetHeld>): WidgetHeld? {
+    refreshDay()
+    val group = widgetGroups(held).firstOrNull { g -> g.name != WidgetGroup.DONE && g.rows.any { it.actionId == actionId && !it.isDone } } ?: return null
+    val pending = data.agenda.today(today).toDo(actionId) ?: return null
+    return WidgetHeld(group.rows.first { it.actionId == actionId }.copy(isDone = true), group, complete(pending, day = today))
 }
 
 fun AppStore.widgetRows(): List<WidgetRow> = widgetGroups().flatMap { it.rows }

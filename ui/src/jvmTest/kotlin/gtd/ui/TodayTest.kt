@@ -55,10 +55,15 @@ import gtd.core.taskByOrder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 
 /** Noting, planning and doing: from the inbox to each day and the review of the week. */
 @OptIn(ExperimentalTestApi::class)
@@ -419,6 +424,65 @@ class TodayTest : PhoneTest() {
                 assertFalse(store.widgetRows().single().isDone)
             }
         }
+    }
+
+    @Test fun whatTheWidgetCompletesCanBeTakenBack() {
+        fun every(cadence: Cadence) = mapOf(start to Routine(cadence))
+        db.write {
+            put(Action("once", "Llamar", start, due = start))
+            put(Action("task", "Escribir el informe", start))
+            put(Action("mark", "Tarea diaria", start, routine = every(Cadence.Every(1, Period.DAY, start))))
+            put(Action("daily", "Meditar", start, routine = every(Cadence.Every(1, Period.DAY, start)), steps = mapOf("s" to Step("Sentarse", done = true, occasion = LocalDate(2026, 3, 11)))))
+            put(Action("quota", "Correr", start, routine = every(Cadence.Quota(3, Period.WEEK))))
+            put(Action("review", "Repasar", start, routine = every(Cadence.AfterLast(30, Period.DAY, start, listOf(1, 2, 3)))))
+            put(Settings(taskRoutine = "mark"))
+        }
+        store = AppStore(db) { time }
+        // One of the three times was done the day before, and has to stay.
+        time = LocalDateTime(2026, 3, 10, 9, 0)
+        store.refreshDay()
+        store.touchWidgetRow("quota", wasDone = false)
+        time = LocalDateTime(2026, 3, 11, 9, 0)
+        store.refreshDay()
+        store.chooseTaskOfTheDay(store.data.actions.getValue("task"))
+        fun all() = Triple(store.widgetGroups(), store.data.agenda.today(store.today), store.data.agenda.today(store.today.plus(1, DateTimeUnit.DAY)))
+        for (id in listOf("once", "task", "daily", "quota", "review")) {
+            val before = all()
+            val done = assertNotNull(store.completeInWidget(id, emptyList()), id)
+            assertNotEquals(before, all(), id)
+            done.undo()
+            assertEquals(before, all(), id)
+        }
+        // A second touch on something old does nothing.
+        assertNotNull(store.completeInWidget("once", emptyList()))
+        assertNull(store.completeInWidget("once", emptyList()))
+    }
+
+    @Test fun whatTheWidgetCompletesStaysAMomentWhereItWas() {
+        db.write {
+            for ((i, name) in listOf("a", "b", "c").withIndex()) put(daily(name, Importance.ESSENTIAL) { copy(order = i.toDouble()) })
+            put(daily("d", Importance.IMPORTANT))
+        }
+        store = AppStore(db) { time }
+        var held = emptyList<WidgetHeld>()
+        fun shown() = store.widgetGroups(held).map { group -> group.name to group.rows.joinToString("") { if (it.isDone) it.title.uppercase() else it.title } }
+        fun touch(id: String) { held = held + store.completeInWidget(id, held)!! }
+        assertEquals(listOf("ESSENTIAL" to "abc", "IMPORTANT" to "d"), shown())
+        touch("b")
+        assertEquals(listOf("ESSENTIAL" to "aBc", "IMPORTANT" to "d"), shown())
+        // It is already saved, whatever happens to the widget.
+        assertEquals(listOf("b"), store.data.agenda.today(store.today).done.map { it.action.id })
+        touch("a")
+        touch("d")
+        assertEquals(listOf("ESSENTIAL" to "ABc", "IMPORTANT" to "D"), shown())
+        // Those that go do not move the rest.
+        held = held.drop(1)
+        assertEquals(listOf("ESSENTIAL" to "Ac", "IMPORTANT" to "D", "DONE" to "B"), shown())
+        held.last().undo()
+        held = held.dropLast(1)
+        assertEquals(listOf("ESSENTIAL" to "Ac", "IMPORTANT" to "d", "DONE" to "B"), shown())
+        held = emptyList()
+        assertEquals(listOf("ESSENTIAL" to "c", "IMPORTANT" to "d", "DONE" to "AB"), shown().map { (name, rows) -> name to rows.toList().sorted().joinToString("") })
     }
 
     @Test fun whatAdvancesForDaysAsksForTheNextStep() {

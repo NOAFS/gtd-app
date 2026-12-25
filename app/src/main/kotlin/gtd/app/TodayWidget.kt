@@ -59,10 +59,13 @@ import gtd.ui.WidgetGroup
 import gtd.ui.WidgetLook
 import gtd.ui.WidgetRow
 import gtd.ui.colors
+import gtd.ui.completeInWidget
 import gtd.ui.t
 import gtd.ui.touchWidgetRow
 import gtd.ui.widgetGroups
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -85,7 +88,10 @@ private class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
     val line = of { line }
 }
 
-/** Today on the home screen. A touch on the circle completes, and another one takes it back. */
+/**
+ * Today on the home screen. A touch on the circle completes, and another one takes it back. What is
+ * completed stays in its place for a moment, because Android moves the lines of a widget at once.
+ */
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val store = withContext(Dispatchers.IO) { (context.applicationContext as GtdApplication).await().store }
@@ -98,7 +104,7 @@ class TodayWidget : GlanceAppWidget() {
         provideContent {
             val look = widgets.of(widget)
             val isDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-            Content(context, look, Palette(look, widgets.phoneColors.copy(app = store.accent), isDark), store.widgetGroups())
+            Content(context, look, Palette(look, widgets.phoneColors.copy(app = store.accent), isDark), store.widgetGroups(widgets.held))
         }
     }
 
@@ -108,7 +114,7 @@ class TodayWidget : GlanceAppWidget() {
     ) {
         val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val left = groups.filter { it.name != WidgetGroup.DONE }.sumOf { it.rows.size }
+            val left = groups.sumOf { group -> group.rows.count { !it.isDone } }
             Letters(
                 context, colors, if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"), { ink }, 16, isBold = true,
                 modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
@@ -140,7 +146,7 @@ class TodayWidget : GlanceAppWidget() {
             .semantics { contentDescription = if (isOpen) t("${group.title}, abierto", "${group.title}, open") else t("${group.title}, cerrado", "${group.title}, closed") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Letters(context, colors, "${group.title} · ${group.rows.size}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
+        Letters(context, colors, "${group.title} · ${if (group.name == WidgetGroup.DONE) group.rows.size else group.rows.count { !it.isDone }}", { title }, 13, isBold = true, modifier = GlanceModifier.defaultWeight())
         Drawing(
             if (isOpen) R.drawable.ic_open else R.drawable.ic_closed, if (isOpen) R.drawable.ic_open_shadow else R.drawable.ic_closed_shadow,
             null, colors, { title }, GlanceModifier.size(20.dp),
@@ -151,7 +157,7 @@ class TodayWidget : GlanceAppWidget() {
     private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, R.drawable.ic_circle_shadow,
+                if (row.needsApp) R.drawable.ic_circle else if (row.isDone) R.drawable.ic_circle_done_touch else R.drawable.ic_circle_touch, R.drawable.ic_circle_shadow,
                 if (row.isDone) t("Hecho: ${row.title}. Deshacer", "Done: ${row.title}. Undo") else t("Completar ${row.title}", "Complete ${row.title}"),
                 colors,
                 if (row.needsApp) openApp
@@ -214,13 +220,36 @@ class TodayWidget : GlanceAppWidget() {
 
     class Touch : ActionCallback {
         override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
-            withContext(Dispatchers.IO) {
-                val app = context.applicationContext as GtdApplication
-                app.await().store.touchWidgetRow(parameters[ACTION] ?: return@withContext, parameters[WAS_DONE] == true)
+            withContext(Dispatchers.IO) { oneAtATime.withLock { touch(context, glanceId, parameters) } }
+
+        private suspend fun touch(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+            val app = context.applicationContext as GtdApplication
+            val store = app.await().store
+            val action = parameters[ACTION] ?: return
+            val held = app.widgets.held.firstOrNull { it.actionId == action }
+            // The person may touch again what they have seen marked before the widget has changed.
+            if (held != null && app.widgets.isJustHeld(held)) return
+            if (held == null && parameters[WAS_DONE] != true) {
+                val line = store.completeInWidget(action, app.widgets.held) ?: return
+                app.widgets.hold(line)
+                app.releaseLater(line)
+                // Without waiting for other changes, so that the answer comes soon.
+                update(context, glanceId)
+            } else if (held != null) {
+                // Exactly what that touch did, even if there was something else of the same action before.
+                held.undo()
+                app.widgets.release(held)
+                update(context, glanceId)
+            } else {
+                store.touchWidgetRow(action, wasDone = true)
             }
+        }
+
+        private suspend fun update(context: Context, widget: GlanceId) = TodayWidget().update(context, widget)
     }
 
     companion object {
+        private val oneAtATime = Mutex()
         private val ACTION = ActionParameters.Key<String>("action")
         private val GROUP = ActionParameters.Key<String>("group")
         private val WAS_DONE = ActionParameters.Key<Boolean>("wasDone")
@@ -248,11 +277,12 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action in setOf(NEW_DAY, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) (context.applicationContext as GtdApplication).updateWidget()
+        if (intent.action in setOf(NEW_DAY, RELEASE, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED)) (context.applicationContext as GtdApplication).updateWidget()
         super.onReceive(context, intent)
     }
 
     companion object {
         const val NEW_DAY = "gtd.app.NEW_DAY"
+        const val RELEASE = "gtd.app.RELEASE"
     }
 }

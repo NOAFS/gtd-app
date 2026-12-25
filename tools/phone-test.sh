@@ -51,9 +51,23 @@ touch_text dated Save
 shows widget 'Complete Walk'
 touch_text widget 'Complete Walk'
 shows widget-done 'Done, closed'
+if grep -q 'Walk' build/phone/widget-done.xml; then
+  status=1
+  echo "What was completed does not go away" >&2
+fi
 # Another touch, which opens the group.
 touch_text widget-done 'Done, closed'
 shows widget-open 'Done: Walk'
+# From there it can be taken back, and completing it again leaves it marked in its place for a moment.
+# Both touches go without looking in between, because the moment is shorter than a look.
+touch_text widget-open 'Done: Walk. Undo'
+shows widget-back 'Complete Walk'
+place=$(tools/place-of.py build/phone/widget-back.xml 'Complete Walk')
+"$adb" shell "input tap $place; sleep 1.5; input tap $place"
+sleep 6
+shows widget-taken 'Complete Walk'
+touch_text widget-taken 'Complete Walk'
+shows widget-gone 'Done: Walk'
 start
 shows walked 'Today'
 if grep -q 'text="Walk"' build/phone/walked.xml && ! grep -q 'text="Done"' build/phone/walked.xml; then
