@@ -17,7 +17,12 @@ import kotlin.time.Instant
 data class TodoistData(
     val projects: List<TodoistProject> = emptyList(),
     val tasks: List<TodoistTask> = emptyList(),
+    /** Those that the person has, also if no task uses them. */
+    val labels: List<TodoistLabel> = emptyList(),
 )
+
+@Serializable
+data class TodoistLabel(val name: String)
 
 @Serializable
 data class TodoistProject(
@@ -81,20 +86,24 @@ private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 fun readTodoist(text: String): TodoistData = json.decodeFromString(text)
 
 /** Reads everything through Todoist's API. [get] receives an address and returns what it answers. */
-suspend fun fetchTodoist(get: suspend (url: String) -> String): TodoistData {
-    suspend fun <T> all(what: String, read: (String) -> Page<T>): List<T> {
-        val found = ArrayList<T>()
-        var cursor: String? = null
-        // A limit, in case the answer always says that there is more.
-        repeat(500) {
-            val page = read(get("https://api.todoist.com/api/v1/$what?limit=200" + cursor?.let { "&cursor=$it" }.orEmpty()))
-            found += page.results
-            cursor = page.next ?: return found
-        }
-        return found
+suspend fun fetchTodoist(get: suspend (url: String) -> String) = TodoistData(
+    fetchAll("projects", get) { json.decodeFromString<Page<TodoistProject>>(it) },
+    fetchAll("tasks", get) { json.decodeFromString<Page<TodoistTask>>(it) },
+    fetchLabels(get),
+)
+
+/** Reads only the labels, as [fetchTodoist] does. */
+suspend fun fetchLabels(get: suspend (url: String) -> String): List<TodoistLabel> =
+    fetchAll("labels", get) { json.decodeFromString<Page<TodoistLabel>>(it) }
+
+private suspend fun <T> fetchAll(what: String, get: suspend (url: String) -> String, read: (String) -> Page<T>): List<T> {
+    val found = ArrayList<T>()
+    var cursor: String? = null
+    // A limit, in case the answer always says that there is more.
+    repeat(500) {
+        val page = read(get("https://api.todoist.com/api/v1/$what?limit=200" + cursor?.let { "&cursor=$it" }.orEmpty()))
+        found += page.results
+        cursor = page.next ?: return found
     }
-    return TodoistData(
-        all("projects") { json.decodeFromString<Page<TodoistProject>>(it) },
-        all("tasks") { json.decodeFromString<Page<TodoistTask>>(it) },
-    )
+    return found
 }

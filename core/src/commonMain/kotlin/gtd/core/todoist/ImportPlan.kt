@@ -58,7 +58,7 @@ data class ImportPlan(
             val parent = source.parentId?.takeIf { projects[it] == ProjectAs.AREA }?.let(places::get) ?: continue
             made[i] = if (one is Area) one.copy(parent = parent) else (one as Project).copy(place = parent)
         }
-        // Only what something uses is created.
+        // The areas of labels, only if something uses them.
         val tags = HashMap<String, String>()
         fun tagOf(label: String): String = tags.getOrPut(label) {
             (existing.firstOrNull { it.name.equals(label, ignoreCase = true) } ?: Tag(newId(), label).also { made += it }).id
@@ -111,6 +111,8 @@ data class ImportPlan(
             if (projects[task.projectId] == ProjectAs.NOTHING) continue
             add(task, places[task.projectId])
         }
+        // The person made these for something, even if no task has them now.
+        for (label in data.labels) if (labels[label.name] == LabelAs.ATag) tagOf(label.name)
         return made
     }
 
@@ -194,10 +196,15 @@ data class ImportPlan(
             return ImportPlan(
                 data,
                 projects,
-                labels = data.tasks.flatMap { it.labels }.distinct().sorted().associateWith { guessLabel(it, names) },
+                labels = (data.tasks.flatMap { it.labels } + data.labels.map { it.name }).distinct().sorted().associateWith { guessLabel(it, names) },
                 routines = data.tasks.filter { it.due?.isRecurring == true && it.id !in parents }.associate { it.id to guessRoutine(it) },
             )
         }
+
+        /** The [labels] that are not among [tags], and whether each one seems a plain tag, and not an importance, a time or an area. */
+        fun missing(labels: List<TodoistLabel>, tags: Collection<Tag>, areas: Collection<Area>): Map<String, Boolean> =
+            labels.map { it.name }.filter { name -> tags.none { it.name.equals(name, ignoreCase = true) } }.distinct().sorted()
+                .associateWith { guessLabel(it, areas.map { area -> area.name }) == LabelAs.ATag }
 
         /** What an area made from [label] is called: «t_casa» gives «Casa». */
         fun areaName(label: String): String = label.replace(Regex("""^\p{L}{1,4}[_:]\s*(?=\p{L})"""), "").replace('_', ' ').trim()
