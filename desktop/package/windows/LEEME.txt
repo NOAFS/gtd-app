@@ -7,7 +7,7 @@ Urdimbre para Windows (prueba)
    la contraseña de cifrado que apuntaste en el teléfono.
    Encuentra sola la carpeta con tus datos, aunque la hayas movido.
 
-El teléfono debe tener la 0.3.9. Si pasa a otra más nueva, este programa puede
+El teléfono debe tener la 0.3.12. Si pasa a otra más nueva, este programa puede
 pedirte que lo actualices para seguir sincronizando.
 
 Necesita Windows 10 u 11 de 64 bits.
