@@ -700,8 +700,8 @@ class AppTest : PhoneTest() {
         phone {
             runOnIdle { nav.open(Route.EditAction("Maleta")) }
             onNodeWithText("Cargador").performScrollTo()
-            hold("Cargador")
-            touch("Subir en la lista")
+            touchIcon("Cambiar de sitio Cargador")
+            touch("Subir")
             waitForIdle()
             hold("Cargador")
             touch("Cambiar el nombre")
@@ -709,18 +709,26 @@ class AppTest : PhoneTest() {
             touch("Aceptar")
             waitForIdle()
             assertEquals(listOf("Cargadores", "Ropa"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
-            repeat(2) { runOnIdle { ui().move(store.data.actions.getValue("t3"), down = false) } }
+            runOnIdle { nav.open(Route.ShowPlace("bano")) }
+            touchIcon("Más opciones")
+            touch("Ordenar lo de dentro")
+            shot("arrange")
+            touchIcon("Cambiar de sitio Tarea 3")
+            touch("Al principio")
+            waitForIdle()
             fun order() = store.data.actions.values.filter { it.place == "bano" }.sortedBy { it.order }.map { it.id }.filter { it.startsWith("t") }
             assertEquals(listOf("t3", "t1", "t2"), order())
-            runOnIdle { nav.open(Route.EditAction("t3")) }
+            drag("Cambiar de sitio Tarea 2", -60f)
+            assertEquals(listOf("t3", "t2", "t1"), order())
+            drag("Cambiar de sitio Tarea 2", 60f)
+            runOnIdle { nav.open(Route.EditAction("t1")) }
             touchIcon("Más opciones")
-            // It is the first of the ones that were added, but not of all that are in the place.
             touch("Bajar en la lista")
             waitForIdle()
-            assertEquals(listOf("t1", "t3", "t2"), order())
+            assertEquals(listOf("t3", "t2", "t1"), order())
             runOnIdle { nav.open(Route.EditAction("Maleta")) }
-            hold("Cargadores")
-            touch("Bajar en la lista")
+            onNodeWithContentDescription("Cambiar de sitio Cargadores").performScrollTo()
+            drag("Cambiar de sitio Cargadores", 60f)
             waitForIdle()
             assertEquals(listOf("Ropa", "Cargadores"), store.data.actions.getValue("Maleta").steps.values.sortedBy { it.order }.map { it.name })
         }

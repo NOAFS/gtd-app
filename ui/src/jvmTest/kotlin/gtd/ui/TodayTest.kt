@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Attribute
@@ -876,9 +879,10 @@ class TodayTest : PhoneTest() {
             touch("#recados")
             shot("task-order")
             runOnIdle { assertEquals("Medidas", store.data.taskByOrder(store.today)?.id) }
-            touchIcon("Subir #recados")
+            drag("Cambiar de sitio #recados", -60f)
             runOnIdle { assertEquals(listOf("t", "casa"), store.data.settings.taskOrder) }
-            touchIcon("Bajar #recados")
+            touchIcon("Cambiar de sitio #recados")
+            touch("Bajar")
             runOnIdle { assertEquals(listOf("casa", "t"), store.data.settings.taskOrder) }
             write("Nueva etiqueta", "#papeleo")
             // One that is already in the list is not repeated.
@@ -887,11 +891,35 @@ class TodayTest : PhoneTest() {
             val made = store.data.tags.values.single { it.name == "papeleo" }.id
             assertEquals(listOf("casa", "t", made), store.data.settings.taskOrder)
             shot("task-order-new-tag")
-            touchIcon("Subir #recados")
+            touchIcon("Cambiar de sitio #recados")
+            touch("Subir")
             repeat(3) { runOnIdle { nav.back() } }
             shot("task-offered")
             onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").performScrollTo().performClick()
             runOnIdle { assertEquals("Zapatos", store.data.days[store.today.toString()]?.task) }
+        }
+    }
+
+    @Test fun aLongOrderScrollsWhileDragging() {
+        val tags = (1..30).map { Tag("t$it", "etiqueta $it") }
+        db.write { for (tag in tags) put(tag); put(Settings(taskOrder = tags.map { it.id })) }
+        phone {
+            runOnIdle { nav.open(Route.TaskOrder) }
+            val lines = onNodeWithContentDescription("Cambiar de sitio #etiqueta 30").performScrollTo()
+            // Only the finger at the edge takes it to the top, without touching the list again.
+            lines.performTouchInput {
+                down(center)
+                moveBy(Offset(0f, -100f))
+            }
+            waitForIdle()
+            val top = lines.fetchSemanticsNode().positionInRoot.y
+            lines.performTouchInput { moveBy(Offset(0f, 150f - top)) }
+            mainClock.advanceTimeBy(300)
+            shot("task-order-dragging")
+            mainClock.advanceTimeBy(5_000)
+            lines.performTouchInput { up() }
+            waitForIdle()
+            assertEquals(listOf("t30") + tags.dropLast(1).map { it.id }, store.data.settings.taskOrder)
         }
     }
 

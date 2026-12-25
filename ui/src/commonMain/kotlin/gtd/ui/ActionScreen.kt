@@ -2,6 +2,7 @@
 package gtd.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -30,8 +31,8 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
-import gtd.core.orderToMove
 import gtd.core.orderAfter
+import gtd.core.ordersToMove
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
@@ -267,7 +268,13 @@ private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.()
     var held by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<String?>(null) }
     if (steps.isNotEmpty()) GroupHeader(t("Pasos", "Steps"), "${steps.count { it.value.done }} / ${steps.size}")
-    for ((id, step) in steps) ActionRow(step.name, null, step.done, onClick = { onToggle(id) }, onLongClick = { held = id })
+    fun move(from: Int, to: Int) {
+        val orders = ordersToMove(steps.map { it.value.order }, from, to).mapKeys { (i) -> steps[i].key }
+        change { copy(steps = this.steps.mapValues { (id, step) -> step.copy(order = orders[id] ?: step.order) }) }
+    }
+    Sortable(steps, { it.key }, { it.value.name }, ::move) { _, (id, step) ->
+        Box(Modifier.weight(1f)) { ActionRow(step.name, null, step.done, onClick = { onToggle(id) }, onLongClick = { held = id }) }
+    }
     if (steps.isNotEmpty()) Hint(t("Mantén pulsado un paso para cambiarlo o borrarlo.", "Hold a step to change it or delete it."))
     AddField(t("Añadir un paso", "Add a step")) { name ->
         change { copy(steps = this.steps + (Database.newId() to Step(name, this.steps.values.orderAfter { it.order }))) }
@@ -280,13 +287,6 @@ private fun Steps(action: Action, onToggle: (String) -> Unit, change: (Action.()
             OptionRow(t("Cambiar el nombre", "Rename")) {
                 renaming = id
                 held = null
-            }
-            for (down in listOf(false, true)) {
-                val order = orderToMove(steps.map { it.value.order }, at, down) ?: continue
-                OptionRow(if (down) t("Bajar en la lista", "Move down") else t("Subir en la lista", "Move up")) {
-                    change { copy(steps = this.steps.mapValues { if (it.key == id) it.value.copy(order = order) else it.value }) }
-                    held = null
-                }
             }
             OptionRow(t("Borrar", "Delete")) {
                 change { copy(steps = this.steps - id) }

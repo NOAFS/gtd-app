@@ -6,7 +6,6 @@ import gtd.core.log.Snapshot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 
@@ -54,29 +53,37 @@ class ArrangedTest {
         assertEquals(2, data.countLoose())
     }
 
-    @Test fun movingUpGoesJustBeforeTheOneAbove() {
-        val data = of(
-            Action("a", "a", start, order = 1.0), Action("b", "b", start, order = 2.0), Action("c", "c", start, order = 3.0),
-            daily("habit", order = 0.0), Area("one", "one", order = 1.0), Area("two", "two", order = 2.0),
-        )
-        assertEquals(1.5, data.orderToMove(data.actions.getValue("c"), down = false))
-        assertEquals(0.0, data.orderToMove(data.actions.getValue("b"), down = false))
-        // It is the first of the actions, although a routine has a lower order.
-        assertNull(data.orderToMove(data.actions.getValue("a"), down = false))
-        assertEquals(0.0, data.orderToMove(data.areas.getValue("two"), down = false))
-        assertNull(data.orderToMove(Tag("t", "t"), down = false))
+    @Test fun movingChangesOnlyWhatMoves() {
+        val orders = listOf(1.0, 2.0, 3.0, 4.0)
+        assertEquals(mapOf(2 to 1.5), ordersToMove(orders, 2, 1))
+        assertEquals(mapOf(3 to 0.0), ordersToMove(orders, 3, 0))
+        assertEquals(mapOf(0 to 3.5), ordersToMove(orders, 0, 2))
+        assertEquals(mapOf(1 to 5.0), ordersToMove(orders, 1, 3))
+        for ((from, to) in listOf(1 to 1, 0 to -1, 3 to 4, -1 to 0)) assertTrue(ordersToMove(orders, from, to).isEmpty())
     }
 
-    @Test fun movingDownGoesJustAfterTheOneBelow() {
+    @Test fun movingBetweenTwoWithTheSameOrderAlsoWorks() {
+        val orders = listOf(1.0, 1.0, 1.0, 9.0)
+        for (from in orders.indices) for (to in orders.indices) {
+            val new = ordersToMove(orders, from, to)
+            val wanted = orders.indices.toMutableList().apply { add(to, removeAt(from)) }
+            assertEquals(wanted, orders.indices.sortedBy { new[it] ?: orders[it] }, "$from to $to")
+        }
+    }
+
+    @Test fun somethingMovesAmongWhatIsOnItsList() {
         val data = of(
             Action("a", "a", start, order = 1.0), Action("b", "b", start, order = 2.0), Action("c", "c", start, order = 3.0),
-            daily("habit", order = 9.0), Area("one", "one", order = 1.0), Area("two", "two", order = 2.0),
+            daily("habit", order = 0.0), Area("one", "one", order = 1.0), Area("two", "two", order = 2.0), Area("in", "in", parent = "one"),
+            Project("p", "p", start, place = "gone", order = 2.0), Project("q", "q", start, order = 1.0),
         )
-        assertEquals(2.5, data.orderToMove(data.actions.getValue("a"), down = true))
-        assertEquals(4.0, data.orderToMove(data.actions.getValue("b"), down = true))
-        // It is the last of the actions, although a routine has a higher order.
-        assertNull(data.orderToMove(data.actions.getValue("c"), down = true))
-        assertEquals(3.0, data.orderToMove(data.areas.getValue("one"), down = true))
+        fun around(one: Entity) = data.listWith(one).map { it.id }
+        assertEquals(listOf("a", "b", "c"), around(data.actions.getValue("b")))
+        assertEquals(listOf("habit"), around(data.actions.getValue("habit")))
+        assertEquals(listOf("one", "two"), around(data.areas.getValue("two")))
+        assertEquals(listOf("q", "p"), around(data.projects.getValue("p")))
+        assertTrue(around(Tag("t", "t")).isEmpty())
+        assertEquals(listOf<Entity>(data.areas.getValue("two").copy(order = 0.0)), moved(data.areasIn(null), 1, 0))
     }
 
     @Test fun searchingFindsWithoutAccentsAndTheNameComesFirst() {

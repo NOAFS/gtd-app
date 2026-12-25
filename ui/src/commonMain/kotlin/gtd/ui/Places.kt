@@ -94,6 +94,7 @@ fun AreasScreen(ui: Ui) {
                     if (data.settings.goals) Item(t("Nuevo objetivo", "New goal")) { create(New.GOAL) }
                     Item(t("Nuevo proyecto", "New project")) { create(New.PROJECT) }
                     if (ui.store.missingAreas().isNotEmpty()) Item(t("Áreas de ejemplo", "Example areas")) { ui.nav.open(Route.ExampleAreas) }
+                    if (data.hasOrder(null)) Item(t("Ordenar", "Put in order")) { ui.nav.open(Route.Arrange(null)) }
                     Item(t("Mi dirección general", "My general direction")) { isDirecting = true }
                     Item(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
                     Item(t("Papelera", "Trash")) { ui.nav.open(Route.Trash) }
