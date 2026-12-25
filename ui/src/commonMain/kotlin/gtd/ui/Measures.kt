@@ -59,14 +59,18 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
     val asked = remember(noting) { noting.action.measuresAsked }
     val texts = remember(noting) { mutableStateMapOf<String, String>().apply { noting.measures.forEach { (key, value) -> put(key, "$value") } } }
     var note by remember(noting) { mutableStateOf(noting.note) }
-    val isValid = asked.all { (key, m) -> texts[key].isNullOrBlank() || texts[key]!!.trim().toIntOrNull() in m.from..m.to }
+    val isValid = asked.all { (key, m) ->
+        val value = texts[key].orEmpty().trim()
+        // What was noted with another scale is still what it was.
+        value.isEmpty() || value.toIntOrNull().let { it in m.from..m.to || it != null && it == noting.measures[key] }
+    }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(noting.action.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 for ((key, m) in asked) {
-                    if (m.to - m.from < MANY_VALUES) {
+                    if (m.to.toLong() - m.from < MANY_VALUES) {
                         Text(m.name, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (value in m.from..m.to) {

@@ -131,6 +131,22 @@ class TodoistTest {
         assertEquals(mapOf("Correr" to "s", "Pedir cita" to inner.id), made.filterIsInstance<Action>().associate { it.name to it.place })
     }
 
+    @Test fun whatIsBelowARepetitionNotUnderstoodIsNotRepeated() {
+        fun task(id: String, parent: String?) = TodoistTask(id, id, projectId = "p", parentId = parent, order = 1)
+        val data = TodoistData(
+            projects = listOf(TodoistProject("p", "Casa")),
+            tasks = listOf(
+                task("Odd", null).copy(due = TodoistDue("2026-03-20", "every 3rd friday", isRecurring = true)),
+                task("Child", "Odd"), task("Grandchild", "Child"),
+            ),
+        )
+        var ids = 0
+        val made = ImportPlan.guess(data).build(today, emptyList()) { "${ids++}" }
+        assertEquals("Child", made.filterIsInstance<Action>().single().name)
+        assertEquals(listOf("Grandchild"), made.filterIsInstance<Action>().single().steps.values.map { it.name })
+        assertEquals(1, made.filterIsInstance<Capture>().size)
+    }
+
     private val answers = mapOf(
         "projects" to """{"results":[
             {"id":"inbox","name":"Inbox","inbox_project":true,"child_order":0,"color":"grey"},

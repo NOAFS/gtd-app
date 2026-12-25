@@ -415,8 +415,8 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
             text = {
                 Text(
                     t(
-                        "Si algún aparato no ha pasado todavía a la nueva, habrá que conectarlo otra vez y elegir la carpeta. No perderá lo que tenga.",
-                        "If any device has not come to the new one yet, it will have to be connected again, choosing the folder. It will not lose what it has.",
+                        "Si algún aparato no ha pasado todavía a la nueva, lo hará al abrirlo, sin perder lo que tenga. Para eso quedará en la anterior un aviso cifrado muy pequeño.",
+                        "If any device has not come to the new one yet, it will when you open it, without losing what it has. For that, a very small encrypted notice will stay in the previous one.",
                     ),
                 )
             },

@@ -168,8 +168,8 @@ class SharedDays(
 
         private fun pathOf(folder: String) = folder.split('/').map { it.trim() }.filter { it.isNotEmpty() }
 
-        /** Not among the encrypted files, where they would be in the way. */
+        /** Not among the encrypted files, where they would be in the way. If those are at the top, any folder is beside them. */
         private fun isAcceptable(path: List<String>, encrypted: List<String>) =
-            path.isNotEmpty() && path.none { it == "." || it == ".." } && path.take(encrypted.size) != encrypted
+            path.isNotEmpty() && path.none { it == "." || it == ".." } && (encrypted.isEmpty() || path.take(encrypted.size) != encrypted)
     }
 }

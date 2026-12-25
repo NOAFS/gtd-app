@@ -153,7 +153,7 @@ class ServerSync(
 
     private suspend fun found(account: Account, hasData: Boolean) {
         // Only the password of the server had changed.
-        if (sync.status.account?.folder == account.folder && hasData && sync.status.problem != Problem.Moved) {
+        if (hasData && blocking { sync.isSameFolder(account) }) {
             trying { sync.reconnect(account) }
             blocking { connection.end() }
             return show(null)
