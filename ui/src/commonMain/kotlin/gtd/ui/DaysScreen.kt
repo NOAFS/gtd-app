@@ -16,6 +16,8 @@ data class DaysView(
     val sharing: DaySharing? = null,
     val folder: String? = null,
     val problem: Problem? = null,
+    /** When the last file was written, in milliseconds. Null if none was, or if an older version did it. */
+    val written: Long? = null,
 )
 
 /** Leaves a file for each day in the server, without encryption. The calls give what went wrong, or null. */
@@ -38,8 +40,14 @@ fun DaysScreen(ui: Ui) {
     var folder by remember(view.folder) { mutableStateOf(view.folder ?: t("Urdimbre-días", "Urdimbre-days")) }
     var isNaming by remember { mutableStateOf(false) }
     val server = remember { ServerWork() }
+    val isOn = view.sharing != null
+    val isChanged = sharing != (view.sharing ?: DaySharing()) || folder != (view.folder ?: t("Urdimbre-días", "Urdimbre-days"))
+    AskBeforeLosing(ui, isChanged && !server.isWorking, isOn)
 
     Page(ui, t("Registro para otros programas", "Record for other programs")) {
+        SharingState(isOn, view.written?.let { t("Último archivo escrito: ${moment(it)}", "Last file written: ${moment(it)}") })
+        view.problem?.let { Hint(explain(it)) }
+        NewBlock()
         Hint(
             t(
                 "Deja en tu servidor un archivo por día con tus rutinas y cómo quedaron, lo hecho, lo que quieres evitar y la tarea del día, para que lo lea otro programa tuyo. Se guardan los últimos 30 días.",
@@ -60,15 +68,12 @@ fun DaysScreen(ui: Ui) {
         SwitchRow(t("El motivo de los descansos", "The reason for the rests"), null, sharing.withReasons) { sharing = sharing.copy(withReasons = it) }
         PrivateAreas(ui, sharing.privateAreas) { sharing = sharing.copy(privateAreas = it) }
         NewBlock()
-        view.problem?.let { Hint(explain(it)) }
         if (server.isWorking) WorkingBar()
-        if (view.sharing == null) {
+        if (!isOn) {
             Hint(t("Enciéndelo en un solo teléfono.", "Turn it on in only one phone."))
-            MainButton(t("Compartir sin cifrar", "Share without encryption"), !server.isWorking) { server.run(ui) { control.share(sharing, folder) } }
+            MainButton(shareText(), !server.isWorking) { server.run(ui) { control.share(sharing, folder) } }
         } else {
-            if (sharing != view.sharing || folder != view.folder) {
-                MainButton(t("Guardar los cambios", "Save the changes"), !server.isWorking) { server.run(ui) { control.share(sharing, folder) } }
-            }
+            if (isChanged) MainButton(saveChangesText(), !server.isWorking) { server.run(ui) { control.share(sharing, folder) } }
             if (!server.isWorking) OptionRow(t("Dejar de compartir y borrar los archivos", "Stop sharing and delete the files")) { server.run(ui) { control.stop() } }
         }
     }
