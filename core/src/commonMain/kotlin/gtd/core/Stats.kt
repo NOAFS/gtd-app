@@ -7,6 +7,9 @@ import kotlinx.datetime.LocalDate
 /** What was done in one of the main areas, or in none of them. */
 data class AreaShare(val area: Area?, val times: Int, val minutes: Int)
 
+/** What one action adds to an area. [action] is null if it was deleted, and then [name] may be empty. */
+data class ActionShare(val action: Action?, val name: String, val times: Int, val minutes: Int?)
+
 /** How a routine came out in a period. */
 data class RoutineShare(val action: Action, val consistency: Consistency) {
     val total: Int get() = consistency.fulfilled + consistency.missed
@@ -31,6 +34,17 @@ class Stats(private val now: Snapshot, private val from: LocalDate, private val 
     val areas: List<AreaShare> = done.groupBy(::mainArea)
         .map { (area, records) -> AreaShare(area, records.size, records.sumOf { minutesOf(it) ?: 0 }) }
         .sortedWith(compareBy({ it.area == null }, { -it.times }, { it.area?.name }))
+
+    /** What was done in one of [areas], or in none of them if it is null: what took more time goes first. */
+    fun actionsOf(area: String?): List<ActionShare> = done.filter { mainArea(it)?.id == area }
+        // Of what was deleted without a name there is nothing to tell apart.
+        .groupBy { r -> r.actionId.takeIf { it in now.actions || !now.kept[it]?.name.isNullOrEmpty() } }
+        .map { (id, records) ->
+            val action = now.actions[id]
+            val minutes = records.mapNotNull(::minutesOf)
+            ActionShare(action, action?.name ?: now.kept[id]?.name.orEmpty(), records.size, minutes.sum().takeIf { minutes.isNotEmpty() })
+        }
+        .sortedWith(compareBy({ -(it.minutes ?: 0) }, { -it.times }, { it.name }))
 
     /** Those with an occasion that has already ended. */
     val routines: List<RoutineShare> by lazy {

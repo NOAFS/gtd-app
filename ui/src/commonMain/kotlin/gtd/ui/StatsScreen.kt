@@ -2,6 +2,7 @@
 package gtd.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,11 +37,16 @@ import gtd.core.Action
 import gtd.core.Cadence
 import gtd.core.Direction
 import gtd.core.Horizon
+import gtd.core.Occasion
 import gtd.core.Period
 import gtd.core.Record
 import gtd.core.RecordType
+import gtd.core.Result
 import gtd.core.Stats
 import gtd.core.at
+import gtd.core.endOf
+import gtd.core.log.Snapshot
+import gtd.core.startOf
 import kotlin.math.roundToInt
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -72,9 +79,8 @@ fun StatsScreen(ui: Ui) {
             shown = "$today"
         }
         Row(Modifier.padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            val name = nameOf(horizon, start) + if (horizon == Horizon.MONTH && start.year != today.year) " ${start.year}" else ""
             Text(
-                name.replaceFirstChar { it.uppercase() }, Modifier.weight(1f).semantics { heading() },
+                periodName(horizon, start, today), Modifier.weight(1f).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
             )
             IconButton(
@@ -91,20 +97,20 @@ fun StatsScreen(ui: Ui) {
             return@Page
         }
         NewBlock()
-        Figure(t("Cosas hechas", "Things done"), "${stats.times}")
-        if (before > 0) {
-            Hint(
-                when (horizon) {
-                    Horizon.WEEK -> t("La semana anterior completa: $before", "The whole week before: $before")
-                    Horizon.MONTH -> t("El mes anterior completo: $before", "The whole month before: $before")
-                    Horizon.YEAR -> t("El año anterior completo: $before", "The whole year before: $before")
-                },
-            )
-        }
+        Figure(
+            t("Cosas hechas", "Things done"), "${stats.times}",
+            when (horizon) {
+                Horizon.WEEK -> t("La semana anterior completa: $before", "The whole week before: $before")
+                Horizon.MONTH -> t("El mes anterior completo: $before", "The whole month before: $before")
+                Horizon.YEAR -> t("El año anterior completo: $before", "The whole year before: $before")
+            }.takeIf { before > 0 },
+        )
         Figure(t("Tareas terminadas", "Tasks finished"), "${stats.finished}")
         if (stats.minutes > 0) {
-            Figure(t("Tiempo, según tus estimaciones", "Time, according to your estimates"), duration(stats.minutes))
-            if (stats.withoutEstimate > 0) Hint(t("Sin contar ${stats.withoutEstimate} sin estimar", "Not counting ${stats.withoutEstimate} without an estimate"))
+            Figure(
+                t("Tiempo, según tus estimaciones", "Time, according to your estimates"), duration(stats.minutes),
+                t("Sin contar ${stats.withoutEstimate} sin estimar", "Not counting ${stats.withoutEstimate} without an estimate").takeIf { stats.withoutEstimate > 0 },
+            )
         }
         val outcomes = store.plan(start, horizon).outcomes.values
         if (outcomes.isNotEmpty()) {
@@ -116,11 +122,15 @@ fun StatsScreen(ui: Ui) {
             GroupHeader(t("Por áreas", "By area"), null)
             val most = stats.areas.maxOf { it.times }
             for (one in stats.areas) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).semantics(mergeDescendants = true) {}) {
+                Column(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t("Ver qué se ha hecho", "See what was done")) {
+                        ui.nav.open(Route.AreaStats(one.area?.id, horizon, start))
+                    }.padding(horizontal = 20.dp, vertical = 8.dp),
+                ) {
                     Row {
                         Text(nameOfPlace(one.area), Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            listOfNotNull(timesOf(one.times), one.minutes.takeIf { it > 0 }?.let(::duration)).joinToString(" · "),
+                            timesAndMinutes(one.times, one.minutes),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -150,6 +160,41 @@ fun StatsScreen(ui: Ui) {
     }
 }
 
+private fun periodName(horizon: Horizon, start: LocalDate, today: LocalDate) =
+    (nameOf(horizon, start) + if (horizon == Horizon.MONTH && start.year != today.year) " ${start.year}" else "").replaceFirstChar { it.uppercase() }
+
+private fun timesAndMinutes(times: Int, minutes: Int?) = listOfNotNull(timesOf(times), minutes?.takeIf { it > 0 }?.let(::duration)).joinToString(" · ")
+
+/** Which actions add up to what the statistics say of an area. Touching one shows its days. */
+@Composable
+fun AreaStatsScreen(ui: Ui, route: Route.AreaStats) {
+    val data = ui.store.data
+    val today = ui.store.today
+    val actions = remember(data, route, today) {
+        Stats(data, route.start, route.horizon.end(route.start), today).actionsOf(route.id)
+    }
+    Page(ui, nameOfPlace(route.id?.let { data.areas[it] }), over = periodName(route.horizon, route.start, today)) {
+        if (actions.isEmpty()) {
+            Empty(t("No hay nada anotado en estos días", "Nothing was recorded in these days"))
+            return@Page
+        }
+        NewBlock()
+        Figure(t("Cosas hechas", "Things done"), "${actions.sumOf { it.times }}")
+        val minutes = actions.sumOf { it.minutes ?: 0 }
+        if (minutes > 0) Figure(t("Tiempo, según tus estimaciones", "Time, according to your estimates"), duration(minutes))
+        GroupHeader(t("Qué has hecho", "What you did"), null)
+        for (one in actions) {
+            val value = timesAndMinutes(one.times, one.minutes)
+            val action = one.action
+            if (action != null) ValueRow(one.name, value) { ui.nav.open(Route.History(action.id)) }
+            else Figure(one.name.ifEmpty { t("Acciones borradas", "Deleted actions") }, value)
+        }
+        if (minutes > 0 && actions.any { it.minutes == null }) {
+            Hint(t("Lo que sale sin tiempo no tiene estimación.", "What has no time next to it has no estimate."))
+        }
+    }
+}
+
 private fun periods(period: Period, n: Int) = when (period) {
     Period.DAY -> if (n == 1) t("día", "day") else t("días", "days")
     Period.WEEK -> if (n == 1) t("semana", "week") else t("semanas", "weeks")
@@ -160,16 +205,29 @@ private fun timesOf(n: Int) = if (n == 1) t("1 vez", "once") else t("$n veces", 
 
 /** The figure goes below its name if they do not fit with large text. */
 @Composable
-private fun Figure(name: String, value: String) = FlowRow(
+private fun Figure(name: String, value: String, detail: String? = null) = Column(
     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).semantics(mergeDescendants = true) {},
-    horizontalArrangement = Arrangement.SpaceBetween,
-    itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, style = MaterialTheme.typography.titleLarge)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge)
+    }
+    if (detail != null) Detail(detail)
 }
 
-/** Every time something was done or left out. Touching a day goes to it, to correct it. */
+/** A row of the history. Touching it goes to [day], to correct it. */
+private class Line(val key: String, val day: LocalDate, val name: String, val value: String, val counts: Boolean)
+
+private fun nameOf(o: Occasion): String = when {
+    o.start == o.end -> longDate(o.start)
+    o.start.day == 1 && o.end == endOf(Period.MONTH, o.start) -> nameOf(Horizon.MONTH, o.start)
+    else -> nameOf(Horizon.WEEK, o.start)
+}
+
+/**
+ * Every time something was done or left out, and when it was its turn and nothing was marked.
+ * Touching a day goes to it, to correct it.
+ */
 @Composable
 fun HistoryScreen(ui: Ui, id: String) {
     val store = ui.store
@@ -183,33 +241,49 @@ fun HistoryScreen(ui: Ui, id: String) {
             .groupBy { it.day to it.type }.map { (_, same) -> same.last() to same.size }.sortedByDescending { it.first.day }
     }
     val counted = shown.filter { it.first.type != RecordType.SKIPPED }
+    val missed = remember(data, id, today) { missedBy(data, id, today) }
+    val lines = shown.map { (record, times) -> Line(record.id, record.day, longDate(record.day), noteOf(record, times, action), record.type != RecordType.SKIPPED) } +
+        missed.map { (o, done) ->
+            val value = if (done == 0) t("sin marcar", "not marked") else t("$done de ${o.times} veces", "$done of ${o.times} times")
+            Line("missed-${o.start}", o.end, nameOf(o), value, false)
+        }
 
     Column(Modifier.fillMaxSize()) {
         TopBar(ui, t("Historial", "History"))
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "name") { Text(action.name, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge) }
-            if (shown.isEmpty()) {
+            if (lines.isEmpty()) {
                 item(key = "empty") { Empty(t("Todavía no hay nada anotado", "Nothing has been recorded yet")) }
                 return@LazyColumn
             }
             item(key = "totals") { InBlock(isFirst = true, isLast = true) { Totals(ui, action, counted) } }
-            for ((month, records) in shown.groupBy { LocalDate(it.first.day.year, it.first.day.month, 1) }) {
+            if (missed.isNotEmpty()) item(key = "help") { Hint(t("Toca un día para ir a él y corregirlo.", "Touch a day to go to it and correct it.")) }
+            for ((month, inMonth) in lines.sortedByDescending { it.day }.groupBy { startOf(Period.MONTH, it.day) }) {
                 item(key = "$month") {
                     val name = monthName(month.month.number).replaceFirstChar { it.uppercase() }
-                    GroupHeader(if (month.year == today.year) name else "$name ${month.year}", "${records.count { it.first.type != RecordType.SKIPPED }}")
+                    GroupHeader(if (month.year == today.year) name else "$name ${month.year}", "${inMonth.count { it.counts }}")
                 }
-                items(records.size, key = { records[it].first.id }) { i ->
-                    val (record, times) = records[i]
-                    InBlock(i == 0, i == records.lastIndex) {
-                        ValueRow(longDate(record.day).replaceFirstChar { it.uppercase() }, noteOf(record, times, action)) {
-                            ui.nav.open(Tab.TODAY)
-                            store.show(record.day)
-                        }
+                items(inMonth.size, key = { inMonth[it].key }) { i ->
+                    val line = inMonth[i]
+                    InBlock(i == 0, i == inMonth.lastIndex) {
+                        ValueRow(line.name.replaceFirstChar { it.uppercase() }, line.value) { ui.goTo(line.day) }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * The occasions of a routine that came and went without being fulfilled, with the days it was done
+ * in each. Of something to avoid, what happened is already in the history.
+ */
+private fun missedBy(data: Snapshot, id: String, today: LocalDate): List<Pair<Occasion, Int>> {
+    val action = data.actionsInPlace.firstOrNull { it.id == id && it.isRoutine } ?: return emptyList()
+    if (action.routine.at(today)?.direction == Direction.AVOID) return emptyList()
+    val done = data.records.doneDays(id)
+    return data.agenda.results(action, action.routine.keys.min(), today, today)
+        .filter { it.second == Result.MISSED }.map { (o, _) -> o to done[o.start].orEmpty().size }
 }
 
 private const val MEASURED_DAYS = 28
