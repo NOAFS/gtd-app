@@ -31,10 +31,11 @@ jobs:
           printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12" ||
             { echo "::error::SIGNING_KEY is not the exact text of for-github.txt. Copy it again from a text editor."; exit 1; }
           mkdir signed
+          # apksigner puts the first hyphen of what follows -J.
           # Without moving anything, so that F-Droid can compare it with what it builds.
-          "$tools/apksigner" -J--enable-native-access=ALL-UNNAMED sign --alignment-preserved --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
+          "$tools/apksigner" -J-enable-native-access=ALL-UNNAMED sign --alignment-preserved --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
             --ks-pass env:PASSWORD --out signed/urdimbre.apk apks/release/app-release.apk
-          "$tools/apksigner" -J--enable-native-access=ALL-UNNAMED verify --print-certs signed/urdimbre.apk
+          "$tools/apksigner" -J-enable-native-access=ALL-UNNAMED verify --print-certs signed/urdimbre.apk
           sha256sum signed/urdimbre.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: signed, path: signed/urdimbre.apk, retention-days: 30 }
