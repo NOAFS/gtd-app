@@ -75,7 +75,9 @@ shows() {
   "$adb" shell dumpsys input | grep -E "name='|touchableRegion" | head -60 >&2 || true
 }
 # Touches what has that text. Something just drawn may not have a place yet, so it looks until it does.
-touch_text() {
+touch_text() { at_text "$1" "$2"; }
+hold_text() { at_text "$1" "$2" hold; }
+at_text() {
   local place n
   for n in 1 2 3 4 5; do
     look "$1"
@@ -86,6 +88,6 @@ touch_text() {
   done
   [ -n "$place" ] || { status=1; echo "There is nowhere to touch" >&2; return; }
   # shellcheck disable=SC2086
-  "$adb" shell input tap $place
+  if [ -n "${3:-}" ]; then "$adb" shell input swipe $place $place 1200; else "$adb" shell input tap $place; fi
   sleep 2
 }

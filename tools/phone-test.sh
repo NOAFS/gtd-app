@@ -81,7 +81,54 @@ if grep -q 'text="Walk"' build/phone/walked.xml && ! grep -q 'text="Done"' build
   status=1
   echo "What was completed in the widget is not done in the app" >&2
 fi
+echo "== What has something to note is asked for over the home screen"
+# Its group begins closed.
+touch_text walked Important
+shows important 'Swim'
+hold_text important Swim
+shows held 'See details'
+touch_text held 'See details'
+shows detail 'More options'
+touch_text detail 'More options'
+for _ in 1 2 3 4 5; do
+  look asking
+  ! grep -q 'Add something to note' build/phone/asking.xml || break
+  "$adb" shell input swipe 500 1300 500 700 500
+  sleep 1
+done
+touch_text asking 'Add something to note'
+"$adb" shell input text Energy
+"$adb" shell input keyevent KEYCODE_ENTER
+sleep 2
+# The keyboard, and then back to Today.
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 1
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 1
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows asks 'Complete Swim'
+touch_text asks 'Complete Swim'
+shows questions 'Energy: 4'
+# Behind it is the home screen, not the rest of the app.
+"$adb" exec-out screencap -p > build/phone/questions.png
+echo "PICTURE questions $(base64 -w 0 build/phone/questions.png)"
+touch_text questions Cancel
+shows unanswered 'Complete Swim'
+touch_text unanswered 'Complete Swim'
+shows questions-again 'Energy: 4'
+touch_text questions-again 'Energy: 4'
+touch_text questions-again Done
+sleep 6
+shows answered-closed 'Done, closed'
+touch_text answered-closed 'Done, closed'
+shows answered 'Done: Swim. Change what was noted'
+touch_text answered 'Done: Swim. Change what was noted'
+shows noted 'It is not done'
+touch_text noted 'It is not done'
+shows not-done 'Complete Swim'
+start
 echo "== A rest, and what it pauses in the widget"
+shows walked 'More options'
 touch_text walked 'More options'
 shows rest-menu 'Rest until'
 touch_text rest-menu 'Rest until…'
@@ -109,6 +156,9 @@ fi
 touch_text paused 'Paused, closed'
 shows paused-open 'Complete Swim'
 touch_text paused-open 'Complete Swim'
+# It has something to note.
+shows paused-questions 'Energy: 4'
+touch_text paused-questions Done
 # It stays marked for a moment, and then it goes with what is done.
 sleep 6
 shows paused-done 'Done, '
