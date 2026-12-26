@@ -119,8 +119,7 @@ shows questions-again 'Energy: 4'
 touch_text questions-again 'Energy: 4'
 touch_text questions-again Done
 sleep 6
-shows answered-closed 'Done, closed'
-touch_text answered-closed 'Done, closed'
+# The group of what is done is still open from before.
 shows answered 'Done: Swim. Change what was noted'
 touch_text answered 'Done: Swim. Change what was noted'
 shows noted 'It is not done'
