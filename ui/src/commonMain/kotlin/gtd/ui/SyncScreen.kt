@@ -64,7 +64,7 @@ fun explain(problem: Problem): String = when (problem) {
     )
     is Problem.ServerError -> t("El servidor ha respondido con un error (${problem.code}).", "The server answered with an error (${problem.code}).")
     Problem.WrongPassword -> t("Esa contraseña no abre los datos.", "That password does not open the data.")
-    Problem.PasswordChanged -> here("En otro teléfono se cambió la contraseña de cifrado o se reforzó la clave. Escribe la contraseña de ahora.", "On another phone the encryption password was changed or the key was strengthened. Enter the current password.")
+    Problem.PasswordChanged -> here("En otro teléfono se cambió la contraseña de cifrado. Escribe la contraseña de ahora.", "On another phone the encryption password was changed. Enter the current password.")
     Problem.AlreadyCreated -> t("La carpeta ya tiene datos. Conecta otra vez para unirte a ellos.", "The folder already has data. Connect again to join them.")
     Problem.NothingToJoin -> t("La carpeta ya no tiene datos.", "The folder no longer has data.")
     Problem.UpdateNeeded -> here("Otro teléfono tiene una versión más nueva de la app. Actualiza esta.", "Another phone has a newer version of the app. Update this one.")
