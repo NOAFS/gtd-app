@@ -203,8 +203,8 @@ def main(apk):
 
         open_app()
         open_tasks_screen()
-        scroll_to("Share without encryption")
-        tap("Share without encryption")
+        scroll_to("^Share without encryption$")
+        tap("^Share without encryption$")
         find("Stop sharing and delete the list", 60)
         path, text = wait("the action is in Nextcloud", tasks).popitem()
         assert "SUMMARY:Water the plants" in text and "dry" not in text, text
