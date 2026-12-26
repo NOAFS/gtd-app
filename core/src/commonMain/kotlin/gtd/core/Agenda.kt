@@ -190,6 +190,14 @@ class Agenda(
         }.toList()
     }
 
+    /**
+     * What is expected on a [day] to come, also what is done nearly every day. What would be left from
+     * the days before is not here, because nobody knows yet, nor which variant it will be the turn of.
+     */
+    fun expectedOn(day: LocalDate): List<Pending> = Agenda(actions, records, held = held).today(day).pending
+        .filter { p -> firstDayOf(p) == day || if (p.action.isRoutine) p.occasion?.contains(day) == true else p.action.due == day }
+        .map { it.copy(variant = null, late = false, lastChance = false) }
+
     private fun timed() = Agenda(actions.filter { it.time != null }, records, choices, held)
 
     /** What has to be recalled from one moment to another, both included, of the day in which the second one is. */

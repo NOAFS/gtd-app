@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.core.Horizon
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -26,10 +27,14 @@ sealed interface Route {
     @Serializable data class ShowPlace(val id: String) : Route
     @Serializable data class License(val file: String) : Route
     @Serializable data object Upcoming : Route
+    /** What is expected on one day to come. */
+    @Serializable data class ComingDay(val day: LocalDate) : Route
     @Serializable data object Loose : Route
     @Serializable data class MoveSeveral(val from: String?) : Route
     @Serializable data class Arrange(val place: String?) : Route
     @Serializable data object Stats : Route
+    /** What was done in the period that begins on [start], in the main area with this [id] or in none. */
+    @Serializable data class AreaStats(val id: String?, val horizon: Horizon, val start: LocalDate) : Route
     @Serializable data class History(val id: String) : Route
     @Serializable data object WeeklyReview : Route
     @Serializable data class WideReview(val horizon: Horizon) : Route
@@ -61,7 +66,10 @@ class Navigator {
 
     val tab: Tab get() = place.tab
     val route: Route? get() = place.stack.lastOrNull()
-    val canGoBack: Boolean get() = place.stack.isNotEmpty() || place.tab != Tab.TODAY
+    val canGoBack: Boolean get() = place.stack.isNotEmpty() || place.tab != Tab.TODAY || backToPresent != null
+
+    /** Set by Today while it shows an earlier day: from there one goes back to the present one before leaving the app. */
+    var backToPresent by mutableStateOf<(() -> Unit)?>(null)
 
     /** Set by the platform, to leave the app when something opened from outside is finished. */
     var onLeave: () -> Unit = {}
@@ -71,6 +79,11 @@ class Navigator {
 
     fun open(route: Route) {
         if (route != this.route) place = place.copy(stack = place.stack + route)
+    }
+
+    /** Puts [route] where the present one is, so that one does not go back through it. */
+    fun replace(route: Route) {
+        place = place.copy(stack = place.stack.dropLast(1) + route)
     }
 
     fun open(tab: Tab) {
@@ -83,6 +96,7 @@ class Navigator {
     fun leave() {
         askBeforeLeaving = null
         val leaving = route
+        if (leaving == null && place.tab == Tab.TODAY) backToPresent?.invoke()
         place = if (place.stack.isNotEmpty()) place.copy(stack = place.stack.dropLast(1)) else Place()
         if (leaving is Route.Capture && leaving.fromOutside || leaving is Route.LookOfWidget && leaving.fromOutside) onLeave()
     }
