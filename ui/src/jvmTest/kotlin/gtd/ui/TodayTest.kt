@@ -69,6 +69,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.serialization.json.Json
 import kotlinx.datetime.plus
 
@@ -94,6 +96,44 @@ class TodayTest : PhoneTest() {
         phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 5, 0)
         phone { onNodeWithText("Meditar").assertIsOff() }
+    }
+
+    @Test fun whatIsDoneGoesInTheOrderOfTheMarks() {
+        sample()
+        db.write { put(daily("Noche", Importance.IMPORTANT) { copy(measures = mapOf("e" to Measure("Energía"))) }) }
+        fun at(hour: Int, minute: Int) {
+            millis = LocalDateTime(2026, 3, 11, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        }
+        phone {
+            fun done() = store.data.agenda.today(store.today).done.map { it.action.id }
+            // The least important one first, and the essential one last.
+            at(9, 5)
+            runOnIdle { done("Caligrafía", 11) }
+            at(15, 30)
+            runOnIdle { done("Noche", 11) }
+            at(21, 40)
+            runOnIdle { done("Meditar", 11) }
+            // Noting something later moves nothing.
+            at(22, 15)
+            runOnIdle { store.note(store.data.agenda.today(store.today).done[1], mapOf("e" to 4), "") }
+            runOnIdle {
+                assertEquals(listOf("Caligrafía", "Noche", "Meditar"), done())
+                assertEquals(done(), store.widgetGroups().single { it.name == WidgetGroup.DONE }.rows.map { it.actionId })
+            }
+            // What is corrected afterwards says no time, because it would be that of another day.
+            runOnIdle { done("Leer", 10) }
+            openDone()
+            onNodeWithText("9:05").assertExists()
+            onNodeWithText("15:30 · Energía 4").performScrollTo()
+            onNodeWithText("21:40").performScrollTo()
+            shot("done-in-order")
+            touchIcon("Día anterior")
+            waitForIdle()
+            onNodeWithText("Leer").performScrollTo().assertIsOn()
+            onNodeWithText("22:15", substring = true).assertDoesNotExist()
+        }
+        reopen()
+        assertEquals(listOf("Caligrafía", "Noche", "Meditar"), db.snapshot.agenda.today(LocalDate(2026, 3, 11)).done.map { it.action.id })
     }
 
     @Test fun theSnackbarUndoes() {

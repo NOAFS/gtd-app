@@ -38,7 +38,11 @@ import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** Puts back what was just done. */
 typealias Undo = () -> Unit
@@ -360,6 +364,11 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     /** As the person calls it. */
     fun nameOf(importance: Importance): String = data.settings.importanceNames[importance.name]?.ifBlank { null } ?: usualName(importance)
+
+    /** At what time [done] was marked. Null if that was on another day, to correct [day]. */
+    internal fun markedAt(done: Done, day: LocalDate): LocalTime? =
+        Instant.fromEpochMilliseconds(done.sequence).toLocalDateTime(TimeZone.currentSystemDefault())
+            .takeIf { effectiveDay(it, data.settings.changeHour) == day }?.time
 
     /** What the clock says, for what does not go by whole days. */
     val time: LocalDateTime get() = now()
