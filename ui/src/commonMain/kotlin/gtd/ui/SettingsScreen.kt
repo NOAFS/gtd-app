@@ -264,6 +264,18 @@ private fun DataSettings(ui: Ui) {
             export("urdimbre-${store.today}.json") { exportText(store.data).encodeToByteArray() }
         }
 
+        if (ui.platform.canHideInRecents) {
+            GroupHeader(t("Privacidad", "Privacy"), null)
+            SwitchRow(
+                t("Ocultar en las apps recientes", "Hide in the recent apps"),
+                t(
+                    "Al cambiar de app se ve una pantalla vacía en vez de la última que tenías abierta. Solo en este teléfono.",
+                    "When changing apps, an empty screen is shown instead of the last one you had open. Only on this phone.",
+                ),
+                store.hidesInRecents, store::hideInRecents,
+            )
+        }
+
         GroupHeader(t("Ordenar", "Tidy up"), null)
         OptionRow(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
         OptionRow(t("Papelera", "Trash"), t("Lo borrado en los últimos 30 días.", "What was deleted in the last 30 days.")) { ui.nav.open(Route.Trash) }

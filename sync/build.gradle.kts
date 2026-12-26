@@ -12,7 +12,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies { api(project(":core")) }
         jvmMain.dependencies {
-            implementation(libs.kage)
+            // Its library for HKDF is replaced by the one of Bouncy Castle. See HKDF.kt.
+            implementation(project.dependencies.create(libs.kage.get()).apply { (this as ExternalModuleDependency).exclude("at.favre.lib", "hkdf") })
+            implementation(libs.bouncycastle)
             implementation(libs.okhttp)
             // Each program brings the one of its system, which has a part that is not Java.
             compileOnly(libs.conscrypt.desktop)

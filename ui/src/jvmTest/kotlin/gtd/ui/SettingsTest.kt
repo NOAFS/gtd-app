@@ -237,6 +237,18 @@ class SettingsTest : PhoneTest() {
         }
     }
 
+    @Test fun hidingInTheRecentAppsIsOffAtFirst() {
+        phone(platform = object : Platform.Bare() { override val canHideInRecents = true }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.DATA)) }
+            runOnIdle { assertEquals(false, store.hidesInRecents) }
+            onNodeWithText("Ocultar en las apps recientes").performScrollTo().performClick()
+            shot("hide-in-recents")
+            runOnIdle { assertEquals(true to true, store.hidesInRecents to AppStore(db) { time }.hidesInRecents) }
+            onNodeWithText("Ocultar en las apps recientes").performClick()
+            runOnIdle { assertEquals(false to false, store.hidesInRecents to AppStore(db) { time }.hidesInRecents) }
+        }
+    }
+
     @Test fun aTimeAsksForPermissionOnlyOnce() {
         sample()
         var asked = 0

@@ -125,6 +125,15 @@ open class PhoneSettings(val db: Database) {
         onRemindersChanged()
     }
 
+    /** Whether the list of recent apps shows an empty screen instead of the last one. */
+    var hidesInRecents by mutableStateOf(db.local(HIDDEN_IN_RECENTS) != null)
+        private set
+
+    fun hideInRecents(on: Boolean) {
+        setLocal(HIDDEN_IN_RECENTS, "yes".takeIf { on })
+        hidesInRecents = on
+    }
+
     /** Each phone has its own, because each screen is different. */
     var look by mutableStateOf(Look.entries.firstOrNull { it.name == db.local(LOOK) } ?: Look.SYSTEM)
         private set
@@ -156,6 +165,7 @@ open class PhoneSettings(val db: Database) {
         const val APPOINTMENTS = "appointments"
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val REMINDERS = "reminders"
+        const val HIDDEN_IN_RECENTS = "hiddenInRecents"
         const val DRAFT = "draft"
         const val POST_QUANTUM = "postQuantum"
     }

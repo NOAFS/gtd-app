@@ -4,6 +4,8 @@ package gtd.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.TIRAMISU
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -75,6 +77,8 @@ class AndroidPlatform(
             launcher.launch(name)
         }
     }
+
+    override val canHideInRecents = SDK_INT >= TIRAMISU
 
     override val keepsClosings = true
     override suspend fun closings() = withContext(Dispatchers.IO) { Closings.read(context) }
