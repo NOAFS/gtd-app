@@ -20,6 +20,8 @@ After moving to another folder, `moved.age` is also there: where the data are no
 - A phone deletes only its own files, once two newer full copies hold what is in them. The
   exceptions are the files of a device that has been silent for 90 days, when a full copy already
   has everything in them, and the previous epoch after changing the password.
+- When something is erased, the files of a phone that still say it do not wait for a second copy: it
+  uploads a new full copy, checks it, and deletes them. See below.
 - The epoch with the highest name that has a `key.age` is the good one.
 
 Each data file is lines of JSON, compressed with gzip and encrypted in the
@@ -27,6 +29,24 @@ Each data file is lines of JSON, compressed with gzip and encrypted in the
 keeps the files cannot open them one day with a quantum computer. See below. The first line repeats the name and the epoch of the
 file, so a file moved or renamed by the server is rejected. The others are changes, as defined in
 [`Change.kt`](../core/src/commonMain/kotlin/gtd/core/log/Change.kt).
+
+## Erasing
+
+Changes are never removed, because the numbers of each device have no gaps. What is erased is what
+they say: the value becomes null, and a record loses its note, its measures, its quantity and its
+variant. Only the place of a deleted area or project stays, an id, so that what was inside goes on being
+as private as before.
+
+- 30 days after something is deleted each device erases it by itself, and also the values that another
+  one replaced and the records that were taken back. All of them get there without telling each other.
+- «Erase for good» writes a change of its own, `erase`, which acts as `delete` and makes every device
+  erase it as soon as it arrives, also in what arrives later. Versions before 0.3.15 do not
+  know it: they stop, and go on after updating.
+- The daily copies on the device are erased too, and the free parts of the files are written over.
+- Editing beats deleting, as always. The device that was editing without knowing says the whole thing
+  again, because the others may have erased the rest.
+- A phone that has given up its place, or is never opened again, leaves its files until the 90 days
+  pass. The server may have its own trash and its own copies.
 
 ## Moving to another folder
 

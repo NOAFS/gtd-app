@@ -55,6 +55,9 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
         scope.launch { snackbar.showSnackbar(message) }
     }
 
+    /** Takes away the offer to undo something, which can no longer be undone. */
+    fun withdrawUndo() = snackbar.currentSnackbarData?.dismiss()
+
     /** What is being noted about an action, in a dialog over any screen. */
     var noting by mutableStateOf<Noting?>(null)
 

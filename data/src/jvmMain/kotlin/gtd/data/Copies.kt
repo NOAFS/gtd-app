@@ -2,6 +2,7 @@
 package gtd.data
 
 import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.execSQL
 import kotlinx.datetime.LocalDate
 import java.io.File
 
@@ -34,6 +35,7 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
             db.renewDevice(db.heads()[db.device] ?: 0)
         }
         if (before != installation) db.setLocal(INSTALLATION, installation)
+        db.erasing = ::erase
         return opened
     }
 
@@ -57,7 +59,38 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         runCatching { LocalDate.parse(file.name.removeSuffix(".db")) to file }.getOrNull()
     }.toMap()
 
+    /** Takes out of the copies what is no longer going to be in the database. */
+    @Synchronized
+    private fun erase(changes: Set<Database.ChangeId>, inTheDatabase: () -> Unit) {
+        for (copy in all().values) {
+            try {
+                driver.open(copy.path).use { db ->
+                    db.execSQL("PRAGMA secure_delete = ON")
+                    db.execSQL("BEGIN IMMEDIATE")
+                    with(Database) { db.eraseChanges(changes) }
+                    db.execSQL("COMMIT")
+                }
+            } catch (e: Exception) {
+                // It would be of no use to go back to it.
+                if (isDamage(e)) copy.delete() else throw e
+            }
+        }
+        inTheDatabase()
+    }
+
+    /** Once a day, erases what was deleted long ago and makes a copy. */
+    fun tidy(db: Database, today: LocalDate) {
+        if (db.local(LAST_TIDY) != today.toString()) {
+            // First the copy, in case something went wrong with what comes next.
+            makeDaily(db, today)
+            db.eraseOld(DAYS_IN_TRASH)
+            db.setLocal(LAST_TIDY, today.toString())
+        }
+        makeDaily(db, today)
+    }
+
     /** Makes the copy of [today] if there is not one yet and something has changed. */
+    @Synchronized
     fun makeDaily(db: Database, today: LocalDate) {
         val heads = db.heads().entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value}" }
         val target = File(copies, "$today.db")
@@ -79,6 +112,7 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
     private companion object {
         const val INSTALLATION = "installation"
         const val LAST_COPY = "lastCopy"
+        const val LAST_TIDY = "lastTidy"
         const val KEPT = 7
     }
 }

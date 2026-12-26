@@ -34,11 +34,13 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 
 ## Cuánto se guarda y cómo se borra
 
-Tus datos se guardan hasta que los quites. Lo que borras deja de verse, y la papelera lo enseña durante 30 días. Después
-sigue en el historial de cambios que la app necesita para que tus aparatos se pongan de acuerdo, en el aparato y
-cifrado en tu servidor. Para eliminarlo del todo, desinstala la app, que borra todo lo que guarda en el aparato, y
-borra la carpeta cifrada. En tu servidor,
-desactivar «Tareas de Nextcloud» o el «Registro para otros programas» borra sus archivos.
+Tus datos se guardan hasta que los quites. Lo que borras queda 30 días en la papelera, y después se elimina del
+aparato, de las copias que hace cada día y, la siguiente vez que se sincroniza, de tu servidor. «Eliminar para siempre»,
+en la papelera, lo hace sin esperar. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
+se eliminan entre 30 y 40 días después. Queda que ese día se hizo algo, sin su nombre ni sus notas, para las estadísticas.
+
+Un aparato que no abre la app, o que no se sincroniza, conserva lo que tenía hasta que lo haga. Los archivos que exportas
+los borras tú. Para quitarlo todo, desinstala la app y borra la carpeta cifrada. En tu servidor, desactivar «Tareas de Nextcloud» o el «Registro para otros programas» borra sus archivos.
 Tu servidor puede guardar copias propias.
 
 ## Preguntas

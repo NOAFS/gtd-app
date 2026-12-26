@@ -34,11 +34,14 @@ What you share or export yourself goes where you send it.
 
 ## Keeping it and deleting it
 
-Your data are kept until you remove them. What you delete leaves the screens, and the bin shows it for 30 days. It is
-also kept after that in the history of changes that the app needs so that your devices agree, on the device and
-encrypted in your server. To erase it for good, uninstall the app, which deletes everything that it keeps on the
-device, and delete the encrypted folder. In your server,
-turning off «Tasks in Nextcloud» or the «Record for other programs» deletes their files.
+Your data are kept until you remove them. What you delete stays in the trash for 30 days, and then it is erased from the
+device, from the copies it makes each day and, the next time it synchronises, from your server. «Erase for good», in the
+trash, does it without waiting. The earlier texts of what you edit, and what was noted in a mark that you undo, are
+erased between 30 and 40 days later. What stays is that something was done on a day, without its name or its notes,
+for the statistics.
+
+A device that does not open the app, or does not synchronise, keeps what it had until it does. The files that you export
+are yours to delete. To remove everything, uninstall the app and delete the encrypted folder. In your server, turning off «Tasks in Nextcloud» or the «Record for other programs» deletes their files.
 Your server may keep copies of its own.
 
 ## Questions
