@@ -430,14 +430,12 @@ private fun FolderRows(ui: Ui, control: SyncControl, isMoving: Boolean, onMoving
 @Composable
 private fun PostQuantumRows(ui: Ui, control: SyncControl) {
     val view = control.view
-    var isRenewing by remember { mutableStateOf(false) }
-    var isWorking by remember { mutableStateOf(false) }
 
     GroupHeader(t("Cifrado poscuántico", "Post-quantum encryption"), null)
     Hint(
         t(
-            "Protege de quien guarde hoy tus datos para abrirlos dentro de años con un ordenador cuántico.",
-            "It protects from whoever keeps your data today to open them in some years with a quantum computer.",
+            "Tus datos se cifran de forma que quien los guarde hoy no pueda abrirlos dentro de años con un ordenador cuántico.",
+            "Your data are encrypted so that whoever keeps them today cannot open them in some years with a quantum computer.",
         ),
     )
     if (view.place != null) {
@@ -446,18 +444,6 @@ private fun PostQuantumRows(ui: Ui, control: SyncControl) {
             false -> Hint(t("Conexión con tu servidor: normal. Tu servidor no admite la protegida.", "Connection with your server: ordinary. Your server does not support the protected one."))
             null -> Unit
         }
-        if (view.isKeyPostQuantum) Hint(t("Archivos de tu servidor: protegidos.", "Files in your server: protected."))
-        else {
-            Hint(t("Archivos de tu servidor: cifrados con la clave antigua, segura hoy pero no ante un ordenador cuántico.", "Files in your server: encrypted with the old key, safe today but not against a quantum computer."))
-            OptionRow(
-                t("Reforzar la clave de tus datos", "Strengthen the key of your data"),
-                t(
-                    "Vuelve a subir tus datos con una clave nueva que lo resiste y borra los archivos antiguos. Tu contraseña no cambia. Se hace una vez.",
-                    "It uploads your data again with a new key that withstands it, and deletes the old files. Your password does not change. It is done once.",
-                ),
-            ) { if (!isWorking) isRenewing = true }
-        }
-        if (isWorking) WorkingBar()
     }
     SwitchRow(
         t("Exigir conexión poscuántica", "Require post-quantum connections"),
@@ -467,24 +453,6 @@ private fun PostQuantumRows(ui: Ui, control: SyncControl) {
         ui.store.requirePostQuantum(on)
         // To know now whether the server can, and not when something is missing.
         if (view.place != null) ui.launch { control.sync() }
-    }
-
-    if (isRenewing) {
-        AskDialog(
-            t("Reforzar la clave", "Strengthen the key"),
-            help = t(
-                "Escribe tu contraseña de cifrado, que seguirá siendo la misma. Antes, actualiza la app en tus otros aparatos a la versión 0.3.15 o posterior. Te la pedirán una vez.",
-                "Enter your encryption password, which will stay the same. Before that, update the app on your other devices to version 0.3.15 or later. They will ask for it once.",
-            ),
-            isPassword = true, onClose = { isRenewing = false },
-        ) { password ->
-            isWorking = true
-            ui.launch {
-                val problem = control.renewKey(password).problem
-                isWorking = false
-                ui.say(problem?.let(::explain) ?: t("La clave ya es poscuántica", "The key is now post-quantum"))
-            }
-        }
     }
 }
 

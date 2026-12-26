@@ -66,11 +66,8 @@ private fun home(): File {
     System.getenv("URDIMBRE_ASSISTANT_HOME")?.let { return File(it) }
     val user = System.getProperty("user.home")
     val base = when {
-        System.getProperty("os.name").startsWith("Windows") -> {
-            // The roaming folder, where it was before, can be copied to other computers with the key inside.
-            val roaming = System.getenv("APPDATA") ?: "$user/AppData/Roaming"
-            if (File(roaming, "urdimbre-assistant/secret.json").exists()) roaming else System.getenv("LOCALAPPDATA") ?: "$user/AppData/Local"
-        }
+        // Not the roaming folder, which can be copied to other computers with the key inside.
+        System.getProperty("os.name").startsWith("Windows") -> System.getenv("LOCALAPPDATA") ?: "$user/AppData/Local"
         System.getProperty("os.name").startsWith("Mac") -> "$user/Library/Application Support"
         else -> System.getenv("XDG_DATA_HOME")?.ifEmpty { null } ?: "$user/.local/share"
     }
@@ -180,7 +177,6 @@ private fun status(session: Session) {
         status.lastSuccess?.let { println("Up to date: ${java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0)}") }
         status.problem?.let { println("The last time, ${explain(it)}.") }
         val hidden = session.settings.privatePlaces.map { db.snapshot.place(it)?.name ?: "something already deleted" } + listOfNotNull("the inbox".takeIf { session.settings.privateInbox })
-        if (!status.isKeyPostQuantum) println("The key of the data is from before post-quantum encryption. It can be strengthened in the app, in Synchronisation and copies.")
         println("Post-quantum connections: ${if (session.settings.requiresPostQuantum) "required" else "optional"}.")
         println("Hidden from the assistant: ${hidden.ifEmpty { listOf("nothing") }.joinToString()}.")
     }

@@ -8,7 +8,6 @@ import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
@@ -16,7 +15,7 @@ import kotlinx.datetime.LocalDate
 /** The password of the folder in resources that version 0.3.14 wrote. Also in tools/sync-app-test.py. */
 private const val PASSWORD = "old key from before"
 
-/** What whoever comes from version 0.3.14 does with their data: strengthen the key and lose nothing. */
+/** The folder that version 0.3.14 left can still be read, and changing the password loses nothing. */
 class OldFolderTest {
     private val files = kotlin.io.path.createTempDirectory().toFile()
     private val server = File(files, "server").also { File(javaClass.getResource("/folder-0.3.14")!!.toURI()).copyRecursively(it) }
@@ -45,14 +44,12 @@ class OldFolderTest {
     }
 
     @Test
-    fun `strengthening the key of a real folder loses nothing`() {
+    fun `a real folder of before is read and its password changed`() {
         val phone = Device().apply { join() }
         assertEquals(setOf("Plums", "Cherries", "Figs"), phone.notes)
-        assertFalse(phone.sync.status.isKeyPostQuantum)
         phone.note("Pears")
 
-        assertNull(phone.sync.renewKey(PASSWORD).problem)
-        assertTrue(phone.sync.status.isKeyPostQuantum)
+        assertNull(phone.sync.changePassword(PASSWORD).problem)
         for (file in server.walk().filter { it.isFile }) {
             val kind = file.readBytes().toString(Charsets.ISO_8859_1).lineSequence().elementAt(1)
             assertTrue(if (file.name == "key.age") "scrypt" in kind else "mlkem768x25519" in kind, "${file.name}: $kind")
@@ -62,7 +59,6 @@ class OldFolderTest {
         assertNull(phone.sync.sync().problem)
         val reinstalled = Device().apply { join() }
         assertEquals(setOf("Plums", "Cherries", "Figs", "Pears", "Grapes"), reinstalled.notes)
-        assertTrue(reinstalled.sync.status.isKeyPostQuantum)
     }
 }
 

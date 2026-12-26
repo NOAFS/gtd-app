@@ -87,13 +87,13 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
                     }
                 }
                 for ((key, m) in asked) {
-                    val meaning = texts[key]?.trim()?.toIntOrNull()?.let(m::meaning)
+                    val meaning = texts[key]?.trim()?.toIntOrNull()?.let(m.meanings::get)
                     if (m.to.toLong() - m.from < MANY_VALUES) {
                         Text(m.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (value in m.from..m.to) {
                                 val isChosen = texts[key] == "$value"
-                                val means = m.meaning(value)
+                                val means = m.meanings[value]
                                 FilterChip(
                                     isChosen, { if (isChosen) texts -= key else texts[key] = "$value" },
                                     { Text(listOfNotNull("$value", means?.let(::shortMeaning)).joinToString(" · ")) },
@@ -101,11 +101,7 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
                                 )
                             }
                         }
-                        val other = m.otherScale
-                        val help = meaning ?: other?.let {
-                            t("Su explicación va ${nameOf(it)} y aquí se anota ${scaleOf(m)}. Revísala en «Qué anotar al hacerla».", "Its explanation goes ${nameOf(it)} and here it is noted ${scaleOf(m)}. Check it in “What to note when doing it”.")
-                        }
-                        if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (meaning != null) Text(meaning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         OutlinedTextField(
                             texts[key].orEmpty(), { texts[key] = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -185,14 +181,13 @@ private fun MeasureDialog(measure: Measure, onClose: () -> Unit, onRemove: () ->
     val short = shortName(name)
     val help = when {
         short != name.trim() -> t("Se llamará «$short». Lo que no sea explicar un valor irá a la nota de la acción.", "It will be called “$short”. What does not explain a value will go to the note of the action.")
-        measure.title != measure.name -> t("Lo que tenía escrito y no explique un valor irá a la nota de la acción.", "What it had written and does not explain a value will go to the note of the action.")
         else -> t("Una o dos palabras. También puedes pegar un texto con líneas como «1 = Agotado».", "One or two words. You can also paste a text with lines such as “1 = Worn out”.")
     }
     val first = from.trim().toIntOrNull()
     val last = to.trim().toIntOrNull()
     val isValid = short.isNotBlank() && first != null && last != null && first < last
     val scale = if (first != null && last != null && first < last) first..last else null
-    val explained = remember(name) { Explained(name).takeIf { it.meanings.isNotEmpty() } ?: Explained(measure.name) }
+    val explained = remember(name) { Explained(name) }
     val fits = scale != null && explained.fits(scale)
     fun meaning(value: Int) = written[value] ?: explained.meanings[value].takeIf { fits }.orEmpty()
     AlertDialog(

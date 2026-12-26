@@ -147,14 +147,6 @@ class TodoistTest {
         assertEquals(1, made.filterIsInstance<Capture>().size)
     }
 
-    @Test fun theLabelsThatAreMissing() {
-        val labels = listOf("t_casa", "Rato", "x_viaje", "B1-Esencial", "calle").map(::TodoistLabel)
-        assertEquals(
-            mapOf("B1-Esencial" to false, "t_casa" to false, "x_viaje" to true),
-            ImportPlan.missing(labels, listOf(Tag("1", "rato"), Tag("2", "Calle")), listOf(Area("c", "Casa"))),
-        )
-    }
-
     private val answers = mapOf(
         "projects" to """{"results":[
             {"id":"inbox","name":"Inbox","inbox_project":true,"child_order":0,"color":"grey"},

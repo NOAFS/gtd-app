@@ -52,7 +52,7 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
             t("${account.user} en $host", "${account.user} at $host")
         },
         status.running, status.lastSuccess, status.problem, status.account?.folder.orEmpty(), status.oldFolder, connecting,
-        status.isKeyPostQuantum, PostQuantum.isConnected,
+        PostQuantum.isConnected,
     )
 
     private fun show(connecting: Connecting?) {
@@ -192,7 +192,6 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
     override suspend fun sync() = trying { sync.sync() }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
-    override suspend fun renewKey(password: String) = trying { sync.renewKey(password) }
 
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
         connection.end()

@@ -333,24 +333,6 @@ class AppTest : PhoneTest() {
             assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
             assertEquals(5, store.imported.size)
 
-            // As if it had come from a version that only brought the labels in use.
-            runOnIdle {
-                store.delete(store.data.tags.values.first { it.name == "x_viaje" })
-                nav.open(Route.Import)
-            }
-            onNode(hasSetTextAction()).performTextInput("good")
-            onNodeWithText("Traer solo etiquetas").performScrollTo().performClick()
-            onNodeWithText("jardin").assertDoesNotExist()
-            shot("import-labels")
-            touch("3-30min")
-            touch("Añadir 2")
-            waitForIdle()
-            assertEquals(setOf("jardin", "x_viaje", "3-30min"), tags())
-            assertEquals(setOf("Meditar", "Pintar la valla"), store.data.actions.values.map { it.name }.toSet())
-            touch("Deshacer")
-            waitForIdle()
-            assertEquals(setOf("jardin"), tags())
-            assertEquals(4, store.imported.size)
             runOnIdle { store.undoImport() }
             assertTrue(store.data.actions.isEmpty() && store.data.areas.isEmpty() && store.imported.isEmpty())
         }

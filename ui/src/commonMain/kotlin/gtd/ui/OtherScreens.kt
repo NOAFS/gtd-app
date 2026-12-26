@@ -170,10 +170,8 @@ fun TrashScreen(ui: Ui) {
             entities.singleOrNull()?.title ?: t("Vaciar la papelera", "Empty the trash"),
             t(
                 "No se podrá recuperar. Se elimina de este aparato y de tu servidor, y de los demás aparatos cuando se sincronicen. " +
-                    "Si sincronizas, actualízalos antes: los que tengan una versión anterior a la 0.3.15 dejan de recibir cambios hasta que los actualices. " +
                     "Las estadísticas siguen contando lo que hiciste, sin su nombre ni sus notas.",
                 "It cannot be brought back. It is erased from this device and from your server, and from the others when they synchronise. " +
-                    "If you synchronise, update them first: those with a version before 0.3.15 stop receiving changes until you update them. " +
                     "Statistics go on counting what you did, without its name or its notes.",
             ),
             t("Eliminar", "Erase"), { erasing = emptyList() },

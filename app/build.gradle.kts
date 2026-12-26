@@ -14,8 +14,8 @@ android {
         // connection as if there were none. It has to be asked for only if the address of the server
         // is a local one. With 36 it comes with INTERNET, and Android says not to ask for it.
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.3.15"
+        versionCode = 19
+        versionName = "0.3.16"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         // With -Pabi=arm64-v8a, an app for one kind only, which takes up a quarter less.
         ndk { abiFilters += providers.gradleProperty("abi").orNull?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }

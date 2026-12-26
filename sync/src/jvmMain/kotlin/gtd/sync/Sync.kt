@@ -34,8 +34,6 @@ data class SyncStatus(
     val problem: Problem? = null,
     /** A folder left behind that some phone may still be using. */
     val oldFolder: String? = null,
-    /** Whether the key of the folder also resists a quantum computer. Those from before 0.3.15 do not. */
-    val isKeyPostQuantum: Boolean = true,
 ) {
     /** Whether there is anything to do in the background. With the connection lost, to try to read it again. */
     val isOn get() = account != null || problem == Problem.ConnectionLost
@@ -232,12 +230,6 @@ class Sync(
 
     fun changePassword(password: String): SyncResult = run(null) { it.changePassword(password) }
 
-    /**
-     * A new key, of the kind that is made now, with the same [password]. The other devices ask for
-     * it, and need a version that knows that kind.
-     */
-    fun renewKey(password: String): SyncResult = run(null) { it.renewKey(password) }
-
     /** Forgets the folder. What is on the phone and what is in the folder stay as they are. */
     fun disconnect() = lock.withLock {
         secrets.save(null)
@@ -389,7 +381,6 @@ class Sync(
             lastSuccess = saved?.lastSuccess,
             problem = saved?.problem,
             oldFolder = saved?.old?.firstOrNull()?.folder,
-            isKeyPostQuantum = saved == null || crypto.isPostQuantum(saved.state.key),
         )
     } catch (_: UnreadableSecrets) {
         SyncStatus(null, problem = Problem.ConnectionLost)

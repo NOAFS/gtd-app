@@ -29,7 +29,6 @@ import gtd.core.todoist.ImportPlan
 import gtd.core.todoist.LabelAs
 import gtd.core.todoist.ProjectAs
 import gtd.core.todoist.RoutineAs
-import gtd.core.todoist.fetchLabels
 import gtd.core.todoist.fetchTodoist
 import gtd.sync.Problem
 import gtd.sync.SyncException
@@ -39,44 +38,17 @@ import kotlinx.coroutines.CancellationException
 @Composable
 fun ImportScreen(ui: Ui) {
     var plan by remember { mutableStateOf<ImportPlan?>(null) }
-    var labels by remember { mutableStateOf<Map<String, Boolean>?>(null) }
     Page(ui, t("Importar de Todoist", "Import from Todoist")) {
         val now = plan
-        val missing = labels
         when {
             now != null -> Preview(ui, now) { plan = it }
-            missing != null -> MissingLabels(ui, missing) { labels = it }
-            else -> ReadTodoist(ui, { plan = it }, { labels = it })
+            else -> ReadTodoist(ui) { plan = it }
         }
     }
 }
 
-/** For whoever imported already: brings the labels that are not here, and nothing else. [labels] says which ones are chosen. */
 @Composable
-private fun MissingLabels(ui: Ui, labels: Map<String, Boolean>, onChange: (Map<String, Boolean>) -> Unit) {
-    if (labels.isEmpty()) {
-        Hint(t("Ya tienes todas tus etiquetas de Todoist.", "You already have all your labels of Todoist."))
-        MainButton(t("Volver", "Back"), onClick = ui.nav::back)
-        return
-    }
-    Hint(
-        t(
-            "Estas etiquetas de Todoist no están aquí. Elige cuáles quieres. Las que parecen una importancia, un tiempo o un área vienen sin marcar.",
-            "These labels of Todoist are not here. Choose which ones you want. Those that look like an importance, a time or an area are not marked.",
-        ),
-    )
-    for ((label, isChosen) in labels) SwitchRow(label, null, isChosen) { onChange(labels + (label to it)) }
-    val chosen = labels.filterValues { it }.keys
-    MainButton(if (chosen.isEmpty()) t("Elige cuáles añadir", "Choose which ones to add") else t("Añadir ${chosen.size}", "Add ${chosen.size}"), enabled = chosen.isNotEmpty()) {
-        // Apart from the import, so that taking that back still finds all it brought.
-        val undo = ui.store.save(*chosen.map { Tag(Database.newId(), it) }.toTypedArray())
-        ui.nav.back()
-        ui.offerUndo(if (chosen.size == 1) t("1 etiqueta añadida", "1 tag added") else t("${chosen.size} etiquetas añadidas", "${chosen.size} tags added"), undo)
-    }
-}
-
-@Composable
-private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit, onLabels: (Map<String, Boolean>) -> Unit) {
+private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit) {
     var token by remember { mutableStateOf("") }
     val browser = LocalUriHandler.current
     var isReading by remember { mutableStateOf(false) }
@@ -107,7 +79,7 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit, onLabels: (Map<Str
     }
 
     if (imported.isNotEmpty()) {
-        Hint(t("Ya has importado. Si lo haces otra vez, todo estará repetido. Si solo te faltan etiquetas, usa «Traer solo etiquetas», más abajo.", "You have already imported. If you do it again, everything will be there twice. If you only miss labels, use “Bring only labels”, below."))
+        Hint(t("Ya has importado. Si lo haces otra vez, todo estará repetido.", "You have already imported. If you do it again, everything will be there twice."))
         QuietButton(t("Quitar lo que importé", "Remove what I imported")) {
             ui.store.undoImport()
             ui.say(t("Quitado. Sigue en la papelera 30 días.", "Removed. It stays in the trash for 30 days."))
@@ -155,11 +127,6 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit, onLabels: (Map<Str
     val canRead = token.isNotEmpty() && !isReading
     MainButton(t("Leer mis tareas", "Read my tasks"), enabled = canRead) {
         read { get -> onRead(ImportPlan.guess(fetchTodoist(get), ui.store.openAreas)) }
-    }
-    if (canRead) {
-        QuietButton(t("Traer solo etiquetas", "Bring only labels")) {
-            read { get -> onLabels(ImportPlan.missing(fetchLabels(get), ui.store.data.tags.values, ui.store.openAreas)) }
-        }
     }
     if (isReading) WorkingBar()
 }

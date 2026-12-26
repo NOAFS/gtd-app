@@ -1,0 +1,1 @@
+A tidier app: helpers that were only of use to bring data from earlier versions are gone. “Hide in the recent apps” is now in Look and language, and the synchronisation screen says more clearly whether your server supports the post-quantum connection.
