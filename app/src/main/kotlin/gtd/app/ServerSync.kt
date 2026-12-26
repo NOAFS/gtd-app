@@ -11,6 +11,7 @@ import gtd.sync.Account
 import gtd.sync.Connection
 import gtd.sync.NextcloudLogin
 import gtd.sync.Passwords
+import gtd.sync.PostQuantum
 import gtd.sync.Problem
 import gtd.sync.Sync
 import gtd.sync.SyncException
@@ -58,6 +59,7 @@ class ServerSync(
             t("${account.user} en $host", "${account.user} at $host")
         },
         status.running, status.lastSuccess, status.problem, status.account?.folder.orEmpty(), status.oldFolder, connecting,
+        status.isKeyPostQuantum, PostQuantum.isConnected,
     )
 
     private fun show(connecting: Connecting?) {
@@ -201,6 +203,7 @@ class ServerSync(
     override suspend fun sync() = trying { sync.sync().also { tasks.update(); days.update() } }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
+    override suspend fun renewKey(password: String) = trying { sync.renewKey(password) }
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
         connection.end()
         // Without the account, nobody could take away the list that is there without encryption.

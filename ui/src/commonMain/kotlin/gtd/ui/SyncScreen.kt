@@ -58,9 +58,13 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.NotWebDav -> t("En esa dirección no hay un Nextcloud ni una carpeta WebDAV.", "There is no Nextcloud or WebDAV folder at that address.")
     Problem.NotSecure -> t("La dirección tiene que empezar por https.", "The address has to start with https.")
     Problem.BadCertificate -> here("El certificado del servidor no es de confianza para este teléfono.", "This phone does not trust the server's certificate.")
+    Problem.NotPostQuantum -> here(
+        "El servidor no admite conexiones poscuánticas y este teléfono las exige. Puedes dejar de exigirlas en «Sincronización y copias».",
+        "The server does not support post-quantum connections and this phone requires them. You can stop requiring them in “Synchronisation and copies”.",
+    )
     is Problem.ServerError -> t("El servidor ha respondido con un error (${problem.code}).", "The server answered with an error (${problem.code}).")
     Problem.WrongPassword -> t("Esa contraseña no abre los datos.", "That password does not open the data.")
-    Problem.PasswordChanged -> here("La contraseña de cifrado se cambió en otro teléfono. Escribe la nueva.", "The encryption password was changed on another phone. Enter the new one.")
+    Problem.PasswordChanged -> here("En otro teléfono se cambió la contraseña de cifrado o se reforzó la clave. Escribe la contraseña de ahora.", "On another phone the encryption password was changed or the key was strengthened. Enter the current password.")
     Problem.AlreadyCreated -> t("La carpeta ya tiene datos. Conecta otra vez para unirte a ellos.", "The folder already has data. Connect again to join them.")
     Problem.NothingToJoin -> t("La carpeta ya no tiene datos.", "The folder no longer has data.")
     Problem.UpdateNeeded -> here("Otro teléfono tiene una versión más nueva de la app. Actualiza esta.", "Another phone has a newer version of the app. Update this one.")
@@ -104,6 +108,7 @@ fun SyncScreen(ui: Ui) {
             }
             else -> Connected(ui, control) { isReconnecting = true }
         }
+        PostQuantumRows(ui, control)
         if (connecting == null) FileCopies(ui, control)
     }
 }
@@ -342,7 +347,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     view.problem?.let { Wrong(explain(it)) }
     when (view.problem) {
         Problem.AccessDenied, Problem.Moved -> MainButton(t("Conectar otra vez", "Connect again"), onClick = onReconnect)
-        Problem.PasswordChanged -> MainButton(t("Escribir la nueva contraseña", "Enter the new password")) { isEntering = true }
+        Problem.PasswordChanged -> MainButton(t("Escribir la contraseña", "Enter the password")) { isEntering = true }
         else -> MainButton(t("Sincronizar ahora", "Synchronise now"), !view.running && !isMoving) { ui.launch { control.sync() } }
     }
     NewBlock()
@@ -351,7 +356,7 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     LeaveRow(ui, control)
 
     if (isEntering) {
-        AskDialog(t("Nueva contraseña de cifrado", "New encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
+        AskDialog(t("Contraseña de cifrado", "Encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
             ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
         }
     }
@@ -418,6 +423,62 @@ private fun FolderRows(ui: Ui, control: SyncControl, isMoving: Boolean, onMoving
             ),
             t("Borrar", "Delete"), onClose = { isDeletingOld = false },
         ) { ui.launch { control.deleteOldFolder().problem?.let { ui.say(explain(it)) } } }
+    }
+}
+
+/** Against whoever keeps today what they will be able to open in some years. */
+@Composable
+private fun PostQuantumRows(ui: Ui, control: SyncControl) {
+    val view = control.view
+    var isRenewing by remember { mutableStateOf(false) }
+    var isWorking by remember { mutableStateOf(false) }
+
+    GroupHeader(t("Cifrado poscuántico", "Post-quantum encryption"), null)
+    Hint(
+        t(
+            "Protege de quien guarde hoy tus datos para abrirlos dentro de años con un ordenador cuántico.",
+            "It protects from whoever keeps your data today to open them in some years with a quantum computer.",
+        ),
+    )
+    if (view.place != null) {
+        if (view.isKeyPostQuantum) Hint(t("Datos: protegidos", "Data: protected"))
+        else {
+            Hint(t("Datos: con la clave de antes", "Data: with the key from before"))
+            OptionRow(t("Reforzar la clave de tus datos", "Strengthen the key of your data")) { if (!isWorking) isRenewing = true }
+        }
+        if (isWorking) WorkingBar()
+        when (view.isConnectionPostQuantum) {
+            true -> Hint(t("Conexión con tu servidor: protegida", "Connection with your server: protected"))
+            false -> Hint(t("Conexión con tu servidor: normal, porque el servidor no admite la otra", "Connection with your server: ordinary, because the server does not support the other one"))
+            null -> Unit
+        }
+    }
+    SwitchRow(
+        t("Exigir conexión poscuántica", "Require post-quantum connections"),
+        here("Si un servidor no la admite, este teléfono no se conecta con él. También cuenta para Todoist.", "If a server does not support them, this phone does not connect with it. It also counts for Todoist."),
+        ui.store.requiresPostQuantum,
+    ) { on ->
+        ui.store.requirePostQuantum(on)
+        // To know now whether the server can, and not when something is missing.
+        if (view.place != null) ui.launch { control.sync() }
+    }
+
+    if (isRenewing) {
+        AskDialog(
+            t("Reforzar la clave", "Strengthen the key"),
+            help = t(
+                "Escribe tu contraseña de cifrado, que seguirá siendo la misma. Antes, actualiza la app en tus otros aparatos a la versión 0.3.15 o posterior. Te la pedirán una vez.",
+                "Enter your encryption password, which will stay the same. Before that, update the app on your other devices to version 0.3.15 or later. They will ask for it once.",
+            ),
+            isPassword = true, onClose = { isRenewing = false },
+        ) { password ->
+            isWorking = true
+            ui.launch {
+                val problem = control.renewKey(password).problem
+                isWorking = false
+                ui.say(problem?.let(::explain) ?: t("La clave ya es poscuántica", "The key is now post-quantum"))
+            }
+        }
     }
 }
 

@@ -524,10 +524,18 @@ internal class SyncEngine(
      * Changes the password and also the key, so that whoever had the old ones can no longer read
      * anything new. The other phones will ask for the new password.
      */
-    fun changePassword(password: String): SyncResult {
+    fun changePassword(password: String): SyncResult = changeKey { password }
+
+    /** The same with the [password] in use. With another one, by mistake, nobody could open the folder. */
+    fun renewKey(password: String): SyncResult = changeKey { state ->
+        password.takeIf { crypto.unlockKey(Base64.decode(state.keyFile), it) == state.key } ?: throw SyncException(Problem.WrongPassword)
+    }
+
+    private fun changeKey(passwordFor: (SyncState) -> String): SyncResult {
         val before = sync()
         if (before.problem == Problem.UpdateNeeded) return before
         val old = state()
+        val password = passwordFor(old)
         val epoch = Epoch.after(old.epoch, crypto.randomSuffix())
         val key = crypto.newKey()
         val keyFile = crypto.lockKey(key, password)

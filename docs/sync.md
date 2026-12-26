@@ -23,7 +23,8 @@ After moving to another folder, `moved.age` is also there: where the data are no
 - The epoch with the highest name that has a `key.age` is the good one.
 
 Each data file is lines of JSON, compressed with gzip and encrypted in the
-[age](https://age-encryption.org/v1) format. The first line repeats the name and the epoch of the
+[age](https://age-encryption.org/v1) format. The key is hybrid, ML-KEM-768 with X25519, so that whoever
+keeps the files cannot open them one day with a quantum computer. See below. The first line repeats the name and the epoch of the
 file, so a file moved or renamed by the server is rejected. The others are changes, as defined in
 [`Change.kt`](../core/src/commonMain/kotlin/gtd/core/log/Change.kt).
 
@@ -42,7 +43,7 @@ later. Versions before 0.3.5 do not know the notice: they would put their files 
 
 ## Opening the data without the app
 
-With the [age](https://github.com/FiloSottile/age) command and the password:
+With the [age](https://github.com/FiloSottile/age) command, version 1.3 or later, and the password:
 
 ```sh
 age -d -o key.txt 0001-k3x9ab/key.age          # asks for the password
@@ -71,6 +72,31 @@ What it does not protect from:
   earlier password. Whoever knows that password and gets those files can read them.
 - **A server that hides files.** What it hid from everybody could not be noticed. If a phone had
   seen it, the others will say that changes are missing.
+
+## Post-quantum encryption
+
+Somebody can keep today what they will be able to open in some years. This is what is done about it:
+
+| What | How |
+| --- | --- |
+| The files of the folder | Their key is ML-KEM-768 with X25519: both would have to be broken |
+| `key.age`, copies in a file | They depend only on a password, through scrypt and ChaCha20-Poly1305. There is no public key to break, and trying passwords is not faster in practice. What matters is that the password is good |
+| What each device keeps | AES with 256 bits, which a quantum computer does not open either |
+| Connections: this folder, Nextcloud Tasks, the daily files and Todoist | TLS 1.3 with X25519MLKEM768 whenever the server can. The programs carry Conscrypt for it, because Android before 18 and Java 21 do not offer it. With «Require post-quantum connections», nothing is sent to a server that cannot. Each device has its own setting |
+
+What is not:
+
+- **The certificates of the servers and the signature of the app.** They are classical. They cannot be
+  attacked with something kept from today, only by somebody who already has a quantum computer.
+- **The page of Nextcloud where the connection is accepted.** It is opened by the browser.
+
+Folders made before version 0.3.15 have a key that is only X25519. Its public half was never in the
+folder, which already made it hard, but it is better to change it: «Strengthen the key of your data»
+makes another key with the same password and deletes the files that had the old one. The other devices
+ask for the password once. Versions before 0.3.15 do not know the new kind: they say that a file is
+damaged and go on by themselves once updated, without losing what they had.
+
+What Nextcloud keeps in its bin or in backups still has the old key.
 
 ## When something goes wrong
 

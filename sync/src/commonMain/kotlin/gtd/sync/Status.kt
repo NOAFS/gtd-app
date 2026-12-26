@@ -37,6 +37,10 @@ sealed interface Problem {
     @Serializable
     data object BadCertificate : Problem
 
+    /** This device requires post-quantum connections, and the server cannot make them. */
+    @Serializable
+    data object NotPostQuantum : Problem
+
     @Serializable
     data class ServerError(val code: Int) : Problem
 

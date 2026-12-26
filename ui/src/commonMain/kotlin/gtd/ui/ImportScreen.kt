@@ -31,6 +31,8 @@ import gtd.core.todoist.ProjectAs
 import gtd.core.todoist.RoutineAs
 import gtd.core.todoist.fetchLabels
 import gtd.core.todoist.fetchTodoist
+import gtd.sync.Problem
+import gtd.sync.SyncException
 import gtd.data.Database
 import kotlinx.coroutines.CancellationException
 
@@ -91,7 +93,8 @@ private fun ReadTodoist(ui: Ui, onRead: (ImportPlan) -> Unit, onLabels: (Map<Str
                 throw e
             } catch (e: FetchException) {
                 problem = when (e.code) {
-                    null -> t("No hay conexión con Todoist", "There is no connection with Todoist")
+                    null -> if ((e.cause as? SyncException)?.problem == Problem.NotPostQuantum) explain(Problem.NotPostQuantum)
+                    else t("No hay conexión con Todoist", "There is no connection with Todoist")
                     401, 403 -> t("Todoist no acepta este token", "Todoist does not accept this token")
                     else -> t("Todoist ha respondido con un error (${e.code})", "Todoist answered with an error (${e.code})")
                 }

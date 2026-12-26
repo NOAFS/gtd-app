@@ -14,11 +14,14 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.kage)
             implementation(libs.okhttp)
+            // Each program brings the one of its system, which has a part that is not Java.
+            compileOnly(libs.conscrypt.desktop)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
         jvmTest.dependencies {
             implementation(project(":data"))
             implementation(libs.sqlite.bundled)
+            implementation(libs.conscrypt.desktop)
         }
     }
 }

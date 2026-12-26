@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.core.Horizon
 import gtd.data.Database
+import gtd.sync.PostQuantum
 
 /** What each phone remembers for itself, because each one is used in its own way. It does not go to the others. */
 open class PhoneSettings(val db: Database) {
@@ -41,6 +42,21 @@ open class PhoneSettings(val db: Database) {
     fun goToReviewStep(horizon: Horizon, step: Int) {
         setLocal(stepKey(horizon), "$step")
         reviewSteps = reviewSteps + (horizon to step)
+    }
+
+    /** Read here, before anything is asked of a server. */
+    var requiresPostQuantum by mutableStateOf(db.local(POST_QUANTUM) != null)
+        private set
+
+    init {
+        PostQuantum.isRequired = requiresPostQuantum
+    }
+
+    /** If it cannot be kept, it is not said to be on: the next time it would not be. */
+    fun requirePostQuantum(on: Boolean) {
+        if (!setLocal(POST_QUANTUM, "yes".takeIf { on })) return
+        requiresPostQuantum = on
+        PostQuantum.isRequired = on
     }
 
     var draft: String
@@ -141,5 +157,6 @@ open class PhoneSettings(val db: Database) {
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val REMINDERS = "reminders"
         const val DRAFT = "draft"
+        const val POST_QUANTUM = "postQuantum"
     }
 }

@@ -13,6 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import gtd.sync.SyncException
+import gtd.sync.ask
 import gtd.ui.DaysControl
 import gtd.ui.FetchException
 import gtd.ui.LanguageControl
@@ -24,9 +26,6 @@ import gtd.ui.WidgetControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 class AndroidPlatform(
     private val context: Context,
@@ -86,19 +85,12 @@ class AndroidPlatform(
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
 
     override suspend fun fetch(url: String, token: String): String = withContext(Dispatchers.IO) {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            // A redirection could take the token somewhere else.
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            if (connection.responseCode != 200) throw FetchException(connection.responseCode)
-            connection.inputStream.use { it.readBytes().decodeToString() }
-        } catch (e: IOException) {
+        val answer = try {
+            ask(url, token)
+        } catch (e: SyncException) {
             throw FetchException(null, e)
-        } finally {
-            connection.disconnect()
         }
+        if (answer.code != 200) throw FetchException(answer.code)
+        answer.text
     }
 }

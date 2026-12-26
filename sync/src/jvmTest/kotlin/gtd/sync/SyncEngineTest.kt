@@ -131,7 +131,8 @@ class SyncEngineTest {
         a.write(); a.sync()
         val before = world.folder.downloaded
         b.sync()
-        assertTrue(world.folder.downloaded - before < 1000)
+        val new = world.folder.files.filterKeys { "/c-" in it }.maxBy { it.key }.value
+        assertEquals(new.bytes.size.toLong(), world.folder.downloaded - before)
     }
 
     // ---- Damage -----------------------------------------------------------------------------

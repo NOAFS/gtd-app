@@ -17,6 +17,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.sqlite.bundled)
+            implementation(libs.conscrypt.desktop)
         }
     }
 }

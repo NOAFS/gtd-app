@@ -17,7 +17,9 @@ android {
 dependencies {
     api(project(":sync"))
     implementation(libs.work)
+    implementation(libs.conscrypt.android)
     androidTestImplementation(libs.android.test.runner)
     androidTestImplementation(libs.android.test.junit)
     androidTestImplementation(kotlin("test"))
+    androidTestImplementation(libs.okhttp)
 }

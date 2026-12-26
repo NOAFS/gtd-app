@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":data"))
     implementation(project(":sync"))
     implementation(libs.sqlite.bundled)
+    implementation(libs.conscrypt.desktop)
     implementation(libs.serialization.json)
     testImplementation(kotlin("test"))
 }

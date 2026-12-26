@@ -9,6 +9,9 @@ interface Crypto {
     /** A new secret key, in text. */
     fun newKey(): String
 
+    /** Whether what [key] seals could not be opened with a quantum computer either. */
+    fun isPostQuantum(key: String): Boolean
+
     /** Encrypts [key] with a password. Slow on purpose. */
     fun lockKey(key: String, password: String): ByteArray
 

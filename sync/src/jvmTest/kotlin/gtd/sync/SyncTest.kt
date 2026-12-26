@@ -80,6 +80,64 @@ class SyncTest {
 
     private lateinit var newLog: MemoryLog
 
+    /** As the folders made before version 0.3.15. */
+    private class OldKeys(private val crypto: Crypto) : Crypto by crypto {
+        override fun newKey() = kage.crypto.x25519.X25519Identity.new().encodeToString()
+    }
+
+    @Test
+    fun theKeyFromBeforeIsStrengthenedWithTheSamePassword() {
+        log.write("antes")
+        assertNull(Sync(log, secrets, OldKeys(world.crypto), { world.folder }, { world.time }).create(account, password).problem)
+        val sync = start()
+        val otherLog = MemoryLog(world.newDevice(), world::newDevice)
+        val other = Sync(otherLog, Secrets(), world.crypto, { world.folder }, { world.time })
+        assertNull(other.join(account, password).problem)
+        assertFalse(sync.status.isKeyPostQuantum)
+
+        val before = world.folder.files.keys.toSet()
+        assertEquals(Problem.WrongPassword, sync.renewKey("otra cosa").problem)
+        assertEquals(before, world.folder.files.keys)
+        assertFalse(sync.status.isKeyPostQuantum)
+
+        assertNull(sync.renewKey(password).problem)
+        assertTrue(sync.status.isKeyPostQuantum)
+        assertTrue(world.folder.files.keys.none { it in before }, "nothing with the old key is left")
+        otherLog.write("mientras")
+        assertEquals(Problem.PasswordChanged, other.sync().problem)
+        assertNull(other.enterNewPassword(password).problem)
+        assertTrue(other.status.isKeyPostQuantum)
+        assertNull(sync.sync().problem)
+        assertEquals(log.all, otherLog.all)
+    }
+
+    @Test
+    fun aVersionThatDoesNotKnowTheNewKeyLosesNothingAndGoesOnOnceUpdated() {
+        val old = object : Crypto by OldKeys(world.crypto) {
+            override fun unlockKey(locked: ByteArray, password: String) =
+                world.crypto.unlockKey(locked, password)?.also { if (isPostQuantum(it)) throw DamagedFileException("It is not a key") }
+        }
+        connected()
+        val oldLog = MemoryLog(world.newDevice(), world::newDevice)
+        val oldSecrets = Secrets()
+        assertEquals(Problem.Damaged(1), Sync(oldLog, oldSecrets, old, { world.folder }, { world.time }).join(account, password).problem)
+
+        // The same with one that was already there when the key was strengthened.
+        val folder = MemoryFolder { world.time }
+        assertNull(Sync(log, secrets, old, { folder }, { world.time }).create(account, password).problem)
+        val before = Sync(oldLog, oldSecrets, old, { folder }, { world.time })
+        assertNull(before.join(account, password).problem)
+        assertNull(Sync(log, secrets, world.crypto, { folder }, { world.time }).renewKey(password).problem)
+        oldLog.write("sin actualizar")
+        assertEquals(Problem.PasswordChanged, before.sync().problem)
+        assertEquals(Problem.Damaged(1), before.enterNewPassword(password).problem)
+        val updated = Sync(oldLog, oldSecrets, world.crypto, { folder }, { world.time })
+        assertEquals(Problem.PasswordChanged, updated.sync().problem)
+        assertNull(updated.enterNewPassword(password).problem)
+        assertNull(Sync(log, secrets, world.crypto, { folder }, { world.time }).sync().problem)
+        assertEquals(log.all, oldLog.all)
+    }
+
     @Test
     fun aPassingFailureHealsByItself() {
         connected()
