@@ -181,6 +181,7 @@ class Database(
             erased += Kinds.of(entity).name to entity.id
         }
 
+        /** One that already has a sequence takes the place of another, and keeps its moment. */
         fun add(record: Record) {
             records += record
         }
@@ -204,7 +205,7 @@ class Database(
                 }
             }
             for (key in erased) add { _, seen -> Body.Erase(key.first, key.second, heads + (device to seen)) }
-            for (record in records) add { now, _ -> Body.Add(record.copy(sequence = now)) }
+            for (record in records) add { now, _ -> Body.Add(if (record.sequence == 0L) record.copy(sequence = now) else record) }
             return changes
         }
 

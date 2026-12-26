@@ -34,6 +34,8 @@ data class Done(
     val wasPressing: Boolean = false,
     val measures: Map<String, Int> = emptyMap(),
     val note: String = "",
+    /** The [Record.sequence] of its first mark. */
+    val sequence: Long = 0,
 )
 
 /** Something to avoid, with the times it has happened today. */
@@ -42,6 +44,7 @@ data class Avoided(val action: Action, val records: List<String>)
 data class Today(
     val day: LocalDate,
     val pending: List<Pending>,
+    /** In the order in which it was marked. */
     val done: List<Done>,
     val avoid: List<Avoided>,
     /** What advanced without being finished. */
@@ -112,9 +115,9 @@ class Agenda(
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
                     val ids = marks.mapTo(LinkedHashSet()) { it.id }
-                    Done(a, last.occasion, ids, last.variant, a.id == taskOfTheDay, wasPressing(a, day, ids), last.measures, last.note)
+                    Done(a, last.occasion, ids, last.variant, a.id == taskOfTheDay, wasPressing(a, day, ids), last.measures, last.note, marks.first().sequence)
                 }
-            },
+            }.sortedBy { it.sequence },
             avoid = avoid.mapNotNull { a ->
                 val happened = of(a).filter { it.type == RecordType.HAPPENED && it.day == day }.map { it.id }
                 Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
