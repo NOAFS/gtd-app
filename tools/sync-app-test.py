@@ -287,6 +287,7 @@ try:
     start()
     open_tab("Next")
     tap("Inbox")
+    tap("Clarify them one after another")
     words, seen = "^(Plants|Oranges|Pears)$", set()
     for _ in range(3):
         seen.add(find(words).get("text"))
