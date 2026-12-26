@@ -119,6 +119,11 @@ class DayReportTest {
         assertEquals("tagged", offered("t", "casa"))
         assertEquals("new", offered("jardin", "casa"))
         assertNull(offered("deleted"))
+        // What is never offered counts above any order, also by an area above or for what is in the list by something else.
+        fun without(vararg never: String) = of(*base, Settings(taskOrder = listOf("t", "casa"), taskNever = never.toSet())).taskByOrder(march(10))?.id
+        assertEquals("old", without("t", "deleted"))
+        assertEquals("tagged", without("casa"))
+        assertNull(without("t", "casa"))
         val done = of(*base, Settings(taskOrder = listOf("casa")), records = listOf(done("old", march(9), null)))
         assertEquals("new", done.taskByOrder(march(10))?.id)
 
@@ -127,5 +132,14 @@ class DayReportTest {
         assertNull(told(11))
         assertNull(told(10, DaySharing(setOf("casa"))))
         assertNull(done.with(mapOf(("day" to "2026-03-10") to DayChoice("2026-03-10", "loose"))).reportOf(march(10), march(10), DaySharing()).offeredTask)
+
+        // The same as in Today: what advanced before goes first, for a week.
+        val worked = done.with(mapOf(("day" to "2026-03-08") to DayChoice("2026-03-08", "loose", advanced = mapOf("loose" to true))))
+        fun offeredOn(day: Int, settings: Settings = worked.settings) =
+            worked.with(mapOf(("settings" to Settings.ID) to settings)).reportOf(march(day), march(day), DaySharing()).offeredTask?.id
+        assertEquals("loose", offeredOn(10))
+        assertEquals("loose", offeredOn(15))
+        assertEquals("new", offeredOn(16))
+        assertNull(offeredOn(10, worked.settings.copy(taskOfTheDay = false)))
     }
 }

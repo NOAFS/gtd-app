@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -22,10 +24,13 @@ fun TaskOrderScreen(ui: Ui) {
     val store = ui.store
     val data = store.data
     var isChoosing by remember { mutableStateOf(false) }
+    var isLeavingOut by remember { mutableStateOf(false) }
     fun nameOf(id: String) = data.place(id)?.let(::nameOfPlace) ?: data.tags[id]?.let { "#${it.name}" }
     // What was deleted is dropped the next time that the order changes.
     val order = data.settings.taskOrder.filter { nameOf(it) != null }
+    val never = data.settings.taskNever.filter { nameOf(it) != null }
     fun save(new: List<String>) = store.save(data.settings.copy(taskOrder = new))
+    fun add(id: String) = store.save(data.settings.copy(taskOrder = order + id, taskNever = never.toSet() - id))
 
     Page(ui, t("Orden para la tarea del día", "Order for the task of the day")) {
         Hint(
@@ -42,15 +47,27 @@ fun TaskOrderScreen(ui: Ui) {
         }
         OptionRow(t("Añadir un área o una etiqueta", "Add an area or a tag")) { isChoosing = true }
         AddField(t("Nueva etiqueta", "New tag")) { name ->
-            if (name.any { it.isLetterOrDigit() }) store.tag(name).id.let { if (it !in order) save(order + it) }
+            if (name.any { it.isLetterOrDigit() }) store.tag(name).id.let { if (it !in order) add(it) }
+        }
+        if (order.isNotEmpty() || never.isNotEmpty()) {
+            GroupHeader(t("No proponer nunca", "Never offer"), null)
+            Hint(t("Lo que lleve algo de esto no se propone, aunque también tenga algo de la lista de arriba. Puedes elegirlo tú.", "What has any of this is not offered, even if it also has something of the list above. You can still choose it."))
+            for (id in never.sortedBy { nameOf(it)!!.lowercase() }) Row(verticalAlignment = Alignment.CenterVertically) {
+                val name = nameOf(id)!!
+                Text(name, Modifier.weight(1f).padding(start = 20.dp, top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                IconButton({ store.save(data.settings.copy(taskNever = never.toSet() - id)) }, Modifier.semantics { contentDescription = t("Quitar $name", "Remove $name") }) { CloseIcon() }
+            }
+            OptionRow(t("Elegir qué no se propone", "Choose what is not offered")) { isLeavingOut = true }
         }
     }
-    if (isChoosing) ListDialog(t("Añadir", "Add"), { isChoosing = false }) {
-        fun add(id: String) {
+    if (isChoosing || isLeavingOut) ListDialog(if (isChoosing) t("Añadir", "Add") else t("No proponer nunca", "Never offer"), { isChoosing = false; isLeavingOut = false }) {
+        fun choose(id: String) {
+            if (isChoosing) add(id) else store.save(data.settings.copy(taskOrder = order - id, taskNever = never.toSet() + id))
             isChoosing = false
-            save(order + id)
+            isLeavingOut = false
         }
         val places = data.tree(withProjects = false).map { it.place.id } + data.tags.values.sortedBy { it.name.lowercase() }.map { it.id }
-        for (id in places) if (id !in order) nameOf(id)?.let { OptionRow(it) { add(id) } }
+        val there = if (isChoosing) order else never
+        for (id in places) if (id !in there) nameOf(id)?.let { OptionRow(it) { choose(id) } }
     }
 }

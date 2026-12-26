@@ -36,6 +36,7 @@ import gtd.core.Pending
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /** What every screen needs. */
 class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, private val scope: CoroutineScope) {
@@ -56,6 +57,9 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
 
     /** What is being noted about an action, in a dialog over any screen. */
     var noting by mutableStateOf<Noting?>(null)
+
+    /** The date chosen for what is being captured, while one looks at something else that is similar. */
+    var dateAside: LocalDate? = null
 
     /** Completes [pending]. If it has something to note, it asks first. */
     fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null, startsAgain: Boolean = false) {
@@ -152,6 +156,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     }
     is Route.Capture -> CaptureScreen(ui)
     Route.Inbox -> InboxScreen(ui)
+    is Route.Clarify -> ClarifyScreen(ui, route.id)
     is Route.EditAction -> ActionScreen(ui, route.id)
     is Route.EditRoutine -> RoutineScreen(ui, route.id)
     is Route.ShowPlace -> PlaceScreen(ui, route.id)

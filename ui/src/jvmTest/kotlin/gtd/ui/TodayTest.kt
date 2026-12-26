@@ -233,7 +233,12 @@ class TodayTest : PhoneTest() {
             shot("next")
             touch("Bandeja")
             shot("inbox")
+            // Looking decides nothing, and only what is touched is clarified.
+            onNodeWithText("Aprender a hacer pan").assertExists()
+            touch("Comprar un filtro para la cafetera")
             touch("Una acción")
+            touch("Aprender a hacer pan")
+            shot("clarify")
             touch("Un proyecto, con varias acciones")
             onNode(hasSetTextAction()).performTextInput("Buscar una receta")
             touch("Aceptar")
@@ -976,6 +981,39 @@ class TodayTest : PhoneTest() {
                 assertTrue(store.data.agenda.today(LocalDate(2026, 3, 11)).done.any { it.action.id == "Meditar" })
                 assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Meditar" })
             }
+        }
+    }
+
+    @Test fun someThingsAreNeverOfferedForTheDay() {
+        sample()
+        db.write {
+            for ((id, name) in listOf("t" to "recados", "no" to "esperar")) put(Tag(id, name))
+            put(Action("Zapatos", "Recoger los zapatos", start, tags = mapOf("t" to true, "no" to true)))
+            put(Settings(taskOrder = listOf("t", "casa")))
+        }
+        phone {
+            onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").assertExists()
+            runOnIdle { nav.open(Route.TaskOrder) }
+            touch("Elegir qué no se propone")
+            touch("#esperar")
+            runOnIdle { assertEquals(listOf("t", "casa") to setOf("no"), store.data.settings.run { taskOrder to taskNever }) }
+            shot("task-never")
+            // Nothing is in both lists.
+            touch("Elegir qué no se propone")
+            touch("#recados")
+            runOnIdle { assertEquals(listOf("casa") to setOf("no", "t"), store.data.settings.run { taskOrder to taskNever }) }
+            write("Nueva etiqueta", "recados")
+            runOnIdle { assertEquals(listOf("casa", "t") to setOf("no"), store.data.settings.run { taskOrder to taskNever }) }
+            runOnIdle { nav.back() }
+            onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").assertDoesNotExist()
+            // It can still be chosen.
+            touch("Elegir otra")
+            onNodeWithText("Recoger los zapatos").performScrollTo().assertExists()
+            touch("Cancelar")
+            runOnIdle { nav.open(Route.TaskOrder) }
+            onNodeWithContentDescription("Quitar #esperar").performScrollTo().performClick()
+            runOnIdle { nav.back() }
+            runOnIdle { assertEquals("Medidas" to emptySet(), store.data.taskByOrder(store.today)?.id to store.data.settings.taskNever) }
         }
     }
 

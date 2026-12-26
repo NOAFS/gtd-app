@@ -1,0 +1,1 @@
+While you write something new, the app shows what you already have that is similar, and whether it is in the inbox, to do, paused or done. The inbox opens as a list, and you clarify only the note that you touch. You can also search from Next, and what is found says how it is. In the order of the task of the day you can say what is never offered.

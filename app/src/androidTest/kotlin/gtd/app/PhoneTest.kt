@@ -113,6 +113,7 @@ class PhoneTest {
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithText("Inbox", substring = true).performClick()
+        compose.onNodeWithText("Try it").performClick()
         compose.onNodeWithText("Throw away").performClick()
         compose.runOnIdle { assertTrue(store.data.captures.isEmpty()) }
     }

@@ -230,6 +230,47 @@ class AppTest : PhoneTest() {
         }
     }
 
+    @Test fun whileCapturingOneSeesWhatIsAlreadyThere() {
+        sample()
+        phone {
+            runOnIdle { store.complete(store.data.agenda.today(store.today).pending.single { it.action.id == "Pagar" }) }
+            touchIcon("Capturar")
+            touch("Mañana")
+            val field = onNode(hasSetTextAction())
+            field.performTextInput("Pagar recibo agua")
+            onNodeWithText("Acción · Hecha · hoy").assertExists()
+            field.performTextReplacement("Filtro cafetera")
+            onNodeWithText("Bandeja").assertExists()
+            shot("capture-similar")
+            touch("Comprar un filtro para la cafetera")
+            onNodeWithText("¿Qué es?").assertExists()
+            touchIcon("Volver")
+            // Looking loses neither the text nor the date.
+            touch("Guardar")
+            waitForIdle()
+            assertEquals(store.today.plus(1, DateTimeUnit.DAY), store.data.actions.values.single { it.name == "Filtro cafetera" }.due)
+            assertEquals(2, store.data.captures.size)
+            touchIcon("Capturar")
+            onNodeWithText("Ya tienes algo parecido").assertDoesNotExist()
+        }
+    }
+
+    @Test fun searchingFromNextTellsHowThingsAre() {
+        sample()
+        db.write { put(Action("Pan", "Hornear pan", start, status = mapOf(start to Status.PAUSED))) }
+        phone {
+            touch("Siguientes")
+            touchIcon("Buscar")
+            onNode(hasSetTextAction()).performTextInput("pan")
+            onNodeWithText("Acción · En pausa").assertExists()
+            shot("search")
+            touch("Aprender a hacer pan")
+            touch("Algún día")
+            waitForIdle()
+            assertEquals(listOf("c1"), store.data.captures.keys.toList())
+        }
+    }
+
     @Test fun importFromTodoist() {
         val todoist = object : Platform.Bare() {
             override suspend fun fetch(url: String, token: String) = when {
@@ -302,6 +343,8 @@ class AppTest : PhoneTest() {
         phone {
             touch("Siguientes")
             touch("Bandeja")
+            shot("inbox-suggested")
+            touch("Propuestas de asistentes")
             onNodeWithText("Propuesta de «Claude»").assertExists()
             onNodeWithText("Por qué: Hay un cumpleaños").assertExists()
             shot("proposal")

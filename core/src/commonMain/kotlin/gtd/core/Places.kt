@@ -100,6 +100,8 @@ data class Settings(
     val taskRoutine: String? = null,
     /** Areas and tags from which a task of the day is offered, the first ones first. None if it is empty. */
     val taskOrder: List<String> = emptyList(),
+    /** Areas and tags whose tasks are never offered for the day, whatever else they have. They can still be chosen. */
+    val taskNever: Set<String> = emptySet(),
     /** What the person calls each [Importance], by its name in the code. */
     val importanceNames: Map<String, String> = emptyMap(),
 ) : Entity {
