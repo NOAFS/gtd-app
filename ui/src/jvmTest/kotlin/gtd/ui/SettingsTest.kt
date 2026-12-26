@@ -344,13 +344,13 @@ class SettingsTest : PhoneTest() {
         sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, isKeyPostQuantum = false, isConnectionPostQuantum = false)
         withSync(sync) {
             touch("Ya uso la app en otro teléfono")
-            onNodeWithText("Datos: con la clave de antes").performScrollTo()
+            onNodeWithText("cifrados con la clave antigua", substring = true).performScrollTo()
             shot("sync-post-quantum")
             touch("Reforzar la clave de tus datos")
             shot("sync-renew")
             onNode(hasSetTextAction()).performTextInput("right")
             touch("Aceptar")
-            onNodeWithText("Datos: protegidos").assertExists()
+            onNodeWithText("Archivos de tu servidor: protegidos.").assertExists()
             touch("Exigir conexión poscuántica")
             runOnIdle {
                 assertTrue(PostQuantum.isRequired)

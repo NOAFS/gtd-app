@@ -208,7 +208,7 @@ def strengthen_the_key():
     find("^Strengthen the key$")
     fill([password])
     tap("^OK$")
-    find("^Data: protected$", 90)
+    find("^Files in your server: protected", 90)
     now = {f for f in uploaded() if f.startswith("Before/")}
     if not now or now & old:
         fail(f"what the old key opens is still there: {now & old}")
@@ -223,8 +223,8 @@ def strengthen_the_key():
     shell("input keyevent HOME")
     wait_for_upload(before, 120, "it goes on synchronising with the new key")
     join()
-    scroll_to("^Data: protected$")
-    find("^Data: protected$")
+    scroll_to("^Files in your server: protected")
+    find("^Files in your server: protected")
     shell(f"am force-stop {APP}")
     start()
     open_tab("Next")

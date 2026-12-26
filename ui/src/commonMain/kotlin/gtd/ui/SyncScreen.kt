@@ -441,17 +441,23 @@ private fun PostQuantumRows(ui: Ui, control: SyncControl) {
         ),
     )
     if (view.place != null) {
-        if (view.isKeyPostQuantum) Hint(t("Datos: protegidos", "Data: protected"))
-        else {
-            Hint(t("Datos: con la clave de antes", "Data: with the key from before"))
-            OptionRow(t("Reforzar la clave de tus datos", "Strengthen the key of your data")) { if (!isWorking) isRenewing = true }
-        }
-        if (isWorking) WorkingBar()
         when (view.isConnectionPostQuantum) {
-            true -> Hint(t("Conexión con tu servidor: protegida", "Connection with your server: protected"))
-            false -> Hint(t("Conexión con tu servidor: normal, porque el servidor no admite la otra", "Connection with your server: ordinary, because the server does not support the other one"))
+            true -> Hint(t("Conexión con tu servidor: protegida. Tu servidor lo admite.", "Connection with your server: protected. Your server supports it."))
+            false -> Hint(t("Conexión con tu servidor: normal. Tu servidor no admite la protegida.", "Connection with your server: ordinary. Your server does not support the protected one."))
             null -> Unit
         }
+        if (view.isKeyPostQuantum) Hint(t("Archivos de tu servidor: protegidos.", "Files in your server: protected."))
+        else {
+            Hint(t("Archivos de tu servidor: cifrados con la clave antigua, segura hoy pero no ante un ordenador cuántico.", "Files in your server: encrypted with the old key, safe today but not against a quantum computer."))
+            OptionRow(
+                t("Reforzar la clave de tus datos", "Strengthen the key of your data"),
+                t(
+                    "Vuelve a subir tus datos con una clave nueva que lo resiste y borra los archivos antiguos. Tu contraseña no cambia. Se hace una vez.",
+                    "It uploads your data again with a new key that withstands it, and deletes the old files. Your password does not change. It is done once.",
+                ),
+            ) { if (!isWorking) isRenewing = true }
+        }
+        if (isWorking) WorkingBar()
     }
     SwitchRow(
         t("Exigir conexión poscuántica", "Require post-quantum connections"),
