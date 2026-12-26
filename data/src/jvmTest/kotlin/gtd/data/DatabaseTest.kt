@@ -348,7 +348,12 @@ class DatabaseTest {
         val opening = measureTime { again = phone("a") }
         val touch = measureTime { repeat(50) { again.write { add(Record("new$it", "a$it", RecordType.DONE, DAY, 0)) } } } / 50
         val today = measureTime { again.snapshot.agenda.today(LocalDate(2036, 1, 1)) }
-        println("SPEED open $opening, touch $touch, today $today, file ${File(folder, "a").length() / 1024} KB")
+        val erasing = measureTime {
+            again.write { repeat(60) { delete(again.action("a$it")) } }
+            now += 86_400_000L
+            again.eraseOld(0)
+        }
+        println("SPEED erase $erasing, open $opening, touch $touch, today $today, file ${File(folder, "a").length() / 1024} KB")
     }
 
     @Test fun whatANewerVersionAddsDoesNotHideTheRest() {

@@ -65,7 +65,10 @@ class MainActivity : ComponentActivity() {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark }
                 enableEdgeToEdge(bars, bars)
             }
-            if (SDK_INT < TIRAMISU) {
+            if (SDK_INT >= TIRAMISU) {
+                val isHidden = app.opened?.getOrNull()?.store?.hidesInRecents == true
+                LaunchedEffect(isHidden) { setRecentsScreenshotEnabled(!isHidden) }
+            } else {
                 val language = app.language.chosen
                 val atFirst = remember { language }
                 LaunchedEffect(language) { if (language != atFirst) recreate() }

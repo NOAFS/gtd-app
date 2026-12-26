@@ -133,13 +133,54 @@ fun TagsScreen(ui: Ui) {
 fun TrashScreen(ui: Ui) {
     val store = ui.store
     val deleted = remember(store.data) { store.recentlyDeleted().filter { it.title != null } }
+    var chosen by remember { mutableStateOf<Entity?>(null) }
+    var erasing by remember { mutableStateOf<List<Entity>>(emptyList()) }
     Page(ui, t("Papelera", "Trash")) {
-        Hint(t("Lo borrado en los últimos 30 días. Toca algo para recuperarlo.", "What was deleted in the last 30 days. Touch something to bring it back."))
+        Hint(
+            t(
+                "Lo borrado en los últimos 30 días. Toca algo para recuperarlo o eliminarlo. Pasado ese tiempo se elimina solo.",
+                "What was deleted in the last 30 days. Touch something to bring it back or to erase it. After that time it is erased by itself.",
+            ),
+        )
         if (deleted.isEmpty()) Empty(t("No hay nada borrado", "Nothing was deleted"))
         NewBlock()
         for (entity in deleted) {
-            OptionRow(entity.title.orEmpty(), kindOf(entity)) {
+            OptionRow(entity.title.orEmpty(), kindOf(entity)) { chosen = entity }
+        }
+        if (deleted.isNotEmpty()) {
+            NewBlock()
+            QuietButton(t("Vaciar la papelera", "Empty the trash")) { erasing = deleted }
+        }
+    }
+    chosen?.let { entity ->
+        ListDialog(entity.title.orEmpty(), { chosen = null }) {
+            OptionRow(t("Recuperar", "Bring back")) {
+                chosen = null
                 ui.offerUndo(t("Recuperado", "Brought back"), store.save(entity))
+            }
+            OptionRow(t("Eliminar para siempre", "Erase for good")) {
+                chosen = null
+                erasing = listOf(entity)
+            }
+        }
+    }
+    if (erasing.isNotEmpty()) {
+        val entities = erasing
+        ConfirmDialog(
+            entities.singleOrNull()?.title ?: t("Vaciar la papelera", "Empty the trash"),
+            t(
+                "No se podrá recuperar. Se elimina de este aparato y de tu servidor, y de los demás aparatos cuando se sincronicen. " +
+                    "Si sincronizas, actualízalos antes: los que tengan una versión anterior a la 0.3.15 dejan de recibir cambios hasta que los actualices. " +
+                    "Las estadísticas siguen contando lo que hiciste, sin su nombre ni sus notas.",
+                "It cannot be brought back. It is erased from this device and from your server, and from the others when they synchronise. " +
+                    "If you synchronise, update them first: those with a version before 0.3.15 stop receiving changes until you update them. " +
+                    "Statistics go on counting what you did, without its name or its notes.",
+            ),
+            t("Eliminar", "Erase"), { erasing = emptyList() },
+        ) {
+            if (store.erase(entities)) {
+                ui.withdrawUndo()
+                ui.say(t("Eliminado", "Erased"))
             }
         }
     }

@@ -1,4 +1,4 @@
-Kotlin, kotlinx, Compose Multiplatform, AndroidX, OkHttp, Okio, ListenableFuture, JSpecify, hkdf and kage are under the Apache License 2.0, which has its own page.
+Kotlin, kotlinx, Compose Multiplatform, AndroidX, OkHttp, Okio, ListenableFuture, JSpecify, kage, Conscrypt and BoringSSL are under the Apache License 2.0, which has its own page.
 
 SQLite is in the public domain.
 

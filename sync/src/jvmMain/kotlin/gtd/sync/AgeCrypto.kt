@@ -12,6 +12,7 @@ import java.util.zip.GZIPOutputStream
 import kage.Age
 import kage.Identity
 import kage.Recipient
+import kage.crypto.mlkem.MlKem768X25519Identity
 import kage.crypto.scrypt.ScryptIdentity
 import kage.crypto.scrypt.ScryptRecipient
 import kage.crypto.x25519.X25519Identity
@@ -26,6 +27,10 @@ import kage.errors.ScryptIdentityException
  *
  * With age, whoever knows the public half of a key can create files for it. That half is not
  * written anywhere in the folder, so the server can neither read files nor make new ones.
+ *
+ * New keys are hybrid: ML-KEM-768, for whoever may have a quantum computer one day, together with
+ * X25519. Those from before version 0.3.15 are only X25519, and still work. With a password there is
+ * no public half and nothing that a quantum computer opens faster in practice.
  */
 class AgeCrypto(
     /**
@@ -36,7 +41,9 @@ class AgeCrypto(
 ) : Crypto {
     private val random = SecureRandom()
 
-    override fun newKey(): String = X25519Identity.new().encodeToString()
+    override fun newKey(): String = MlKem768X25519Identity.new().encodeToString()
+
+    override fun isPostQuantum(key: String) = key.startsWith(HYBRID_KEY)
 
     override fun lockKey(key: String, password: String): ByteArray =
         encrypt(ScryptRecipient(bytesOf(password), workFactor), "$key\n".toByteArray())
@@ -48,7 +55,7 @@ class AgeCrypto(
     }
 
     override fun seal(key: String, lines: Sequence<String>): ByteArray =
-        encrypt(identity(key).recipient(), compress(lines))
+        encrypt(recipient(key), compress(lines))
 
     override fun open(key: String, sealed: ByteArray): Sequence<String> = decompress(decrypt(identity(key), sealed))
 
@@ -64,8 +71,13 @@ class AgeCrypto(
     override fun randomSuffix(): String =
         String(CharArray(6) { SUFFIX_CHARACTERS[random.nextInt(SUFFIX_CHARACTERS.length)] })
 
-    private fun identity(key: String): X25519Identity = try {
-        X25519Identity.decode(key)
+    private fun identity(key: String): Identity = decoded { if (isPostQuantum(key)) MlKem768X25519Identity.decode(key) else X25519Identity.decode(key) }
+
+    private fun recipient(key: String): Recipient =
+        decoded { if (isPostQuantum(key)) MlKem768X25519Identity.decode(key).recipient() else X25519Identity.decode(key).recipient() }
+
+    private fun <T> decoded(decode: () -> T): T = try {
+        decode()
     } catch (_: Exception) {
         // The cause is left out because its message may contain the key.
         throw DamagedFileException("It is not a key")
@@ -123,6 +135,8 @@ class AgeCrypto(
         Normalizer.normalize(password.trim(), Normalizer.Form.NFC).toByteArray()
 
     private companion object {
+        /** How the age format begins a hybrid secret key. */
+        const val HYBRID_KEY = "AGE-SECRET-KEY-PQ-1"
         const val SUFFIX_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
     }
 }

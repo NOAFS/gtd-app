@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.effectiveDay
 import gtd.data.Database
 import gtd.sync.Account
+import gtd.sync.PostQuantum
 import gtd.sync.Problem
 import gtd.sync.RemoteFolder
 import gtd.sync.SecretStore
@@ -38,7 +39,7 @@ class Session(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     @Serializable
-    data class Settings(val privatePlaces: Set<String> = emptySet(), val privateInbox: Boolean = false, val token: String? = null)
+    data class Settings(val privatePlaces: Set<String> = emptySet(), val privateInbox: Boolean = false, val requiresPostQuantum: Boolean = false, val token: String? = null)
 
     private val secretFile = File(home, "secret.json")
     private val settingsFile = File(home, "settings.json")
@@ -48,6 +49,7 @@ class Session(
         val path = home.toPath()
         Files.createDirectories(path)
         if (isPosix) Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
+        obeyPostQuantum()
     }
 
     private val isPosix get() = "posix" in home.toPath().fileSystem.supportedFileAttributeViews()
@@ -90,9 +92,14 @@ class Session(
         Database(BundledSQLiteDriver(), databaseFile.path, now).use { db -> work(db, Sync(db, secrets, open = open, now = now)) }
     }
 
+    /** Every way of using the server goes through here, and another program may have changed it. */
+    private fun obeyPostQuantum() {
+        PostQuantum.isRequired = settings.requiresPostQuantum
+    }
+
     /** The lock on the file is for other programs, and the other one for this. */
     private fun <T> alone(work: () -> T): T = synchronized(THIS_PROGRAM) {
-        FileChannel.open(File(home, "lock").toPath(), CREATE, WRITE).use { channel -> channel.lock().use { work() } }
+        FileChannel.open(File(home, "lock").toPath(), CREATE, WRITE).use { channel -> channel.lock().use { obeyPostQuantum(); work() } }
     }
 
     /**
@@ -140,6 +147,7 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.NotWebDav -> "there is no Nextcloud or WebDAV folder at that address"
     Problem.NotSecure -> "the address has to start with https"
     Problem.BadCertificate -> "the certificate of the server is not trusted"
+    Problem.NotPostQuantum -> "the server cannot make post-quantum connections, and you require them; to stop: urdimbre-assistant post-quantum optional"
     is Problem.ServerError -> "the server answered with an error (${problem.code})"
     Problem.WrongPassword -> "that password does not open the data"
     Problem.PasswordChanged -> "the encryption password has changed; connect again"

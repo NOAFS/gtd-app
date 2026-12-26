@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -1127,6 +1128,7 @@ class TodayTest : PhoneTest() {
         db.write {
             put(store0().settings.copy(attributes = true, coins = true))
             put(Attribute("f", "Fuerza"))
+            put(Attribute("s", "Sabiduría", 1.0))
             put(Prize("cine", "Tarde de cine", 5))
             put(store0().actions.getValue("Meditar").copy(gains = mapOf(start to Gain(mapOf("f" to 2), coins = 6))))
         }
@@ -1234,6 +1236,98 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun aDayNotMarkedIsCorrectedFromTheHistory() {
+        sample()
+        phone {
+            runOnIdle {
+                done("Meditar", 3, 5, 9)
+                nav.open(Tab.REVIEW)
+            }
+            touch("Estadísticas")
+            touch("Mes")
+            onNodeWithText("Meditar").performScrollTo().performClick()
+            waitForIdle()
+            shot("history-not-marked")
+            // From the 2nd to the 10th, but for the three that were done. Today has not ended.
+            assertEquals(6, onAllNodesWithText("sin marcar").fetchSemanticsNodes().size)
+            onNodeWithText("Miércoles, 11 de marzo").assertDoesNotExist()
+            touch("Martes, 10 de marzo")
+            onNodeWithText("Martes, 10 de marzo").assertExists()
+            touch("Meditar")
+            runOnIdle {
+                assertTrue(store.data.records.of("Meditar").any { it.day == LocalDate(2026, 3, 10) })
+                // Going back leads to today, and only from there out of the app.
+                assertTrue(nav.canGoBack)
+                nav.back()
+            }
+            waitForIdle()
+            runOnIdle {
+                assertEquals(store.today, store.shownDay)
+                assertEquals(Tab.TODAY to null, nav.tab to nav.route)
+                assertFalse(nav.canGoBack)
+                nav.open(Route.History("Meditar"))
+            }
+            waitForIdle()
+            assertEquals(5, onAllNodesWithText("sin marcar").fetchSemanticsNodes().size)
+        }
+    }
+
+    @Test fun touchingTodayBelowLeavesTheEarlierDay() {
+        sample()
+        phone {
+            for (from in listOf(null, "Siguientes")) {
+                touchIcon("Día anterior")
+                onNodeWithText("Martes, 10 de marzo").assertExists()
+                if (from != null) touch(from)
+                // On another day, only the button below says «Hoy».
+                touch("Hoy")
+                waitForIdle()
+                onNodeWithText("Martes, 10 de marzo").assertDoesNotExist()
+                runOnIdle { assertEquals(store.today, store.shownDay) }
+            }
+        }
+    }
+
+    @Test fun theHistorySaysWhichWeeksWereLeftHalfway() {
+        db.write { put(Action("Correr", "Correr", start, routine = mapOf(start to Routine(Cadence.Quota(3, Period.WEEK))))) }
+        time = LocalDateTime(2026, 3, 18, 9, 0)
+        phone {
+            runOnIdle {
+                done("Correr", 3)
+                nav.open(Route.History("Correr"))
+            }
+            waitForIdle()
+            shot("history-weeks")
+            onNodeWithText("1 de 3 veces").assertExists()
+            onNodeWithText("Semana del 9 de marzo").assertExists()
+            touch("Semana del 2 de marzo")
+            onNodeWithText("Domingo, 8 de marzo").assertExists()
+            runOnIdle { assertTrue(store.data.agenda.today(store.shownDay).pending.any { it.action.id == "Correr" }) }
+        }
+    }
+
+    @Test fun anAreaOfTheStatisticsShowsWhatWasDone() {
+        sample()
+        phone {
+            runOnIdle {
+                done("Meditar", 9, 10)
+                done("Ejercicio de fuerza", 9)
+                nav.open(Route.Stats)
+            }
+            onNodeWithText("Salud").performScrollTo().performClick()
+            waitForIdle()
+            shot("stats-area")
+            onNodeWithText("2 veces · 30 min").assertExists()
+            onNodeWithText("1 vez · 40 min").assertExists()
+            touch("Meditar")
+            onNodeWithText("Historial").assertExists()
+            runOnIdle { nav.back() }
+            onNodeWithText("Ejercicio de fuerza").assertExists()
+            runOnIdle { nav.back() }
+            onNodeWithText("Estadísticas").assertExists()
+        }
+    }
+
     @Test fun theDateGoesToAnyEarlierDay() {
         sample()
         phone {
@@ -1242,6 +1336,48 @@ class TodayTest : PhoneTest() {
             onNode(hasText(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.sql.Date.valueOf("2026-03-04")), substring = true) and hasAnyAncestor(isDialog())).performClick()
             touch("Aceptar")
             onNodeWithText("Miércoles, 4 de marzo").assertExists()
+        }
+    }
+
+    @Test fun holdingAnArrowGoesToAnyDate() {
+        sample()
+        db.write { put(Action("Pasaporte", "Renovar el pasaporte", start, due = LocalDate(2026, 3, 25))) }
+        fun ComposeUiTest.pick(date: String) {
+            onNode(hasText(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.sql.Date.valueOf(date)), substring = true) and hasAnyAncestor(isDialog())).performClick()
+            touch("Aceptar")
+            waitForIdle()
+        }
+        fun ComposeUiTest.holdArrow(name: String) {
+            onNodeWithContentDescription(name).performTouchInput { longClick() }
+            waitForIdle()
+        }
+        phone {
+            holdArrow("Día anterior")
+            pick("2026-03-03")
+            onNodeWithText("Martes, 3 de marzo").assertExists()
+            holdArrow("Día siguiente")
+            pick("2026-03-25")
+            shot("coming-day")
+            onNodeWithText("Miércoles, 25 de marzo").assertExists()
+            onNodeWithText("Renovar el pasaporte").assertExists()
+            onNodeWithText("Meditar").assertExists()
+            // What is late now is not taken there.
+            onNodeWithText("Pagar el recibo del agua").assertDoesNotExist()
+            touchIcon("Día siguiente")
+            onNodeWithText("Jueves, 26 de marzo").assertExists()
+            onNodeWithText("Renovar el pasaporte").assertDoesNotExist()
+            // However many days one has seen, going back leads to the present one.
+            runOnIdle { nav.back() }
+            waitForIdle()
+            runOnIdle { assertEquals(store.today to null, store.shownDay to nav.route) }
+
+            touchIcon("Más opciones")
+            touch("Ir a una fecha")
+            pick("2026-03-12")
+            onNodeWithText("Jueves, 12 de marzo").assertExists()
+            touchIcon("Día anterior")
+            waitForIdle()
+            runOnIdle { assertEquals(store.today to null, store.shownDay to nav.route) }
         }
     }
 

@@ -33,6 +33,7 @@ import gtd.core.occasions
 import gtd.core.orderAfter
 import gtd.core.routineFor
 import gtd.core.startOf
+import gtd.data.DAYS_IN_TRASH
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -303,7 +304,14 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     private fun <T : Entity> current(entity: T): T? = data.all(Kinds.of(entity))[entity.id]
 
-    fun recentlyDeleted(): List<Entity> = db.deletedInLastDays(30)
+    fun recentlyDeleted(): List<Entity> = db.deletedInLastDays(DAYS_IN_TRASH)
+
+    /** For good: nothing can bring back [entities], which had already been deleted. */
+    fun erase(entities: List<Entity>) = write {
+        entities.forEach(::erase)
+        // What is kept of an action for the statistics stays, without its name.
+        entities.filterIsInstance<Action>().mapNotNull { data.kept[it.id] }.filter { it.name.isNotEmpty() }.forEach { put(it.copy(name = "")) }
+    }
 
     fun setStatus(entity: Entity, status: Status, waitingFor: String = ""): Undo {
         val change = mapOf(today to status)

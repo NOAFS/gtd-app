@@ -325,7 +325,7 @@ internal class SyncEngine(
         val lonely = heads.filterKeys { it != log.device } - announced(heads, files)
         val copied = ownFulls().mapNotNull { state().own.getValue(it.name).heads }
         val unsaved = lonely.any { (device, seq) -> copied.none { (it[device] ?: 0) >= seq } }
-        if (lost || lastFull == null || unsaved || ownChanges().count { it.from > lastFull } >= limits.filesPerFull) {
+        if (lost || lastFull == null || unsaved || ownFiles().any { state().isStale(it) } || ownChanges().count { it.from > lastFull } >= limits.filesPerFull) {
             // A phone with no changes of its own does not draw attention to its full copies.
             uploadFull(rescue = unsaved || (lonely.isNotEmpty() && head == 0L))
         }
@@ -389,16 +389,20 @@ internal class SyncEngine(
     private fun ownFiles() = state().own.filterValues { !it.pending }.keys
         .mapNotNull { DataFile.of(RemoteFile(it, isFolder = false, size = 0, modified = null)) }
 
+    /** It still says something that has been erased here. */
+    private fun SyncState.isStale(file: DataFile) = own.getValue(file.name).erasures < log.erasures
+
     private fun ownFulls() = ownFiles().filterIsInstance<DataFile.Full>()
     private fun ownChanges() = ownFiles().filterIsInstance<DataFile.Changes>()
 
     private fun uploadChanges(after: Long): Long {
         val state = state()
+        val erasures = log.erasures
         val changes = log.changes(log.device, after, limits.changesPerFile)
         val to = changes.last().seq
         val name = DataFile.changesName(log.device, after + 1, to, crypto.randomSuffix())
         val heads = log.heads() + (log.device to to)
-        upload(state.epoch, name, format.write(state.key, state.epoch, name, heads, changes.asSequence()))
+        upload(state.epoch, name, format.write(state.key, state.epoch, name, heads, changes.asSequence()), erasures)
         sent += changes.size
         return to
     }
@@ -407,8 +411,9 @@ internal class SyncEngine(
         val state = state()
         val before = ownFulls().maxOfOrNull { it.to } ?: 0
         val published = maxOf(before, ownChanges().maxOfOrNull { it.to } ?: 0)
+        val erasures = log.erasures
         val (name, bytes, heads) = fullCopy(state.epoch, state.key, rescue)
-        upload(state.epoch, name, bytes, heads)
+        upload(state.epoch, name, bytes, erasures, heads)
         // The old files are deleted because of this one, so it has to be really there.
         if (!isIntact(name, state().own.getValue(name))) {
             folder.delete("${state.epoch}/$name")
@@ -437,8 +442,8 @@ internal class SyncEngine(
     }
 
     /** The name is noted first: if it is cut off halfway, the file is recognised afterwards. */
-    private fun upload(epoch: String, name: String, bytes: ByteArray, heads: Heads? = null) {
-        val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), heads = heads)
+    private fun upload(epoch: String, name: String, bytes: ByteArray, erasures: Long, heads: Heads? = null) {
+        val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), heads = heads, erasures = erasures)
         update { it.copy(own = it.own + (name to file), published = maxOf(it.published, ownHead())) }
         folder.create("$epoch/$name", bytes)
         update { it.copy(own = it.own + (name to file.copy(pending = false)), isUnseen = false, isArriving = false) }
@@ -446,16 +451,21 @@ internal class SyncEngine(
 
     /** Keeps the last two full copies, and the changes after the older one, in case one fails. */
     private fun deleteCovered() {
+        // Those that still say what was erased do not wait for a second one.
+        val stale = ownFiles().filter { state().isStale(it) }
+        if (stale.isNotEmpty() && ownFulls().any { !state().isStale(it) }) stale.forEach(::deleteOwn)
         val state = state()
         val fulls = ownFulls().sortedWith(
             compareByDescending<DataFile.Full> { it.to }.thenByDescending { state.own.getValue(it.name).at },
         )
         val older = fulls.getOrNull(1) ?: return
         val unneeded = fulls.drop(2) + ownChanges().filter { it.to <= older.to }
-        for (file in unneeded) {
-            folder.delete("${state.epoch}/${file.name}")
-            update { it.copy(own = it.own - file.name) }
-        }
+        unneeded.forEach(::deleteOwn)
+    }
+
+    private fun deleteOwn(file: DataFile) {
+        folder.delete("${state().epoch}/${file.name}")
+        update { it.copy(own = it.own - file.name) }
     }
 
     /**
@@ -502,7 +512,7 @@ internal class SyncEngine(
             reading(file) { _, lines ->
                 lines.filter { it.device == old && it.seq < equal.size }.chunked(BATCH).forEach { batch ->
                     val mine = log.changes(old, batch.first().seq - 1, batch.size).associateBy { it.seq }
-                    batch.forEach { if (it.change == mine[it.seq]) equal[it.seq.toInt()] = true else different += it.seq }
+                    batch.forEach { if (it.change?.isSameAs(mine[it.seq]) == true) equal[it.seq.toInt()] = true else different += it.seq }
                 }
             }
         }
@@ -524,15 +534,24 @@ internal class SyncEngine(
      * Changes the password and also the key, so that whoever had the old ones can no longer read
      * anything new. The other phones will ask for the new password.
      */
-    fun changePassword(password: String): SyncResult {
+    fun changePassword(password: String): SyncResult = changeKey { password }
+
+    /** The same with the [password] in use. With another one, by mistake, nobody could open the folder. */
+    fun renewKey(password: String): SyncResult = changeKey { state ->
+        password.takeIf { crypto.unlockKey(Base64.decode(state.keyFile), it) == state.key } ?: throw SyncException(Problem.WrongPassword)
+    }
+
+    private fun changeKey(passwordFor: (SyncState) -> String): SyncResult {
         val before = sync()
         if (before.problem == Problem.UpdateNeeded) return before
         val old = state()
+        val password = passwordFor(old)
         val epoch = Epoch.after(old.epoch, crypto.randomSuffix())
         val key = crypto.newKey()
         val keyFile = crypto.lockKey(key, password)
+        val erasures = log.erasures
         val (name, bytes, heads) = fullCopy(epoch, key, rescue = true)
-        val own = mapOf(name to OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads))
+        val own = mapOf(name to OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads, erasures = erasures))
         update {
             it.copy(
                 next = SyncState.Next(epoch, key, Base64.encode(keyFile), own),
@@ -595,8 +614,9 @@ internal class SyncEngine(
 
     fun prepareDeparture(): Departure {
         val state = state()
+        val erasures = log.erasures
         val (name, bytes, heads) = fullCopy(state.epoch, state.key, rescue = true)
-        val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads)
+        val file = OwnFile(bytes.size.toLong(), crypto.sha256(bytes), now(), pending = false, heads = heads, erasures = erasures)
         return Departure(
             state.elsewhere().copy(own = mapOf(name to file), published = maxOf(state.published, heads[log.device] ?: 0), isArriving = false),
             name, bytes,

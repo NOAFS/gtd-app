@@ -17,6 +17,10 @@ data class SyncView(
     val oldFolder: String? = null,
     /** A connection that is halfway, even if the app was closed meanwhile. */
     val connecting: Connecting? = null,
+    /** Whether the key of the data also resists a quantum computer. */
+    val isKeyPostQuantum: Boolean = true,
+    /** The same of the connection. Null if it is not known yet. */
+    val isConnectionPostQuantum: Boolean? = null,
 )
 
 data class Connecting(
@@ -71,6 +75,9 @@ interface SyncControl {
     suspend fun sync(): SyncResult
     suspend fun changePassword(password: String): SyncResult
     suspend fun enterNewPassword(password: String): SyncResult
+
+    /** Changes the key for a post-quantum one. [password] is the one in use, and stays the same. */
+    suspend fun renewKey(password: String): SyncResult
 
     /**
      * First it deletes the list of tasks that is in the server without encryption. If it cannot, it

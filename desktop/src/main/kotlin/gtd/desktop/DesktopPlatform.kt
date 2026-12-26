@@ -3,6 +3,8 @@ package gtd.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import gtd.sync.SyncException
+import gtd.sync.ask
 import gtd.ui.FetchException
 import gtd.ui.LanguageControl
 import gtd.ui.Platform
@@ -15,9 +17,6 @@ import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URI
 import javax.swing.SwingUtilities
 import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.Dispatchers
@@ -76,19 +75,12 @@ class DesktopPlatform(override val sync: SyncControl?, override val language: La
     override fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 
     override suspend fun fetch(url: String, token: String): String = withContext(Dispatchers.IO) {
-        val connection = URI(url).toURL().openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            // A redirection could take the token somewhere else.
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            if (connection.responseCode != 200) throw FetchException(connection.responseCode)
-            connection.inputStream.use { it.readBytes().decodeToString() }
-        } catch (e: IOException) {
+        val answer = try {
+            ask(url, token)
+        } catch (e: SyncException) {
             throw FetchException(null, e)
-        } finally {
-            connection.disconnect()
         }
+        if (answer.code != 200) throw FetchException(answer.code)
+        answer.text
     }
 }

@@ -261,6 +261,20 @@ class AgendaTest {
         assertEquals(listOf("arms", "back", "light", "legs"), coming(VariantRule.InOrder, done(MON, variant = "legs")))
     }
 
+    @Test fun aFarDayTellsOnlyWhatIsExpectedOnIt() {
+        val day = MON.plusDays(700) // A Monday.
+        val far = listOf(
+            routine(daily).copy(id = "daily"),
+            routine(Cadence.Weekdays(setOf(DayOfWeek.TUESDAY))).copy(id = "tuesdays"),
+            routine(Cadence.Every(1, Period.WEEK, MON)).copy(id = "mondays"),
+            Action("due", "due", MON, due = day), Action("seen", "seen", MON, due = day, visibleFrom = MON),
+            Action("before", "before", MON, due = day.minusDays(1)), Action("whenever", "whenever", MON),
+        )
+        val expected = Agenda(far, RecordBook.of(emptyList())).expectedOn(day)
+        assertEquals(setOf("daily", "mondays", "due", "seen"), expected.map { it.action.id }.toSet())
+        assertEquals(false, expected.any { it.isPressing })
+    }
+
     @Test fun whatHasNoMarginLeftSaysSoEvenOnceDone() {
         val a = routine(Cadence.Every(2, Period.WEEK, MON), window = Period.WEEK)
         fun today(day: LocalDate, vararg records: Record) = Agenda(listOf(a), RecordBook.of(records.toList())).today(day)

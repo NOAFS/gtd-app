@@ -164,15 +164,33 @@ fun Hint(text: String, modifier: Modifier = Modifier) = Text(
  * large text. Touching it changes it.
  */
 @Composable
-fun ValueRow(name: String, value: String, onClick: () -> Unit) = FlowRow(
+fun ValueRow(name: String, value: String, onClick: () -> Unit) = ValueRow(name, value, null, onClick)
+
+/** The same with a [detail] about it below. */
+@Composable
+fun ValueRow(name: String, value: String, detail: String?, onClick: () -> Unit) = Column(
     Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-        .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
+        .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = if (detail == null) 8.dp else 12.dp),
     verticalArrangement = Arrangement.Center,
 ) {
-    Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, style = MaterialTheme.typography.bodyLarge)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+    }
+    if (detail != null) Detail(detail)
 }
+
+/** How far to the right goes what belongs to the thing above it. */
+internal val DETAIL_INDENT = 16.dp
+
+/** Something more about the thing above it, close to it and further to the right. */
+@Composable
+internal fun Detail(text: String) = Text(
+    text,
+    Modifier.padding(start = DETAIL_INDENT, top = 2.dp),
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 @Composable
 fun SwitchRow(name: String, help: String?, on: Boolean, onChange: (Boolean) -> Unit) = Row(

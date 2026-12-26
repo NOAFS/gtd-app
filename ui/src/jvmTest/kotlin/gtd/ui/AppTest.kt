@@ -226,7 +226,33 @@ class AppTest : PhoneTest() {
             touch("Papelera")
             shot("trash")
             touch("Jardín")
+            touch("Recuperar")
             assertEquals("Jardín", db.snapshot.areas.getValue("jardin").name)
+        }
+    }
+
+    @Test fun whatIsErasedFromTheTrashDoesNotComeBack() {
+        sample()
+        phone {
+            touch("Áreas")
+            touchIcon("Buscar")
+            onNode(hasSetTextAction()).performTextInput("jardin")
+            onNodeWithText("Jardín").performClick()
+            touchIcon("Más opciones")
+            touch("Borrar")
+            waitForIdle()
+            touchIcon("Volver")
+            touchIcon("Más opciones")
+            touch("Papelera")
+            touch("Jardín")
+            shot("trash-options")
+            touch("Eliminar para siempre")
+            shot("trash-erase")
+            touch("Eliminar")
+            waitForIdle()
+            onNodeWithText("No hay nada borrado").assertExists()
+            onNodeWithText("Deshacer").assertDoesNotExist()
+            assertTrue(db.deletedInLastDays(30).isEmpty())
         }
     }
 

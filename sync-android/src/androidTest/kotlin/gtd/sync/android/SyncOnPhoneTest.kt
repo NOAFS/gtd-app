@@ -10,16 +10,30 @@ import gtd.core.log.ChangeLog
 import gtd.sync.Account
 import gtd.sync.AgeCrypto
 import gtd.sync.Passwords
+import gtd.sync.PostQuantum
 import gtd.sync.Problem
 import gtd.sync.Sync
 import gtd.sync.SyncException
 import gtd.sync.UnreadableSecrets
 import gtd.sync.WebDavFolder
+import gtd.sync.client
+import gtd.sync.exchange
+import gtd.sync.httpClient
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.security.KeyFactory
 import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import java.security.spec.PKCS8EncodedKeySpec
+import java.util.Base64
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,6 +42,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.measureTimedValue
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Request
+import org.conscrypt.Conscrypt
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +90,53 @@ class SyncOnPhoneTest {
         assertNull(crypto.unlockKey(locked, "$password x"))
         val lines = List(20_000) { "línea $it" }
         assertEquals(lines, crypto.open(key, crypto.seal(key, lines.asSequence())).toList())
+    }
+
+    @Test
+    fun connectionsArePostQuantumWhateverTheSystemKnows() {
+        val certificate = CertificateFactory.getInstance("X.509").generateCertificate(Base64.getDecoder().decode(CERTIFICATE).inputStream())
+        val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(Base64.getDecoder().decode(KEY)))
+        fun store() = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
+        val own = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            .apply { init(store().apply { setKeyEntry("a", key, CharArray(0), arrayOf(certificate)) }, CharArray(0)) }.keyManagers
+        val trusted = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            .apply { init(store().apply { setCertificateEntry("a", certificate) }) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+        val context = SSLContext.getInstance("TLS", Conscrypt.newProvider()).apply { init(own, null, null) }
+        val server = context.serverSocketFactory.createServerSocket(0, 10, InetAddress.getByName("localhost")) as SSLServerSocket
+        var groups = arrayOf("X25519MLKEM768", "X25519")
+        thread(isDaemon = true) {
+            while (!server.isClosed) runCatching {
+                (server.accept() as SSLSocket).use {
+                    Conscrypt.setNamedGroups(it, groups)
+                    val lines = it.inputStream.bufferedReader()
+                    while (lines.readLine().isNotEmpty()) Unit
+                    it.outputStream.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray())
+                }
+            }
+        }
+        fun ask(isStrict: Boolean): Int {
+            PostQuantum.isRequired = isStrict
+            return client(trusted, isStrict).exchange(Request.Builder().url("https://localhost:${server.localPort}/").build()) { it.code }
+        }
+        try {
+            for (isStrict in listOf(false, true)) {
+                PostQuantum.isConnected = null
+                assertEquals(200, ask(isStrict))
+                assertEquals(true, PostQuantum.isConnected)
+            }
+            groups = arrayOf("X25519")
+            assertEquals(200, ask(isStrict = false))
+            assertEquals(false, PostQuantum.isConnected)
+            assertEquals(Problem.NotPostQuantum, assertFailsWith<SyncException> { ask(isStrict = true) }.problem)
+            // The one of the app trusts the system, which does not know this certificate.
+            PostQuantum.isRequired = false
+            groups = arrayOf("X25519MLKEM768", "X25519")
+            val e = assertFailsWith<SyncException> { httpClient.exchange(Request.Builder().url("https://localhost:${server.localPort}/").build()) { it.code } }
+            assertEquals(Problem.BadCertificate, e.problem)
+        } finally {
+            PostQuantum.isRequired = false
+            server.close()
+        }
     }
 
     @Test
@@ -146,5 +209,18 @@ class SyncOnPhoneTest {
         }
 
         override fun renewDevice(keep: Long) = error("Nobody repeats a device here")
+    }
+
+    /** Of a server that only exists in this test. It is good for nothing else. */
+    private companion object {
+        const val KEY =
+            "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgqBkezSqj5arVHrdSPss3o0sm53pheUuKAbgTmTyoNcKhRANCAAQBjcfvFHUCbv" +
+            "hqoSPoMlRouu7Rs/dCO2SAzb+j6j1Q4UVD4m3PF6OYWIjyH5xMJtAt8J+Mt+25ksSf/qD3pVRe"
+        const val CERTIFICATE =
+            "MIIBlTCCATugAwIBAgIUH5JrPiMn7kD6PMeQfApoELLzbf0wCgYIKoZIzj0EAwIwFDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIyNjEwMD" +
+            "A0NloYDzIxMjYxMjAyMTAwMDQ2WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQBjcfvFHUCbvhqoSPo" +
+            "MlRouu7Rs/dCO2SAzb+j6j1Q4UVD4m3PF6OYWIjyH5xMJtAt8J+Mt+25ksSf/qD3pVReo2kwZzAdBgNVHQ4EFgQUQE1TZCG+62kcCYZsDDkBAb" +
+            "XYpnkwHwYDVR0jBBgwFoAUQE1TZCG+62kcCYZsDDkBAbXYpnkwDwYDVR0TAQH/BAUwAwEB/zAUBgNVHREEDTALgglsb2NhbGhvc3QwCgYIKoZI" +
+            "zj0EAwIDSAAwRQIhAObXnxG3/KVBoen4RT93x2RkhMQFOJe9+nuOSfpGsSqhAiB7Awd7GZh6e8WCdBqwMEQHVvC31BfGanp0wCsxEQkEpQ=="
     }
 }

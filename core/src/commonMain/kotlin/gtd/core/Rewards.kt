@@ -45,7 +45,8 @@ data class Kept(
     override val id: String,
     /** Empty if it gave nothing, because then nothing shows it. */
     val name: String,
-    val earned: Map<LocalDate, Gain>,
+    /** With a default because an empty map leaves nothing written, and without it nothing of this could be read. */
+    val earned: Map<LocalDate, Gain> = emptyMap(),
     /** Whether it was a one-off action. */
     val once: Boolean = false,
     val minutes: Int? = null,

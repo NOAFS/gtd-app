@@ -25,6 +25,8 @@ private const val HELP = """urdimbre-assistant: lets an assistant on this comput
   api [port]               the same for your own scripts, only inside this computer
   hide NAME | show NAME    keep an area or a project from the assistant, or stop doing it
   hide inbox | show inbox  the same with the inbox
+  post-quantum required    do not talk to a server without post-quantum connections;
+                           with "optional", they are used only if the server can
   status                   what is connected and what is hidden
   disconnect               delete everything from this computer
 
@@ -40,6 +42,7 @@ fun main(arguments: Array<String>) {
             "api" -> api(session, arguments.getOrNull(1)?.toIntOrNull() ?: 8765)
             "hide" -> hide(session, arguments.drop(1).joinToString(" "), true)
             "show" -> hide(session, arguments.drop(1).joinToString(" "), false)
+            "post-quantum" -> requirePostQuantum(session, arguments.getOrNull(1))
             "status" -> status(session)
             "disconnect" -> {
                 session.forget()
@@ -163,6 +166,12 @@ private fun hide(session: Session, name: String, isHidden: Boolean) {
     status(session)
 }
 
+private fun requirePostQuantum(session: Session, answer: String?) {
+    if (answer != "required" && answer != "optional") stop("Say required or optional.")
+    session.change { it.copy(requiresPostQuantum = answer == "required") }
+    println("Post-quantum connections: $answer.")
+}
+
 private fun status(session: Session) {
     if (!session.isConnected) return println("Not connected.")
     session.use { db, sync ->
@@ -171,6 +180,8 @@ private fun status(session: Session) {
         status.lastSuccess?.let { println("Up to date: ${java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0)}") }
         status.problem?.let { println("The last time, ${explain(it)}.") }
         val hidden = session.settings.privatePlaces.map { db.snapshot.place(it)?.name ?: "something already deleted" } + listOfNotNull("the inbox".takeIf { session.settings.privateInbox })
+        if (!status.isKeyPostQuantum) println("The key of the data is from before post-quantum encryption. It can be strengthened in the app, in Synchronisation and copies.")
+        println("Post-quantum connections: ${if (session.settings.requiresPostQuantum) "required" else "optional"}.")
         println("Hidden from the assistant: ${hidden.ifEmpty { listOf("nothing") }.joinToString()}.")
     }
 }

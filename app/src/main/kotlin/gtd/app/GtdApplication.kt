@@ -129,7 +129,7 @@ class GtdApplication : Application(), SyncHost {
 
     fun leave() {
         val store = opened?.getOrNull()?.store ?: return
-        scope.launch { runCatching { copies.makeDaily(store.db, store.today) }.onFailure { Log.e("gtd", "The daily copy failed", it) } }
+        scope.launch { runCatching { copies.tidy(store.db, store.today) }.onFailure { Log.e("gtd", "The daily copy failed", it) } }
     }
 
     private var widgetUpdate: Job? = null

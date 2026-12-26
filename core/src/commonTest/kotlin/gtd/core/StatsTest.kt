@@ -45,6 +45,17 @@ class StatsTest {
         assertEquals(80, areas.first().minutes)
     }
 
+    @Test fun anAreaTellsWhatAddedToIt() {
+        fun shares(now: Snapshot, area: String?) = Stats(now, monday, sunday, sunday.plusDays(1)).actionsOf(area).map { listOf(it.action?.id, it.name, it.times, it.minutes) }
+        assertEquals(listOf(listOf("paint", "paint", 1, 60), listOf("water", "water", 2, 20)), shares(sample, "home"))
+        assertEquals(listOf(listOf(null, "", 1, null), listOf("read", "read", 1, null)), shares(sample, null))
+        // What was deleted still adds up, under one name if it has none.
+        val kept = listOf("paint", "water").map { Rewards(sample, sunday).toKeep(sample.actions.getValue(it))!! }
+        val without = sample.with(kept.associate { ("action" to it.id) to null } + kept.associateBy { "kept" to it.id })
+        assertEquals(listOf(listOf(null, "", 3, 80)), shares(without, "home"))
+        assertEquals(emptyList(), shares(sample, "garden"))
+    }
+
     @Test fun deletingWhatWasDoneChangesNothing() {
         fun seen(now: Snapshot) = Stats(now, monday, sunday, sunday.plusDays(1)).run { listOf(times, finished, minutes, withoutEstimate, areas) }
         fun Snapshot.without(vararg ids: String): Snapshot {

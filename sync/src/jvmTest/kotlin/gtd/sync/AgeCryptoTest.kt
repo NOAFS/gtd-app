@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.sync
 
+import at.favre.lib.hkdf.HKDF
 import java.io.File
 import java.util.zip.GZIPInputStream
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -12,6 +14,21 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AgeCryptoTest {
+    /** The first and the third example of RFC 5869, which has no salt. */
+    @Test fun theKeysAreDerivedAsTheStandardSays() {
+        fun bytes(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val key = ByteArray(22) { 0x0b }
+        val salt = ByteArray(13) { it.toByte() }
+        val info = ByteArray(10) { (0xf0 + it).toByte() }
+        val wanted = bytes("3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865")
+        val hkdf = HKDF.fromHmacSha256()
+        assertContentEquals(wanted, hkdf.extractAndExpand(salt, key, info, 42))
+        assertContentEquals(wanted, hkdf.expand(hkdf.extract(salt, key), info, 42))
+        val withoutSalt = bytes("8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8")
+        assertContentEquals(withoutSalt, hkdf.extractAndExpand(null, key, null, 42))
+        assertContentEquals(withoutSalt, hkdf.expand(hkdf.extract(ByteArray(0), key), ByteArray(0), 42))
+    }
+
     private val crypto = AgeCrypto(workFactor = 2)
 
     @Test
@@ -22,6 +39,18 @@ class AgeCryptoTest {
             val lines = listOf("ñandú €", crypto.sha256(byteArrayOf(1)).repeat(size / 64 + 1).take(size), "fin")
             assertEquals(lines, crypto.open(key, crypto.seal(key, lines.asSequence())).toList())
         }
+    }
+
+    @Test
+    fun `the keys from before go on working and new ones are post-quantum`() {
+        val old = kage.crypto.x25519.X25519Identity.new().encodeToString()
+        assertEquals(listOf("uno"), crypto.open(old, crypto.seal(old, sequenceOf("uno"))).toList())
+        assertEquals(old, crypto.unlockKey(crypto.lockKey(old, "x"), "x"))
+        assertFalse(crypto.isPostQuantum(old))
+        val new = crypto.newKey()
+        assertTrue(crypto.isPostQuantum(new))
+        assertTrue("mlkem768x25519" in crypto.seal(new, sequenceOf("uno")).toString(Charsets.ISO_8859_1).lineSequence().elementAt(1))
+        assertFailsWith<DamagedFileException> { crypto.open(old, crypto.seal(new, sequenceOf("uno"))).toList() }
     }
 
     @Test

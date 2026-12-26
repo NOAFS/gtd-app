@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import gtd.core.Direction
 import gtd.core.Importance
 import gtd.core.Settings
@@ -264,6 +265,18 @@ private fun DataSettings(ui: Ui) {
             export("urdimbre-${store.today}.json") { exportText(store.data).encodeToByteArray() }
         }
 
+        if (ui.platform.canHideInRecents) {
+            GroupHeader(t("Privacidad", "Privacy"), null)
+            SwitchRow(
+                t("Ocultar en las apps recientes", "Hide in the recent apps"),
+                t(
+                    "Al cambiar de app se ve una pantalla vacía en vez de la última que tenías abierta. Solo en este teléfono.",
+                    "When changing apps, an empty screen is shown instead of the last one you had open. Only on this phone.",
+                ),
+                store.hidesInRecents, store::hideInRecents,
+            )
+        }
+
         GroupHeader(t("Ordenar", "Tidy up"), null)
         OptionRow(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
         OptionRow(t("Papelera", "Trash"), t("Lo borrado en los últimos 30 días.", "What was deleted in the last 30 days.")) { ui.nav.open(Route.Trash) }
@@ -274,6 +287,10 @@ private fun DataSettings(ui: Ui) {
 private fun About(ui: Ui) = Page(ui, nameOf(SettingsPart.ABOUT)) {
     Hint(t("Versión ", "Version ") + ui.platform.version)
     Hint(t("Software libre, con licencia GPL 3.0 o posterior.", "Free software, under the GPL 3.0 or later."))
+    val browser = LocalUriHandler.current
+    OptionRow(t("Política de privacidad", "Privacy policy"), t("Se abre en el navegador.", "It opens in the browser.")) {
+        browser.openUri("https://github.com/NOAFS/gtd-app/blob/main/" + t("PRIVACIDAD.md", "PRIVACY.md"))
+    }
     if (ui.platform.keepsClosings) {
         GroupHeader(t("Si algo falla", "If something fails"), null)
         OptionRow(t("Cierres inesperados", "Unexpected closings")) { ui.nav.open(Route.Closings) }

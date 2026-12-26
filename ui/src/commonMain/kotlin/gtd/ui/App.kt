@@ -55,6 +55,9 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
         scope.launch { snackbar.showSnackbar(message) }
     }
 
+    /** Takes away the offer to undo something, which can no longer be undone. */
+    fun withdrawUndo() = snackbar.currentSnackbarData?.dismiss()
+
     /** What is being noted about an action, in a dialog over any screen. */
     var noting by mutableStateOf<Noting?>(null)
 
@@ -162,10 +165,12 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     is Route.ShowPlace -> PlaceScreen(ui, route.id)
     is Route.License -> LicenseScreen(ui, route.file)
     Route.Upcoming -> UpcomingScreen(ui)
+    is Route.ComingDay -> ComingDayScreen(ui, route.day)
     Route.Loose -> LooseScreen(ui)
     is Route.MoveSeveral -> MoveScreen(ui, route.from)
     is Route.Arrange -> ArrangeScreen(ui, route.place)
     Route.Stats -> StatsScreen(ui)
+    is Route.AreaStats -> AreaStatsScreen(ui, route)
     is Route.History -> HistoryScreen(ui, route.id)
     Route.WeeklyReview -> WeeklyReviewScreen(ui)
     is Route.WideReview -> WideReviewScreen(ui, route.horizon)
@@ -193,7 +198,10 @@ private fun Tabs(ui: Ui) = NavigationBar(containerColor = MaterialTheme.colorSch
     for (tab in Tab.entries) {
         NavigationBarItem(
             selected = tab == ui.nav.tab,
-            onClick = { ui.nav.open(tab) },
+            onClick = {
+                ui.nav.open(tab)
+                if (tab == Tab.TODAY) ui.store.show(ui.store.today)
+            },
             icon = {
                 val waiting = if (tab == Tab.NEXT) ui.store.waiting else 0
                 BadgedBox({

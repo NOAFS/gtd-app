@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -41,7 +39,7 @@ internal fun DateHeader(ui: Ui) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(
                 Modifier.weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = t("Ir a otro día", "Go to another day")) { isDayAsked = true }
+                    .clickable(role = Role.Button, onClickLabel = goToDateText()) { isDayAsked = true }
                     .heightIn(min = 48.dp).padding(start = 20.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -53,15 +51,14 @@ internal fun DateHeader(ui: Ui) {
                 )
                 if (isToday) Text(date, style = MaterialTheme.typography.bodyMedium, color = quiet)
             }
-            IconButton(
-                { store.show(day.minus(1, DateTimeUnit.DAY)) },
-                Modifier.semantics { contentDescription = t("Día anterior", "Previous day") },
-            ) { BackIcon() }
-            IconButton(
+            DayArrow(t("Día anterior", "Previous day"), { store.show(day.minus(1, DateTimeUnit.DAY)) }, { isDayAsked = true }) { BackIcon() }
+            DayArrow(
+                if (isToday) t("Próximos días", "Coming days") else t("Día siguiente", "Next day"),
                 { if (isToday) ui.nav.open(Route.Upcoming) else store.show(day.plus(1, DateTimeUnit.DAY)) },
-                Modifier.semantics { contentDescription = if (isToday) t("Próximos días", "Coming days") else t("Día siguiente", "Next day") },
+                { isDayAsked = true },
             ) { ForwardIcon() }
             MoreMenu {
+                Item(goToDateText()) { isDayAsked = true }
                 Item(
                     if (store.isMinimumDay) t("Volver al día normal", "Back to a normal day")
                     else t("Día mínimo", "Minimum day"),
@@ -71,7 +68,7 @@ internal fun DateHeader(ui: Ui) {
                 Item(t("Ajustes", "Settings")) { ui.nav.open(Route.Settings) }
             }
         }
-        if (isDayAsked) DateDialog(day, last = store.today, onClose = { isDayAsked = false }, onPick = store::show)
+        if (isDayAsked) DateDialog(day, onClose = { isDayAsked = false }, onPick = ui::goTo)
         if (isRestAsked) RestDialog(ui) { isRestAsked = false }
         store.resting?.let { now ->
             val until = now.back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()

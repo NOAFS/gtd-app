@@ -20,7 +20,12 @@ import gtd.core.log.Snapshot
 import gtd.core.log.Stamp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.random.Random
+
+/** What is deleted can be brought back for this long. Afterwards it is erased. */
+const val DAYS_IN_TRASH = 30
 
 /**
  * Keeps the log of changes in SQLite and, in memory, what results from it. A write is on disk
@@ -56,14 +61,26 @@ class Database(
     /** One at a time, so that nobody is left with an older snapshot than the last one. */
     private fun tellListeners() = synchronized(telling) { listeners.forEach { it(snapshot) } }
 
+    /**
+     * Erases also in the daily copies, and then does it here with what it is given. In that order: if it
+     * is cut off, the next time everything is found again here.
+     */
+    var erasing: (Set<ChangeId>, here: () -> Unit) -> Unit = { _, here -> here() }
+
+    override var erasures: Long = 0
+        private set
+
     init {
         db.execSQL("PRAGMA journal_mode = WAL")
+        // What is erased is written over, and does not stay in the free parts of the file.
+        db.execSQL("PRAGMA secure_delete = ON")
         // What has been synchronised must not be lost in a power cut, so wait for the disk.
         db.execSQL("PRAGMA synchronous = FULL")
         val version = db.one("PRAGMA user_version") { it.getLong(0) }!!
         check(version <= VERSION) { "These data come from a newer version of the app" }
         if (version == 0L) transaction { create() }
         device = meta(DEVICE)!!
+        erasures = meta(ERASURES)?.toLong() ?: 0
         load()
     }
 
@@ -118,15 +135,17 @@ class Database(
 
     /** Saves everything [block] does together, or nothing. */
     fun write(block: Edit.() -> Unit) {
-        synchronized(lock) {
+        val done = synchronized(lock) {
             val edit = Edit(snapshot)
             edit.block()
             val changes = edit.changes()
             if (changes.isEmpty()) return
             transaction { insert(changes) }
             absorb(changes)
+            changes
         }
         tellListeners()
+        eraseWhatIsSaid(done)
     }
 
     /** Several changes that are saved together. */
@@ -137,6 +156,7 @@ class Database(
         private val entities = LinkedHashMap<Pair<String, String>, Entity?>()
         private val origins = HashMap<Pair<String, String>, Entity>()
         private val records = ArrayList<Record>()
+        private val erased = LinkedHashSet<Pair<String, String>>()
 
         /** Creates [entity] or saves only what is different in it. */
         fun put(entity: Entity) {
@@ -154,6 +174,11 @@ class Database(
 
         fun delete(entity: Entity) {
             entities[Kinds.of(entity).name to entity.id] = null
+        }
+
+        /** For good and on every device, also if it was deleted before. */
+        fun erase(entity: Entity) {
+            erased += Kinds.of(entity).name to entity.id
         }
 
         fun add(record: Record) {
@@ -178,6 +203,7 @@ class Database(
                     }
                 }
             }
+            for (key in erased) add { _, seen -> Body.Erase(key.first, key.second, heads + (device to seen)) }
             for (record in records) add { now, _ -> Body.Add(record.copy(sequence = now)) }
             return changes
         }
@@ -214,6 +240,7 @@ class Database(
     private fun keyOf(body: Body) = when (body) {
         is Body.Set -> body.kind to body.id
         is Body.Delete -> body.kind to body.id
+        is Body.Erase -> body.kind to body.id
         is Body.Add -> RECORD to body.record.actionId
     }
 
@@ -230,11 +257,9 @@ class Database(
             if (key.first != Kinds.AREA.name && key.first != Kinds.PROJECT.name) continue
             val state = states.getValue(key)
             if (!state.isDeleted) continue
-            val above = when (val place = read(key, state)) {
-                is Area -> place.parent
-                is Project -> place.place
-                else -> null
-            }
+            // Only this field, because the rest may have been erased.
+            val field = if (key.first == Kinds.AREA.name) "parent" else "place"
+            val above = (state.fields()[field] as? JsonPrimitive)?.contentOrNull
             if (above != null) put(key.second, above)
         }
     }
@@ -266,8 +291,122 @@ class Database(
     /** What was deleted lately, as it was, the latest first. Saving it again brings it back. */
     fun deletedInLastDays(days: Int): List<Entity> = synchronized(lock) {
         val time = clock() - days * 86_400_000L
-        states.entries.mapNotNull { (key, state) -> state.deletedAt?.takeIf { it > time }?.let { Triple(key, state, it) } }
+        states.entries.filterNot { it.value.isErased }.mapNotNull { (key, state) -> state.deletedAt?.takeIf { it > time }?.let { Triple(key, state, it) } }
             .sortedByDescending { it.third }.mapNotNull { (key, state, _) -> read(key, state) }
+    }
+
+    // Erasing
+
+    /** A change, by its device and its number. */
+    data class ChangeId(val device: String, val seq: Long)
+
+    /**
+     * Takes out what nobody can see any more since [days] days ago: what was deleted, the values that
+     * another one replaced and the marks that were taken back. Goes through all the changes, a few at a time.
+     */
+    fun eraseOld(days: Int) {
+        val limit = clock() - days * DAY
+        val gone = synchronized(lock) {
+            states.filterValues { it.isErased || (it.deletedAt ?: Long.MAX_VALUE) < limit }.keys.toHashSet()
+        }
+        // The name that the statistics keep of an action goes with it.
+        val named = synchronized(lock) { snapshot.kept.values.filter { it.name.isNotEmpty() && Kinds.ACTION.name to it.id in gone } }
+        if (named.isNotEmpty()) write { named.forEach { put(it.copy(name = "")) } }
+
+        val replaced = HashSet<Stamp>()
+        val takenBack = HashSet<String>()
+        forEachChange { change ->
+            when (val body = change.body) {
+                is Body.Set -> if (change.time < limit || isKeptOf(body, gone)) replaced += body.replaces
+                is Body.Add -> if (change.time < limit) takenBack += body.record.cancels
+                else -> Unit
+            }
+        }
+        val old = HashSet<ChangeId>()
+        var isUrgent = false
+        forEachChange { change ->
+            val isGone = isPartOf(change.body, gone)
+            val isOld = isGone || when (val body = change.body) {
+                is Body.Set -> change.stamp in replaced
+                is Body.Add -> body.record.id in takenBack
+                else -> false
+            }
+            if (isOld && change.erased() != change) {
+                old += ChangeId(change.device, change.seq)
+                if (isGone) isUrgent = true
+            }
+        }
+        // Each time the whole copy in the server is written again, so what is only an older value waits for company.
+        val last = local(LAST_ERASED)?.toLongOrNull() ?: 0
+        if (isUrgent || old.isNotEmpty() && clock() - last !in 0..WEEK) erase(old)
+    }
+
+    private fun isPartOf(body: Body, gone: Set<Pair<String, String>>) = when (body) {
+        is Body.Add -> Kinds.ACTION.name to body.record.actionId in gone
+        else -> keyOf(body) in gone
+    }
+
+    private fun isKeptOf(body: Body.Set, gone: Set<Pair<String, String>>) = body.kind == Kinds.KEPT.name && Kinds.ACTION.name to body.id in gone
+
+    private fun forEachChange(use: (Change) -> Unit) {
+        for ((device, head) in heads()) {
+            var after = 0L
+            while (after < head) {
+                val some = changes(device, after, 1000)
+                some.forEach(use)
+                after = some.lastOrNull()?.seq ?: break
+            }
+        }
+    }
+
+    /** At once, what these changes order, or what arrives late for an older order. */
+    private fun eraseWhatIsSaid(changes: List<Change>) {
+        val old = synchronized(lock) { whatIsSaid(changes) }
+        if (old.isEmpty()) return
+        try {
+            erase(old)
+        } catch (_: Exception) {
+            // The changes are already saved. What is left is found again by [eraseOld].
+        }
+    }
+
+    private fun whatIsSaid(changes: List<Change>): Set<ChangeId> {
+        val gone = changes.mapNotNullTo(LinkedHashSet()) { change ->
+            val (kind, id) = keyOf(change.body)
+            val key = (if (kind == RECORD || kind == Kinds.KEPT.name) Kinds.ACTION.name else kind) to id
+            key.takeIf { states[it]?.isErased == true }
+        }
+        val old = HashSet<ChangeId>()
+        for ((kind, id) in gone) {
+            val all = changesOf(kind, id) + if (kind == Kinds.ACTION.name) changesOf(RECORD, id) + changesOf(Kinds.KEPT.name, id) else emptyList()
+            val replaced = all.flatMapTo(HashSet()) { (it.body as? Body.Set)?.replaces.orEmpty() }
+            for (change in all) {
+                val isOld = keyOf(change.body).first != Kinds.KEPT.name || change.stamp in replaced
+                if (isOld && change.erased() != change) old += ChangeId(change.device, change.seq)
+            }
+        }
+        return old
+    }
+
+    private fun changesOf(kind: String, id: String): List<Change> =
+        db.prepare("SELECT device, seq, time, body FROM change WHERE kind = ? AND entity = ?").use {
+            it.bindText(1, kind)
+            it.bindText(2, id)
+            buildList { while (it.step()) add(it.change()) }
+        }
+
+    /** Never with the lock taken: the copies have one of their own, and making them needs this one. */
+    private fun erase(old: Set<ChangeId>) = erasing(old) {
+        synchronized(lock) {
+            transaction {
+                db.eraseChanges(old)
+                erasures++
+                setMeta(ERASURES, erasures.toString())
+                setMeta("local.$LAST_ERASED", clock().toString())
+            }
+            // The log of what was being written still has it.
+            db.one("PRAGMA wal_checkpoint(TRUNCATE)") { }
+        }
     }
 
     // What synchronisation uses
@@ -286,7 +425,7 @@ class Database(
     }
 
     override fun receive(changes: List<Change>) {
-        synchronized(lock) {
+        val done = synchronized(lock) {
             val next = HashMap(heads)
             val new = changes.filter { change ->
                 val known = next[change.device] ?: 0
@@ -299,8 +438,41 @@ class Database(
             if (new.isEmpty()) return
             transaction { insert(new) }
             absorb(new)
+            sayAgain(new)
+            new
         }
         tellListeners()
+        eraseWhatIsSaid(done)
+    }
+
+    /**
+     * If somebody deleted what was being changed here without knowing it, it stays. The others may have
+     * erased the rest of it, or be about to, so it is all said again.
+     */
+    private fun sayAgain(changes: List<Change>) {
+        val again = LinkedHashMap<Pair<String, String>, Entity>()
+        for (change in changes) {
+            val seen = when (val body = change.body) {
+                is Body.Delete -> body.seen
+                is Body.Erase -> body.seen
+                else -> continue
+            }
+            val key = keyOf(change.body)
+            val state = states.getValue(key)
+            if (state.isDeleted || (state.seen()[device] ?: 0) <= (seen[device] ?: 0)) continue
+            again[key] = entity(key, state) ?: continue
+        }
+        if (again.isEmpty()) return
+        val said = ArrayList<Change>()
+        for ((key, entity) in again) {
+            val kind = Kinds.named(key.first) ?: continue
+            for ((field, value) in kind.valuesOf(entity)) {
+                val time = maxOf(clock(), lastTime + 1 + said.size)
+                said += Change(device, (heads[device] ?: 0) + said.size + 1, time, Body.Set(key.first, key.second, field, value, states.getValue(key).heads(field)))
+            }
+        }
+        transaction { insert(said) }
+        absorb(said)
     }
 
     override fun renewDevice(keep: Long) {
@@ -310,15 +482,15 @@ class Database(
             val later = changes(old, keep, Int.MAX_VALUE)
             val moved = later.mapTo(HashSet()) { it.stamp }
             fun Stamp.renewed() = if (this in moved) copy(device = new) else this
+            fun Map<String, Long>.renewed(): Map<String, Long> {
+                val seen = this[old] ?: 0
+                return if (seen <= keep) this else this + (old to keep) + (new to seen - keep)
+            }
             val renewed = later.map { change ->
                 val body = when (val body = change.body) {
                     is Body.Set -> body.copy(replaces = body.replaces.map { it.renewed() })
-                    is Body.Delete -> {
-                        val seen = body.seen[old] ?: 0
-                        body.copy(
-                            seen = if (seen <= keep) body.seen else body.seen + (old to keep) + (new to seen - keep),
-                        )
-                    }
+                    is Body.Delete -> body.copy(seen = body.seen.renewed())
+                    is Body.Erase -> body.copy(seen = body.seen.renewed())
                     is Body.Add -> body
                 }
                 Change(new, change.seq - keep, change.time, body)
@@ -418,12 +590,37 @@ class Database(
         private const val VERSION = 1L
         private const val DEVICE = "device"
         private const val RECORD = "record"
+        private const val ERASURES = "erasures"
+        private const val LAST_ERASED = "lastErased"
+        private const val DAY = 86_400_000L
+        private const val WEEK = 7 * DAY
 
         private const val ADD = """{"type":"record","record":"""
         private const val SET = """{"type":"set","""
 
         // Strict on purpose: a change that is not fully understood must not be stored half read.
         private val json = Json
+
+        /** Also for a copy, which is not open as a [Database]. */
+        internal fun SQLiteConnection.eraseChanges(ids: Set<ChangeId>) {
+            prepare("SELECT time, body FROM change WHERE device = ? AND seq = ?").use { read ->
+                prepare("UPDATE change SET body = ? WHERE device = ? AND seq = ?").use { write ->
+                    for ((device, seq) in ids) {
+                        read.bindText(1, device)
+                        read.bindLong(2, seq)
+                        if (read.step()) {
+                            val body = json.decodeFromString(Body.serializer(), read.getText(1))
+                            write.bindText(1, json.encodeToString(Body.serializer(), Change(device, seq, read.getLong(0), body).erased().body))
+                            write.bindText(2, device)
+                            write.bindLong(3, seq)
+                            write.step()
+                            write.reset()
+                        }
+                        read.reset()
+                    }
+                }
+            }
+        }
 
         fun newId() = Random.nextLong().toULong().toString(36) + Random.nextLong().toULong().toString(36)
     }

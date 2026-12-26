@@ -47,6 +47,10 @@ class RealDatabaseTest {
             )
     }
 
+    /** What there is in the folder, for whoever has the key. */
+    private fun Phone.opened() = world.folder.files.filterKeys { !it.endsWith("key.age") }
+        .map { (_, file) -> world.crypto.open(state!!.key, file.bytes).joinToString("\n") }
+
     /** Everything a person could notice. */
     private fun Snapshot.contents() =
         Kinds.all.associate { it.name to all(it).toSortedMap().toMap() } to records.all.sortedBy { it.id }.toList()
@@ -54,7 +58,8 @@ class RealDatabaseTest {
     private fun Phone.use(random: Random) = db.write {
         val id = "a${random.nextInt(8)}"
         val action = db.snapshot.actions[id]
-        when (random.nextInt(6)) {
+        when (random.nextInt(7)) {
+            6 -> db.deletedInLastDays(30).randomOrNull(random)?.let(::erase)
             0 -> action?.let(::delete)
             1 -> action?.let { put(it.copy(name = "n${random.nextInt(99)}")) }
             2 -> action?.let { put(it.copy(minutes = random.nextInt(99))) }
@@ -87,16 +92,59 @@ class RealDatabaseTest {
                             it.state = phone.state
                         }
                     }
+                    14 -> phone.db.eraseOld(0)
                     else -> runCatching { phone.engine.sync() }.onFailure { assertTrue(it is SyncException, "$it") }
                 }
             }
             world.folder.failures = null
             repeat(2) { phones.forEach { assertNull(it.engine.sync().problem) } }
+            // What was erased while they agreed goes through once more.
+            phones.forEach { it.db.eraseOld(0) }
+            repeat(3) { phones.forEach { assertNull(it.engine.sync().problem) } }
             val expected = phones[0].db.snapshot.contents()
             phones.forEach { assertEquals(expected, it.db.snapshot.contents(), "seed $seed") }
             val new = Phone(world)
             assertNull(new.engine.join("clave").problem)
             assertEquals(expected, new.db.snapshot.contents(), "seed $seed")
+        }
+    }
+
+    @Test
+    fun `what is erased leaves the server`() {
+        for (isByHand in listOf(true, false)) {
+            val world = World()
+            val a = Phone(world)
+            val b = Phone(world)
+            a.engine.create("clave")
+            b.engine.join("clave")
+            val action = Action(id = "x", name = "SecretName", created = today)
+            a.db.write { put(action) }
+            repeat(12) { i ->
+                a.db.write { put(Action(id = "a$i", name = "other", created = today)) }
+                a.engine.sync()
+                b.db.write { put(Action(id = "b$i", name = "other", created = today)) }
+                b.engine.sync()
+            }
+            assertTrue(a.opened().any { "SecretName" in it })
+            a.db.write { delete(action) }
+            a.engine.sync()
+            b.engine.sync()
+            if (isByHand) a.db.write { erase(action) } else {
+                world.time += 31 * 86_400_000L
+                a.db.eraseOld(30)
+                b.db.eraseOld(30)
+            }
+            repeat(2) {
+                assertNull(a.engine.sync().problem)
+                assertNull(b.engine.sync().problem)
+            }
+            assertTrue(a.opened().none { "SecretName" in it }, "by hand: $isByHand")
+            val calls = world.folder.files.keys.toSet()
+            a.engine.sync()
+            assertEquals(calls, world.folder.files.keys.toSet())
+            val new = Phone(world)
+            assertNull(new.engine.join("clave").problem)
+            assertEquals(a.db.snapshot.contents(), new.db.snapshot.contents())
         }
     }
 }

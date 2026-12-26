@@ -76,7 +76,7 @@ class Program(
     }
 
     private fun makeCopy() {
-        runCatching { copies.makeDaily(db, store.today) }.onFailure { println("The daily copy failed: $it") }
+        runCatching { copies.tidy(db, store.today) }.onFailure { println("The daily copy failed: $it") }
     }
 
     fun close() {

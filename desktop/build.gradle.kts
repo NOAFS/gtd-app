@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":ui"))
     implementation(libs.sqlite.bundled)
     implementation(libs.jna.platform)
+    implementation(libs.conscrypt.desktop)
     testImplementation(kotlin("test"))
 }
 

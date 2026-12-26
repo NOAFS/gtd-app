@@ -14,6 +14,7 @@ any artificial intelligence. The program joins the encrypted folder as one more 
 urdimbre-assistant connect https://cloud.example.org
 urdimbre-assistant hide Health               # an area or a project
 urdimbre-assistant hide inbox
+urdimbre-assistant post-quantum required     # nothing goes to a server without it; "optional" to stop
 urdimbre-assistant status
 ```
 

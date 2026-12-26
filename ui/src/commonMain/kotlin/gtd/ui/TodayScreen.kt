@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,12 @@ fun TodayScreen(ui: Ui) {
     var pausedOptions by remember { mutableStateOf<Pending?>(null) }
     // Whoever opens what is paused is looking for something, so its groups begin open.
     var closedPaused by rememberSaveable { mutableStateOf(emptyList<String>()) }
+
+    val isPast = day != store.today
+    DisposableEffect(isPast) {
+        if (isPast) ui.nav.backToPresent = { store.show(store.today) }
+        onDispose { ui.nav.backToPresent = null }
+    }
 
     fun advance(action: Action) = ui.offerUndo(t("Hecho por hoy. La tarea sigue abierta.", "Done for today. The task is still open."), store.advance(action))
 

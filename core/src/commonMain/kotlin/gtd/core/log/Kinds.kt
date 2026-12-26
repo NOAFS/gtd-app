@@ -22,6 +22,10 @@ import kotlin.reflect.KClass
 /** A kind of entity, with the name it has in the log. The names must never change. */
 class Kind<T : Entity>(val name: String, val type: KClass<T>, val serializer: KSerializer<T>) {
     val fields = Fields(serializer)
+
+    /** All the fields of [entity], which has to be of this kind. */
+    @Suppress("UNCHECKED_CAST")
+    fun valuesOf(entity: Entity) = fields.of(entity as T)
 }
 
 object Kinds {

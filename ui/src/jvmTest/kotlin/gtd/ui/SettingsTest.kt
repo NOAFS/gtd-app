@@ -32,6 +32,7 @@ import gtd.core.Area
 import gtd.core.DaySharing
 import gtd.core.Goal
 import gtd.core.Settings
+import gtd.sync.PostQuantum
 import gtd.sync.Problem
 import gtd.sync.SyncException
 import gtd.sync.SyncResult
@@ -80,6 +81,11 @@ class SettingsTest : PhoneTest() {
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
+        override suspend fun renewKey(password: String): SyncResult {
+            if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
+            view = view.copy(isKeyPostQuantum = true)
+            return SyncResult(0, 0)
+        }
         /** Why the list of tasks cannot be deleted. */
         var obstacle: Problem? = null
         override suspend fun disconnect(leavingTheTasks: Boolean): Problem? {
@@ -231,6 +237,18 @@ class SettingsTest : PhoneTest() {
         }
     }
 
+    @Test fun hidingInTheRecentAppsIsOffAtFirst() {
+        phone(platform = object : Platform.Bare() { override val canHideInRecents = true }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.DATA)) }
+            runOnIdle { assertEquals(false, store.hidesInRecents) }
+            onNodeWithText("Ocultar en las apps recientes").performScrollTo().performClick()
+            shot("hide-in-recents")
+            runOnIdle { assertEquals(true to true, store.hidesInRecents to AppStore(db) { time }.hidesInRecents) }
+            onNodeWithText("Ocultar en las apps recientes").performClick()
+            runOnIdle { assertEquals(false to false, store.hidesInRecents to AppStore(db) { time }.hidesInRecents) }
+        }
+    }
+
     @Test fun aTimeAsksForPermissionOnlyOnce() {
         sample()
         var asked = 0
@@ -273,7 +291,7 @@ class SettingsTest : PhoneTest() {
                 runOnIdle { sync.acceptInTheBrowser() }
                 onNodeWithText("Unir este ordenador").assertExists()
             }
-            val all = listOf(Problem.AccessDenied, Problem.ConnectionLost, Problem.BadCertificate, Problem.PasswordChanged, Problem.UpdateNeeded, Problem.MissingChanges, Problem.Moved, Problem.PhoneFailed("x"))
+            val all = listOf(Problem.AccessDenied, Problem.ConnectionLost, Problem.BadCertificate, Problem.PasswordChanged, Problem.UpdateNeeded, Problem.MissingChanges, Problem.Moved, Problem.NotPostQuantum, Problem.PhoneFailed("x"))
             for (isSpanish in listOf(true, false)) {
                 Language.isSpanish = isSpanish
                 for (problem in all) explain(problem).let { assertFalse("fono" in it || "phone" in it, it) }
@@ -311,13 +329,37 @@ class SettingsTest : PhoneTest() {
             assertEquals(listOf("uno dos tres cuatro cinco seis"), sync.used)
             shot("sync-connected")
             runOnIdle { sync.view = sync.view.copy(problem = Problem.PasswordChanged) }
-            touch("Escribir la nueva contraseña")
+            touch("Escribir la contraseña")
             onNode(hasSetTextAction()).performTextInput("otra")
             onNodeWithText("Ver").assertExists()
             touch("Aceptar")
             waitForIdle()
             assertEquals("otra", sync.used.last())
             touchIcon("Volver")
+        }
+    }
+
+    @Test fun postQuantumEncryption() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, isKeyPostQuantum = false, isConnectionPostQuantum = false)
+        withSync(sync) {
+            touch("Ya uso la app en otro teléfono")
+            onNodeWithText("Datos: con la clave de antes").performScrollTo()
+            shot("sync-post-quantum")
+            touch("Reforzar la clave de tus datos")
+            shot("sync-renew")
+            onNode(hasSetTextAction()).performTextInput("right")
+            touch("Aceptar")
+            onNodeWithText("Datos: protegidos").assertExists()
+            touch("Exigir conexión poscuántica")
+            runOnIdle {
+                assertTrue(PostQuantum.isRequired)
+                assertTrue(PhoneSettings(store.db).requiresPostQuantum)
+                sync.view = sync.view.copy(problem = Problem.NotPostQuantum)
+            }
+            onNodeWithText("no admite conexiones poscuánticas", substring = true).assertExists()
+            touch("Exigir conexión poscuántica")
+            runOnIdle { assertFalse(PostQuantum.isRequired) }
         }
     }
 

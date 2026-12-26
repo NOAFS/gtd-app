@@ -33,13 +33,18 @@ start
 touch_text next Next
 shows next Inbox
 touch_text next Inbox
+shows inbox "Clarify them one after another"
+touch_text inbox "Clarify them one after another"
 for text in Walk Plants Seeds; do
   shows "inbox-$text" "$text"
   touch_text "inbox-$text" "One action"
 done
 shows left Tulips
-"$adb" shell input keyevent KEYCODE_BACK
-sleep 2
+# To the list of what is in the inbox, and from there to Next.
+for _ in 1 2; do
+  "$adb" shell input keyevent KEYCODE_BACK
+  sleep 2
+done
 shows walk Walk
 touch_text walk Walk
 sleep 5

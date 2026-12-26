@@ -28,6 +28,9 @@ interface Platform {
     /** Null where it is not possible. */
     val widgets: WidgetControl? get() = null
 
+    /** Whether the system can keep what the app shows out of the list of recent apps. */
+    val canHideInRecents: Boolean get() = false
+
     /** Lets the person choose a file and gives its content, or null if none was chosen. */
     @Composable fun rememberFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit
 

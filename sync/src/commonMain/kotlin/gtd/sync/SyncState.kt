@@ -48,6 +48,8 @@ data class SyncState(
         val pending: Boolean = true,
         /** Only for full copies: what they contain. */
         val heads: Heads? = null,
+        /** How many times something had been erased from the changes when it was written. See [gtd.core.log.ChangeLog.erasures]. */
+        val erasures: Long = 0,
     )
 
     @Serializable

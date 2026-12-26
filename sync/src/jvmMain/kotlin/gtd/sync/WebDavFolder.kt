@@ -6,7 +6,6 @@ import java.security.cert.CertificateException
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.serialization.Serializable
 import okhttp3.Credentials
@@ -51,18 +50,6 @@ data class Account(val url: String, val user: String, val password: String, val 
 /** The names in a path. Throws SyncException if it could lead outside. */
 internal fun segments(path: String): List<String> = path.split('/').map { it.trim() }.filter { it.isNotEmpty() }
     .onEach { if (it == "." || it == "..") throw SyncException(Problem.NotWebDav) }
-
-/** Also for what other modules ask of the same server. */
-val httpClient: OkHttpClient = OkHttpClient.Builder()
-    .connectTimeout(15, TimeUnit.SECONDS)
-    .readTimeout(60, TimeUnit.SECONDS)
-    .writeTimeout(60, TimeUnit.SECONDS)
-    // The others begin again with each byte, and a server could hold the phone for ever with them.
-    .callTimeout(15, TimeUnit.MINUTES)
-    // A redirection could take the password somewhere else.
-    .followRedirects(false)
-    .followSslRedirects(false)
-    .build()
 
 /** A folder in Nextcloud or in any other WebDAV server. */
 class WebDavFolder(account: Account, private val requireHttps: Boolean = true) : RemoteFolder {
@@ -180,7 +167,7 @@ class WebDavFolder(account: Account, private val requireHttps: Boolean = true) :
 }
 
 /** Largest file and largest answer of any other kind that are read, so that a faulty server cannot exhaust the memory. */
-private const val MAX_FILE = 64L * 1024 * 1024
+internal const val MAX_FILE = 64L * 1024 * 1024
 private const val MAX_ANSWER = 16L * 1024 * 1024 // Once understood, a list takes several times more.
 
 fun Response.bytes(max: Long = MAX_ANSWER): ByteArray {
@@ -194,8 +181,15 @@ fun <T> OkHttpClient.exchange(request: Request, use: (Response) -> T): T = try {
     newCall(request).execute().use(use)
 } catch (e: IOException) {
     // The other failures of a secure connection are cuts, like those of any other.
-    val isCertificate = e.reasons().any { it is SSLPeerUnverifiedException || it is CertificateException }
-    throw SyncException(if (isCertificate) Problem.BadCertificate else Problem.Offline, e)
+    val reasons = e.reasons().toList()
+    throw SyncException(
+        when {
+            reasons.any { it is SSLPeerUnverifiedException || it is CertificateException } -> Problem.BadCertificate
+            PostQuantum.isRequired && reasons.any(::isForLackOfPostQuantum) -> Problem.NotPostQuantum
+            else -> Problem.Offline
+        },
+        e,
+    )
 }
 
 /**
