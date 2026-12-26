@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,7 +92,10 @@ fun GoalScreen(ui: Ui, id: String) {
 
         if (goal.past.isNotEmpty()) {
             GroupHeader(t("Metas anteriores", "Earlier milestones"), "${goal.past.size}")
-            for (m in goal.past) Hint("${m.text}\n${nameOf(m.result!!)}, ${relativeDate(m.resultDay ?: m.created, store.today)}")
+            for (m in goal.past) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(m.text, style = MaterialTheme.typography.bodyLarge)
+                Detail("${nameOf(m.result!!)}, ${relativeDate(m.resultDay ?: m.created, store.today)}")
+            }
         }
     }
 

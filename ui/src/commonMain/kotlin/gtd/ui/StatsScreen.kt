@@ -97,20 +97,20 @@ fun StatsScreen(ui: Ui) {
             return@Page
         }
         NewBlock()
-        Figure(t("Cosas hechas", "Things done"), "${stats.times}")
-        if (before > 0) {
-            Hint(
-                when (horizon) {
-                    Horizon.WEEK -> t("La semana anterior completa: $before", "The whole week before: $before")
-                    Horizon.MONTH -> t("El mes anterior completo: $before", "The whole month before: $before")
-                    Horizon.YEAR -> t("El año anterior completo: $before", "The whole year before: $before")
-                },
-            )
-        }
+        Figure(
+            t("Cosas hechas", "Things done"), "${stats.times}",
+            when (horizon) {
+                Horizon.WEEK -> t("La semana anterior completa: $before", "The whole week before: $before")
+                Horizon.MONTH -> t("El mes anterior completo: $before", "The whole month before: $before")
+                Horizon.YEAR -> t("El año anterior completo: $before", "The whole year before: $before")
+            }.takeIf { before > 0 },
+        )
         Figure(t("Tareas terminadas", "Tasks finished"), "${stats.finished}")
         if (stats.minutes > 0) {
-            Figure(t("Tiempo, según tus estimaciones", "Time, according to your estimates"), duration(stats.minutes))
-            if (stats.withoutEstimate > 0) Hint(t("Sin contar ${stats.withoutEstimate} sin estimar", "Not counting ${stats.withoutEstimate} without an estimate"))
+            Figure(
+                t("Tiempo, según tus estimaciones", "Time, according to your estimates"), duration(stats.minutes),
+                t("Sin contar ${stats.withoutEstimate} sin estimar", "Not counting ${stats.withoutEstimate} without an estimate").takeIf { stats.withoutEstimate > 0 },
+            )
         }
         val outcomes = store.plan(start, horizon).outcomes.values
         if (outcomes.isNotEmpty()) {
@@ -205,13 +205,14 @@ private fun timesOf(n: Int) = if (n == 1) t("1 vez", "once") else t("$n veces", 
 
 /** The figure goes below its name if they do not fit with large text. */
 @Composable
-private fun Figure(name: String, value: String) = FlowRow(
+private fun Figure(name: String, value: String, detail: String? = null) = Column(
     Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).semantics(mergeDescendants = true) {},
-    horizontalArrangement = Arrangement.SpaceBetween,
-    itemVerticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(value, style = MaterialTheme.typography.titleLarge)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge)
+    }
+    if (detail != null) Detail(detail)
 }
 
 /** A row of the history. Touching it goes to [day], to correct it. */

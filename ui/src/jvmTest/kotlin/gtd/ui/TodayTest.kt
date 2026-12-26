@@ -1128,6 +1128,7 @@ class TodayTest : PhoneTest() {
         db.write {
             put(store0().settings.copy(attributes = true, coins = true))
             put(Attribute("f", "Fuerza"))
+            put(Attribute("s", "Sabiduría", 1.0))
             put(Prize("cine", "Tarde de cine", 5))
             put(store0().actions.getValue("Meditar").copy(gains = mapOf(start to Gain(mapOf("f" to 2), coins = 6))))
         }
