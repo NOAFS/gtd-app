@@ -67,7 +67,6 @@ import gtd.ui.WidgetGroup
 import gtd.ui.WidgetLook
 import gtd.ui.WidgetRow
 import gtd.ui.colors
-import gtd.ui.completeInWidget
 import gtd.ui.t
 import gtd.ui.touchWidgetRow
 import gtd.ui.widgetGroups
@@ -173,6 +172,7 @@ class TodayWidget : GlanceAppWidget() {
     private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, openApp, look.isTight)
+            else if (row.asks) Ask(context, row, look, colors)
             else Check(row, look, colors)
             Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(openApp)) {
                 Letters(context, colors, row.title, { if (row.isDone) quiet else ink }, 15, isCrossedOut = row.isDone, maxLines = if (look.isTight) 1 else 2, note = row.note)
@@ -199,6 +199,17 @@ class TodayWidget : GlanceAppWidget() {
             )
         }
     }
+
+    /**
+     * The circle of what has something to note, which opens the questions. It is not one that the home
+     * screen fills by itself, because leaving them without answering does not complete anything.
+     */
+    @Composable
+    private fun Ask(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette) = Icon(
+        if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, if (row.isDone) R.drawable.ic_circle_done_shadow else R.drawable.ic_circle_shadow,
+        if (row.isDone) t("Hecho: ${row.title}. Cambiar lo anotado", "Done: ${row.title}. Change what was noted") else t("Completar ${row.title}", "Complete ${row.title}"),
+        colors, actionStartActivity(NotingActivity.intent(context, row.actionId)), look.isTight,
+    )
 
     @Composable
     private fun Icon(image: Int, shadow: Int, description: String, colors: Palette, onClick: Action, isTight: Boolean = false) = Box(
@@ -274,10 +285,7 @@ class TodayWidget : GlanceAppWidget() {
             // What the circle shows now, which may not be what the app last drew.
             val isDone = parameters[ToggleableStateKey] ?: (parameters[WAS_DONE] != true)
             if (isDone) {
-                if (held == null) store.completeInWidget(action, app.widgets.held)?.let { line ->
-                    app.widgets.hold(line)
-                    app.releaseLater(line)
-                }
+                if (held == null) app.completeInWidget(action)
             } else if (held != null) {
                 // Exactly what that touch did, even if there was something else of the same action before.
                 held.undo()

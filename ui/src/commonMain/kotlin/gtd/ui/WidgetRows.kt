@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.runtime.Composable
+import gtd.core.Action
 import gtd.core.Pending
 import kotlinx.datetime.LocalDate
 
@@ -14,6 +16,8 @@ data class WidgetRow(
     val needsApp: Boolean,
     /** The title that it goes under inside its group. Only what is paused has them: the groups that it had before. */
     val part: String? = null,
+    /** It has something to note, so a touch asks for it, as in Today, instead of completing or taking back. */
+    val asks: Boolean = false,
 )
 
 /** Lines that go together, as in Today. */
@@ -68,24 +72,44 @@ fun AppStore.widgetGroups(held: List<WidgetHeld> = emptyList()): List<WidgetGrou
 
 private fun AppStore.groupsNow(): List<WidgetGroup> {
     val now = data.agenda.today(today)
-    fun row(p: Pending) = WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today), false, p.action.steps.values.any { !it.done })
+    fun row(p: Pending) = WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today), false, p.action.steps.values.any { !it.done }, asks = p.action.asks)
     val left = now.pending.groupBy { groupOf(it, today) }.entries.sortedBy { it.key }
         .map { (group, pending) -> WidgetGroup(group.name, titleOf(group), pending.map(::row)) }
     val paused = WidgetGroup(WidgetGroup.PAUSED, pausedText(), now.paused.sortedBy { groupOf(it, today) }.map { row(it).copy(part = titleOf(groupOf(it, today))) })
     val finished = now.done.filter { d -> now.pending.none { it.action.id == d.action.id } }
-        .map { WidgetRow(it.action.id, titleOf(it.action, it.variant), null, isDone = true, needsApp = false) }
+        .map { WidgetRow(it.action.id, titleOf(it.action, it.variant), null, isDone = true, needsApp = false, asks = it.action.asks) }
     val advanced = now.advanced.map { WidgetRow(it.id, it.name, hasAdvancedText(), isDone = true, needsApp = false) }
     val done = WidgetGroup(WidgetGroup.DONE, t("Hechas", "Done"), advanced + finished)
     return (left + paused + done).filter { it.rows.isNotEmpty() }
 }
 
+private val Action.asks get() = measuresAsked.isNotEmpty()
+
 /** Completes a line of the widget, to be [held] with those that already are. Null if there is nothing to do. */
-fun AppStore.completeInWidget(actionId: String, held: List<WidgetHeld>): WidgetHeld? {
+fun AppStore.completeInWidget(actionId: String, held: List<WidgetHeld>, measures: Map<String, Int> = emptyMap(), note: String = ""): WidgetHeld? {
     refreshDay()
     val group = widgetGroups(held).firstOrNull { g -> g.name != WidgetGroup.DONE && g.rows.any { it.actionId == actionId && !it.isDone } } ?: return null
     val pending = data.agenda.today(today).toDo(actionId) ?: return null
-    return WidgetHeld(group.rows.first { it.actionId == actionId }.copy(isDone = true), group, complete(pending, day = today))
+    // For that moment another touch only takes it back.
+    val row = group.rows.first { it.actionId == actionId }.copy(isDone = true, asks = false)
+    return WidgetHeld(row, group, complete(pending, day = today, measures = measures, note = note))
 }
+
+/**
+ * What a line of the widget asks for, alone, over the home screen: to complete it, with [onComplete], or
+ * to change what was noted if it is already done. Null if it is neither, because the widget showed something old.
+ */
+fun AppStore.notingInWidget(actionId: String, onComplete: (Map<String, Int>, String) -> Unit): Noting? {
+    refreshDay()
+    val now = data.agenda.today(today)
+    now.toDo(actionId)?.let { return Noting(it.action, onSave = onComplete) }
+    val done = now.done.firstOrNull { it.action.id == actionId } ?: return null
+    return Noting(done.action, done.measures, done.note, onUndo = { undo(done, today) }) { measures, note -> note(done, measures, note) }
+}
+
+/** [onClose] comes before what [noting] does. */
+@Composable
+fun NotingInWidget(noting: Noting, onClose: () -> Unit) = NotingDialog(noting, onClose)
 
 fun AppStore.widgetRows(): List<WidgetRow> = widgetGroups().flatMap { it.rows }
 

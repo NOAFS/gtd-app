@@ -13,7 +13,8 @@ try:
 except ET.ParseError:
     sys.exit()  # It could not be read while something moved.
 parents = {child: parent for parent in root.iter() for child in parent}
-node = next((n for n in root.iter("node") if sys.argv[2] in (n.get("text"), n.get("content-desc"))), None)
+# What is written goes first: a button with a picture can have the same as its description.
+node = next((n for what in ("text", "content-desc") for n in root.iter("node") if n.get(what) == sys.argv[2]), None)
 while node is not None and node.get("bounds") in ("[0,0][0,0]", None):
     node = parents.get(node)
 if node is not None:
