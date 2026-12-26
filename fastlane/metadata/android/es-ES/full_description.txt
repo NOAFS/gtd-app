@@ -11,3 +11,5 @@ Un sistema de gestión personal pensado para acompañarte durante años: profund
 Tus datos son tuyos: se guardan en el teléfono, sin cuenta ni publicidad ni rastreo. Si quieres, tus teléfonos se sincronizan a través de una carpeta de tu Nextcloud u otro servidor WebDAV, siempre cifrada antes de salir. La única excepción la eliges tú: enseñar tus tareas en la app Tareas de Nextcloud, que solo puede leerlas sin cifrar. Viene apagado. Se pueden exportar en un archivo legible.
 
 No necesita los servicios de Google. Internet solo se usa para tu servidor y para importar de Todoist, si lo pides. El calendario solo se lee si activas las citas del día.
+
+Urdimbre la diseña y la prueba una persona, y el código lo escribe casi todo una IA (Claude) siguiendo sus decisiones. Cada versión pasa pruebas automáticas y se usa a diario antes de publicarse. La app no lleva IA dentro ni envía tus datos a ninguna.
