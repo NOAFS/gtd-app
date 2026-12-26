@@ -168,6 +168,18 @@ private fun LookSettings(ui: Ui) {
         widgets.forEachIndexed { i, id ->
             OptionRow(t("Aspecto del widget", "Look of the widget") + if (widgets.size > 1) " ${i + 1}" else "") { ui.nav.open(Route.LookOfWidget(id)) }
         }
+
+        if (ui.platform.canHideInRecents) {
+            GroupHeader(t("Privacidad", "Privacy"), null)
+            SwitchRow(
+                t("Ocultar en las apps recientes", "Hide in the recent apps"),
+                t(
+                    "Al cambiar de app se ve una pantalla vacía en vez de la última que tenías abierta.",
+                    "When changing apps, an empty screen is shown instead of the last one you had open.",
+                ),
+                store.hidesInRecents, store::hideInRecents,
+            )
+        }
     }
 }
 
@@ -263,18 +275,6 @@ private fun DataSettings(ui: Ui) {
             ),
         ) {
             export("urdimbre-${store.today}.json") { exportText(store.data).encodeToByteArray() }
-        }
-
-        if (ui.platform.canHideInRecents) {
-            GroupHeader(t("Privacidad", "Privacy"), null)
-            SwitchRow(
-                t("Ocultar en las apps recientes", "Hide in the recent apps"),
-                t(
-                    "Al cambiar de app se ve una pantalla vacía en vez de la última que tenías abierta. Solo en este teléfono.",
-                    "When changing apps, an empty screen is shown instead of the last one you had open. Only on this phone.",
-                ),
-                store.hidesInRecents, store::hideInRecents,
-            )
         }
 
         GroupHeader(t("Ordenar", "Tidy up"), null)

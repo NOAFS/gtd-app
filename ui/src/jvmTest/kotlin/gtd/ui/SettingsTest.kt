@@ -239,7 +239,7 @@ class SettingsTest : PhoneTest() {
 
     @Test fun hidingInTheRecentAppsIsOffAtFirst() {
         phone(platform = object : Platform.Bare() { override val canHideInRecents = true }) {
-            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.DATA)) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             runOnIdle { assertEquals(false, store.hidesInRecents) }
             onNodeWithText("Ocultar en las apps recientes").performScrollTo().performClick()
             shot("hide-in-recents")
