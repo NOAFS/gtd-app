@@ -29,7 +29,7 @@ import kage.errors.ScryptIdentityException
  * written anywhere in the folder, so the server can neither read files nor make new ones.
  *
  * New keys are hybrid: ML-KEM-768, for whoever may have a quantum computer one day, together with
- * X25519. Those from before version 0.3.15 are only X25519, and still work. With a password there is
+ * X25519. Those of the first folders are only X25519, and can still be read. With a password there is
  * no public half and nothing that a quantum computer opens faster in practice.
  */
 class AgeCrypto(
@@ -43,7 +43,7 @@ class AgeCrypto(
 
     override fun newKey(): String = MlKem768X25519Identity.new().encodeToString()
 
-    override fun isPostQuantum(key: String) = key.startsWith(HYBRID_KEY)
+    private fun isPostQuantum(key: String) = key.startsWith(HYBRID_KEY)
 
     override fun lockKey(key: String, password: String): ByteArray =
         encrypt(ScryptRecipient(bytesOf(password), workFactor), "$key\n".toByteArray())

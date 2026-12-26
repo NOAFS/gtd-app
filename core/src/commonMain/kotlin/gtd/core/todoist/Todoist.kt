@@ -89,12 +89,8 @@ fun readTodoist(text: String): TodoistData = json.decodeFromString(text)
 suspend fun fetchTodoist(get: suspend (url: String) -> String) = TodoistData(
     fetchAll("projects", get) { json.decodeFromString<Page<TodoistProject>>(it) },
     fetchAll("tasks", get) { json.decodeFromString<Page<TodoistTask>>(it) },
-    fetchLabels(get),
+    fetchAll("labels", get) { json.decodeFromString<Page<TodoistLabel>>(it) },
 )
-
-/** Reads only the labels, as [fetchTodoist] does. */
-suspend fun fetchLabels(get: suspend (url: String) -> String): List<TodoistLabel> =
-    fetchAll("labels", get) { json.decodeFromString<Page<TodoistLabel>>(it) }
 
 private suspend fun <T> fetchAll(what: String, get: suspend (url: String) -> String, read: (String) -> Page<T>): List<T> {
     val found = ArrayList<T>()

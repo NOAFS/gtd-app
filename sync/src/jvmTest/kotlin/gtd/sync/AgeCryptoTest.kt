@@ -46,9 +46,7 @@ class AgeCryptoTest {
         val old = kage.crypto.x25519.X25519Identity.new().encodeToString()
         assertEquals(listOf("uno"), crypto.open(old, crypto.seal(old, sequenceOf("uno"))).toList())
         assertEquals(old, crypto.unlockKey(crypto.lockKey(old, "x"), "x"))
-        assertFalse(crypto.isPostQuantum(old))
         val new = crypto.newKey()
-        assertTrue(crypto.isPostQuantum(new))
         assertTrue("mlkem768x25519" in crypto.seal(new, sequenceOf("uno")).toString(Charsets.ISO_8859_1).lineSequence().elementAt(1))
         assertFailsWith<DamagedFileException> { crypto.open(old, crypto.seal(new, sequenceOf("uno"))).toList() }
     }

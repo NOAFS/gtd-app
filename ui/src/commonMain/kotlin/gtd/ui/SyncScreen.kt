@@ -64,7 +64,7 @@ fun explain(problem: Problem): String = when (problem) {
     )
     is Problem.ServerError -> t("El servidor ha respondido con un error (${problem.code}).", "The server answered with an error (${problem.code}).")
     Problem.WrongPassword -> t("Esa contraseña no abre los datos.", "That password does not open the data.")
-    Problem.PasswordChanged -> here("En otro teléfono se cambió la contraseña de cifrado o se reforzó la clave. Escribe la contraseña de ahora.", "On another phone the encryption password was changed or the key was strengthened. Enter the current password.")
+    Problem.PasswordChanged -> here("En otro teléfono se cambió la contraseña de cifrado. Escribe la contraseña de ahora.", "On another phone the encryption password was changed. Enter the current password.")
     Problem.AlreadyCreated -> t("La carpeta ya tiene datos. Conecta otra vez para unirte a ellos.", "The folder already has data. Connect again to join them.")
     Problem.NothingToJoin -> t("La carpeta ya no tiene datos.", "The folder no longer has data.")
     Problem.UpdateNeeded -> here("Otro teléfono tiene una versión más nueva de la app. Actualiza esta.", "Another phone has a newer version of the app. Update this one.")
@@ -430,26 +430,18 @@ private fun FolderRows(ui: Ui, control: SyncControl, isMoving: Boolean, onMoving
 @Composable
 private fun PostQuantumRows(ui: Ui, control: SyncControl) {
     val view = control.view
-    var isRenewing by remember { mutableStateOf(false) }
-    var isWorking by remember { mutableStateOf(false) }
 
     GroupHeader(t("Cifrado poscuántico", "Post-quantum encryption"), null)
     Hint(
         t(
-            "Protege de quien guarde hoy tus datos para abrirlos dentro de años con un ordenador cuántico.",
-            "It protects from whoever keeps your data today to open them in some years with a quantum computer.",
+            "Tus datos se cifran de forma que quien los guarde hoy no pueda abrirlos dentro de años con un ordenador cuántico.",
+            "Your data are encrypted so that whoever keeps them today cannot open them in some years with a quantum computer.",
         ),
     )
     if (view.place != null) {
-        if (view.isKeyPostQuantum) Hint(t("Datos: protegidos", "Data: protected"))
-        else {
-            Hint(t("Datos: con la clave de antes", "Data: with the key from before"))
-            OptionRow(t("Reforzar la clave de tus datos", "Strengthen the key of your data")) { if (!isWorking) isRenewing = true }
-        }
-        if (isWorking) WorkingBar()
         when (view.isConnectionPostQuantum) {
-            true -> Hint(t("Conexión con tu servidor: protegida", "Connection with your server: protected"))
-            false -> Hint(t("Conexión con tu servidor: normal, porque el servidor no admite la otra", "Connection with your server: ordinary, because the server does not support the other one"))
+            true -> Hint(t("Conexión con tu servidor: protegida. Tu servidor lo admite.", "Connection with your server: protected. Your server supports it."))
+            false -> Hint(t("Conexión con tu servidor: normal. Tu servidor no admite la protegida.", "Connection with your server: ordinary. Your server does not support the protected one."))
             null -> Unit
         }
     }
@@ -461,24 +453,6 @@ private fun PostQuantumRows(ui: Ui, control: SyncControl) {
         ui.store.requirePostQuantum(on)
         // To know now whether the server can, and not when something is missing.
         if (view.place != null) ui.launch { control.sync() }
-    }
-
-    if (isRenewing) {
-        AskDialog(
-            t("Reforzar la clave", "Strengthen the key"),
-            help = t(
-                "Escribe tu contraseña de cifrado, que seguirá siendo la misma. Antes, actualiza la app en tus otros aparatos a la versión 0.3.15 o posterior. Te la pedirán una vez.",
-                "Enter your encryption password, which will stay the same. Before that, update the app on your other devices to version 0.3.15 or later. They will ask for it once.",
-            ),
-            isPassword = true, onClose = { isRenewing = false },
-        ) { password ->
-            isWorking = true
-            ui.launch {
-                val problem = control.renewKey(password).problem
-                isWorking = false
-                ui.say(problem?.let(::explain) ?: t("La clave ya es poscuántica", "The key is now post-quantum"))
-            }
-        }
     }
 }
 

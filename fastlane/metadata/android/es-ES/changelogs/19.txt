@@ -1,0 +1,1 @@
+La app queda más limpia: se quitan ayudas que solo servían para pasar datos de versiones anteriores. «Ocultar en las apps recientes» está ahora en Aspecto e idioma, y la pantalla de sincronización dice mejor si tu servidor admite la conexión poscuántica.

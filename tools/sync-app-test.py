@@ -3,12 +3,10 @@
 """Uses the app that gets installed as a person would, with a WebDAV server on this computer: it
 connects the folder, deletes the app, installs it again and gets everything back. Then it does the
 same as with Nextcloud, through the browser and with the app closed halfway, and moves the folder.
-At the end it strengthens the key of a folder that version 0.3.14 wrote.
 
 Usage: sync-app-test.py <apk>, with a virtual phone running that allows `adb root`."""
 import http.client
 import json
-import shutil
 import ssl
 import subprocess
 import sys
@@ -186,54 +184,6 @@ def through_the_browser():
         fail("the app has closed by itself")
 
 
-def strengthen_the_key():
-    """What whoever comes from version 0.3.14 does with their data, up to getting them back on another phone."""
-    folder, password = files / "Before", "old key from before"
-    # With the date of today: what nobody has touched for 90 days is tidied up.
-    shutil.copytree(Path(__file__).parent.parent / "sync/src/jvmTest/resources/folder-0.3.14", folder, copy_function=shutil.copyfile)
-    old = uploaded()
-
-    def join():
-        run(ADB, "uninstall", APP)
-        install()
-        connect("Before")
-        find("The folder already has data")
-        fill([password])
-        tap("^Join this phone$")
-        find("^Up to date", 60)
-
-    join()
-    scroll_to("^Strengthen the key of your data$")
-    tap("^Strengthen the key of your data$")
-    find("^Strengthen the key$")
-    fill([password])
-    tap("^OK$")
-    find("^Data: protected$", 90)
-    now = {f for f in uploaded() if f.startswith("Before/")}
-    if not now or now & old:
-        fail(f"what the old key opens is still there: {now & old}")
-    for name in now:
-        kind = (files / name).read_bytes().split(b"\n")[1]
-        if (b"scrypt" if name.endswith("key.age") else b"mlkem768x25519") not in kind:
-            fail(f"{name} is encrypted with {kind}")
-    print("ok: the key is post-quantum and nothing with the old one is left")
-
-    before = uploaded()
-    capture("Grapes")
-    shell("input keyevent HOME")
-    wait_for_upload(before, 120, "it goes on synchronising with the new key")
-    join()
-    scroll_to("^Data: protected$")
-    find("^Data: protected$")
-    shell(f"am force-stop {APP}")
-    start()
-    open_tab("Next")
-    tap("Inbox")
-    for note in ("Plums", "Cherries", "Figs", "Grapes"):
-        find(f"^{note}$")
-    print("ok: everything is back on another phone with the new key")
-
-
 def connect(folder=None):
     find("Address of your Nextcloud")
     tap("Use another WebDAV server")
@@ -347,6 +297,5 @@ try:
         fail(f"only {seen} came back")
     print("ok: everything is back after installing again")
     through_the_browser()
-    strengthen_the_key()
 finally:
     server.terminate()

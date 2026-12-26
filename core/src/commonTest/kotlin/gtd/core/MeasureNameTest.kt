@@ -46,30 +46,18 @@ class MeasureNameTest {
 
     @Test fun anExplanationOfAnotherScaleIsNotGivenToAnyValue() {
         val text = "Fatiga (0–2)\n0 = Nada\n1 = Algo\n2 = Mucha"
-        val old = Measure(text, 1, 3)
-        assertEquals(0..2, old.otherScale)
-        for (value in 0..3) assertNull(old.meaning(value))
-        val new = action.withMeasure("f", old)
+        val written = Measure(text, 1, 3)
+        val new = action.withMeasure("f", written)
         assertEquals(emptyMap(), new.measures.getValue("f").meanings)
         assertEquals("Al levantarme\n\n$text", new.note)
         // Once the person has shared it out, the text is not needed.
         val shared = mapOf(1 to "Nada", 2 to "Algo", 3 to "Mucha")
-        val checked = action.copy(measures = mapOf("f" to old)).withMeasure("f", old.copy(name = "Fatiga", meanings = shared))
+        val checked = action.withMeasure("f", written.copy(meanings = shared))
         assertEquals(Measure("Fatiga", 1, 3, meanings = shared), checked.measures.getValue("f"))
         assertEquals("Al levantarme", checked.note)
         // Without saying the scale, it is known by its values. The same one twice says nothing.
-        assertEquals(0..2, Measure("Fatiga\n0 = Nada\n2 = Mucha", 1, 3).otherScale)
+        assertEquals(0..2, Explained("Fatiga\n0 = Nada\n2 = Mucha").scale)
         assertTrue(Explained("Fatiga\n1 = Nada\n1 = Mucha").meanings.isEmpty())
-    }
-
-    @Test fun aLongNameOfBeforeKeepsItsKeyAndItsText() {
-        val old = action.copy(note = "", measures = mapOf("e" to Measure(long, order = 2.0)))
-        val was = old.measures.getValue("e")
-        assertEquals("Energía" to "sin fuerzas", was.title to was.meaning(1))
-        assertNull(was.meaning(2))
-        val new = old.withMeasure("e", was.copy(name = "Ánimo", from = 0, to = 10))
-        assertEquals(mapOf("e" to Measure("Ánimo", 0, 10, 2.0)), new.measures)
-        assertEquals(long, new.note)
     }
 
     @Test fun aMeaningBeginsWithAFewWords() {

@@ -110,11 +110,8 @@ What is not:
   attacked with something kept from today, only by somebody who already has a quantum computer.
 - **The page of Nextcloud where the connection is accepted.** It is opened by the browser.
 
-Folders made before version 0.3.15 have a key that is only X25519. Its public half was never in the
-folder, which already made it hard, but it is better to change it: «Strengthen the key of your data»
-makes another key with the same password and deletes the files that had the old one. The other devices
-ask for the password once. Versions before 0.3.15 do not know the new kind: they say that a file is
-damaged and go on by themselves once updated, without losing what they had.
+The first folders have a key that is only X25519, which can still be read. Changing the password makes a
+new one and deletes the files that had the old one.
 
 What Nextcloud keeps in its bin or in backups still has the old key.
 

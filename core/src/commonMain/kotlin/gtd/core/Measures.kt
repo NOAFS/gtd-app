@@ -18,15 +18,10 @@ data class Measure(
     /** What some of its values mean, if the person wants to be told when noting them. */
     val meanings: Map<Int, String> = emptyMap(),
 ) {
-    /** Its name in one short line. Until 0.3.11, a whole explanation could be written as the name. */
+    /** Its name in one short line, whoever wrote it. */
     val title: String get() = shortName(name)
     val scale: IntRange get() = from..to
 
-    /** What a [value] means. It may still be in a long name of before. */
-    fun meaning(value: Int): String? = meanings.ifEmpty { Explained(name).takeIf { it.fits(scale) }?.meanings.orEmpty() }[value]
-
-    /** The scale of an explanation that is not the one of the measure. Then nobody knows which value each part is about. */
-    val otherScale: IntRange? get() = if (meanings.isNotEmpty()) null else Explained(name).let { if (it.fits(scale)) null else it.scale }
 }
 
 const val LONGEST_MEASURE = 40
@@ -106,19 +101,15 @@ fun measureOf(text: String, order: Double): Measure {
  * the rest to the note of the action, so that nothing is lost.
  */
 fun Action.withMeasure(key: String, measure: Measure): Action {
-    var meanings = measure.meanings
-    val left = ArrayList<String>()
-    // The new text first: it is the one that counts.
-    for (text in listOfNotNull(measure.name, measures[key]?.name).map { it.trim() }.distinct()) {
-        if (shortName(text) == text) continue
-        val explained = Explained(text)
-        val fits = explained.fits(measure.scale)
-        if (fits && meanings.isEmpty()) meanings = explained.meanings
-        val isPlaced = fits || explained.meanings.isNotEmpty() && meanings.values.containsAll(explained.meanings.values)
-        left += if (isPlaced) explained.rest else text
-    }
+    val text = measure.name.trim()
+    if (shortName(text) == text) return copy(measures = measures + (key to measure.copy(name = text)))
+    val explained = Explained(text)
+    val fits = explained.fits(measure.scale)
+    val meanings = if (fits && measure.meanings.isEmpty()) explained.meanings else measure.meanings
+    val isPlaced = fits || explained.meanings.isNotEmpty() && meanings.values.containsAll(explained.meanings.values)
+    val left = if (isPlaced) explained.rest else text
     return copy(
         measures = measures + (key to measure.copy(name = measure.title, meanings = meanings)),
-        note = left.filter { it.isNotBlank() }.fold(note) { all, text -> if (text in all) all else if (all.isBlank()) text else all.trimEnd() + "\n\n" + text },
+        note = if (left in note) note else if (note.isBlank()) left else note.trimEnd() + "\n\n" + left,
     )
 }

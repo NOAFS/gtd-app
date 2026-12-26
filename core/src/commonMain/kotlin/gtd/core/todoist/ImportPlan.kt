@@ -201,11 +201,6 @@ data class ImportPlan(
             )
         }
 
-        /** The [labels] that are not among [tags], and whether each one seems a plain tag, and not an importance, a time or an area. */
-        fun missing(labels: List<TodoistLabel>, tags: Collection<Tag>, areas: Collection<Area>): Map<String, Boolean> =
-            labels.map { it.name }.filter { name -> tags.none { it.name.equals(name, ignoreCase = true) } }.distinct().sorted()
-                .associateWith { guessLabel(it, areas.map { area -> area.name }) == LabelAs.ATag }
-
         /** What an area made from [label] is called: «t_casa» gives «Casa». */
         fun areaName(label: String): String = label.replace(Regex("""^\p{L}{1,4}[_:]\s*(?=\p{L})"""), "").replace('_', ' ').trim()
             .replaceFirstChar { it.uppercase() }.ifEmpty { label }

@@ -42,6 +42,8 @@ import gtd.core.Horizon
 import gtd.core.IfMissed
 import gtd.core.Importance
 import gtd.core.Measure
+import gtd.core.withMeasure
+import gtd.core.measureOf
 import gtd.core.Milestone
 import gtd.core.Period
 import gtd.core.Plan
@@ -1081,14 +1083,12 @@ class TodayTest : PhoneTest() {
         val energy = "**Energía (1–5)**\n" + listOf("Agotado: muy poca", "Baja: menos de lo habitual", "Normal: la de siempre", "Alta: más de lo habitual", "Muy alta: con ganas de todo")
             .withIndex().joinToString("\n") { (i, text) -> "- ${i + 1} = $text" }
         val fatigue = "**Fatiga / agujetas (0–4)**\n" + listOf("Nada", "Ligera", "Moderada", "Alta", "Limitante").withIndex().joinToString("\n") { (i, text) -> "- $i = $text: se nota" }
-        db.write { put(daily("Mañana", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure(energy, order = 1.0), "f" to Measure(fatigue, order = 2.0))) }) }
+        db.write { put(daily("Mañana", Importance.ESSENTIAL) { withMeasure("e", measureOf(energy, 1.0)).withMeasure("f", Measure("Fatiga", order = 2.0)) }) }
         fun saved() = store.data.actions.getValue("Mañana")
         phone {
-            // With what was written before, and without touching anything.
             touch("Mañana")
             touch("2 · Baja")
             onNodeWithText("Baja: menos de lo habitual").assertExists()
-            onNodeWithText("Su explicación va de 0 a 4", substring = true).assertExists()
             touchIcon("Fatiga: 4")
             shot("noting-meanings")
             onNode(hasText("Nota") and hasSetTextAction()).performScrollTo().performTextInput("Una nota larga\n\n" + "que sigue y sigue ".repeat(20))
@@ -1102,10 +1102,9 @@ class TodayTest : PhoneTest() {
             onNodeWithText("Añadir algo que anotar").performScrollTo()
             repeat(2) { mainClock.advanceTimeBy(6_000) }
             onNodeWithText("Fatiga").performScrollTo().performClick()
+            onNode(hasText("Fatiga") and hasSetTextAction()).performTextReplacement(fatigue)
             shot("measure-other-scale")
             onNodeWithText("Repartirlo en orden: 0 pasa a ser 1").performScrollTo().performClick()
-            touch("Guardar")
-            onNodeWithText("Energía").performScrollTo().performClick()
             touch("Guardar")
             waitForIdle()
             assertEquals(listOf("Energía", "Fatiga"), saved().measuresAsked.map { it.second.name })

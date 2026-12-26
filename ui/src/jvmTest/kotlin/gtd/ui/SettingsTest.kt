@@ -81,11 +81,6 @@ class SettingsTest : PhoneTest() {
         override suspend fun sync() = SyncResult(0, 0)
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
-        override suspend fun renewKey(password: String): SyncResult {
-            if (password == "wrong") return SyncResult(0, 0, Problem.WrongPassword)
-            view = view.copy(isKeyPostQuantum = true)
-            return SyncResult(0, 0)
-        }
         /** Why the list of tasks cannot be deleted. */
         var obstacle: Problem? = null
         override suspend fun disconnect(leavingTheTasks: Boolean): Problem? {
@@ -239,7 +234,7 @@ class SettingsTest : PhoneTest() {
 
     @Test fun hidingInTheRecentAppsIsOffAtFirst() {
         phone(platform = object : Platform.Bare() { override val canHideInRecents = true }) {
-            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.DATA)) }
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             runOnIdle { assertEquals(false, store.hidesInRecents) }
             onNodeWithText("Ocultar en las apps recientes").performScrollTo().performClick()
             shot("hide-in-recents")
@@ -341,16 +336,11 @@ class SettingsTest : PhoneTest() {
 
     @Test fun postQuantumEncryption() {
         val sync = FakeSync(folderHasData = true)
-        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, isKeyPostQuantum = false, isConnectionPostQuantum = false)
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, isConnectionPostQuantum = false)
         withSync(sync) {
             touch("Ya uso la app en otro teléfono")
-            onNodeWithText("Datos: con la clave de antes").performScrollTo()
+            onNodeWithText("Tu servidor no admite la protegida", substring = true).performScrollTo()
             shot("sync-post-quantum")
-            touch("Reforzar la clave de tus datos")
-            shot("sync-renew")
-            onNode(hasSetTextAction()).performTextInput("right")
-            touch("Aceptar")
-            onNodeWithText("Datos: protegidos").assertExists()
             touch("Exigir conexión poscuántica")
             runOnIdle {
                 assertTrue(PostQuantum.isRequired)
