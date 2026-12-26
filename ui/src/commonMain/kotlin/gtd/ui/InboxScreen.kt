@@ -2,9 +2,12 @@
 package gtd.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -18,8 +21,45 @@ import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Capture
 
+/** What waits, to look at it without having to decide anything. */
 @Composable
-fun InboxScreen(ui: Ui) = Page(ui, t("Bandeja", "Inbox")) { Clarify(ui) }
+fun InboxScreen(ui: Ui) {
+    val store = ui.store
+    val notes = store.inbox
+    if (notes.isEmpty()) {
+        Page(ui, t("Bandeja", "Inbox")) { Clarify(ui) }
+        return
+    }
+    val suggested = store.proposals.size
+    Column(Modifier.fillMaxSize()) {
+        TopBar(ui, t("Bandeja", "Inbox"))
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item(key = "help") { Hint(t("Toca una nota para decidir qué es.", "Touch a note to decide what it is.")) }
+            if (suggested > 0) item(key = "suggested") {
+                ValueRow(t("Propuestas de asistentes", "Suggested by assistants"), "$suggested") { ui.nav.open(Route.Clarify()) }
+            }
+            items(notes.size, key = { notes[it].id }) { i ->
+                val note = notes[i]
+                InBlock(i == 0, i == notes.lastIndex) {
+                    OptionRow(note.text, relativeDate(note.created, store.today).replaceFirstChar { it.uppercase() }, lines = 3) {
+                        ui.nav.open(Route.Clarify(note.id))
+                    }
+                }
+            }
+            if (notes.size > 1) item(key = "all") {
+                QuietButton(t("Aclararlas una tras otra", "Clarify them one after another")) { ui.nav.open(Route.Clarify()) }
+            }
+        }
+    }
+}
+
+/** Decides what the note with this [id] is and goes back, or does so with all of them. */
+@Composable
+fun ClarifyScreen(ui: Ui, id: String?) = Page(ui, t("Aclarar", "Clarify")) {
+    if (id == null) Clarify(ui)
+    else ui.store.data.captures[id]?.let { ClarifyNote(ui, it, onAnswer = ui.nav::leave) }
+        ?: Empty(t("Esta nota ya no está en la bandeja", "This note is no longer in the inbox"))
+}
 
 /** Decides what each captured note is, one at a time. */
 @Composable
@@ -30,7 +70,6 @@ fun Clarify(ui: Ui) {
         return
     }
     val capture = store.inbox.firstOrNull()
-    var starting by remember { mutableStateOf<Capture?>(null) }
     if (capture == null) {
         Empty(
             t("La bandeja está vacía", "The inbox is empty"),
@@ -39,26 +78,39 @@ fun Clarify(ui: Ui) {
         return
     }
     val left = store.data.captures.size
+    Hint(if (left == 1) t("Queda 1", "1 left") else t("Quedan $left", "$left left"))
+    ClarifyNote(ui, capture)
+}
+
+/** Asks what [capture] is. [onAnswer] is called before opening what it has become. */
+@Composable
+private fun ClarifyNote(ui: Ui, capture: Capture, onAnswer: () -> Unit = {}) {
+    val store = ui.store
+    var starting by remember { mutableStateOf<Capture?>(null) }
     fun answer(what: Clarified, text: String) {
         val (created, undo) = store.clarify(capture, what)
         ui.offerUndo("$text: ${capture.text.lines().first()}", undo)
+        onAnswer()
         // A new action often needs a place or a date, and the snackbar leads back here.
         if (created is Action && what == Clarified.ACTION) ui.nav.open(Route.EditAction(created.id))
     }
     Column {
-        Hint(if (left == 1) t("Queda 1", "1 left") else t("Quedan $left", "$left left"))
         Text(
             capture.text,
             Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             style = MaterialTheme.typography.titleLarge,
         )
         Hint(t("¿Qué es?", "What is it?"))
-        AnswerButton(t("Una acción", "One action")) { store.clarify(capture, Clarified.ACTION).also { ui.offerUndo(t("Ya está en Siguientes", "It is now in Next"), it.second) } }
+        AnswerButton(t("Una acción", "One action")) {
+            ui.offerUndo(t("Ya está en Siguientes", "It is now in Next"), store.clarify(capture, Clarified.ACTION).second)
+            onAnswer()
+        }
         AnswerButton(t("Una acción, con fecha o detalles", "One action, with a date or details")) { answer(Clarified.ACTION, t("Acción", "Action")) }
         AnswerButton(t("Un proyecto, con varias acciones", "A project, with several actions")) { starting = capture }
         if (store.data.settings.goals) AnswerButton(t("Un objetivo", "A goal")) {
             val (goal, undo) = store.clarify(capture, Clarified.GOAL)
             ui.offerUndo(t("Objetivo creado", "Goal created"), undo)
+            onAnswer()
             goal?.let { ui.nav.open(Route.ShowGoal(it.id)) }
         }
         AnswerButton(t("Algún día", "Someday")) { answer(Clarified.SOMEDAY, t("Algún día", "Someday")) }
@@ -71,6 +123,7 @@ fun Clarify(ui: Ui) {
         ) { first ->
             val (created, undo) = store.clarify(one, Clarified.PROJECT, firstAction = first)
             ui.offerUndo(t("Proyecto creado", "Project created"), undo)
+            onAnswer()
             created?.let { ui.nav.open(Route.ShowPlace(it.id)) }
         }
     }

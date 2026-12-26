@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,8 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import gtd.core.Agenda
@@ -84,10 +81,7 @@ fun AreasScreen(ui: Ui) {
         item(key = "title") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { ScreenTitle(nameOf(Tab.AREAS)) }
-                IconButton(
-                    { ui.nav.open(Route.Search) },
-                    Modifier.semantics { contentDescription = t("Buscar", "Search") },
-                ) { SearchIcon() }
+                SearchButton(ui)
                 MoreMenu {
                     Item(t("Nueva área", "New area")) { isNaming = true }
                     fun create(new: New) = if (ui.store.openAreas.isEmpty()) naming = new to null else placing = new

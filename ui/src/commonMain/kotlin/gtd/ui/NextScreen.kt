@@ -3,6 +3,7 @@ package gtd.ui
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -68,7 +70,12 @@ fun NextScreen(ui: Ui) {
     val pausedGroups = remember(data, paused, grouping, shown) { store.groupsOf(paused, grouping, shown) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item(key = "title") { ScreenTitle(nameOf(Tab.NEXT)) }
+        item(key = "title") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ScreenTitle(nameOf(Tab.NEXT)) }
+                SearchButton(ui)
+            }
+        }
         if (store.waiting > 0) {
             item(key = "inbox") {
                 ValueRow(t("Bandeja", "Inbox"), t("${store.waiting} por aclarar", "${store.waiting} to clarify")) {

@@ -179,7 +179,7 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         taskOfTheDay = task?.let { t ->
             DayTask(t.id, t.name, records.of(t.id).any { it.type == RecordType.DONE && it.day == day }, choice?.advanced?.get(t.id) == true)
         },
-        offeredTask = taskByOrder(day)?.takeIf { day == today && choice?.task == null && visible.any { v -> v.id == it.id } }
+        offeredTask = offeredTask(day)?.takeIf { day == today && choice?.task == null && visible.any { v -> v.id == it.id } }
             ?.let { DayOffer(it.id, it.name) },
         routines = toDo.filter { it.isRoutine }.flatMap(::routines),
         done = toDo.filter { !it.isRoutine }.flatMap { action ->

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import gtd.core.Origin
+import gtd.core.similar
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -45,7 +46,7 @@ private data object Other
 fun CaptureScreen(ui: Ui) {
     val store = ui.store
     var text by remember(store.arrivals) { store.draft.let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
-    var due by remember { mutableStateOf<LocalDate?>(null) }
+    var due by remember { mutableStateOf(ui.dateAside.also { ui.dateAside = null }) }
     var isChoosing by remember { mutableStateOf(false) }
     val tomorrow = store.today.plus(1, DateTimeUnit.DAY)
     val focus = remember { FocusRequester() }
@@ -100,5 +101,11 @@ fun CaptureScreen(ui: Ui) {
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp),
             enabled = canSave,
         ) { Text(t("Guardar y escribir otra", "Save and write another")) }
+        // At the end, so that the buttons do not move while writing.
+        val similar = remember(text.text, store.data) { store.data.similar(text.text) }
+        if (similar.isNotEmpty()) GroupHeader(t("Ya tienes algo parecido", "You already have something similar"), null)
+        similar.forEachIndexed { i, entity ->
+            InBlock(i == 0, i == similar.lastIndex) { FoundRow(ui, entity) { ui.dateAside = due } }
+        }
     }
 }

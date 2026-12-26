@@ -79,13 +79,9 @@ try:
     start()
     open_tab("Next")
     tap("Inbox")
-    words, seen = "^(Plants|Oranges)$", set()
-    # The phone looks at the folder when it opens. The second one may arrive with this screen open.
-    seen.add(find(words).get("text"))
-    tap("Throw away")
-    seen.add(find(words, 90).get("text"))
-    if len(seen) != 2:
-        fail(f"only {seen} on the phone")
+    # The phone looks at the folder when it opens, so the second one may arrive with this screen open.
+    find("^Plants$")
+    find("^Oranges$", 90)
     print("ok: the phone has what the computer captured", flush=True)
 finally:
     server.terminate()

@@ -136,6 +136,10 @@ class MenuScope(private val close: () -> Unit) {
 }
 
 @Composable
+fun SearchButton(ui: Ui) =
+    IconButton({ ui.nav.open(Route.Search) }, Modifier.semantics { contentDescription = t("Buscar", "Search") }) { SearchIcon() }
+
+@Composable
 fun MoreMenu(content: @Composable MenuScope.() -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {

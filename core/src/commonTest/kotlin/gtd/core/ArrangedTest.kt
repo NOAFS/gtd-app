@@ -98,6 +98,33 @@ class ArrangedTest {
         assertTrue(data.search("  ").isEmpty() && data.search("nada").isEmpty())
     }
 
+    @Test fun whatIsAlreadyThereIsRecognised() {
+        val data = of(
+            Capture("note", "Comprar un filtro para la cafetera", start), Action("milk", "Comprar leche", start), Action("bread", "Pedir pan", start),
+            Action("plants", "Regar las plantas", start), Project("trip", "Viaje a Oporto", start), Area("area", "Viaje"),
+        )
+        fun like(text: String) = data.similar(text).map { it.id }
+        assertEquals(listOf("note"), like("filtros de cafetera"))
+        assertEquals(listOf("bread"), like("Comprar pan"), "sharing only the verb is not enough")
+        assertEquals(listOf("plants"), like("regar planta"))
+        assertEquals(listOf("trip"), like("Organizar viaje"))
+        assertEquals(setOf("note", "milk"), like("Comprar").toSet())
+        for (nothing in listOf("", "  ", "la", "para las", "Llamar")) assertTrue(like(nothing).isEmpty(), nothing)
+    }
+
+    @Test fun whatIsDoneOrPausedIsTold() {
+        val paused = mapOf(start to Status.PAUSED)
+        val data = of(
+            Action("old", "Pintar la valla", start), Action("new", "Pintar la valla", start), Area("a", "a", status = paused),
+            Project("p", "p", start, place = "a"), Action("in", "in", start, place = "p"), Capture("c", "c", start),
+        ).with(listOf(Record("r", "old", RecordType.DONE, start, 1)))
+        assertEquals(listOf("new", "old"), data.search("valla").map { it.id })
+        assertEquals(listOf("new", "old"), data.similar("pintar valla").map { it.id })
+        assertEquals(listOf(true, false), listOf("old", "new").map { data.isOver(data.actions.getValue(it)) })
+        val seen = listOf(data.actions.getValue("new"), data.projects.getValue("p"), data.actions.getValue("in"), data.captures.getValue("c"))
+        assertEquals(listOf(Status.ACTIVE, Status.PAUSED, Status.PAUSED, null), seen.map { data.statusOf(it, monday) })
+    }
+
     @Test fun nextFiltersByTimeTagsAndPlace() {
         val data = of(Area("home", "Home"), Project("bath", "Bath", start, "home"))
         val action = Action("a", "a", start, place = "bath", minutes = 15, tags = mapOf("phone" to true, "old" to false))

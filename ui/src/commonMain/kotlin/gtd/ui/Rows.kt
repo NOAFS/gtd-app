@@ -139,12 +139,12 @@ fun Empty(title: String, help: String? = null) = Column(
 
 /** A choice within a list of choices. */
 @Composable
-fun OptionRow(text: String, help: String? = null, onClick: () -> Unit) =
+fun OptionRow(text: String, help: String? = null, lines: Int = Int.MAX_VALUE, onClick: () -> Unit) =
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
         if (help != null) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 

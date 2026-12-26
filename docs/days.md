@@ -66,7 +66,8 @@ missing or still say `"complete": false`: read it as "not known yet", not as "no
 - `minimum_day`: the person chose to do only the essential.
 - `task_of_the_day`: `advanced` is that it was worked on without finishing it.
 - `offered_task`: only in today's file, while no task of the day has been chosen: the `id` and `name`
-  of the one that the app offers by the person's order.
+  of the one that the app offers: the last one that advanced in the seven days before and is still open,
+  or else the first one by the person's order. What the person asked never to offer is left out.
 - `routines`: those that could be done that day, between `from` and `to`, `times` times. A weekly one
   is in the seven files of its week, with the same result and marks: do not add them up.
   - `result` is `done`, `missed`, `left_out` (skipped, or paused, so it does not count) or `open`
