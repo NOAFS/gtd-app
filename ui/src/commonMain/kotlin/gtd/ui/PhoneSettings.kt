@@ -143,7 +143,7 @@ open class PhoneSettings(val db: Database) {
         look = new
     }
 
-    var accent by mutableStateOf(Accent.read(db.local(ACCENT)) ?: Accent.GREEN)
+    var accent by mutableStateOf(Accent.read(db.local(ACCENT)) ?: Accent.TERRACOTTA)
         private set
 
     /** What the widgets need to do when [accent] changes. */

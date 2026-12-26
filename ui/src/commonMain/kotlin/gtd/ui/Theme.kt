@@ -13,58 +13,58 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF1D6B5B),
+    primary = Color(0xFFA84A32),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD3E9E2),
-    onPrimaryContainer = Color(0xFF0B3A30),
-    secondary = Color(0xFF1D6B5B),
+    primaryContainer = Color(0xFFF7DDD3),
+    onPrimaryContainer = Color(0xFF4A1B0D),
+    secondary = Color(0xFFA84A32),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD3E9E2),
-    onSecondaryContainer = Color(0xFF0B3A30),
-    background = Color(0xFFF7F9F8),
-    onBackground = Color(0xFF17211E),
-    surface = Color(0xFFF7F9F8),
-    onSurface = Color(0xFF17211E),
-    onSurfaceVariant = Color(0xFF56635F),
-    surfaceContainer = Color(0xFFEDF1EF),
+    secondaryContainer = Color(0xFFF7DDD3),
+    onSecondaryContainer = Color(0xFF4A1B0D),
+    background = Color(0xFFFBF8F6),
+    onBackground = Color(0xFF251A16),
+    surface = Color(0xFFFBF8F6),
+    onSurface = Color(0xFF251A16),
+    onSurfaceVariant = Color(0xFF6B5A54),
+    surfaceContainer = Color(0xFFF4EEEA),
     surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFE6EBE9),
-    surfaceContainerHighest = Color(0xFFDCE3E0),
-    outline = Color(0xFF74827D),
-    outlineVariant = Color(0xFFD5DDDA),
-    inverseSurface = Color(0xFF25302C),
-    inverseOnSurface = Color(0xFFEDF2F0),
-    inversePrimary = Color(0xFF86CDB9),
+    surfaceContainerHigh = Color(0xFFEEE6E1),
+    surfaceContainerHighest = Color(0xFFE6DCD6),
+    outline = Color(0xFF8A7770),
+    outlineVariant = Color(0xFFE3D9D4),
+    inverseSurface = Color(0xFF382E2A),
+    inverseOnSurface = Color(0xFFF6EFEB),
+    inversePrimary = Color(0xFFF2B09A),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF86CDB9),
-    onPrimary = Color(0xFF07352B),
-    primaryContainer = Color(0xFF1F4A40),
-    onPrimaryContainer = Color(0xFFD0EEE4),
-    secondary = Color(0xFF86CDB9),
-    onSecondary = Color(0xFF07352B),
-    secondaryContainer = Color(0xFF1F4A40),
-    onSecondaryContainer = Color(0xFFD0EEE4),
-    background = Color(0xFF111614),
-    onBackground = Color(0xFFE2E8E5),
-    surface = Color(0xFF111614),
-    onSurface = Color(0xFFE2E8E5),
-    onSurfaceVariant = Color(0xFFA3B0AB),
-    surfaceContainer = Color(0xFF1A211E),
-    surfaceContainerLow = Color(0xFF1A211E),
-    surfaceContainerHigh = Color(0xFF232B28),
-    surfaceContainerHighest = Color(0xFF2E3834),
-    outline = Color(0xFF83918C),
-    outlineVariant = Color(0xFF303A36),
-    inverseSurface = Color(0xFFE2E8E5),
-    inverseOnSurface = Color(0xFF25302C),
-    inversePrimary = Color(0xFF1D6B5B),
+    primary = Color(0xFFF2B09A),
+    onPrimary = Color(0xFF4E1C0D),
+    primaryContainer = Color(0xFF693120),
+    onPrimaryContainer = Color(0xFFFBDDD2),
+    secondary = Color(0xFFF2B09A),
+    onSecondary = Color(0xFF4E1C0D),
+    secondaryContainer = Color(0xFF693120),
+    onSecondaryContainer = Color(0xFFFBDDD2),
+    background = Color(0xFF181210),
+    onBackground = Color(0xFFECE2DD),
+    surface = Color(0xFF181210),
+    onSurface = Color(0xFFECE2DD),
+    onSurfaceVariant = Color(0xFFB9A8A1),
+    surfaceContainer = Color(0xFF221B18),
+    surfaceContainerLow = Color(0xFF221B18),
+    surfaceContainerHigh = Color(0xFF2C2421),
+    surfaceContainerHighest = Color(0xFF382F2B),
+    outline = Color(0xFF998780),
+    outlineVariant = Color(0xFF3B312D),
+    inverseSurface = Color(0xFFECE2DD),
+    inverseOnSurface = Color(0xFF382E2A),
+    inversePrimary = Color(0xFFA84A32),
 )
 
 /** For screens that switch off the black dots. */
 private val Black = Dark.copy(
-    background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF0D1210), surfaceContainerLow = Color(0xFF0D1210),
+    background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF120D0B), surfaceContainerLow = Color(0xFF120D0B),
 )
 
 /** For electronic ink: no greys that it would draw with dots, and lines instead of soft backgrounds. */
@@ -96,7 +96,7 @@ internal fun colorsOf(look: Look, isDark: Boolean, accent: Accent): ColorScheme 
 }
 
 @Composable
-fun AppTheme(look: Look = Look.SYSTEM, accent: Accent = Accent.GREEN, content: @Composable () -> Unit) = MaterialTheme(
+fun AppTheme(look: Look = Look.SYSTEM, accent: Accent = Accent.TERRACOTTA, content: @Composable () -> Unit) = MaterialTheme(
     colorScheme = look.isDark().let { isDark -> remember(look, isDark, accent) { colorsOf(look, isDark, accent) } },
 ) {
     // The wave of a touch leaves marks on electronic ink.

@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 val atFirst = remember { language }
                 LaunchedEffect(language) { if (language != atFirst) recreate() }
             }
-            AppTheme(look, app.opened?.getOrNull()?.store?.accent ?: Accent.GREEN) {
+            AppTheme(look, app.opened?.getOrNull()?.store?.accent ?: Accent.TERRACOTTA) {
                 when (val opened = app.opened) {
                     null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
                     else -> opened.fold({ Ready(it) }) { Failed(it) }

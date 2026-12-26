@@ -38,7 +38,7 @@ class WidgetActivity : ComponentActivity() {
             onLeave = ::finish
         }
         setContent {
-            AppTheme(app.opened?.getOrNull()?.store?.look ?: Look.SYSTEM, app.opened?.getOrNull()?.store?.accent ?: Accent.GREEN) {
+            AppTheme(app.opened?.getOrNull()?.store?.look ?: Look.SYSTEM, app.opened?.getOrNull()?.store?.accent ?: Accent.TERRACOTTA) {
                 app.opened?.getOrNull()?.let { App(it.store, nav, it.platform) }
             }
         }
