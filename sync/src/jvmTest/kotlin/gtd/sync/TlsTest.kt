@@ -25,20 +25,34 @@ class TlsTest {
     private val threads = Executors.newCachedThreadPool()
     private val servers = ArrayList<SSLServerSocket>()
     private val password = "changeit".toCharArray()
-    private val keys = File(folder, "keys.p12").let { file ->
-        val made = ProcessBuilder(
-            "${System.getProperty("java.home")}/bin/keytool", "-genkeypair", "-alias", "a", "-keyalg", "EC", "-dname", "CN=localhost",
-            "-ext", "SAN=dns:localhost", "-storetype", "PKCS12", "-keystore", file.path, "-storepass", String(password),
-        ).redirectErrorStream(true).start().also { it.inputStream.readBytes() }.waitFor()
-        check(made == 0) { "keytool failed" }
+    /** An authority and, signed by it, the certificate of the server, as nearly every server has. */
+    private val made = File(folder, "made.p12").let { file ->
+        fun make(alias: String, vararg more: String) {
+            val done = ProcessBuilder(
+                "${System.getProperty("java.home")}/bin/keytool", "-genkeypair", "-alias", alias, "-keyalg", "EC",
+                "-storetype", "PKCS12", "-keystore", file.path, "-storepass", String(password), *more,
+            ).redirectErrorStream(true).start().also { it.inputStream.readBytes() }.waitFor()
+            check(done == 0) { "keytool failed" }
+        }
+        make("authority", "-dname", "CN=Authority", "-ext", "bc:c")
+        make("a", "-dname", "CN=localhost", "-ext", "SAN=dns:localhost", "-signer", "authority")
+        make("other", "-dname", "CN=Another authority", "-ext", "bc:c")
         KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, password) } }
     }
 
-    private val trusted: X509TrustManager = KeyStore.getInstance("PKCS12").let { store ->
+    /** Only what the server has. */
+    private val keys = KeyStore.getInstance("PKCS12").apply {
+        load(null, null)
+        setKeyEntry("a", made.getKey("a", password), password, made.getCertificateChain("a"))
+    }
+
+    private fun trusting(alias: String): X509TrustManager = KeyStore.getInstance("PKCS12").let { store ->
         store.load(null, null)
-        store.setCertificateEntry("a", keys.getCertificate("a"))
+        store.setCertificateEntry("a", made.getCertificate(alias))
         TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }.trustManagers.filterIsInstance<X509TrustManager>().first()
     }
+
+    private val trusted = trusting("authority")
 
     /** What has reached a server after agreeing on the key. */
     private var requests = 0
@@ -115,6 +129,10 @@ class TlsTest {
             PostQuantum.isRequired = isStrict
             val e = assertFailsWith<SyncException> { httpClient.exchange(Request.Builder().url(url).build()) { it.code } }
             assertEquals(Problem.BadCertificate, e.problem)
+            // Another authority, and not the one that signed it.
+            assertEquals(Problem.BadCertificate, assertFailsWith<SyncException> {
+                client(trusting("other"), isStrict).exchange(Request.Builder().url(url).build()) { it.code }
+            }.problem)
             // The name in the certificate is that of another server.
             assertEquals(Problem.BadCertificate, problem(url.replace("localhost", "127.0.0.1"), isStrict))
         }

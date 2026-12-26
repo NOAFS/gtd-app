@@ -2,12 +2,16 @@
 package gtd.sync
 
 import java.io.IOException
+import java.net.Socket
 import java.security.KeyStore
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 import okhttp3.ConnectionSpec
 import okhttp3.Interceptor
@@ -81,9 +85,30 @@ private object Conscrypts {
     }
 
     fun context(trusted: X509TrustManager): SSLContext? =
-        provider?.let { SSLContext.getInstance("TLS", it).apply { init(null, arrayOf(trusted), null) } }
+        provider?.let { SSLContext.getInstance("TLS", it).apply { init(null, arrayOf(understanding(trusted)), null) } }
 
     fun groupOf(socket: SSLSocket): String? = if (provider != null && Conscrypt.isConscrypt(socket)) Conscrypt.getGroupName(socket) else null
+}
+
+/**
+ * With TLS 1.3 the certificate no longer depends on how the key is agreed on. Conscrypt calls that
+ * "GENERIC" and Java "UNKNOWN", and Java refuses every certificate signed by an authority if it is told
+ * the first one. Android understands it, so there nothing changes.
+ */
+private fun understanding(trusted: X509TrustManager): X509TrustManager =
+    if (trusted is X509ExtendedTrustManager && System.getProperty("java.vm.name") != "Dalvik") JavaTrust(trusted) else trusted
+
+/** Only changes that word: [java] checks everything, also the name of the server when it is asked to. */
+private class JavaTrust(private val java: X509ExtendedTrustManager) : X509ExtendedTrustManager() {
+    private fun named(type: String) = if (type == "GENERIC") "UNKNOWN" else type
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>, type: String) = java.checkServerTrusted(chain, named(type))
+    override fun checkServerTrusted(chain: Array<X509Certificate>, type: String, socket: Socket?) = java.checkServerTrusted(chain, named(type), socket)
+    override fun checkServerTrusted(chain: Array<X509Certificate>, type: String, engine: SSLEngine?) = java.checkServerTrusted(chain, named(type), engine)
+    override fun checkClientTrusted(chain: Array<X509Certificate>, type: String) = java.checkClientTrusted(chain, type)
+    override fun checkClientTrusted(chain: Array<X509Certificate>, type: String, socket: Socket?) = java.checkClientTrusted(chain, type, socket)
+    override fun checkClientTrusted(chain: Array<X509Certificate>, type: String, engine: SSLEngine?) = java.checkClientTrusted(chain, type, engine)
+    override fun getAcceptedIssuers(): Array<X509Certificate> = java.acceptedIssuers
 }
 
 /** Whether what failed is that the server cannot make a connection like the ones that are required. */
