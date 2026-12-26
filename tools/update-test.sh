@@ -10,8 +10,8 @@ api=$1
 # Android only updates an app signed with the same key, and each machine that builds has its own.
 signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
 keytool -genkeypair -keystore build/phone/key -storepass android -alias key -keyalg RSA -dname CN=test 2> /dev/null
-"$signer" sign --ks build/phone/key --ks-pass pass:android --out build/phone/old.apk "$2"
-"$signer" sign --ks build/phone/key --ks-pass pass:android --out build/phone/new.apk "$3"
+"$signer" -J-enable-native-access=ALL-UNNAMED sign --ks build/phone/key --ks-pass pass:android --out build/phone/old.apk "$2"
+"$signer" -J-enable-native-access=ALL-UNNAMED sign --ks build/phone/key --ks-pass pass:android --out build/phone/new.apk "$3"
 
 version() { "$adb" shell dumpsys package $app | grep -m1 versionName | tr -d ' \r'; }
 # Everything written on a screen of the app.
