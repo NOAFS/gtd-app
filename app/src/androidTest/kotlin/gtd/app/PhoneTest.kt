@@ -161,7 +161,20 @@ class PhoneTest {
         compose.onNodeWithText("New area").assertExists()
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
+        // From an earlier day, to the present one and not out of the app.
+        compose.onNodeWithContentDescription("Previous day").performClick()
+        compose.onNodeWithContentDescription("Next day").assertExists()
+        Espresso.pressBack()
+        compose.onNodeWithContentDescription("Coming days").assertExists()
         Unit
+    }
+
+    /** Only that the system accepts it: what the list of recent apps shows cannot be read from here. */
+    @Test fun itCanBeHiddenInTheRecentApps() = open().use {
+        for (on in listOf(true, false)) {
+            onMain { store.hideInRecents(on) }
+            compose.onNodeWithText("Meditate").assertExists()
+        }
     }
 
     @Test fun severalActionsMoveTogether() = open().use {
