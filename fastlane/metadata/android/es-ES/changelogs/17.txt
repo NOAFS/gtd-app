@@ -1,0 +1,1 @@
+Mientras escribes algo nuevo, la app te enseña lo parecido que ya tienes y si está en la bandeja, pendiente, en pausa o hecho. La bandeja se abre como lista y aclaras solo la nota que tocas. También puedes buscar desde Siguientes, y lo que encuentra dice cómo está.
