@@ -19,7 +19,7 @@ jobs:
     environment: release
     steps:
       # Nothing of the repository is run here, so that nothing else sees the key.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: apks, path: apks, run-id: "${{ inputs.built }}", github-token: "${{ github.token }}" }
       - env:
           KEY: ${{ secrets.SIGNING_KEY }}
@@ -32,9 +32,9 @@ jobs:
             { echo "::error::SIGNING_KEY is not the exact text of for-github.txt. Copy it again from a text editor."; exit 1; }
           mkdir signed
           # Without moving anything, so that F-Droid can compare it with what it builds.
-          "$tools/apksigner" sign --alignment-preserved --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
+          "$tools/apksigner" -J--enable-native-access=ALL-UNNAMED sign --alignment-preserved --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
             --ks-pass env:PASSWORD --out signed/urdimbre.apk apks/release/app-release.apk
-          "$tools/apksigner" verify --print-certs signed/urdimbre.apk
+          "$tools/apksigner" -J--enable-native-access=ALL-UNNAMED verify --print-certs signed/urdimbre.apk
           sha256sum signed/urdimbre.apk
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: signed, path: signed/urdimbre.apk, retention-days: 30 }
