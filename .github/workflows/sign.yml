@@ -27,8 +27,9 @@ jobs:
         run: |
           umask 077
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
           trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
+          printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12" ||
+            { echo "::error::SIGNING_KEY is not the exact text of for-github.txt. Copy it again from a text editor."; exit 1; }
           mkdir signed
           # Without moving anything, so that F-Droid can compare it with what it builds.
           "$tools/apksigner" sign --alignment-preserved --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \

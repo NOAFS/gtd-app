@@ -12,7 +12,8 @@ and neither the repository nor those who write the code, an AI included, ever ha
 3. In GitHub, Settings, Environments, New environment: `release`. There:
    - «Required reviewers»: oneself. Without this anybody who can write in the repository could use the key.
    - «Deployment branches»: only `main`.
-   - Two secrets of the environment: `SIGNING_KEY`, with what `for-github.txt` has, and `SIGNING_PASSWORD`.
+   - Two secrets of the environment: `SIGNING_KEY`, with what `for-github.txt` has, copied from a text
+     editor, and `SIGNING_PASSWORD`.
 4. Delete `for-github.txt`.
 
 Reviewers of environments are only free in public repositories, so it is done after opening it.
