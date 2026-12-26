@@ -19,4 +19,11 @@ Run the tests with `./gradlew jvmTest` (Java 21) and build the app with `./gradl
 `tools/phone-test.sh` tests the main flows on a virtual phone without Google services. GitHub runs it on request,
 from the "Check" workflow.
 
+## Written with an AI
+
+One person designs Urdimbre and tries it, and nearly all the code is written by an AI (Claude) following their
+decisions. Each version passes automatic tests and is used every day before it is published. The app has no AI
+inside and sends your data to none. The program `assistant` is another thing, optional and apart: it is for whoever
+wants an AI of their choice to read what they allow.
+
 Licence: GPL-3.0-or-later. See [LICENSE](LICENSE), [what it is made with](docs/licenses.md) and [what is missing for F-Droid](docs/fdroid.md).

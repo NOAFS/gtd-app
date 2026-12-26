@@ -11,3 +11,5 @@ A personal management system meant to last for years: deep to set up, trivial to
 Your data are yours: they are kept on the phone, with no account, advertising or tracking. If you want, your phones synchronise through a folder in your Nextcloud or another WebDAV server, always encrypted before leaving. The only exception is yours to make: showing your tasks in the Tasks app of Nextcloud, which can only read them without encryption. It is off at first. They can be exported to a readable file.
 
 It does not need Google services. The internet is only used for your server and to import from Todoist, if you ask for it. The calendar is only read if you turn on the appointments of the day.
+
+One person designs Urdimbre and tries it, and nearly all the code is written by an AI (Claude) following their decisions. Each version passes automatic tests and is used every day before it is published. The app has no AI inside and sends your data to none.

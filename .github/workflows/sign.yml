@@ -1,0 +1,39 @@
+name: Sign a version
+# With the key of the app, which is only in the environment "release": GitHub does not give it to
+# this job until whoever publishes the app accepts it. See docs/signing.md.
+on:
+  workflow_dispatch:
+    inputs:
+      built:
+        description: Run of Check that built and tested the app
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    steps:
+      # Nothing of the repository is run here, so that nothing else sees the key.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: apks, path: apks, run-id: "${{ inputs.built }}", github-token: "${{ github.token }}" }
+      - env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          umask 077
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+          trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
+          mkdir signed
+          # Without moving anything, so that F-Droid can compare it with what it builds.
+          "$tools/apksigner" sign --alignment-preserved --ks "$RUNNER_TEMP/key.p12" --ks-type PKCS12 \
+            --ks-pass env:PASSWORD --out signed/urdimbre.apk apks/release/app-release.apk
+          "$tools/apksigner" verify --print-certs signed/urdimbre.apk
+          sha256sum signed/urdimbre.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: signed, path: signed/urdimbre.apk, retention-days: 30 }
