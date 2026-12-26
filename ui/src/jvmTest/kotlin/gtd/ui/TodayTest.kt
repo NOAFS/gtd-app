@@ -984,6 +984,39 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun someThingsAreNeverOfferedForTheDay() {
+        sample()
+        db.write {
+            for ((id, name) in listOf("t" to "recados", "no" to "esperar")) put(Tag(id, name))
+            put(Action("Zapatos", "Recoger los zapatos", start, tags = mapOf("t" to true, "no" to true)))
+            put(Settings(taskOrder = listOf("t", "casa")))
+        }
+        phone {
+            onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").assertExists()
+            runOnIdle { nav.open(Route.TaskOrder) }
+            touch("Elegir qué no se propone")
+            touch("#esperar")
+            runOnIdle { assertEquals(listOf("t", "casa") to setOf("no"), store.data.settings.run { taskOrder to taskNever }) }
+            shot("task-never")
+            // Nothing is in both lists.
+            touch("Elegir qué no se propone")
+            touch("#recados")
+            runOnIdle { assertEquals(listOf("casa") to setOf("no", "t"), store.data.settings.run { taskOrder to taskNever }) }
+            write("Nueva etiqueta", "recados")
+            runOnIdle { assertEquals(listOf("casa", "t") to setOf("no"), store.data.settings.run { taskOrder to taskNever }) }
+            runOnIdle { nav.back() }
+            onNodeWithText("Tarea del día: ¿«Recoger los zapatos»?").assertDoesNotExist()
+            // It can still be chosen.
+            touch("Elegir otra")
+            onNodeWithText("Recoger los zapatos").performScrollTo().assertExists()
+            touch("Cancelar")
+            runOnIdle { nav.open(Route.TaskOrder) }
+            onNodeWithContentDescription("Quitar #esperar").performScrollTo().performClick()
+            runOnIdle { nav.back() }
+            runOnIdle { assertEquals("Medidas" to emptySet(), store.data.taskByOrder(store.today)?.id to store.data.settings.taskNever) }
+        }
+    }
+
     @Test fun aTaskIsOfferedByTheOrderOfThePerson() {
         sample()
         db.write { put(Tag("t", "recados")); put(Action("Zapatos", "Recoger los zapatos", start, tags = mapOf("t" to true))) }

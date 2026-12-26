@@ -189,11 +189,6 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
         }
     }
 
-    /** The last task that advanced in the days before the one on screen, if it is still open. */
-    val taskToGoOnWith: Action? get() = (1..DAYS_TO_GO_ON).firstNotNullOfOrNull { back ->
-        data.days[shownDay.minus(back, DateTimeUnit.DAY).toString()]?.advanced?.keys?.firstNotNullOfOrNull { id -> data.actionsInPlace.firstOrNull { it.id == id } }
-    }?.takeIf { Agenda.isOpen(it, data.records) && it.statusAt(shownDay) == Status.ACTIVE }
-
     /** Ticks a step. The last one completes the action, if it is its turn. */
     fun toggleStep(action: Action, step: String) {
         val agenda = data.agenda
@@ -363,7 +358,6 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     private companion object {
         const val MONTH_DAYS = 31
-        const val DAYS_TO_GO_ON = 7
         const val STARTED = "started"
     }
 }
