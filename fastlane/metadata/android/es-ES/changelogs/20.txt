@@ -1,0 +1,1 @@
+Nuevo aspecto: color terracota e icono propio. El verde de antes sigue en Ajustes, en Aspecto e idioma. Lo hecho sale en el orden en que lo marcas, con su hora. Esta versión lleva una clave de firma nueva: si vienes de una versión anterior, guarda una copia, desinstala la app y vuelve a instalarla.

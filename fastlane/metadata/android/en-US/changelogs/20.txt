@@ -1,0 +1,1 @@
+A new look: terracotta, and an icon of its own. The green of before is still in Settings, in Look and language. What is done appears in the order in which you mark it, with its time. This version is signed with a new key: if you come from an earlier one, save a copy, uninstall the app and install it again.
