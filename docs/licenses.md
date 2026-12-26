@@ -28,10 +28,13 @@ is good, only that it is the one we chose. After changing a version on purpose, 
 look at what has changed in that file before keeping it:
 
 ```sh
-./gradlew --write-verification-metadata sha256 jvmTest :desktop:test :assistant:test :app:testDebugUnitTest \
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --write-verification-metadata sha256 jvmTest :desktop:test :assistant:test :app:testDebugUnitTest \
   :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest :sync-android:assembleDebugAndroidTest \
   :desktop:jarsLinux :desktop:jarsWindows :assistant:installDist
 ```
+
+The empty folder makes it download everything again: what is already there is not written down, and the
+build then stops on a machine that starts from nothing.
 
 It has been written on Linux. On another system, `aapt2` has another file, and it has to be added.
 The actions of GitHub are fixed by their commit, for the same reason.
