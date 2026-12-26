@@ -26,4 +26,4 @@ decisions. Each version passes automatic tests and is used every day before it i
 inside and sends your data to none. The program `assistant` is another thing, optional and apart: it is for whoever
 wants an AI of their choice to read what they allow.
 
-Licence: GPL-3.0-or-later. See [LICENSE](LICENSE), [what it is made with](docs/licenses.md) and [what is missing for F-Droid](docs/fdroid.md).
+Licence: GPL-3.0-or-later. See [LICENSE](LICENSE), [what it is made with](docs/licenses.md), [what is missing for F-Droid](docs/fdroid.md), [for Google Play](docs/google-play.md) and the [privacy policy](PRIVACY.md).

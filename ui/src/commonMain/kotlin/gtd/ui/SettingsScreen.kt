@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import gtd.core.Direction
 import gtd.core.Importance
 import gtd.core.Settings
@@ -286,6 +287,10 @@ private fun DataSettings(ui: Ui) {
 private fun About(ui: Ui) = Page(ui, nameOf(SettingsPart.ABOUT)) {
     Hint(t("Versión ", "Version ") + ui.platform.version)
     Hint(t("Software libre, con licencia GPL 3.0 o posterior.", "Free software, under the GPL 3.0 or later."))
+    val browser = LocalUriHandler.current
+    OptionRow(t("Política de privacidad", "Privacy policy"), t("Se abre en el navegador.", "It opens in the browser.")) {
+        browser.openUri("https://github.com/NOAFS/gtd-app/blob/main/" + t("PRIVACIDAD.md", "PRIVACY.md"))
+    }
     if (ui.platform.keepsClosings) {
         GroupHeader(t("Si algo falla", "If something fails"), null)
         OptionRow(t("Cierres inesperados", "Unexpected closings")) { ui.nav.open(Route.Closings) }
