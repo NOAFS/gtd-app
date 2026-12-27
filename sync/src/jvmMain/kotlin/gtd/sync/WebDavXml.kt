@@ -26,6 +26,15 @@ object WebDavXml {
         val calendarData: String? = null,
         /** Whether it is only in the trash of a Nextcloud, if it was asked for. */
         val isTrashed: Boolean = false,
+        /** The name that people see, if it was asked for. */
+        val name: String = "",
+        val isCalendar: Boolean = false,
+        /** What a calendar can hold, such as VEVENT, if it was asked for. */
+        val components: Set<String> = emptySet(),
+        /** Whether the person has hidden it in the calendar of Nextcloud, if it was asked for. */
+        val isHidden: Boolean = false,
+        /** The addresses with which the person is invited, if they were asked for. */
+        val addresses: Set<String> = emptySet(),
     )
 
     fun parse(bytes: ByteArray): List<Entry> {
@@ -62,6 +71,11 @@ object WebDavXml {
         private var calendarTag: String? = null
         private var calendarData: String? = null
         private var isTrashed = false
+        private var name = ""
+        private var isCalendar = false
+        private val components = HashSet<String>()
+        private var isHidden = false
+        private val addresses = HashSet<String>()
 
         override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
             text.setLength(0)
@@ -77,8 +91,15 @@ object WebDavXml {
                     calendarTag = null
                     calendarData = null
                     isTrashed = false
+                    name = ""
+                    isCalendar = false
+                    components.clear()
+                    isHidden = false
+                    addresses.clear()
                 }
                 "collection" -> isFolder = true
+                "calendar:calendar" -> isCalendar = true
+                "calendar:comp" -> attributes.getValue("name")?.let { components += it.uppercase() }
             }
         }
 
@@ -87,18 +108,24 @@ object WebDavXml {
         }
 
         override fun endElement(uri: String, localName: String, qName: String) {
-            val name = path.removeLast()
+            val element = path.removeLast()
             val value = text.trim().toString()
-            when (name) {
+            when (element) {
                 "href" -> if (path.lastOrNull() == "response") href = value
                     else if (path.lastOrNull() == "current-user-principal") principal = value
+                    else if (path.lastOrNull() == "calendar:calendar-user-address-set") addresses += value.lowercase()
+                "displayname" -> name = value
                 "getcontentlength" -> size = value.toLongOrNull() ?: 0
                 "getlastmodified" -> modified = value
                 "getetag" -> etag = value
                 "calendar:getctag" -> calendarTag = value
                 "calendar:calendar-data" -> calendarData = value
                 "calendar:deleted-at" -> isTrashed = value.isNotEmpty()
-                "response" -> entries += Entry(href, isFolder, size, modified, principal, etag, calendarTag, calendarData, isTrashed)
+                "calendar:calendar-enabled" -> isHidden = value == "0"
+                "response" -> entries += Entry(
+                    href, isFolder, size, modified, principal, etag, calendarTag, calendarData, isTrashed,
+                    name, isCalendar, components.toSet(), isHidden, addresses.toSet(),
+                )
             }
             text.setLength(0)
         }
@@ -110,5 +137,5 @@ object WebDavXml {
             InputSource(StringReader(""))
     }
 
-    private val CALENDARS = setOf("urn:ietf:params:xml:ns:caldav", "http://calendarserver.org/ns/", "http://nextcloud.com/ns")
+    private val CALENDARS = setOf("urn:ietf:params:xml:ns:caldav", "http://calendarserver.org/ns/", "http://nextcloud.com/ns", "http://owncloud.org/ns")
 }
