@@ -62,6 +62,7 @@ import gtd.ui.WidgetShadow
 import gtd.ui.WidgetShadowColor
 import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.toJavaLocalDate
 import androidx.core.view.ViewCompat
@@ -114,6 +115,22 @@ class PhoneTest {
             compose.onNodeWithText("Done").performClick()
             compose.onNodeWithText("Meditate").assertIsOn()
         }
+    }
+
+    @Test fun whatWasNotMarkedYesterdayIsAskedOnce() {
+        val yesterday = LocalDate.fromEpochDays(store.today.toEpochDays() - 1)
+        val water = Database.newId()
+        store.save(Action(water, "Water the plants", yesterday, routine = mapOf(yesterday to Routine(Cadence.Every(1, Period.DAY, yesterday)))))
+        store.save(store.data.settings.copy(asksUnmarked = true, askedUntil = null))
+        open().use {
+            compose.onNodeWithText("Did you do any of this?").assertExists()
+            compose.onNodeWithText("Water the plants").assertIsOff().performClick()
+            compose.onNodeWithText("Water the plants").assertIsOn()
+            Espresso.pressBack()
+            compose.onNodeWithText("Did you do any of this?").assertDoesNotExist()
+            compose.runOnIdle { assertEquals(yesterday, store.data.records.of(water).single().day) }
+        }
+        open().use { compose.onNodeWithText("Did you do any of this?").assertDoesNotExist() }
     }
 
     @Test fun captureAndClarify() = open().use {

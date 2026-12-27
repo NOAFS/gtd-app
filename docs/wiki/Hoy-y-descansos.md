@@ -31,6 +31,11 @@ Los dos están en el menú de Hoy:
 Lo que está en pausa queda en un grupo cerrado. **No cuenta como fallo**, y si lo haces puedes marcarlo. Un descanso también puede
 empezar en un día pasado.
 
+## Lo que quedó sin marcar
+
+En Ajustes, **Funciones**, puedes encender **Preguntar por lo que quedó sin marcar**. Al abrir la app al día siguiente te enseña lo que
+terminaba el día anterior, para marcar lo que sí hiciste. Cuenta en su día. Lo demás se queda como está y no se vuelve a preguntar.
+
 ## Tiempo disponible
 
 En Ajustes, **Planificación**, di cuánto tiempo tienes cada día. La app te avisa entonces si un día no cabe, al dar tiempo o fecha a

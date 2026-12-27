@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -120,11 +121,14 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
 
     val route = nav.route
     val isStarting = !store.hasStarted && route == null
+    // Only from Today: whoever comes to write something down is not kept waiting.
+    val canAsk = route == null && !isStarting && nav.tab == Tab.TODAY && store.shownDay == store.today && ui.noting == null
+    if (canAsk && remember(store.data, store.today) { store.hasToAsk() }) LaunchedEffect(store.today) { nav.open(Route.Unmarked) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
             // Where one goes on with a button at the bottom, the message must not cover it.
-            val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize
+            val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize || route == Route.Unmarked
             SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
         },
         floatingActionButton = {
@@ -166,6 +170,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     is Route.License -> LicenseScreen(ui, route.file)
     Route.Upcoming -> UpcomingScreen(ui)
     is Route.ComingDay -> ComingDayScreen(ui, route.day)
+    Route.Unmarked -> UnmarkedScreen(ui)
     Route.Loose -> LooseScreen(ui)
     is Route.MoveSeveral -> MoveScreen(ui, route.from)
     is Route.Arrange -> ArrangeScreen(ui, route.place)

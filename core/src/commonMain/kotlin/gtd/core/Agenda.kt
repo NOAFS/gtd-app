@@ -41,6 +41,15 @@ data class Done(
 /** Something to avoid, with the times it has happened today. */
 data class Avoided(val action: Action, val records: List<String>)
 
+/** Something that ended without being marked. Perhaps it was done, and only the mark is missing. */
+data class Unmarked(
+    val pending: Pending,
+    /** The last day on which it could be done. */
+    val last: LocalDate,
+    /** The days on which it can have been done, the latest first. */
+    val days: List<LocalDate>,
+)
+
 data class Today(
     val day: LocalDate,
     val pending: List<Pending>,
@@ -289,20 +298,45 @@ class Agenda(
      * [from] to [today]. What still has time after [today] is not here, nor is what was skipped, paused or left
      * out of a day on which only the essential counts.
      */
-    internal fun notDone(action: Action, from: LocalDate, today: LocalDate): List<LocalDate> {
+    internal fun notDone(action: Action, from: LocalDate, today: LocalDate): List<LocalDate> =
+        lastDays(action, from, today).flatMap { (o, last) -> List(o?.run { times - doneDays(action, this).size } ?: 1) { last } }
+
+    /** The same, with each occasion once. It has none if the action is not a routine. */
+    private fun lastDays(action: Action, from: LocalDate, today: LocalDate): List<Pair<Occasion?, LocalDate>> {
         fun isAsked(day: LocalDate) = day in from..today && action.created <= day && action.statusAt(day) == Status.ACTIVE &&
             (action.importance == Importance.ESSENTIAL || !isMinimum(day))
-        if (!action.isRoutine) return listOfNotNull((postponedTo(action, null) ?: action.due)?.takeIf { isOpen(action) && isAsked(it) })
+        if (!action.isRoutine) return listOfNotNull((postponedTo(action, null) ?: action.due)?.takeIf { isOpen(action) && isAsked(it) }?.let { null to it })
         fun lastDay(o: Occasion) = postponedTo(action, o)?.let { maxOf(it, o.end) } ?: o.end
-        val calendar = occasionsOf(action, from, today).filter { o ->
-            action.routineFor(o.start)?.direction != Direction.AVOID && !isNeutral(action, o) && lastDay(o) in from..today
-        }.flatMap { o -> List(maxOf(o.times - doneDays(action, o).size, 0)) { lastDay(o) } }
+        // What was postponed until these days can have ended before them.
+        val first = of(action).mapNotNull { r -> r.occasion?.takeIf { r.postponedTo?.let { it >= from } == true } }.minOrNull()?.let { minOf(it, from) } ?: from
+        val calendar = occasionsOf(action, first, today).filter { o ->
+            action.routineFor(o.start)?.direction != Direction.AVOID && !isNeutral(action, o) && lastDay(o) in from..today && !isResolved(action, o)
+        }.map { it to lastDay(it) }
         val rule = action.routineFor(today) ?: return calendar
         // There is only one of these at a time: the next one is not known until it is done.
         val waiting = (rule.cadence as? Cadence.AfterLast)?.takeIf { rule.direction != Direction.AVOID }
-            ?.let { lastDay(afterLast(action, it, rule.window)) }?.takeIf(::isAsked)
-        return calendar + listOfNotNull(waiting)
+            ?.let { afterLast(action, it, rule.window) }?.takeIf { isAsked(lastDay(it)) }
+        return calendar + listOfNotNull(waiting?.let { it to lastDay(it) })
     }
+
+    /**
+     * What ended from [from] to [yesterday] without being marked, to ask whether it was done: the latest first,
+     * and then as in Today. What is to be avoided is not asked: leaving it alone says that it did not happen.
+     */
+    fun unmarked(from: LocalDate, yesterday: LocalDate): List<Unmarked> = actions.flatMap { action ->
+        lastDays(action, from, yesterday).mapNotNull { (o, last) ->
+            // It was already said that day that it advanced.
+            if (o == null && choices[last.toString()]?.advanced?.get(action.id) == true) return@mapNotNull null
+            val done = o?.let { doneDays(action, it) }.orEmpty()
+            val days = if (o == null || o.start == o.end) listOf(last)
+            else generateSequence(last) { it.minusDays(1) }.takeWhile { it >= o.start }.filter { it >= action.created && it !in done }.toList()
+            if (days.isEmpty()) return@mapNotNull null
+            Unmarked(Pending(withSteps(action, o), o, done.size, variantFor(action, last)), last, days)
+        }
+    }.sortedWith(
+        compareByDescending<Unmarked> { it.last }
+            .thenBy { it.pending.action.importance }.thenBy { it.pending.action.order }.thenBy { it.pending.action.created }.thenBy { it.pending.action.id },
+    )
 
     private fun pendingOn(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
         if (!action.isRoutine) return oneOff(action, day, isTaskOfTheDay)
