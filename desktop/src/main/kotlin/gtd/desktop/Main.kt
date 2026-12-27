@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,11 +49,13 @@ import androidx.compose.ui.window.rememberWindowState
 import com.sun.jna.Function
 import gtd.ui.App
 import gtd.ui.AppTheme
+import gtd.ui.Centered
 import gtd.ui.Language
 import gtd.ui.Look
 import gtd.ui.Navigator
 import gtd.ui.Notice
 import gtd.ui.Route
+import gtd.ui.StartLock
 import gtd.ui.Tab
 import gtd.ui.t
 import java.awt.Frame
@@ -64,6 +67,7 @@ import java.io.PrintStream
 import kotlin.system.exitProcess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
 
@@ -90,26 +94,36 @@ fun main(arguments: Array<String>) {
             size = if (size.size == 2) DpSize(size[0].dp, size[1].dp) else DpSize(480.dp, 820.dp),
         )
         var program by remember { mutableStateOf<Result<Program>?>(null) }
+        val door = remember { DataKey(home) }
+        // What to ask for before the data can be opened.
+        var asks by remember { mutableStateOf<Asks?>(null) }
         var frame by remember { mutableStateOf<Frame?>(null) }
         var isClosing by remember { mutableStateOf(false) }
 
-        LaunchedEffect(Unit) {
-            program = withContext(Dispatchers.IO) {
+        fun opened(key: ByteArray) = runCatching { Program(home, key = key) }.onFailure { println("The data cannot be opened: ${it.stackTraceToString()}") }
+        suspend fun start() {
+            asks = null
+            withContext(Dispatchers.IO) {
                 runCatching {
                     trustWhatTheSystemTrusts(home)
-                    Program(home)
-                }.onFailure { println("The data cannot be opened: ${it.stackTraceToString()}") }
+                    door.openOrCreate()
+                }.fold({ if (it == null) asks = Asks.PASSWORD else program = opened(it) }) {
+                    println("The key cannot be read: ${it.stackTraceToString()}")
+                    if (it is KeyLost) asks = Asks.LOST_KEY else program = Result.failure(it)
+                }
             }
         }
+        LaunchedEffect(Unit) { start() }
         // The system takes a little for the frame. If that were kept, the window would shrink each time.
         var given by remember { mutableStateOf(state.size) }
         LaunchedEffect(Unit) {
             delay(1_500)
             given = state.size
         }
-        LaunchedEffect(isClosing, program) {
+        LaunchedEffect(isClosing, program, asks) {
             if (!isClosing) return@LaunchedEffect
-            val open = program ?: return@LaunchedEffect
+            // With a question on the screen there is nothing open.
+            val open = program ?: if (asks != null) return@LaunchedEffect exitApplication() else return@LaunchedEffect
             withContext(Dispatchers.IO) {
                 val shape = "${state.size.width.value.toInt()} ${state.size.height.value.toInt()}"
                 if (state.placement == WindowPlacement.Floating && state.size != given) runCatching { home.write("window", shape.encodeToByteArray()) }.onFailure { println(it) }
@@ -159,7 +173,12 @@ fun main(arguments: Array<String>) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), Alignment.TopCenter) {
                     val focus = LocalFocusManager.current
                     Box(Modifier.widthIn(max = WIDEST).fillMaxHeight().onPreviewKeyEvent { goOn(it, focus) }) {
-                        program?.fold({ Ready(it, nav, language, updates) { frame } }, { Failed(it) })
+                        val open = program
+                        val question = asks
+                        val scope = rememberCoroutineScope()
+                        if (open != null) open.fold({ Ready(it, DesktopLock(door, it.key), nav, language, updates) { frame } }, { Failed(it) })
+                        else if (question != null) Door(question, door, home, { program = withContext(Dispatchers.IO) { opened(it) } }) { scope.launch { start() } }
+                        else Opening()
                     }
                 }
             }
@@ -204,8 +223,8 @@ private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
 }
 
 @Composable
-private fun Ready(program: Program, nav: Navigator, language: DesktopLanguage, updates: Updates, frame: () -> Frame?) {
-    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.connection), language, updates, frame) }
+private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: DesktopLanguage, updates: Updates, frame: () -> Frame?) {
+    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.connection), language, updates, lock, frame) }
     var address by remember { mutableStateOf<String?>(null) }
     val browser = remember { Browser { address = it } }
     LaunchedEffect(updates.isOn) {
@@ -241,6 +260,17 @@ private fun Ready(program: Program, nav: Navigator, language: DesktopLanguage, u
             )
         },
     ) { isToldAbout = true }
+}
+
+/** Only seen if it takes long: the first time with encryption, or while the keyring asks for its password. */
+@Composable
+private fun Opening() {
+    var isLong by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1_500)
+        isLong = true
+    }
+    if (isLong) Centered { Text(t("Abriendo tus datos…", "Opening your data…")) }
 }
 
 /** Above everything, until the person looks at it or leaves it for later. */

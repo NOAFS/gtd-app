@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.desktop
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import gtd.data.Copies
 import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.RemoteFolder
@@ -55,19 +53,22 @@ class Turn(home: Home) {
 /** Everything that is open while the window is. */
 class Program(
     home: Home,
-    secrets: SecretStore = DesktopSecrets(home),
-    connecting: SecretStore = (secrets as? DesktopSecrets)?.connecting ?: NotKept,
+    secrets: SecretStore? = null,
+    /** What opens the data. Without it, they have to be of those that open by themselves. */
+    val key: ByteArray = DataKey(home).openOrCreate() ?: error("It asks for a password"),
     open: (Account) -> RemoteFolder = { WebDavFolder(it) },
 ) {
-    private val copies = Copies(BundledSQLiteDriver(), home.data, System::currentTimeMillis)
-    private val opened = copies.open(home.installation())
+    private val files = EncryptedFiles(home.data, key)
+    private val copies = files.copies
+    private val opened = files.open(home.installation())
+    private val kept: SecretStore = secrets ?: DesktopSecrets(home, DerivedKey(key)).also { it.adopt(DesktopSecrets(home)) }
     private val db: Database = opened.db
 
     /** The day of the copy in use, if the file was damaged. */
     val recoveredFrom: LocalDate? = opened.recoveredFrom
     val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
-    val sync = Sync(db, secrets, open = open)
-    val connection = Connection(connecting)
+    val sync = Sync(db, kept, open = open)
+    val connection = Connection((kept as? DesktopSecrets)?.connecting ?: NotKept)
     val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopy)
 
     init {

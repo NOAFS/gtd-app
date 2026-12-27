@@ -105,6 +105,17 @@ class SyncTest {
     }
 
     @Test
+    fun thePasswordInUseIsKnownWithoutConnection() {
+        assertFalse(start().isPassword(password), "nothing is connected")
+        connected()
+        val sync = start()
+        assertTrue(sync.isPassword(password))
+        assertFalse(sync.isPassword("otra que no es"))
+        assertNull(sync.changePassword("una clave nueva y larga").problem)
+        assertEquals(false to true, sync.isPassword(password) to sync.isPassword("una clave nueva y larga"))
+    }
+
+    @Test
     fun aPassingFailureHealsByItself() {
         connected()
         secrets.isBroken = true

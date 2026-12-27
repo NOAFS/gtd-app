@@ -325,6 +325,7 @@ private fun CreatePassword(action: String, control: SyncControl, use: suspend (S
 private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     val view = control.view
     var isChanging by remember { mutableStateOf(false) }
+    var isAskingFirst by remember { mutableStateOf(false) }
     var isEntering by remember { mutableStateOf(false) }
     var isMoving by remember { mutableStateOf(false) }
 
@@ -352,13 +353,47 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     }
     NewBlock()
     FolderRows(ui, control, isMoving) { isMoving = it }
-    OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isChanging = true }
+    OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isAskingFirst = true }
     LeaveRow(ui, control)
 
+    if (isAskingFirst) AskBeforeChanging(ui, control, { isAskingFirst = false }) {
+        isAskingFirst = false
+        isChanging = true
+    }
     if (isEntering) {
         AskDialog(t("Contraseña de cifrado", "Encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
             ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
         }
+    }
+}
+
+/**
+ * Whoever changes the encryption password has to know it. Nobody can recover it, so whoever has forgotten
+ * it can still set another, showing in some other way that the device is theirs.
+ */
+@Composable
+private fun AskBeforeChanging(ui: Ui, control: SyncControl, onClose: () -> Unit, onRight: () -> Unit) {
+    val lock = ui.platform.lock
+    var isForgotten by remember { mutableStateOf(false) }
+    if (!isForgotten) return PresentPassword(
+        ui, t("La contraseña de cifrado de ahora", "The present encryption password"), isRight = control::isPassword, onClose = onClose,
+        more = { TextButton({ isForgotten = true }) { Text(t("La he olvidado", "I have forgotten it")) } }, onRight = onRight,
+    )
+    val phone = lock?.phone
+    when {
+        phone != null -> LaunchedEffect(Unit) { if (phone.ask()) onRight() else onClose() }
+        lock?.isOn == true -> PresentPassword(ui, t("La contraseña o el PIN con que abres Urdimbre", "The password or PIN with which you open Urdimbre"), lock.isNumber, lock::isRight, onClose, onRight = onRight)
+        else -> Notice(
+            t("Falta confirmar que eres tú", "It has to be confirmed that it is you"),
+            if (Language.isOnComputer) t(
+                "Pon antes una contraseña o un PIN al abrir, en «Datos y copias», y confirma con ella. También puedes cambiar la de cifrado desde el teléfono, con la huella o su bloqueo.",
+                "First set a password or a PIN on opening, in “Data and copies”, and confirm with it. You can also change the encryption one from the phone, with the fingerprint or its lock.",
+            ) else t(
+                "Este teléfono se abre sin pedir nada. Pon antes un bloqueo de pantalla en los ajustes de Android, o una contraseña o un PIN al abrir Urdimbre, en «Datos y copias».",
+                "This phone opens without asking for anything. First set a screen lock in the settings of Android, or a password or a PIN on opening Urdimbre, in “Data and copies”.",
+            ),
+            onClose,
+        )
     }
 }
 

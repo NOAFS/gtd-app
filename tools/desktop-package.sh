@@ -38,10 +38,10 @@ python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.
 zstd -dcq "$work"/conda/pkg-*.tar.zst | tar -x -C "$work/jdk-windows"
 java_linux=$(echo "$work"/jdk-linux/usr/lib/jvm/*) java_windows=$work/jdk-windows/Library/lib/jvm
 
-# What the program uses, and what is only found while running: modern https, the certificates of
+# What the program uses, such as java.sql for the data, and what is only found while running: modern https, the certificates of
 # Windows, the screen readers
 # and the names of the months in the calendar.
-modules=java.desktop,java.logging,java.management,java.naming,java.instrument,jdk.unsupported,jdk.crypto.ec,jdk.accessibility,jdk.localedata
+modules=java.desktop,java.sql,java.logging,java.management,java.naming,java.instrument,jdk.unsupported,jdk.crypto.ec,jdk.accessibility,jdk.localedata
 runtime() { # <modules of the system> <more modules> <where>
     env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS "$java_linux/bin/jlink" --module-path "$1" --add-modules "$modules$2" \
         --strip-java-debug-attributes --no-header-files --no-man-pages --include-locales=en,es,ca,gl,eu --compress zip-0 --output "$3"

@@ -63,6 +63,8 @@ class GtdApplication : Application(), SyncHost {
 
     val language = AppLanguage(this, ::updateWidget)
 
+    val lock by lazy { AndroidLock(this) }
+
     val widgets by lazy { Widgets(this, ::updateWidget) }
 
     private val opening = CompletableFuture<Opened>()
@@ -122,7 +124,7 @@ class GtdApplication : Application(), SyncHost {
         )
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, days, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, game, reminders, language, widgets), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, days, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, game, reminders, language, widgets, lock), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */

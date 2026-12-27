@@ -21,7 +21,9 @@ encuentra y dice cómo está.
 
 **Dice que otro teléfono tiene una versión más nueva.** Actualiza este. Mientras tanto no se pierde nada.
 
-**He olvidado la contraseña de cifrado.** Nadie puede recuperarla. Si algún aparato todavía funciona, cámbiala allí.
+**He olvidado la contraseña de cifrado.** Nadie puede recuperarla. Si algún aparato todavía funciona, cámbiala allí: toca **La he olvidado** y confirma que eres tú con la huella o el bloqueo del teléfono.
+
+**He olvidado la contraseña o el PIN con que abro la app.** Mira [Contraseña o PIN al abrir](Datos-y-copias#contraseña-o-pin-al-abrir).
 
 **La app se ha cerrado sola.** En Ajustes, **Acerca de**, **Cierres inesperados** queda el motivo. No se envía a nadie: tú decides si nos
 [lo cuentas](https://github.com/NOAFS/gtd-app/issues). Lo que se escribe ahí es público, así que no pongas nada privado.

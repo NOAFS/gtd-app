@@ -18,6 +18,10 @@ Ctrl+1 a Ctrl+4 cambian de pestaña y Esc vuelve atrás.
 
 Para actualizar, cierra el programa y cambia esta carpeta por la nueva.
 Tus datos no están aquí, sino en %LOCALAPPDATA%\urdimbre
+Van cifrados. La primera vez tarda un poco más, porque cifra lo que ya tenías, y después
+una versión anterior ya no puede abrirlos.
+En Ajustes, «Datos y copias», puedes pedir una contraseña o un PIN al abrir y ver la clave
+de recuperación, que conviene apuntar en papel.
 Si dejas de usar este ordenador, borra esa carpeta y retira el dispositivo en
 Nextcloud, en Seguridad.
 

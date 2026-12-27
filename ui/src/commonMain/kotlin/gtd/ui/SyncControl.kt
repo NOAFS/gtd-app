@@ -71,6 +71,8 @@ interface SyncControl {
     suspend fun deleteOldFolder(): SyncResult
 
     suspend fun sync(): SyncResult
+    /** Whether it is the encryption password in use. Works without connection. */
+    suspend fun isPassword(password: String): Boolean
     suspend fun changePassword(password: String): SyncResult
     suspend fun enterNewPassword(password: String): SyncResult
 
