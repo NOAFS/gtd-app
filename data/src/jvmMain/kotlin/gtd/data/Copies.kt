@@ -10,8 +10,8 @@ import java.io.File
  * Opens the database in [folder] and keeps a few daily copies next to it, in case the file gets
  * damaged. Nothing is ever deleted because it cannot be read: it is set aside.
  */
-class Copies(private val driver: SQLiteDriver, private val folder: File, private val clock: () -> Long) {
-    private val file = File(folder, "gtd.db")
+class Copies(private val driver: SQLiteDriver, private val folder: File, private val clock: () -> Long, name: String = "gtd.db") {
+    private val file = File(folder, name)
     private val copies = File(folder, "copies")
 
     class Opened(val db: Database, /** The day of the copy in use, if the database was damaged. */ val recoveredFrom: LocalDate?)
@@ -104,15 +104,16 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         all().entries.sortedByDescending { it.key }.drop(KEPT).forEach { it.value.delete() }
     }
 
-    private fun isDamage(e: Exception): Boolean {
-        val message = e.message.orEmpty()
-        return Regex("""code:? (11|26)\b""").containsMatchIn(message) || "malformed" in message || "not a database" in message
-    }
+    companion object {
+        private const val INSTALLATION = "installation"
+        private const val LAST_COPY = "lastCopy"
+        private const val LAST_TIDY = "lastTidy"
+        private const val KEPT = 7
 
-    private companion object {
-        const val INSTALLATION = "installation"
-        const val LAST_COPY = "lastCopy"
-        const val LAST_TIDY = "lastTidy"
-        const val KEPT = 7
+        /** Whether [e] says that the file is damaged, and not that something else has failed, such as the space. */
+        fun isDamage(e: Exception): Boolean {
+            val message = e.message.orEmpty()
+            return Regex("""code:? (11|26)\b""").containsMatchIn(message) || "malformed" in message || "not a database" in message
+        }
     }
 }

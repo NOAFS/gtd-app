@@ -19,6 +19,8 @@ okhttp = "5.5.1"
 work = "2.12.0"
 conscrypt = "2.10.0"
 jna = "5.19.1"
+# SQLite with the encryption of SQLite3 Multiple Ciphers. Only for the computer.
+sqlite-encrypted = "3.53.4.0"
 # The one that Compose asks for. The build says if it is another.
 skiko = "0.156.1"
 
@@ -38,6 +40,7 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 conscrypt-desktop = { module = "org.conscrypt:conscrypt-openjdk-uber", version.ref = "conscrypt" }
 work = { module = "androidx.work:work-runtime", version.ref = "work" }
+sqlite-encrypted = { module = "io.github.willena:sqlite-jdbc", version.ref = "sqlite-encrypted" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 skiko-linux = { module = "org.jetbrains.skiko:skiko-awt-runtime-linux-x64", version.ref = "skiko" }
 skiko-windows = { module = "org.jetbrains.skiko:skiko-awt-runtime-windows-x64", version.ref = "skiko" }

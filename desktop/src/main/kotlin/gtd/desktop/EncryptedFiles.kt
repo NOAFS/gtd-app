@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.desktop
+
+import androidx.sqlite.SQLITE_DATA_INTEGER
+import androidx.sqlite.SQLITE_DATA_NULL
+import androidx.sqlite.SQLITE_DATA_TEXT
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.execSQL
+import gtd.data.Copies
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import kotlinx.datetime.LocalDate
+
+/**
+ * The data on the disk of the computer, encrypted since 0.3.22. What earlier versions left is taken to
+ * encrypted files. While `gtd.db` has the data, it is the good one, and being cut off at any point only
+ * means starting again. Once the new file is whole and has been compared, one transaction empties
+ * `gtd.db`. It stays, saying that it is of a later version, so that an earlier one stops there instead of
+ * starting without data.
+ */
+class EncryptedFiles(private val folder: File, key: ByteArray, private val clock: () -> Long = System::currentTimeMillis) {
+    private val old = File(folder, "gtd.db")
+    private val new = File(folder, NAME)
+    private val unfinished = File(folder, "unfinished.db")
+    private val plain = EncryptedDriver(null)
+    private val encrypted = EncryptedDriver(key)
+
+    val copies = Copies(encrypted, folder, clock, NAME)
+
+    fun open(installation: String): Copies.Opened {
+        folder.mkdirs()
+        val recoveredFrom = if (hasOldData()) encryptOld(installation) else null
+        if (!old.exists()) markOld()
+        encryptCopies()
+        val opened = copies.open(installation)
+        return if (opened.recoveredFrom == null && recoveredFrom != null) Copies.Opened(opened.db, recoveredFrom) else opened
+    }
+
+    private fun hasOldData(): Boolean {
+        if (!old.exists()) return false
+        // Damaged, it is still what there is, unless it had already been emptied.
+        val version = attempt { plain.open(old.path).use { it.version() } } ?: return !new.exists()
+        return version < EMPTIED
+    }
+
+    /** The day of the copy that was used, if the old file was damaged. */
+    private fun encryptOld(installation: String): LocalDate? {
+        // As the earlier version would have opened it, with what had not reached the file yet.
+        val opened = Copies(plain, folder, clock).open(installation)
+        opened.db.close()
+        encrypt(old, unfinished)
+        // From an attempt that was cut off, or from a backup that has put the old file back.
+        if (new.exists()) {
+            val aside = File(folder, "replaced-${clock()}").apply { mkdirs() }
+            for (suffix in listOf("", "-wal", "-shm")) File(new.path + suffix).let { if (it.exists()) check(it.renameTo(File(aside, it.name))) }
+        }
+        check(unfinished.renameTo(new)) { "The encrypted file could not be named" }
+        markOld()
+        return opened.recoveredFrom
+    }
+
+    /** Leaves it without data, and later than what the versions without encryption can read. */
+    private fun markOld() = plain.open(old.path).use { db ->
+        db.execSQL("PRAGMA journal_mode = WAL")
+        db.execSQL("PRAGMA synchronous = FULL")
+        // What there was is written over.
+        db.execSQL("PRAGMA secure_delete = ON")
+        db.execSQL("BEGIN IMMEDIATE")
+        for (table in db.tables()) db.execSQL("DROP TABLE \"$table\"")
+        db.execSQL("PRAGMA user_version = $EMPTIED")
+        db.execSQL("COMMIT")
+        db.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
+        db.execSQL("VACUUM")
+        db.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
+    }
+
+    private fun encryptCopies() {
+        val files = File(folder, "copies").listFiles().orEmpty()
+        for (file in files) {
+            if (!file.isFile || file.inputStream().use { it.readNBytes(HEADER.size) }.contentEquals(HEADER).not()) continue
+            if (!file.name.endsWith(".db")) {
+                file.delete()
+                continue
+            }
+            try {
+                encrypt(file, unfinished)
+                Files.move(unfinished.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (e: Exception) {
+                println("A daily copy could not be encrypted: $e")
+                // A damaged one is of no use, and would stay there to be read. Otherwise, the next time may go well.
+                if (Copies.isDamage(e)) file.delete()
+            }
+        }
+    }
+
+    /** Copies everything to an encrypted file, and compares what has been written with what there was. */
+    private fun encrypt(from: File, to: File) {
+        for (suffix in listOf("", "-journal", "-wal", "-shm")) File(to.path + suffix).delete()
+        plain.open(from.path).use { source ->
+            encrypted.open(to.path).use { target ->
+                target.execSQL("PRAGMA synchronous = FULL")
+                target.execSQL("BEGIN IMMEDIATE")
+                for (sql in source.texts("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type DESC")) target.execSQL(sql)
+                for (table in source.tables()) copy(table, source, target)
+                target.execSQL("PRAGMA user_version = ${source.version()}")
+                target.execSQL("COMMIT")
+            }
+            encrypted.open(to.path).use { target ->
+                check(target.tables() == source.tables() && target.version() == source.version()) { "The encrypted file is not the same" }
+                for (table in source.tables()) compare(table, source, target)
+            }
+        }
+    }
+
+    private fun copy(table: String, source: SQLiteConnection, target: SQLiteConnection) = source.prepare("SELECT * FROM \"$table\"").use { read ->
+        val places = List(read.getColumnCount()) { "?" }.joinToString()
+        target.prepare("INSERT INTO \"$table\" VALUES ($places)").use { write ->
+            while (read.step()) {
+                for ((i, value) in read.row().withIndex()) {
+                    when (value) {
+                        null -> write.bindNull(i + 1)
+                        is Long -> write.bindLong(i + 1, value)
+                        else -> write.bindText(i + 1, value as String)
+                    }
+                }
+                write.step()
+                write.reset()
+            }
+        }
+    }
+
+    private fun compare(table: String, source: SQLiteConnection, target: SQLiteConnection) =
+        source.prepare("SELECT * FROM \"$table\"").use { one ->
+            target.prepare("SELECT * FROM \"$table\"").use { other ->
+                do {
+                    val hasMore = one.step()
+                    check(hasMore == other.step() && (!hasMore || one.row() == other.row())) { "The encrypted file is not the same" }
+                } while (hasMore)
+            }
+        }
+
+    companion object {
+        const val NAME = "urdimbre.db"
+
+        /** What the versions without encryption take for data of a later one. */
+        private const val EMPTIED = 2L
+        private val HEADER = "SQLite format 3\u0000".encodeToByteArray()
+
+        /** Whether [key] opens some of the data in [folder], although a part may be damaged. */
+        fun opens(folder: File, key: ByteArray): Boolean {
+            val files = listOf(File(folder, NAME)) + File(folder, "copies").listFiles().orEmpty().filter { it.name.endsWith(".db") }
+            return files.any { file ->
+                file.exists() && runCatching { EncryptedDriver(key).open(file.path).use { it.tables().isNotEmpty() } }.getOrDefault(false)
+            }
+        }
+
+        private fun SQLiteConnection.version() = prepare("PRAGMA user_version").use { it.step(); it.getLong(0) }
+
+        private fun SQLiteConnection.texts(sql: String): List<String> = prepare(sql).use { buildList { while (it.step()) add(it.getText(0)) } }
+
+        private fun SQLiteConnection.tables() = texts("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+
+        private fun SQLiteStatement.row(): List<Any?> = List(getColumnCount()) {
+            when (getColumnType(it)) {
+                SQLITE_DATA_NULL -> null
+                SQLITE_DATA_INTEGER -> getLong(it)
+                SQLITE_DATA_TEXT -> getText(it)
+                else -> error("There is no such value in these data")
+            }
+        }
+    }
+}

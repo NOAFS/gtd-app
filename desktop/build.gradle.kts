@@ -12,10 +12,13 @@ java { targetCompatibility = JavaVersion.VERSION_17 }
 
 dependencies {
     implementation(project(":ui"))
-    implementation(libs.sqlite.bundled)
+    implementation(libs.sqlite.encrypted)
+    implementation(libs.bouncycastle)
     implementation(libs.jna.platform)
     implementation(libs.conscrypt.desktop)
     testImplementation(kotlin("test"))
+    // What the versions before the encryption used, to make data like theirs.
+    testImplementation(libs.sqlite.bundled)
 }
 
 application {
