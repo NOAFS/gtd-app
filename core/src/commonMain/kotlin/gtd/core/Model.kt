@@ -138,7 +138,25 @@ data class Action(
     val order: Double = 0.0,
     /** What to note each time it is done. */
     val measures: Map<String, Measure> = emptyMap(),
+    /** Other times at which to give a reminder, such as «16:00». Without [time] they say nothing. */
+    val alsoAt: Members = emptyMap(),
 ) : Entity {
+    /** The reminders besides the one of [time], in order. What cannot be read comes from a newer version. */
+    val otherTimes: List<LocalTime>
+        get() = if (time == null || alsoAt.isEmpty()) emptyList()
+        else alsoAt.keys.mapNotNull { runCatching { LocalTime.parse(it) }.getOrNull() }.filter { it != time }.distinct().sorted()
+
+    /** Changes its time. Without it, the first of the other reminders takes its place. */
+    fun at(new: LocalTime?): Action {
+        val others = otherTimes
+        val now = new ?: others.firstOrNull()
+        return copy(time = now, alsoAt = others.filter { it != now }.associate { "$it" to true })
+    }
+
+    /** Changes one of the [otherTimes], or adds one if there is no [old], or takes it away if there is no [new]. */
+    fun alsoAt(old: LocalTime?, new: LocalTime?): Action =
+        copy(alsoAt = (otherTimes - setOfNotNull(old) + listOfNotNull(new)).filter { it != time }.associate { "$it" to true })
+
     /** Those that are asked for, in order. */
     val measuresAsked: List<Pair<String, Measure>>
         get() = measures.entries.filter { !it.value.retired }.sortedWith(compareBy({ it.value.order }, { it.key })).map { it.key to it.value }

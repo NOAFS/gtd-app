@@ -161,11 +161,12 @@ class Agenda(
         else action.copy(steps = action.steps.mapValues { (_, s) -> s.copy(done = s.done && s.occasion == o?.start) })
 
     /**
-     * What has to be recalled on [day], with its time. What takes several days is recalled on the
+     * What has to be recalled on [day], with each of its times. What takes several days is recalled on the
      * first and on the last chance, and what is late no more: it is in sight, and that is enough.
      */
-    private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> = today(day).pending.mapNotNull { p ->
-        p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || firstDayOf(p) == day }?.let { it to p }
+    private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> = today(day).pending.flatMap { p ->
+        val time = p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || firstDayOf(p) == day }
+        if (time == null) emptyList() else (listOf(time) + p.action.otherTimes).map { it to p }
     }
 
     private fun firstDayOf(p: Pending): LocalDate? =
@@ -203,10 +204,10 @@ class Agenda(
 
     private fun timed() = Agenda(actions.filter { it.time != null }, records, choices, held)
 
-    /** What has to be recalled from one moment to another, both included, of the day in which the second one is. */
+    /** What has to be recalled from one moment to another, both included, of the day in which the second one is. Each thing comes once. */
     fun reminders(from: LocalDateTime, to: LocalDateTime, changeHour: Int): List<Pending> {
         val day = effectiveDay(to, changeHour)
-        return timed().remindersOn(day).filter { (time, _) -> momentOf(day, time, changeHour) in from..to }.map { it.second }
+        return timed().remindersOn(day).filter { (time, _) -> momentOf(day, time, changeHour) in from..to }.map { it.second }.distinctBy { it.action.id }
     }
 
     /** When something will have to be recalled after [now], if nothing changes. */

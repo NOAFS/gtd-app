@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** What every screen needs. */
 class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, private val scope: CoroutineScope) {
@@ -61,8 +62,11 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     /** What is being noted about an action, in a dialog over any screen. */
     var noting by mutableStateOf<Noting?>(null)
 
-    /** The date chosen for what is being captured, while one looks at something else that is similar. */
-    var dateAside: LocalDate? = null
+    /** Whether it has already been asked if this phone gives reminders, also if the person said nothing. */
+    var hasOfferedReminders by mutableStateOf(false)
+
+    /** The date and time chosen for what is being captured, while one looks at something else that is similar. */
+    var dateAside: Pair<LocalDate?, LocalTime?> = null to null
 
     /** Completes [pending]. If it has something to note, it asks first. */
     fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null, startsAgain: Boolean = false) {
@@ -120,6 +124,8 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
 
     val route = nav.route
     val isStarting = !store.hasStarted && route == null
+    // While giving something a time or writing, its own screen asks, or it waits until one has finished.
+    if (!isStarting && route !is Route.EditAction && route !is Route.Capture) OfferReminders(ui)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {

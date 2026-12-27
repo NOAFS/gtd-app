@@ -7,7 +7,7 @@ pieza, con una diferencia: qué pasa si no se hace.
 
 Todo es opcional: sitio, fecha, importancia y tiempo estimado, y en **Más opciones**, entre otras cosas:
 
-- **Hora**, para un [aviso](Widget-y-aspecto#avisos).
+- **Hora**, para un [aviso](Widget-y-aspecto#avisos). Puede tener varios, por ejemplo a las 14:00 y a las 16:00.
 - **Pasos**, para marcarlos dentro.
 - **Etiquetas**, como *recados* o *en casa*.
 - **No enseñar hasta**, para ocultarla hasta un día.

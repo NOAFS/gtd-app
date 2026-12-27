@@ -33,7 +33,7 @@ internal val Cadence.isFrequent: Boolean
     get() = this is Cadence.Quota || this is Cadence.Weekdays && days.size > 3 || this is Cadence.Every && unit == Period.DAY && n < 3
 
 /** When [time] comes in a day that lasts until [changeHour] of the next date. */
-internal fun momentOf(day: LocalDate, time: LocalTime, changeHour: Int): LocalDateTime =
+fun momentOf(day: LocalDate, time: LocalTime, changeHour: Int): LocalDateTime =
     LocalDateTime(if (time.hour < changeHour) day.plusDays(1) else day, time)
 
 internal fun LocalDate.plusDays(n: Int) = plus(n, DateTimeUnit.DAY)
