@@ -1,0 +1,1 @@
+When noting a value, the text that explains what it means already has its room: nothing moves when choosing it.
