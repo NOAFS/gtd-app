@@ -1,0 +1,1 @@
+Al anotar un valor, el texto que explica qué significa ya tiene su hueco: al elegirlo no se mueve nada.

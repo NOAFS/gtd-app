@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -1175,6 +1176,30 @@ class TodayTest : PhoneTest() {
             lines.performTouchInput { up() }
             waitForIdle()
             assertEquals(listOf("t30") + tags.dropLast(1).map { it.id }, store.data.settings.taskOrder)
+        }
+    }
+
+    @Test fun choosingAValueMovesNothing() {
+        val meanings = mapOf(1 to "Poca", 3 to "Una explicación larga, que necesita más de una línea para decir todo lo que hace falta saber de este valor", 5 to "Mucha")
+        db.write {
+            put(daily("Mañana", Importance.ESSENTIAL) {
+                copy(measures = mapOf("e" to Measure("Energía", 1, 5, 1.0, meanings = meanings), "p" to Measure("Pulso", 0, 200, 2.0, meanings = meanings), "f" to Measure("Fatiga", order = 3.0)))
+            })
+        }
+        phone {
+            touch("Mañana")
+            fun places() = listOf(onNodeWithContentDescription("Fatiga: 3"), onNode(hasText("Nota") and hasSetTextAction()), onNodeWithText("Hecho")).map { it.getBoundsInRoot() }
+            val before = places()
+            shot("noting-empty")
+            onNodeWithText(meanings.getValue(3)).assertDoesNotExist()
+            for (value in listOf(1, 3, 5)) {
+                onNodeWithContentDescription("Energía: $value", substring = true).performClick()
+                onNode(hasText("Pulso", substring = true) and hasSetTextAction()).performTextReplacement("$value")
+                waitForIdle()
+                assertEquals(2, onAllNodesWithText(meanings.getValue(value)).fetchSemanticsNodes().size)
+                assertEquals(before, places(), "$value")
+                shot("noting-$value")
+            }
         }
     }
 

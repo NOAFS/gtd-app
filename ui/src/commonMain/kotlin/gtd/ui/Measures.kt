@@ -2,6 +2,7 @@
 package gtd.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -87,26 +90,26 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
                     }
                 }
                 for ((key, m) in asked) {
-                    val meaning = texts[key]?.trim()?.toIntOrNull()?.let(m.meanings::get)
+                    val value = texts[key]?.trim()?.toIntOrNull()
                     if (m.to.toLong() - m.from < MANY_VALUES) {
                         Text(m.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (value in m.from..m.to) {
-                                val isChosen = texts[key] == "$value"
-                                val means = m.meanings[value]
+                            for (option in m.from..m.to) {
+                                val isChosen = texts[key] == "$option"
+                                val means = m.meanings[option]
                                 FilterChip(
-                                    isChosen, { if (isChosen) texts -= key else texts[key] = "$value" },
-                                    { Text(listOfNotNull("$value", means?.let(::shortMeaning)).joinToString(" · ")) },
-                                    Modifier.semantics { contentDescription = listOfNotNull("${m.title}: $value", means).joinToString(". ") },
+                                    isChosen, { if (isChosen) texts -= key else texts[key] = "$option" },
+                                    { Text(listOfNotNull("$option", means?.let(::shortMeaning)).joinToString(" · ")) },
+                                    Modifier.semantics { contentDescription = listOfNotNull("${m.title}: $option", means).joinToString(". ") },
                                 )
                             }
                         }
-                        if (meaning != null) Text(meaning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        MeaningOf(value, m)
                     } else {
                         OutlinedTextField(
                             texts[key].orEmpty(), { texts[key] = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
                             label = { Text("${m.title}, ${scaleOf(m)}") },
-                            supportingText = meaning?.let { { Text(it) } },
+                            supportingText = if (m.meanings.isEmpty()) null else { { MeaningOf(value, m) } },
                             singleLine = true, shape = MaterialTheme.shapes.medium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
@@ -134,6 +137,17 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
         },
         dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
     )
+}
+
+/** It always takes the room of the longest one, so that nothing below moves when choosing. */
+@Composable
+private fun MeaningOf(value: Int?, measure: Measure) = Box {
+    for ((of, meaning) in measure.meanings) {
+        Text(
+            meaning, if (of == value) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** What an action asks for each time it is done, to add, change and remove. */
