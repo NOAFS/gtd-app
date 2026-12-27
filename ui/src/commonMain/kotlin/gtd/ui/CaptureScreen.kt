@@ -60,7 +60,8 @@ fun CaptureScreen(ui: Ui) {
     // A key that is held down repeats before the screen has gone.
     var isSaved by remember { mutableStateOf(false) }
     fun save() {
-        if (isSaved || !canSave || !store.capture(text.text, origin, due, time)) return
+        // Looked at now: the last letter and the keys that save can come before the button has been drawn again.
+        if (isSaved || text.text.isBlank() || !store.capture(text.text, origin, due, time)) return
         isSaved = true
         ui.nav.back()
     }
