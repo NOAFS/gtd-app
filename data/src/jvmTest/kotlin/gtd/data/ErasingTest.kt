@@ -123,6 +123,9 @@ class ErasingTest {
             a.pass(1)
         }
         assertTrue(a.db.erasures in 3..5, "${a.db.erasures}")
+        // The weekly and the monthly copy are from days on which it still had to be there.
+        assertEquals(emptyList(), a.has("Text5\"").filterNot { it.startsWith("week-") || it.startsWith("month-") })
+        a.pass(60)
         assertGone(a, "Text5\"")
         assertEquals("Text60", a.action("x")!!.name)
     }
@@ -152,6 +155,38 @@ class ErasingTest {
         meet(b, c)
         assertGone(c, *secrets)
         assertEquals(a.db.snapshot.actions, c.db.snapshot.actions)
+    }
+
+    /** Whoever goes back to an older copy finds what there was that day. Synchronising brings the rest, and what was erased goes again. */
+    @Test fun goingBackToAnOlderCopyLosesNothingAndBringsNothingOddBack() {
+        val a = Phone("a")
+        val b = Phone("b")
+        a.db.write {
+            put(Action("gone", "SecretName", day))
+            put(Action("stays", "Name0", day))
+        }
+        a.copies.makeDaily(a.db, day)
+        for (i in 1..12) {
+            a.db.write { put(a.action("stays")!!.copy(name = "Name$i")) }
+            a.pass(1)
+        }
+        meet(a, b)
+        a.db.write { erase(a.action("gone")!!) }
+        meet(a, b)
+        assertGone(b, "SecretName")
+        val weekly = a.has("SecretName").single()
+        assertTrue(weekly.startsWith("week-"), weekly)
+
+        a.db.close()
+        for (file in a.folder.walk().filter { it.isFile && it.name != weekly }.toList()) file.writeText("This is not a database. ".repeat(500))
+        a.db = a.copies.open("installation-a").db
+        assertEquals("SecretName", a.action("gone")?.name)
+        a.db.write { put(Action("later", "WrittenInTheOldOne", day)) }
+        meet(a, b)
+        for (phone in listOf(a, b)) {
+            assertEquals(mapOf("stays" to "Name12", "later" to "WrittenInTheOldOne"), phone.db.snapshot.actions.mapValues { it.value.name })
+        }
+        assertGone(b, "SecretName")
     }
 
     @Test fun whatWasBeingChangedElsewhereStaysWhole() {

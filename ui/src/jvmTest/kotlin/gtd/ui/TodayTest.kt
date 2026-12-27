@@ -1271,6 +1271,8 @@ class TodayTest : PhoneTest() {
         }
         phone {
             touch("Meditar")
+            onNodeWithText("Meditar, hecho. +2 Fuerza, +6 monedas").assertExists()
+            shot("mark-gives")
             touch("Revisión")
             onNodeWithText("Atributos").performScrollTo().performClick()
             touch("Fuerza")

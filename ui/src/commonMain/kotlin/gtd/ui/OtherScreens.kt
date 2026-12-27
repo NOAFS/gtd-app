@@ -44,7 +44,7 @@ import gtd.core.statusOf
 import gtd.core.title
 import gtd.data.Database
 
-private fun kindOf(entity: Entity): String = when (entity) {
+internal fun kindOf(entity: Entity): String = when (entity) {
     is Action -> if (entity.isRoutine) t("Rutina", "Routine") else t("Acción", "Action")
     is Project -> t("Proyecto", "Project")
     is Area -> t("Área", "Area")
@@ -154,10 +154,18 @@ fun TrashScreen(ui: Ui) {
     }
     chosen?.let { entity ->
         ListDialog(entity.title.orEmpty(), { chosen = null }) {
-            OptionRow(t("Recuperar", "Bring back")) {
+            fun bringBack(vararg entities: Entity) {
                 chosen = null
-                ui.offerUndo(t("Recuperado", "Brought back"), store.save(entity))
+                ui.offerUndo(t("Recuperado", "Brought back"), store.save(*entities))
             }
+            val inside = store.deletedInside(entity, deleted)
+            if (inside.isNotEmpty()) {
+                OptionRow(
+                    t("Recuperar con lo que tenía dentro", "Bring back with what was inside"),
+                    if (inside.size == 1) t("1 cosa más de la papelera", "1 more thing from the trash") else t("${inside.size} cosas más de la papelera", "${inside.size} more things from the trash"),
+                ) { bringBack(entity, *inside.toTypedArray()) }
+            }
+            OptionRow(if (inside.isEmpty()) t("Recuperar", "Bring back") else t("Recuperar solo esto", "Bring back only this")) { bringBack(entity) }
             OptionRow(t("Eliminar para siempre", "Erase for good")) {
                 chosen = null
                 erasing = listOf(entity)
@@ -170,8 +178,10 @@ fun TrashScreen(ui: Ui) {
             entities.singleOrNull()?.title ?: t("Vaciar la papelera", "Empty the trash"),
             t(
                 "No se podrá recuperar. Se elimina de este aparato y de tu servidor, y de los demás aparatos cuando se sincronicen. " +
+                    "En las copias semanal y mensual de cada aparato queda hasta que se renuevan, dos meses como mucho. " +
                     "Las estadísticas siguen contando lo que hiciste, sin su nombre ni sus notas.",
                 "It cannot be brought back. It is erased from this device and from your server, and from the others when they synchronise. " +
+                    "In the weekly and monthly copies of each device it stays until they are renewed, two months at most. " +
                     "Statistics go on counting what you did, without its name or its notes.",
             ),
             t("Eliminar", "Erase"), { erasing = emptyList() },

@@ -9,7 +9,7 @@ statistics of use or tracking.
 ## What the app keeps, and where
 
 What you write and mark (tasks, habits, areas, goals, notes and records, which may be about your health if you
-write that) stays in the storage of the app on your phone or computer, with its daily copies. Android does not
+write that) stays in the storage of the app on your phone or computer, with the copies it makes by itself. Android does not
 let other apps read it, and the app does not let Android take it to a backup in the cloud.
 
 If the app closes by itself, it keeps the reason on the device for you to read. It is not sent to anybody.
@@ -40,8 +40,9 @@ What you share or export yourself goes where you send it.
 ## Keeping it and deleting it
 
 Your data are kept until you remove them. What you delete stays in the trash for 30 days, and then it is erased from the
-device, from the copies it makes each day and, the next time it synchronises, from your server. «Erase for good», in the
-trash, does it without waiting. The earlier texts of what you edit, and what was noted in a mark that you undo, are
+device, from its seven daily copies and, the next time it synchronises, from your server. «Erase for good», in the
+trash, does it without waiting. Each device also keeps a weekly and a monthly copy, in case its data get damaged: what
+was erased stays there until another copy takes their place, two months at most if you go on opening the app. The earlier texts of what you edit, and what was noted in a mark that you undo, are
 erased between 30 and 40 days later. What stays is that something was done on a day, without its name or its notes,
 for the statistics.
 

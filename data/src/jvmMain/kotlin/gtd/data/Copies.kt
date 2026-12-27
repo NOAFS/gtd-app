@@ -3,12 +3,14 @@ package gtd.data
 
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.execSQL
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import java.io.File
 
 /**
- * Opens the database in [folder] and keeps a few daily copies next to it, in case the file gets
- * damaged. Nothing is ever deleted because it cannot be read: it is set aside.
+ * Opens the database in [folder] and keeps a few copies next to it, in case the file gets damaged: the
+ * last seven daily ones, one that is at least a week older and one that is at least a month older. Nothing is ever deleted because it cannot be read: it is set aside.
  */
 class Copies(private val driver: SQLiteDriver, private val folder: File, private val clock: () -> Long) {
     private val file = File(folder, "gtd.db")
@@ -42,7 +44,7 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
     private fun recover(): Opened {
         val aside = File(folder, "damaged-${clock()}").apply { mkdirs() }
         for (suffix in listOf("", "-wal", "-shm")) File(file.path + suffix).let { if (it.exists()) it.renameTo(File(aside, it.name)) }
-        for ((day, copy) in all().entries.sortedByDescending { it.key }) {
+        for ((day, copy) in (all(WEEKLY) + all(MONTHLY) + all()).entries.sortedByDescending { it.key }) {
             copy.copyTo(file, overwrite = true)
             try {
                 return Opened(Database(driver, file.path, clock), day)
@@ -55,11 +57,15 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         return Opened(Database(driver, file.path, clock), LocalDate(1970, 1, 1))
     }
 
-    private fun all(): Map<LocalDate, File> = copies.listFiles().orEmpty().mapNotNull { file ->
-        runCatching { LocalDate.parse(file.name.removeSuffix(".db")) to file }.getOrNull()
+    /** The copies by their day. The names of the daily ones only have that. */
+    private fun all(prefix: String = ""): Map<LocalDate, File> = copies.listFiles().orEmpty().filter { it.name.startsWith(prefix) }.mapNotNull { file ->
+        runCatching { LocalDate.parse(file.name.removePrefix(prefix).removeSuffix(".db")) to file }.getOrNull()
     }.toMap()
 
-    /** Takes out of the copies what is no longer going to be in the database. */
+    /**
+     * Takes out of the daily copies what is no longer going to be in the database. The weekly and
+     * the monthly one keep it until another one takes their place: going back to them is going back to that day.
+     */
     @Synchronized
     private fun erase(changes: Set<Database.ChangeId>, inTheDatabase: () -> Unit) {
         for (copy in all().values) {
@@ -83,6 +89,7 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         if (db.local(LAST_TIDY) != today.toString()) {
             // First the copy, in case something went wrong with what comes next.
             makeDaily(db, today)
+            dropOld(today)
             db.eraseOld(DAYS_IN_TRASH)
             db.setLocal(LAST_TIDY, today.toString())
         }
@@ -101,7 +108,42 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         db.copyTo(unfinished.path)
         check(unfinished.renameTo(target)) { "The copy could not be named" }
         db.setLocal(LAST_COPY, heads)
-        all().entries.sortedByDescending { it.key }.drop(KEPT).forEach { it.value.delete() }
+        all().entries.sortedByDescending { it.key }.drop(KEPT).reversed().forEach { retire(it.key, it.value) }
+    }
+
+    /** A daily copy that is no longer needed is the next weekly one if it is time, and the weekly one the next monthly one. */
+    private fun retire(day: LocalDate, copy: File) {
+        val (lastWeek, weekly) = latest(WEEKLY) ?: (null to null)
+        if (lastWeek != null && lastWeek.plus(1, DateTimeUnit.WEEK) > day) {
+            copy.delete()
+            return
+        }
+        rename(copy, WEEKLY, day)
+        if (lastWeek == null || weekly == null) return
+        val (lastMonth, monthly) = latest(MONTHLY) ?: (null to null)
+        if (lastMonth != null && lastMonth.plus(1, DateTimeUnit.MONTH) > lastWeek) {
+            weekly.delete()
+            return
+        }
+        rename(weekly, MONTHLY, lastWeek)
+        monthly?.delete()
+    }
+
+    private fun rename(copy: File, prefix: String, day: LocalDate) = check(copy.renameTo(File(copies, "$prefix$day.db"))) { "The copy could not be named" }
+
+    private fun latest(prefix: String): Pair<LocalDate, File>? = all(prefix).entries.maxByOrNull { it.key }?.toPair()
+
+    /**
+     * What was erased cannot stay for ever in the weekly and the monthly copy, even if nothing changes any more and
+     * so nothing takes their place. The daily ones have everything there is.
+     */
+    @Synchronized
+    private fun dropOld(today: LocalDate) {
+        if (all().isEmpty()) return
+        for (prefix in listOf(WEEKLY, MONTHLY)) {
+            val latest = latest(prefix)?.first
+            for ((day, copy) in all(prefix)) if (day != latest || day.plus(LONGEST, DateTimeUnit.DAY) <= today) copy.delete()
+        }
     }
 
     private fun isDamage(e: Exception): Boolean {
@@ -114,5 +156,10 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         const val LAST_COPY = "lastCopy"
         const val LAST_TIDY = "lastTidy"
         const val KEPT = 7
+        const val WEEKLY = "week-"
+        const val MONTHLY = "month-"
+
+        /** In days. */
+        const val LONGEST = 60
     }
 }

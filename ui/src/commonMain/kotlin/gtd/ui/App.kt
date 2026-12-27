@@ -68,8 +68,9 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null, startsAgain: Boolean = false) {
         val name = pending.action.name
         fun done(measures: Map<String, Int>, note: String) {
+            val gain = store.gainOf(pending, store.shownDay).let { if (it.isEmpty()) "" else ". $it" }
             val undo = if (startsAgain) store.startReviewsAgain(pending, measures, note) else store.complete(pending, variant, quantity, measures = measures, note = note)
-            offerUndo((message ?: t("$name, hecho", "$name, done")) + nextReview(pending.action.id), undo)
+            offerUndo((message ?: t("$name, hecho", "$name, done")) + gain + nextReview(pending.action.id), undo)
         }
         if (pending.action.measuresAsked.isEmpty()) done(emptyMap(), "")
         else noting = Noting(pending.action, onSave = ::done)

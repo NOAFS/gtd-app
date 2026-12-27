@@ -32,7 +32,7 @@ encrypted from end to end does not count, but the two options without encryption
   because people may write them.
 - Optional for the person, only for the app to work, and not processed ephemerally.
 - Encrypted in transit: yes, always https.
-- Can they ask for it to be deleted? They delete it themselves, by turning off the option. What is deleted in the app is erased for good after 30 days, or at once from the trash.
+- Can they ask for it to be deleted? They delete it themselves, by turning off the option. What is deleted in the app is erased for good after 30 days, or at once from the trash. The weekly and monthly copies on the device keep it until others take their place, two months at most.
 
 **The rest**
 

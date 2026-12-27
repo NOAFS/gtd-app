@@ -43,6 +43,10 @@ as private as before.
   erase it as soon as it arrives, also in what arrives later. Versions before 0.3.15 do not
   know it: they stop, and go on after updating.
 - The daily copies on the device are erased too, and the free parts of the files are written over.
+- A weekly and a monthly copy are kept as they were, because going back to them is going back to that day. A daily
+  copy that is no longer needed becomes the weekly one if the last is a week older, and that one the monthly one in
+  the same way. None is kept for more than 60 days. They only open if the file and the newer copies are damaged.
+  Synchronising then brings what came later, with the orders to erase, so nothing odd reaches the other devices.
 - Editing beats deleting, as always. The device that was editing without knowing says the whole thing
   again, because the others may have erased the rest.
 - A phone that has given up its place, or is never opened again, leaves its files until the 90 days
