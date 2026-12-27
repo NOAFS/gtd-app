@@ -272,7 +272,8 @@ class PhoneTest {
                 .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
             fun touchDone() {
                 shown()!!.notification.actions.single().actionIntent.send(context, 0, null, null, null, null, options)
-                waitFor(20) { compose.onAllNodesWithContentDescription("Energy: 4").fetchSemanticsNodes().isNotEmpty() }
+                // While one screen goes and the other comes there may be none, and looking for something in it fails.
+                waitFor(20) { runCatching { compose.onAllNodesWithContentDescription("Energy: 4").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
             }
             touchDone()
             compose.onNodeWithText("Cancel").performClick()
