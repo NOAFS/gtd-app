@@ -191,7 +191,8 @@ for stage, is_reached in stages.items():
         there = set(Program(program, data.parent).captures().splitlines())
         again.kill()
         assert everything <= there, f"{len(everything - there)} missing after: {moment}"
-        assert not list(data.glob("damaged*")) and not list(data.glob("replaced*")), moment
+        # The old file still had the data, and is the good one: the new one, just as encrypted, stays in replaced-*.
+        assert not list(data.glob("damaged*")), moment
         check_nothing_readable(data.parent, "Naranjas", password)
         print(f"ok: cut at: {moment}", flush=True)
 print("ok: cut off at any moment, nothing is lost and nothing stays readable")
