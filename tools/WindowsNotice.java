@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import gtd.desktop.WindowsNotices;
+import java.awt.Frame;
 import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.SystemTray;
@@ -11,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import javax.imageio.ImageIO;
+import javax.swing.JFrame;
 
 /**
  * Shows a reminder on Windows as the program does, leaves pictures of it in windows-notice.png and of the list of
@@ -38,6 +40,11 @@ public class WindowsNotice {
         list(robot);
         press(robot, KeyEvent.VK_SPACE);
         press(robot, KeyEvent.VK_ESCAPE);
+        Thread.sleep(1_000);
+        var window = new JFrame("Urdimbre");
+        window.setSize(400, 300);
+        window.setVisible(true);
+        window.setExtendedState(Frame.ICONIFIED);
         Thread.sleep(1_000);
         notices.show("a", "Llamar al dentista", "Hora: 16:00", true);
         Thread.sleep(3_000);

@@ -8,7 +8,9 @@ import com.sun.jna.NativeLong
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 import gtd.ui.t
+import java.awt.Frame
 import java.awt.SystemTray
+import java.awt.Taskbar
 import java.awt.TrayIcon
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -50,9 +52,16 @@ class WindowsNotices : Notices {
         if (!isPossible) return
         last = id
         SwingUtilities.invokeLater {
-            // Windows cuts the title at 63 characters, but not the text.
-            attempt { (icon ?: newIcon()).displayMessage(text ?: t("Aviso", "Reminder"), title, TrayIcon.MessageType.NONE) }
+            val (first, second) = lines(title, text)
+            attempt { (icon ?: newIcon()).displayMessage(first, second, TrayIcon.MessageType.NONE) }
+            attempt { callAttention() }
         }
+    }
+
+    /** Windows does not keep the ones of these icons in its list, so the window also calls from the taskbar until the person comes back. */
+    private fun callAttention() {
+        if (!Taskbar.isTaskbarSupported() || !Taskbar.getTaskbar().isSupported(Taskbar.Feature.USER_ATTENTION_WINDOW)) return
+        Frame.getFrames().filter { it.isVisible && !it.isActive }.forEach(Taskbar.getTaskbar()::requestWindowUserAttention)
     }
 
     private fun newIcon(): TrayIcon {
@@ -74,6 +83,14 @@ class WindowsNotices : Notices {
     override fun hide(id: String) = Unit
 
     override fun close() = SwingUtilities.invokeLater { icon?.let { SystemTray.getSystemTray().remove(it) } }
+
+    internal companion object {
+        /** Windows cuts the first line, in bold, at 63 characters, but not the second. */
+        fun lines(title: String, text: String?): Pair<String, String> {
+            val kind = text ?: t("Aviso", "Reminder")
+            return if (title.length <= 63) title to kind else kind to title
+        }
+    }
 }
 
 /** Those of the desktops of Linux, by their common service in D-Bus, with the library that GNOME, KDE and the keyring already use. */

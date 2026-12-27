@@ -154,4 +154,11 @@ class DesktopRemindersTest {
         assertEquals("'Leer \\'Dune\\' \\\\ %s <b>  ñ 🙂'", LinuxNotices.quoted("Leer 'Dune' \\ %s <b>\n\u0007ñ 🙂"))
         assertEquals("'a?'", LinuxNotices.quoted("a\uD83D"))
     }
+
+    @Test
+    fun `on Windows what to do goes first, unless it would be cut`() {
+        assertEquals("Leer" to "Hora: 16:00", WindowsNotices.lines("Leer", "Hora: 16:00"))
+        val long = "Leer ".repeat(20)
+        assertEquals("Hora: 16:00" to long, WindowsNotices.lines(long, "Hora: 16:00"))
+    }
 }
