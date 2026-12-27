@@ -19,6 +19,7 @@ import gtd.sync.SyncException
 import gtd.sync.ask
 import gtd.ui.DaysControl
 import gtd.ui.FetchException
+import gtd.ui.GameControl
 import gtd.ui.LanguageControl
 import gtd.ui.Platform
 import gtd.ui.Reminders
@@ -34,6 +35,7 @@ class AndroidPlatform(
     override val sync: SyncControl?,
     override val tasks: TasksControl?,
     override val days: DaysControl?,
+    override val game: GameControl,
     override val reminders: Reminders,
     override val language: LanguageControl,
     override val widgets: WidgetControl,

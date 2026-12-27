@@ -27,6 +27,11 @@ Deja un archivo por día en tu servidor, para que lo lea un resumen o un panel t
 > Estas dos opciones van **sin cifrar**, porque si no los otros programas no podrían leerlas. Están apagadas, eliges qué áreas se quedan
 > fuera, y se encienden en un solo teléfono.
 
+## Conexión con un juego
+
+Un juego del mismo teléfono puede leer cuántas cosas hiciste cada día, sin internet y sin ver cuáles eran. Está apagada, y se conecta comparando un
+código. Está en **Ajustes**, **Funciones**. [Cómo se conecta un juego](https://github.com/NOAFS/gtd-app/blob/main/docs/game.md) (en inglés).
+
 ## Un asistente que propone
 
 La app no lleva inteligencia artificial. Si quieres una, `urdimbre-assistant` es un programa aparte para el ordenador: la IA que elijas puede leer lo

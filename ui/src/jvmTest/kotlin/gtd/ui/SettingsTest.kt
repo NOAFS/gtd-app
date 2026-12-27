@@ -30,6 +30,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import gtd.core.Area
 import gtd.core.DaySharing
+import gtd.core.GameHero
+import gtd.core.GameState
+import gtd.core.GameVillage
 import gtd.core.Goal
 import gtd.core.Settings
 import gtd.sync.PostQuantum
@@ -200,6 +203,49 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Registro para otros programas").performScrollTo().performClick()
             onNodeWithText("Dejar de compartir y borrar los archivos").performScrollTo().performClick()
             onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
+        }
+    }
+
+    @Test fun aGameIsConnectedByComparingItsCode() {
+        sample()
+        val game = object : GameControl {
+            override var view by mutableStateOf(GameView())
+            override fun start() { view = GameView(GameStep.WAITING) }
+            override fun cancel() { view = GameView() }
+            override fun accept(code: String): Boolean {
+                if (code != view.code) return false
+                view = view.copy(step = GameStep.CONNECTED, code = null)
+                return true
+            }
+            override fun disconnect() { view = GameView() }
+            override suspend fun refresh() {
+                view = view.copy(state = GameState(GameHero("Ana", 3, 0.5), GameVillage(buildings = 1)))
+            }
+        }
+        phone(platform = object : Platform.Bare() { override val game = game }) {
+            touchIcon("Más opciones")
+            touch("Ajustes")
+            touch("Funciones")
+            onNodeWithText("Conexión con un juego").performScrollTo().performClick()
+            onNodeWithText("Apagada").assertExists()
+            onNodeWithText("Esencial: ", substring = true).assertExists()
+            shot("game")
+            onNodeWithText("Conectar un juego").performScrollTo().performClick()
+            shot("game-waiting")
+            runOnIdle { game.view = GameView(GameStep.COMPARING, "El Poblado", "org.example.village", "012345") }
+            onNodeWithText("012 345").assertExists()
+            onNodeWithText("org.example.village").assertExists()
+            shot("game-code")
+            touch("Es el mismo, conectar")
+            onNodeWithText("Héroe: Ana · nivel 3 · 50 % hasta el siguiente").assertExists()
+            onNodeWithText("Poblado: 1 edificio").assertExists()
+            shot("game-on")
+            runOnIdle { game.view = game.view.copy(problem = GameProblem.NOT_INSTALLED) }
+            onNodeWithText("El juego no está instalado", substring = true).assertExists()
+            onNodeWithText("Desconectar").performScrollTo().performClick()
+            onNodeWithText("¿Desconectar el juego?").assertExists()
+            onAllNodesWithText("Desconectar").onLast().performClick()
+            runOnIdle { assertEquals(GameStep.OFF, game.view.step) }
         }
     }
 

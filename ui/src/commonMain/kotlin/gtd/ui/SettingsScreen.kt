@@ -244,6 +244,12 @@ private fun FeatureSettings(ui: Ui) {
                 settings.penalties,
             ) { save(settings.copy(penalties = it)) }
         }
+        ui.platform.game?.let { game ->
+            OptionRow(
+                t("Conexión con un juego", "Connection with a game"),
+                if (game.view.step == GameStep.CONNECTED) game.view.name ?: t("Conectado", "Connected") else t("Apagada", "Off"),
+            ) { ui.nav.open(Route.Game) }
+        }
     }
 
     if (isChoosingRoutine) {

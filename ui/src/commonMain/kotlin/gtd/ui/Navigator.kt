@@ -51,6 +51,7 @@ sealed interface Route {
     @Serializable data object Sync : Route
     @Serializable data object Tasks : Route
     @Serializable data object Days : Route
+    @Serializable data object Game : Route
     @Serializable data object TaskOrder : Route
     @Serializable data object Closings : Route
     @Serializable data object ExampleAreas : Route

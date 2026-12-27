@@ -43,6 +43,8 @@ android {
         // Only for reflection, for debuggers and for certificates that are not used. The licences stay.
         resources { excludes += listOf("**/*.kotlin_builtins", "DebugProbesKt.bin", "org/bouncycastle/x509/*.properties", "META-INF/*.version") }
     }
+    // The game that connects in the tests, both without a phone and on a virtual one.
+    for (tests in listOf("test", "androidTest")) sourceSets.getByName(tests).java.directories += "src/shared-test/java"
     testOptions { unitTests { isIncludeAndroidResources = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
