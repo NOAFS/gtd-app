@@ -138,7 +138,8 @@ class Program:
 
     def connect(self, address, user, password):
         """From the first screen: «I already use the app», another server, and its four fields."""
-        self.tab(10)
+        # Two languages, seven parts of life, another one, «Start» and «I already have data».
+        self.tab(12)
         self.key("Return")
         time.sleep(1.5)
         self.tab(3)
