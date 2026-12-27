@@ -185,7 +185,7 @@ for stage, is_reached in stages.items():
         again = Cut(data.parent)
         begun = quiet = time.time()
         # Without opening the copies to look: Windows would not let the program change them meanwhile.
-        while time.time() < begun + 5 or time.time() < quiet + 2:
+        while time.time() < begun + 5 or time.time() < quiet + 4:
             if size("urdimbre.db") < 0 or size("gtd.db") > 100_000 or size("unfinished.db") >= 0:
                 quiet = time.time()
             assert time.time() < begun + 60 and again.process.poll() is None, f"It does not open after: {moment}"
@@ -195,6 +195,11 @@ for stage, is_reached in stages.items():
         assert everything <= there, f"{len(everything - there)} missing after: {moment}"
         # The old file still had the data, and is the good one: the new one, just as encrypted, stays in replaced-*.
         assert not list(data.glob("damaged*")), moment
-        check_nothing_readable(data.parent, "Naranjas", password)
+        said = [line for line in Path(f"{data.parent}.log").read_text(errors="replace").splitlines() if "could not" in line]
+        try:
+            check_nothing_readable(data.parent, "Naranjas", password)
+        except AssertionError:
+            print(f"cut at: {moment}", *said, sep="\n", flush=True)
+            raise
         print(f"ok: cut at: {moment}", flush=True)
-print("ok: cut off at any moment, nothing is lost and nothing stays readable")
+print("ok: cut off at any moment, nothing is lost and nothing stays readable", *said, sep="\n")
