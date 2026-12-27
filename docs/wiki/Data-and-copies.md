@@ -28,7 +28,7 @@ To bring one back, **Restore a copy**. It is added to what there is: nothing is 
 
 ## Password or PIN on opening
 
-It is off. It is set in **Password or PIN**, with at least 4 letters or numbers.
+It is off. It is set in **Password or PIN on opening**, with at least 4 letters or numbers.
 
 | | What it does | If you forget it |
 | --- | --- | --- |

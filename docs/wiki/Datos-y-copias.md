@@ -28,7 +28,7 @@ Para traer una de vuelta, **Recuperar una copia**. Se suma a lo que hay: no se b
 
 ## Contraseña o PIN al abrir
 
-Está apagado. Se pone en **Contraseña o PIN**, con al menos 4 letras o números.
+Está apagado. Se pone en **Contraseña o PIN al abrir**, con al menos 4 letras o números.
 
 | | Qué hace | Si la olvidas |
 | --- | --- | --- |
