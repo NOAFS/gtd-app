@@ -17,7 +17,8 @@ game() { "$adb" shell am start -W -f 0x10008000 -n $app.test/gtd.app.FakeGameAct
 goes_down_to() {
   for _ in 1 2 3 4 5; do
     look "$1"
-    ! grep -q "$2" "build/phone/$1.xml" || break
+    # What is further down can be in the list too, without a place.
+    ! grep -oP "<node[^>]* text=\"[^\"]*$2[^>]*" "build/phone/$1.xml" | grep -qvF 'bounds="[0,0][0,0]"' || break
     "$adb" shell input swipe 500 1500 500 800 500
     sleep 1
   done
