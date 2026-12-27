@@ -4,6 +4,7 @@ import java.awt.Frame;
 import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.SystemTray;
+import java.awt.Taskbar;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -44,8 +45,11 @@ public class WindowsNotice {
         var window = new JFrame("Urdimbre");
         window.setSize(400, 300);
         window.setVisible(true);
+        Thread.sleep(2_000);
         window.setExtendedState(Frame.ICONIFIED);
-        Thread.sleep(1_000);
+        Thread.sleep(2_000);
+        System.out.println("minimised: " + (window.getState() == Frame.ICONIFIED) + ", active: " + window.isActive()
+            + ", can call: " + Taskbar.getTaskbar().isSupported(Taskbar.Feature.USER_ATTENTION_WINDOW));
         notices.show("a", "Llamar al dentista", "Hora: 16:00", true);
         Thread.sleep(3_000);
         if (SystemTray.getSystemTray().getTrayIcons().length != 1) throw new IllegalStateException("There is no icon");

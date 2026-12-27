@@ -61,7 +61,7 @@ class WindowsNotices : Notices {
     /** Windows does not keep the ones of these icons in its list, so the window also calls from the taskbar until the person comes back. */
     private fun callAttention() {
         if (!Taskbar.isTaskbarSupported() || !Taskbar.getTaskbar().isSupported(Taskbar.Feature.USER_ATTENTION_WINDOW)) return
-        Frame.getFrames().filter { it.isVisible && !it.isActive }.forEach(Taskbar.getTaskbar()::requestWindowUserAttention)
+        Frame.getFrames().filter { it.isVisible && (!it.isActive || it.state == Frame.ICONIFIED) }.forEach(Taskbar.getTaskbar()::requestWindowUserAttention)
     }
 
     private fun newIcon(): TrayIcon {
