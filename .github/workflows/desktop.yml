@@ -18,8 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The run of Check that built the version 0.3.21 of the app.
-  APP_RUN: "52163158195"
+  # The run of Check that built the app to try it with.
+  APP_RUN: "52167432085"
 
 jobs:
   package:
