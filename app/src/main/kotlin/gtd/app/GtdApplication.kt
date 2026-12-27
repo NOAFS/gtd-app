@@ -105,6 +105,7 @@ class GtdApplication : Application(), SyncHost {
         }
         if (sync.status.isOn) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
+        if (sync.status.isOn) store.keepOwn()
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
         val days = ServerDays(SharedDays(db, { sync.account }))
         val reminders = AndroidReminders(this, store)

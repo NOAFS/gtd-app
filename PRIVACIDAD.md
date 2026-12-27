@@ -38,7 +38,7 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 
 ## Permisos
 
-- **Calendario**: solo si quieres ver las citas del día. Se leen en el aparato, y no se guardan ni se envían.
+- **Calendario**: solo si quieres ver las citas del día. Se leen en el aparato, y no se guardan ni se envían. Con tus datos solo se guarda el nombre y la cuenta de los calendarios que ocultas, para que un aparato nuevo empiece igual.
 - **Avisos, alarmas exactas y arrancar con el teléfono**: solo para los avisos que pongas.
 - **Huella y bloqueo del teléfono**: solo para abrir la app, si lo activas, o para confirmar que eres tú. Lo comprueba
   Android, y la app solo sabe si ha ido bien.
@@ -51,6 +51,7 @@ aparato, de sus siete copias diarias y, la siguiente vez que se sincroniza, de t
 en la papelera, lo hace sin esperar. Cada aparato guarda también una copia semanal y otra mensual, por si sus datos se
 dañan: lo eliminado sigue en ellas hasta que otra las sustituye, dos meses como mucho si sigues abriendo la app. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
 se eliminan entre 30 y 40 días después. Queda que ese día se hizo algo, sin su nombre ni sus notas, para las estadísticas.
+«Eliminar para siempre» también permite no dejar nada en las estadísticas, o conservar solo su nombre.
 
 Un aparato que no abre la app, o que no se sincroniza, conserva lo que tenía hasta que lo haga. Los archivos que exportas
 los borras tú. Para quitarlo todo, desinstala la app y borra la carpeta cifrada. En tu servidor, desactivar «Tareas de Nextcloud» o el «Registro para otros programas» borra sus archivos.

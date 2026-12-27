@@ -1,0 +1,9 @@
+• Contraseña o PIN al abrir, y datos cifrados en el ordenador.
+• Varios avisos por acción, y otro a medio plazo.
+• Lo apuntado con fecha sale en Hoy y en la bandeja.
+• Al abrir puede preguntar por lo que quedó sin marcar.
+• Al completar hacen falta todos los valores, en una ventana más ancha.
+• Al borrar un área o eliminar para siempre, eliges qué queda.
+• Enlaces para añadir o marcar, con confirmación.
+• Copia semanal y mensual.
+• En el ordenador, una versión anterior ya no abrirá los datos.

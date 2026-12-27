@@ -42,6 +42,9 @@ as private as before.
 - «Erase for good» writes a change of its own, `erase`, which acts as `delete` and makes every device
   erase it as soon as it arrives, also in what arrives later. Versions before 0.3.15 do not
   know it: they stop, and go on after updating.
+- «Erase for good» also asks what stays of what was done. By default a `kept` without a name; with only the name,
+  its `named` stops the devices from erasing it later (versions before 0.3.22 do not know it, and erase it); with
+  nothing, the `kept` is deleted and the records are cancelled, so only their dates and an id are left in the changes.
 - The daily copies on the device are erased too, and the free parts of the files are written over.
 - A weekly and a monthly copy are kept as they were, because going back to them is going back to that day. A daily
   copy that is no longer needed becomes the weekly one if the last is a week older, and that one the monthly one in

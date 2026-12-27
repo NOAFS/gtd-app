@@ -78,6 +78,7 @@ class Program(
     val reminders = DesktopReminders(store, notices, bring = { background.bring(BRING_LIMIT) })
 
     init {
+        if (sync.status.isOn) store.keepOwn()
         store.remindAndShowAppointmentsByDefault()
         store.onRemindersChanged = reminders::update
         db.listen {

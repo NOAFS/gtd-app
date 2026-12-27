@@ -123,15 +123,19 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     }
 
     ui.noting?.let { NotingDialog(it) { ui.noting = null } }
+    nav.asked?.let { ConfirmAsked(ui, it) }
 
     val route = nav.route
     val isStarting = !store.hasStarted && route == null
     // Only from Today: whoever comes to write something down is not kept waiting.
-    val canAsk = route == null && !isStarting && nav.tab == Tab.TODAY && store.shownDay == store.today && ui.noting == null
+    val canAsk = route == null && !isStarting && nav.tab == Tab.TODAY && store.shownDay == store.today && ui.noting == null && nav.asked == null
     val asks = canAsk && remember(store.data, store.today) { store.hasToAsk() }
     if (asks) LaunchedEffect(store.today) { nav.open(Route.Unmarked) }
     // While giving something a time or writing, its own screen asks, or it waits until one has finished. One question at a time.
-    if (!isStarting && !asks && route !is Route.EditAction && route !is Route.Capture && route != Route.Unmarked) OfferReminders(ui)
+    if (!isStarting && !asks && route !is Route.EditAction && route !is Route.Capture && route != Route.Unmarked && nav.asked == null) {
+        val calendar = platform.calendar
+        if (canAsk && store.offersAppointments && calendar != null) OfferAppointments(ui, calendar) else OfferReminders(ui)
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {

@@ -56,6 +56,8 @@ data class Kept(
     val minutes: Int? = null,
     /** The nearest one it was in. */
     val area: String? = null,
+    /** The person wants its name to stay, also after the action is erased. */
+    val named: Boolean = false,
 ) : Entity
 
 /** What an action gave, or took away if [times] is negative, by one day. */

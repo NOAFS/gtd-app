@@ -102,8 +102,7 @@ class DesktopReminders(
         }
         // Also if the clock goes back.
         seen = time
-        val left = if (isOn) store.data.agenda.today(store.today).pending.mapTo(HashSet()) { it.action.id } else emptySet()
-        for (id in shown.filter { (id, day) -> id !in left || day != store.today }.keys) hide(id)
+        for (id in shown.filter { (id, day) -> !isOn || !store.data.agenda.isStillRecalled(day, store.today, id) }.keys) hide(id)
         plan(time, isOn)
     }
 
@@ -139,7 +138,11 @@ class DesktopReminders(
 
     private fun open(id: String) {
         hide(id)
-        wanted = if (store.data.actions[id]?.steps?.values?.any { !it.done } == true) Wanted.Action(id) else Wanted.Today
+        val hasSteps = store.data.actions[id]?.steps?.values?.any { !it.done } == true
+        store.refreshDay()
+        // Before its last day, what has one is not in Today yet.
+        val isInToday = store.data.agenda.today(store.today).toDo(id) != null
+        wanted = if (hasSteps || !isInToday) Wanted.Action(id) else Wanted.Today
     }
 
     private fun complete(id: String) {

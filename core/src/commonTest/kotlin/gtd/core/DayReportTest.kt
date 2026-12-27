@@ -118,12 +118,16 @@ class DayReportTest {
         assertEquals("old", offered("casa", "t"))
         assertEquals("tagged", offered("t", "casa"))
         assertEquals("new", offered("jardin", "casa"))
-        assertNull(offered("deleted"))
+        // With nothing left in the order, the most important of the rest, and then what is due first.
+        assertEquals("loose", offered("deleted"))
         // What is never offered counts above any order, also by an area above or for what is in the list by something else.
         fun without(vararg never: String) = of(*base, Settings(taskOrder = listOf("t", "casa"), taskNever = never.toSet())).taskByOrder(march(10))?.id
         assertEquals("old", without("t", "deleted"))
         assertEquals("tagged", without("casa"))
-        assertNull(without("t", "casa"))
+        assertEquals("loose", without("t", "casa"))
+        val rest = arrayOf(Action("later", "later", start, due = march(30)), Action("sooner", "sooner", start, due = march(20)), Action("minor", "minor", start, Importance.IMPROVEMENT, due = march(12)))
+        assertEquals("sooner", of(*rest, Settings(taskOrder = listOf("casa"))).taskByOrder(march(10))?.id)
+        assertEquals("minor", of(rest.last(), Settings(taskOrder = listOf("casa"))).taskByOrder(march(10))?.id)
         val done = of(*base, Settings(taskOrder = listOf("casa")), records = listOf(done("old", march(9), null)))
         assertEquals("new", done.taskByOrder(march(10))?.id)
 
@@ -140,6 +144,7 @@ class DayReportTest {
         assertEquals("loose", offeredOn(10))
         assertEquals("loose", offeredOn(15))
         assertEquals("new", offeredOn(16))
+        assertEquals("new", offeredOn(10, worked.settings.copy(orderComesFirst = true)))
         assertNull(offeredOn(10, worked.settings.copy(taskOfTheDay = false)))
     }
 }

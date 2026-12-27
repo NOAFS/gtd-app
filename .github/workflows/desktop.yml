@@ -19,7 +19,7 @@ concurrency:
 
 env:
   # The run of Check that built the app to try it with.
-  APP_RUN: "52167432085"
+  APP_RUN: "52180027080"
 
 jobs:
   package:
@@ -71,7 +71,9 @@ jobs:
           test "${PIPESTATUS[0]}" = 0
       - name: Say the result where it can be read without downloading anything
         if: always()
-        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt notice.txt failed.png desktop.png windows-notice.png
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt notice.txt failed.png desktop.png
+      - if: always()
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py windows-notice.png
 
   phone:
     needs: package

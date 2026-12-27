@@ -41,12 +41,12 @@ comparing a code. It is in **Settings**, **Features**. [How a game connects](htt
 ## An assistant that suggests
 
 The app has no artificial intelligence. If you want one, `urdimbre-assistant` is a separate program for the computer: the AI that you choose can read
-what you allow and **suggest** changes. Each suggestion waits in the inbox until you accept or discard it. What it reads leaves the encryption, so
+what you allow and **suggest** changes. Each suggestion waits in the inbox until you accept or discard it. If it is to delete something or move it to a closed place, the app warns you and waits five seconds. What it reads leaves the encryption, so
 read first [what to know before using it](https://github.com/NOAFS/gtd-app/blob/main/docs/assistant.md).
 
 ## Links
 
-From a note or another app, these addresses open Urdimbre. They only show things: none of them changes anything.
+From a note or another app, these addresses open Urdimbre:
 
 ```
 urdimbre://today    urdimbre://next    urdimbre://areas    urdimbre://review
@@ -54,3 +54,12 @@ urdimbre://capture?text=Buy%20milk
 ```
 
 **Copy link**, in the menu of an action, a project or a goal, gives its own.
+
+Another two add something or mark it as done. They always ask first, because anybody can write a link:
+
+```
+urdimbre://new?text=Buy%20milk&due=2027-01-31&time=18:00
+urdimbre://done/…
+```
+
+The date and the time are optional. The second one takes what comes after `action/` in the copied link of the action.

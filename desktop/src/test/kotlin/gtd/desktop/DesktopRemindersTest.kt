@@ -7,6 +7,8 @@ import gtd.core.Measure
 import gtd.core.Step
 import gtd.data.Database
 import gtd.ui.AppStore
+import gtd.ui.CalendarName
+import gtd.ui.Language
 import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -16,6 +18,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.toKotlinLocalDateTime
 
@@ -38,11 +41,13 @@ class DesktopRemindersTest {
     private val reminders = DesktopReminders(store, notices, { time }) { whenBringing() }
 
     init {
+        Language.isOnComputer = true
         store.remindAndShowAppointmentsByDefault()
         db.listen { reminders.update() }
     }
 
     @AfterTest fun close() {
+        Language.isOnComputer = false
         reminders.close()
         db.close()
     }
@@ -122,6 +127,26 @@ class DesktopRemindersTest {
         // Touched twice, or when it is no longer there.
         notices.onDone("a")
         assertTrue(news().isEmpty())
+    }
+
+    @Test
+    fun `the computer does not decide the calendars of the others, and hides the ones that they hide`() = runBlocking {
+        store.showAppointments(false)
+        store.showAppointments(true)
+        store.keepOwn()
+        assertNull(store.data.settings.appointments)
+        val work = CalendarName("trabajo", "Trabajo", "Nextcloud")
+        val home = CalendarName("casa", "Casa", "Nextcloud")
+        store.meetCalendars { error("Nobody has said anything yet") }
+        store.save(store.data.settings.copy(hiddenCalendars = setOf("Trabajo\nana@example.org")))
+        store.meetCalendars { emptyList() }
+        store.meetCalendars { listOf(work, home) }
+        assertEquals(setOf("trabajo"), store.hiddenCalendars)
+        // From then on, each one has its own.
+        store.showCalendar("trabajo", true, listOf(work, home))
+        store.meetCalendars { listOf(work, home) }
+        assertTrue(store.hiddenCalendars.isEmpty())
+        assertEquals(setOf("Trabajo\nana@example.org"), store.data.settings.hiddenCalendars)
     }
 
     @Test

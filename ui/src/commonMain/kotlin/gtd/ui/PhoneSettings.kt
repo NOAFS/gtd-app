@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.core.Horizon
+import gtd.core.Settings
 import gtd.data.Database
 import gtd.sync.PostQuantum
 
@@ -101,15 +102,108 @@ open class PhoneSettings(val db: Database) {
     fun showAppointments(on: Boolean) {
         setLocal(APPOINTMENTS, if (on) "yes" else "no")
         showsAppointments = on
+        if (offersAppointments) answerAppointments()
+        if (!Language.isOnComputer) share { copy(appointments = on) }
     }
 
     /** The calendars whose appointments are not wanted on this phone. */
     var hiddenCalendars by mutableStateOf(db.local(HIDDEN_CALENDARS)?.split('\n')?.toSet().orEmpty())
         private set
 
-    fun showCalendar(id: String, on: Boolean) {
-        hiddenCalendars = if (on) hiddenCalendars - id else hiddenCalendars + id
-        setLocal(HIDDEN_CALENDARS, hiddenCalendars.joinToString("\n").ifEmpty { null })
+    /** [all] are those of this phone, to be able to say to another one which are hidden. */
+    fun showCalendar(id: String, on: Boolean, all: List<CalendarName>) {
+        hide(if (on) hiddenCalendars - id else hiddenCalendars + id)
+        shareCalendars(all)
+    }
+
+    private fun hide(ids: Set<String>) {
+        hiddenCalendars = ids
+        setLocal(HIDDEN_CALENDARS, ids.joinToString("\n").ifEmpty { null })
+    }
+
+    /** A computer has those of the server, which are not all that a phone can have, so it does not speak for the others. */
+    private fun shareCalendars(all: List<CalendarName>) {
+        if (Language.isOnComputer) return
+        share { copy(hiddenCalendars = all.filter { it.id in this@PhoneSettings.hiddenCalendars }.mapTo(LinkedHashSet()) { it.shared }) }
+    }
+
+    /** The first time that the calendars of this device are shown. A phone says which it hides, and a computer hides the same. */
+    suspend fun meetCalendars(read: suspend () -> List<CalendarName>) {
+        val others = db.snapshot.settings.hiddenCalendars
+        if (!Language.isOnComputer) {
+            if (others == null) shareCalendars(read())
+            return
+        }
+        if (others == null || db.local(HAS_MET_CALENDARS) != null) return
+        val all = read()
+        // Without connection it is left for another time.
+        if (all.isEmpty()) return
+        hideAsOthers(all)
+        setLocal(HAS_MET_CALENDARS, "yes")
+    }
+
+    /** Hides here the calendars that are hidden on the other devices, if nothing has been chosen on this one. */
+    internal fun hideAsOthers(all: List<CalendarName>) {
+        val names = db.snapshot.settings.hiddenCalendars
+        if (hiddenCalendars.isNotEmpty() || names == null) return
+        // The account has another name on a computer.
+        val bare = names.map { it.substringBefore('\n') }.takeIf { Language.isOnComputer }.orEmpty()
+        hide(all.filter { it.shared in names || it.name in bare }.mapTo(LinkedHashSet()) { it.id })
+    }
+
+    private val CalendarName.shared get() = "$name\n$account"
+
+    // What a new device takes from the others, once
+
+    /** Says to the devices to come what has been chosen here. */
+    private fun share(change: Settings.() -> Settings) {
+        val before = db.snapshot.settings
+        val after = before.change()
+        if (after != before) trying { db.write { put(after) } }
+    }
+
+    /** Whether the others show the appointments of the day, and this device has not been asked about it yet. */
+    var offersAppointments by mutableStateOf(db.local(OFFERS_APPOINTMENTS) != null)
+        private set
+
+    fun answerAppointments() {
+        setLocal(OFFERS_APPOINTMENTS, null)
+        offersAppointments = false
+    }
+
+    /**
+     * This device has joined the others. The first time, it takes the look and the calendars that they have,
+     * unless something else has already been chosen here. From then on each one has its own.
+     */
+    fun beginLikeOthers() {
+        if (db.local(IS_KNOWN) != null) return
+        val others = db.snapshot.settings
+        if (db.local(LOOK) == null) Look.entries.firstOrNull { it.name == others.look }?.let {
+            setLocal(LOOK, it.name)
+            look = it
+        }
+        if (db.local(ACCENT) == null) Accent.read(others.accent)?.let {
+            setLocal(ACCENT, "$it")
+            accent = it
+            onAccentChanged()
+        }
+        if (others.appointments == true && !showsAppointments) {
+            setLocal(OFFERS_APPOINTMENTS, "yes")
+            offersAppointments = true
+        }
+        setLocal(IS_KNOWN, "yes")
+    }
+
+    /** This device was already one of them: it keeps what it has, and says it if no other has. */
+    fun keepOwn() {
+        if (db.local(IS_KNOWN) != null) return
+        setLocal(IS_KNOWN, "yes")
+        share {
+            copy(
+                look = look ?: db.local(LOOK), accent = accent ?: db.local(ACCENT),
+                appointments = appointments ?: true.takeIf { showsAppointments && !Language.isOnComputer },
+            )
+        }
     }
 
     /** Whether this phone gives reminders. Null if the person has not said. */
@@ -147,6 +241,7 @@ open class PhoneSettings(val db: Database) {
     fun changeLook(new: Look) {
         setLocal(LOOK, new.name)
         look = new
+        share { copy(look = new.name) }
     }
 
     var accent by mutableStateOf(Accent.read(db.local(ACCENT)) ?: Accent.TERRACOTTA)
@@ -160,6 +255,7 @@ open class PhoneSettings(val db: Database) {
         if (!isFinal) return
         setLocal(ACCENT, "$new")
         onAccentChanged()
+        share { copy(accent = "$new") }
     }
 
     private companion object {
@@ -170,6 +266,9 @@ open class PhoneSettings(val db: Database) {
         const val GROUPING = "nextGrouping"
         const val APPOINTMENTS = "appointments"
         const val HIDDEN_CALENDARS = "hiddenCalendars"
+        const val OFFERS_APPOINTMENTS = "offersAppointments"
+        const val IS_KNOWN = "isKnown"
+        const val HAS_MET_CALENDARS = "hasMetCalendars"
         const val REMINDERS = "reminders"
         const val HIDDEN_IN_RECENTS = "hiddenInRecents"
         const val DRAFT = "draft"

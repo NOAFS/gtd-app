@@ -32,5 +32,6 @@ data class Proposal(
     val time: Long = 0,
 ) : Entity
 
+/** A version that does not know one of them reads [NEW_ACTION], which without a name cannot be accepted. */
 @Serializable
-enum class ProposalKind { NEW_ACTION, NEW_PROJECT, CHANGE, DONE, SOMEDAY }
+enum class ProposalKind { NEW_ACTION, NEW_PROJECT, CHANGE, DONE, SOMEDAY, DELETE }

@@ -27,7 +27,7 @@ color, y el idioma, español o inglés, sea cual sea el del teléfono. Solo camb
 ## Avisos
 
 En cuanto algo tiene hora, la app pregunta si este teléfono debe avisarte. Se cambia en Ajustes, **Funciones**. Una acción avisa a su hora y,
-con **Añadir otro aviso**, a todas las demás que quieras, hasta que la hagas. No insisten. El botón **Hecho** la completa sin abrir la app, y antes pregunta los
+con **Añadir otro aviso**, a todas las demás que quieras, hasta que la hagas. No insisten. Lo que dura varios días avisa el primero, a la mitad y el último: de lunes a domingo, también el miércoles. Un aviso se queda hasta que la hagas o vuelva a tocar. El botón **Hecho** la completa sin abrir la app, y antes pregunta los
 valores si la acción los anota. Si llegan tarde, toca en Ajustes
 **Permitir la hora exacta**.
 

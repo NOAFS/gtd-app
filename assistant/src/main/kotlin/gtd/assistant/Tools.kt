@@ -253,7 +253,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
         if (data.place(id) == null || isPrivate(id)) throw ToolException("There is no area or project with the id $id")
     }
 
-    /** What is put in something closed is not seen again, and the person would not know why. */
+    /** What is new and goes in something closed is never seen, and the person would not know why. To move there what exists, the app warns first. */
     private fun checkOpenPlace(id: String) {
         checkPlace(id)
         if (data.placesAbove(id).any { it.statusAt(today) == Status.CLOSED }) throw ToolException("The area or project with the id $id is closed")
@@ -278,7 +278,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
             visibleFrom = a.date("visible_from"),
             minutes = a.number("minutes", 1..1440),
             importance = a.choice("importance", Importance.entries.map { it.name.lowercase() })?.let { Importance.valueOf(it.uppercase()) },
-            place = a.text("place", MAX_ID)?.also(::checkOpenPlace),
+            place = a.text("place", MAX_ID)?.also { if (kind == ProposalKind.CHANGE) checkPlace(it) else checkOpenPlace(it) },
             steps = a.texts("steps", 30, MAX_NAME),
             time = db.now(),
         )
@@ -388,6 +388,10 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
                 "propose_someday", "Suggest leaving it for someday", "Suggests setting an action aside for someday. The person decides in the app.", false,
                 schema(ID, REASON, required = listOf("id")),
             ) { a, by -> propose(ProposalKind.SOMEDAY, a, by) },
+            Tool(
+                "propose_delete", "Suggest deleting", "Suggests deleting an action. The person decides in the app, after a warning.", false,
+                schema(ID, REASON, required = listOf("id")),
+            ) { a, by -> propose(ProposalKind.DELETE, a, by) },
             Tool(
                 "withdraw_proposal", "Withdraw a proposal", "Takes back a proposal that is still waiting.", false,
                 schema("proposal_id" to text("Its id"), required = listOf("proposal_id")),

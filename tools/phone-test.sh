@@ -162,6 +162,7 @@ shows paused-open 'Complete Swim'
 touch_text paused-open 'Complete Swim'
 # It has something to note.
 shows paused-questions 'Energy: 4'
+touch_text paused-questions 'Energy: 4'
 touch_text paused-questions Done
 # It stays marked for a moment, and then it goes with what is done.
 sleep 6
@@ -271,8 +272,8 @@ shows pin-menu 'Settings'
 touch_text pin-menu 'Settings'
 shows pin-settings 'Data and copies'
 touch_text pin-settings 'Data and copies'
-shows pin-data 'Password or PIN'
-touch_text pin-data 'Password or PIN'
+shows pin-data 'Password or PIN on opening'
+touch_text pin-data 'Password or PIN on opening'
 shows pin-off 'Set a password or a PIN'
 touch_text pin-off 'Set a password or a PIN'
 shows pin-new 'New password or PIN'

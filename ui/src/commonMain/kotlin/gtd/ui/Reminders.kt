@@ -94,7 +94,7 @@ internal fun ReminderSettings(ui: Ui, reminders: Reminders) {
     val turnOn = rememberTurnOnReminders(ui, reminders)
     SwitchRow(
         here("Avisos en este teléfono", "Reminders on this phone"),
-        t("Solo de lo que tenga hora: un aviso a cada hora que le pongas. No insisten.", "Only for what has a time: one reminder at each time you give it. They do not insist."),
+        t("Solo de lo que tenga hora: un aviso a cada hora que le pongas. Si dura varios días, el primero, a la mitad y el último.", "Only for what has a time: one reminder at each time you give it. If it takes several days, on the first one, halfway and on the last one."),
         store.remindsHere == true,
     ) { if (it) turnOn() else store.remindHere(false) }
     if (store.remindsHere == true) reminders.limits?.let { Hint(it) }

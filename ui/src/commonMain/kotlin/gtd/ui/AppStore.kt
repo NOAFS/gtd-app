@@ -52,6 +52,9 @@ import kotlin.time.Instant
 /** Puts back what was just done. */
 typealias Undo = () -> Unit
 
+/** What stays of an action that is erased for good. */
+enum class Trace { NOTHING, NO_NAME, NAME }
+
 /** What the screens read and do. Every action is saved at once and returns how to undo it. */
 class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettings(db) {
     var data by mutableStateOf(db.snapshot)
@@ -397,11 +400,27 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     fun recentlyDeleted(): List<Entity> = db.deletedInLastDays(DAYS_IN_TRASH)
 
     /** For good: nothing can bring back [entities], which had already been deleted. */
-    fun erase(entities: List<Entity>) = write {
-        entities.forEach(::erase)
-        // What is kept of an action for the statistics stays, without its name.
-        entities.filterIsInstance<Action>().mapNotNull { data.kept[it.id] }.filter { it.name.isNotEmpty() }.forEach { put(it.copy(name = "")) }
+    fun erase(entities: List<Entity>, trace: Trace = Trace.NO_NAME): Boolean {
+        val actions = entities.filterIsInstance<Action>()
+        val isDone = write {
+            entities.forEach(::erase)
+            for (action in actions) data.kept[action.id]?.let { kept ->
+                put(if (trace == Trace.NAME) kept.copy(name = action.name, named = true) else kept.copy(name = "", named = false))
+            }
+        }
+        // Afterwards, because what is replaced is written over at once, and what is only deleted waits.
+        if (!isDone || trace != Trace.NOTHING) return isDone
+        return write {
+            for (action in actions) {
+                data.kept[action.id]?.let(::delete)
+                val marks = data.records.of(action.id).mapTo(HashSet()) { it.id }
+                if (marks.isNotEmpty()) add(cancelling(action.id, marks, today))
+            }
+        }
     }
+
+    /** Whether erasing [entity] leaves anything to choose about: it was done some time. */
+    fun hasTrace(entity: Entity): Boolean = entity is Action && (entity.id in data.kept || data.records.of(entity.id).isNotEmpty())
 
     fun setStatus(entity: Entity, status: Status, waitingFor: String = ""): Undo {
         val change = mapOf(today to status)

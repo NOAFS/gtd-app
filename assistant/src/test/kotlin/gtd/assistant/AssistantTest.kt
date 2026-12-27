@@ -120,7 +120,7 @@ class ToolsTest {
         }
         assertFailsWith<ToolException> { call("list_inbox", privacy = privacy) }
         val missing = assertFailsWith<ToolException> { call("get_action", """{"id":"nothing"}""", privacy) }.message!!
-        for (tool in listOf("get_action", "propose_done", "propose_change", "propose_someday")) {
+        for (tool in listOf("get_action", "propose_delete", "propose_done", "propose_change", "propose_someday")) {
             // Not even that it exists is said.
             assertEquals(
                 missing.replace("nothing", "doctor"),
@@ -186,10 +186,14 @@ class ToolsTest {
     }
 
     @Test
-    fun `nothing can be sent to a closed place, where nobody would see it again`() {
+    fun `nothing new can go in a closed place, and moving or deleting are only suggested`() {
         db.write { put(db.snapshot.projects.getValue("works").copy(status = mapOf(day to Status.CLOSED))) }
-        assertFailsWith<ToolException> { call("propose_change", """{"id":"doctor","place":"works"}""") }
+        assertFailsWith<ToolException> { call("propose_action", """{"name":"x","place":"works"}""") }
         assertTrue(db.snapshot.proposals.isEmpty())
+        call("propose_change", """{"id":"doctor","place":"works"}""")
+        call("propose_delete", """{"id":"doctor","reason":"Ya no hace falta"}""")
+        assertEquals(setOf(ProposalKind.CHANGE, ProposalKind.DELETE), db.snapshot.proposals.values.map { it.kind }.toSet())
+        assertTrue("doctor" in db.snapshot.actions)
     }
 }
 

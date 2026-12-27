@@ -28,7 +28,7 @@ Para traer una de vuelta, **Recuperar una copia**. Se suma a lo que hay: no se b
 
 ## Contraseña o PIN al abrir
 
-Está apagado. Se pone en **Contraseña o PIN**, con al menos 4 letras o números.
+Está apagado. Se pone en **Contraseña o PIN al abrir**, con al menos 4 letras o números.
 
 | | Qué hace | Si la olvidas |
 | --- | --- | --- |
@@ -40,4 +40,4 @@ Si no sincronizas, guarda antes una copia cifrada: es lo único que te quedaría
 ## Borrar
 
 Lo que borras se queda 30 días en la **Papelera**. Después se elimina de verdad, también de las copias diarias y de tu servidor.
-**Eliminar para siempre** lo hace sin esperar. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).
+**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).

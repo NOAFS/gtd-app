@@ -28,7 +28,7 @@ To bring one back, **Restore a copy**. It is added to what there is: nothing is 
 
 ## Password or PIN on opening
 
-It is off. It is set in **Password or PIN**, with at least 4 letters or numbers.
+It is off. It is set in **Password or PIN on opening**, with at least 4 letters or numbers.
 
 | | What it does | If you forget it |
 | --- | --- | --- |
@@ -40,4 +40,4 @@ If you do not synchronise, save an encrypted copy first: it is all you would hav
 ## Deleting
 
 What you delete stays in the **Trash** for 30 days. Then it is erased for good, also from the daily copies and from your server. **Erase for
-good** does it without waiting. It stays in the weekly and the monthly copy of the device until others take their place, two months at most. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).
+good** does it without waiting, and asks what to leave in the statistics: nothing, that something was done without saying what, or only the name. It stays in the weekly and the monthly copy of the device until others take their place, two months at most. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).
