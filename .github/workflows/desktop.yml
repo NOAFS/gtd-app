@@ -2,7 +2,7 @@ name: Program for the computer
 # Only on request, or when the program or this file changes, to spare the free minutes: those of Windows count double.
 on:
   push:
-    paths: [".github/workflows/desktop.yml", "desktop/src/main/**"]
+    paths: [".github/workflows/desktop.yml", "desktop/src/main/**", "tools/WindowsNotice.java"]
   workflow_dispatch:
     inputs:
       release:
