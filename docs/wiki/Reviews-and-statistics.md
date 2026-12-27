@@ -30,5 +30,5 @@ With time, the app tells you how many outcomes you usually plan, how many work o
 In **Review**, **Statistics**, by week, month or year: what you did, the time according to your estimates, how it is shared among the
 areas, and how each habit goes. Touch an area to see what adds up to it.
 
-The **History** of a routine shows each day. Touch one to go to it and correct it. What you skipped, postponed or had paused does
+The **History** of a routine shows each day. For something you want to avoid, it says how many of the last 30 days you overcame. Touch one to go to it and correct it. What you skipped, postponed or had paused does
 not count against you.

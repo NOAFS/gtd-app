@@ -30,5 +30,5 @@ Con el tiempo, la app te dice cuántos resultados sueles planear, cuántos salen
 En **Revisión**, **Estadísticas**, por semana, mes o año: lo que has hecho, el tiempo según tus estimaciones, cómo se reparte entre las
 áreas y cómo va cada hábito. Toca un área para ver qué le suma.
 
-El **Historial** de una rutina enseña cada día. Toca uno para ir a él y corregirlo. Lo que saltaste, aplazaste o tenías en pausa no
+El **Historial** de una rutina enseña cada día. Si es algo que quieres evitar, dice cuántos de los últimos 30 días has superado. Toca uno para ir a él y corregirlo. Lo que saltaste, aplazaste o tenías en pausa no
 cuenta en contra.
