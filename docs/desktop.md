@@ -16,16 +16,42 @@ Checked on 2026-12-24 with Nextcloud 35.0.4:
 
 ## Where the secrets are
 
-| | Password of the server and key of the folder | Tasks |
+| | Password of the server and key of the folder | Tasks, and the copies that the program makes |
 | --- | --- | --- |
-| Windows | `sync.secret`, encrypted with a key that Windows (DPAPI) ties to the user's account | `data/gtd.db`, readable by who can read the user's files |
-| Linux, with a keyring | The same, with the key in the keyring (GNOME, KDE and others, through libsecret) | The same |
-| Linux, without one | The key is in `sync.key`, that only the user can read | The same |
+| Windows | `sync.secret`, encrypted with a key that comes from the one of the tasks | `data/urdimbre.db` and `copies`, encrypted (ChaCha20-Poly1305, by SQLite3 Multiple Ciphers) with a random key. That one is in `data.key`, wrapped with another that Windows (DPAPI) ties to the user's account, in `data-system.key` |
+| Linux, with a keyring | The same | The same, with the second key in the keyring (GNOME, KDE and others, through libsecret) |
+| Linux, without one | The same | The second key is in `data-system.key`, that only the user can read: the disk is where the key is, so only a password on opening protects them. The settings say so |
 
 They are in `%LOCALAPPDATA%\urdimbre` and `~/.local/share/urdimbre`, or where `URDIMBRE_HOME` says. The encryption
-password itself is never kept. Whoever gets a disk that is not encrypted can read the tasks, so on a laptop
-it is worth encrypting the whole disk. If a computer is lost, change the encryption password from a phone
+password itself is never kept. If a computer is lost, change the encryption password from a phone
 and remove the device in Nextcloud, in Security.
+
+### A password or a PIN on opening
+
+It is optional, and off. It is not only a door: `data.key` is then wrapped with what comes from the system **and** from
+the password (scrypt, 64 MB), so without both nothing opens.
+
+| Who | Without a password | With one |
+| --- | --- | --- |
+| Whoever takes the disk, or copies the folder | Nothing can be read, except in a Linux without a keyring | Nothing can be read. In a Linux without a keyring they can try passwords, so a short PIN does not last |
+| Whoever sits at the computer with the session open | Can open the program | Cannot |
+| A program that runs with the account of the user | Can ask the system for the key, as this one does | Has to wait until the password is written, and then can take it |
+
+Nobody can recover a password. The **recovery key**, 14 groups of 4 letters and numbers that the settings show, is the
+key of the data: it opens them without the password and without the system, also in another computer. Without either,
+"Start again" sets the data aside, encrypted, in `aside-<time>`, and opens the program empty, to connect it again.
+
+### Coming from a version that did not encrypt
+
+The first time, the program encrypts what there is, copies included. The earlier file is the good one until everything
+has been copied and compared, and then a single transaction empties it, so whatever moment it is cut off, the next
+opening goes on. The emptied `data/gtd.db` stays, so that an earlier version says that the data are newer instead of
+opening an empty program: to go back, that version needs an empty folder and to connect again.
+
+What it cannot do is erase what the disk kept of the earlier files, above all in an SSD, nor the folders `damaged-*`
+that earlier versions put aside. For that, encrypt the whole disk.
+
+The assistant (`assistant`) is another program, with a copy of the data of its own, that is not encrypted.
 
 It trusts the certificates that the system trusts, for servers at home.
 

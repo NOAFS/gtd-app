@@ -10,7 +10,9 @@ estadísticas de uso, ni rastreo.
 
 Lo que escribes y marcas (tareas, hábitos, áreas, metas, notas y registros, que pueden ser de tu salud si tú los
 escribes) se queda en el espacio de la app en tu teléfono u ordenador, con las copias que hace sola. Android no deja que
-otras apps lo lean, y la app no deja que Android se lo lleve a una copia en la nube.
+otras apps lo lean, y la app no deja que Android se lo lleve a una copia en la nube. En el ordenador va cifrado, con una
+llave que guarda Windows o el llavero de Linux. En un Linux sin llavero la llave está junto a los datos, y ahí solo los
+protege poner una contraseña al abrir.
 
 Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo. No se envía a nadie.
 
@@ -35,6 +37,8 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 
 - **Calendario**: solo si quieres ver las citas del día. Se leen en el aparato, y no se guardan ni se envían.
 - **Avisos, alarmas exactas y arrancar con el teléfono**: solo para los avisos que pongas.
+- **Huella y bloqueo del teléfono**: solo para abrir la app, si lo activas, o para confirmar que eres tú. Lo comprueba
+  Android, y la app solo sabe si ha ido bien.
 - **Internet**: solo para lo que dice el apartado de arriba.
 
 ## Cuánto se guarda y cómo se borra

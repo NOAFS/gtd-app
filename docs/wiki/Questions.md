@@ -21,7 +21,9 @@ finds it and says how it is.
 
 **It says that another phone has a newer version.** Update this one. Nothing is lost meanwhile.
 
-**I have forgotten the encryption password.** Nobody can recover it. If a device still works, change it there.
+**I have forgotten the encryption password.** Nobody can recover it. If a device still works, change it there: touch **I have forgotten it** and confirm that it is you with the fingerprint or the lock of the phone.
+
+**I have forgotten the password or the PIN with which I open the app.** See [Password or PIN on opening](Data-and-copies#password-or-pin-on-opening).
 
 **The app closed by itself.** Settings, **About**, **Unexpected closings** keeps the reason. It is not sent to anybody: you decide whether to
 [tell us](https://github.com/NOAFS/gtd-app/issues). Issues are public, so do not write anything private.
