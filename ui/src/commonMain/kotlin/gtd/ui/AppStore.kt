@@ -24,8 +24,10 @@ import gtd.core.RecordType
 import gtd.core.Review
 import gtd.core.Rewards
 import gtd.core.Status
+import gtd.core.Step
 import gtd.core.Tag
 import gtd.core.Timeline
+import gtd.core.Unmarked
 import gtd.core.at
 import gtd.core.effectiveDay
 import gtd.core.inside
@@ -43,6 +45,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -108,9 +111,11 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
             .copy(measures = measures, note = note)
         val action = data.actions[pending.action.id]
         if (action != null && !action.isRoutine && choice(day).task == action.id) return markDay(day, record)
-        if (action == null || !action.isRoutine || action.steps.values.none { it.done }) return add(record)
+        // Those ticked for another occasion stay: marking yesterday must not take away what was begun today.
+        fun isOver(step: Step) = step.done && (step.occasion == null || step.occasion == pending.occasion?.start)
+        if (action == null || !action.isRoutine || action.steps.values.none(::isOver)) return add(record)
         // The steps of something that repeats start again the next time.
-        val restarted = action.copy(steps = action.steps.mapValues { it.value.copy(done = false) })
+        val restarted = action.copy(steps = action.steps.mapValues { (_, step) -> if (isOver(step)) step.copy(done = false) else step })
         write {
             put(restarted)
             add(record)
@@ -262,6 +267,30 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
         postponedTo: LocalDate? = null,
         quantity: Double? = null,
     ) = Record(Database.newId(), action.id, type, day, 0, occasion, postponedTo, variant, quantity)
+
+    // Asking about the days before
+
+    /** Kept also here, so that if it cannot be saved it is not asked again and again. */
+    private var askedHere: LocalDate? = null
+
+    private val yesterday: LocalDate get() = today.minus(1, DateTimeUnit.DAY)
+
+    /** The first of the days not asked about yet. After a long time away, only the last few matter. */
+    internal fun askFrom(): LocalDate = listOfNotNull(data.settings.askedUntil, askedHere).maxOrNull()?.plus(1, DateTimeUnit.DAY)
+        .let { maxOf(it ?: yesterday, today.minus(DAYS_ASKED, DateTimeUnit.DAY)) }
+
+    internal fun unmarkedSince(from: LocalDate): List<Unmarked> = data.agenda.unmarked(from, yesterday)
+
+    fun hasToAsk(): Boolean = data.settings.asksUnmarked && askFrom().let { it <= yesterday && unmarkedSince(it).isNotEmpty() }
+
+    /** What was not marked stays as it was, and is not asked about any more. */
+    internal fun finishAsking() {
+        askedHere = yesterday
+        save(data.settings.copy(askedUntil = yesterday))
+    }
+
+    /** It begins with today, which will be asked about tomorrow. */
+    fun askUnmarked(on: Boolean) = save(data.settings.copy(asksUnmarked = on, askedUntil = if (on) yesterday else data.settings.askedUntil))
 
     // Changing
 
@@ -456,6 +485,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     private companion object {
         const val MONTH_DAYS = 31
+        const val DAYS_ASKED = 7
         const val STARTED = "started"
     }
 }

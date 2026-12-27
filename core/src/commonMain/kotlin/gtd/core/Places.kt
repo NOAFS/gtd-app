@@ -104,6 +104,10 @@ data class Settings(
     val taskNever: Set<String> = emptySet(),
     /** What the person calls each [Importance], by its name in the code. */
     val importanceNames: Map<String, String> = emptyMap(),
+    /** Whether to ask, on opening the app, about what ended the days before without being marked. */
+    val asksUnmarked: Boolean = false,
+    /** The last day about which that was asked, on any device, so that nothing is asked twice. */
+    val askedUntil: LocalDate? = null,
 ) : Entity {
     companion object { const val ID = "app" }
 }
