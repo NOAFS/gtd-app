@@ -2,7 +2,7 @@
 
 ## La primera vez
 
-La app pregunta qué partes de tu vida quieres cuidar, como Salud, Casa o Aprender. Son tus **áreas**. Elige unas pocas: se pueden
+Elige el idioma, español o inglés. Después la app pregunta qué partes de tu vida quieres cuidar, como Salud, Casa o Aprender. Son tus **áreas**. Elige unas pocas: se pueden
 cambiar cuando quieras. Si vienes de Todoist o ya tienes datos de Urdimbre, en esa pantalla hay un botón para cada caso.
 
 ## Cada día

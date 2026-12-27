@@ -5,14 +5,15 @@
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/widget.png" alt="The widget" width="420">
 
 Hold a free part of the home screen, choose **Widgets** and look for Urdimbre. The steps change a little with each phone.
+When you put it there, its look opens, to choose it at once.
 
 - Touch the circle to complete something. It stays there, crossed out, for about three seconds: touch it again to take it back.
   Afterwards it is in **Done**.
 - Touch **+** to note something.
 - If the action notes values, it asks for them over the home screen, without opening the app.
 
-In Settings, **Look and language**, **Look of the widget**, choose whether it has groups, how close the rows are, the colours and how much
-the wallpaper shows through. Each widget has its own look.
+In Settings, **Look and language**, **Look of the widget**, choose whether it has groups, how close the rows are, the colours, the shadow of the letters
+and how much the wallpaper shows through. Each widget has its own look.
 
 ## The look of the app
 

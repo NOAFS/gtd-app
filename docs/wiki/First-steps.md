@@ -2,7 +2,7 @@
 
 ## The first time
 
-The app asks which parts of your life you want to look after, such as Health, Home or Learning. They are your **areas**. Choose a
+Choose the language, English or Spanish. The app then asks which parts of your life you want to look after, such as Health, Home or Learning. They are your **areas**. Choose a
 few: they can be changed at any time. If you come from Todoist or already have data of Urdimbre, there is a button for each on that screen.
 
 ## Each day

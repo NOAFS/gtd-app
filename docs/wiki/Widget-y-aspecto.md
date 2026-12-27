@@ -5,14 +5,15 @@
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/widget.png" alt="El widget" width="420">
 
 Mantén pulsada una parte libre de la pantalla de inicio, elige **Widgets** y busca Urdimbre. Los pasos cambian un poco con cada teléfono.
+Al colocarlo se abre su aspecto, para elegirlo en el momento.
 
 - Toca el círculo para completar algo. Se queda ahí, tachado, unos tres segundos: tócalo otra vez para deshacerlo. Después está en
   **Hechas**.
 - Toca **+** para apuntar algo.
 - Si la acción anota valores, te los pregunta sobre la pantalla de inicio, sin abrir la app.
 
-En Ajustes, **Aspecto e idioma**, **Aspecto del widget**, elige si lleva grupos, lo juntas que van las filas, los colores y cuánto se ve el
-fondo de pantalla. Cada widget tiene su propio aspecto.
+En Ajustes, **Aspecto e idioma**, **Aspecto del widget**, elige si lleva grupos, lo juntas que van las filas, los colores, la sombra de la letra
+y cuánto se ve el fondo de pantalla. Cada widget tiene su propio aspecto.
 
 ## El aspecto de la app
 
