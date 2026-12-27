@@ -18,7 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.effectiveDay
-import gtd.core.gameDays
+import gtd.core.forGame
 import gtd.data.Copies
 import gtd.sync.Connection
 import gtd.sync.Sync
@@ -110,13 +110,15 @@ class GtdApplication : Application(), SyncHost {
         store.onAccentChanged = ::updateWidget
         val game = GameLink(
             this, KeystoreSecrets(this, "game"), scope,
-            lastDays = { db.snapshot.run { gameDays(effectiveDay(LocalDateTime.now().toKotlinLocalDateTime(), settings.changeHour)) } },
+            read = { tags -> db.snapshot.run { forGame(effectiveDay(LocalDateTime.now().toKotlinLocalDateTime(), settings.changeHour), tags, store::nameOf) } },
             memory = object : GameLink.Memory {
                 override var text
                     get() = db.local("game.days")
                     set(value) = db.setLocal("game.days", value)
+                override var tags
+                    get() = db.local("game.tags").orEmpty().lines().filter { it.isNotEmpty() }.toSet()
+                    set(value) = db.setLocal("game.tags", value.joinToString("\n").ifEmpty { null })
             },
-            levelName = store::nameOf,
         )
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()

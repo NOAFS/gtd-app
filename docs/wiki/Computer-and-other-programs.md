@@ -29,7 +29,7 @@ It leaves a file for each day in your server, so that a summary or a dashboard o
 
 ## Connection with a game
 
-A game on the same phone can read how many things you did each day, without internet and without seeing what they were. It is off, and you connect it by
+A game on the same phone can read how many things you did each day, without internet and without seeing what they were. You can also choose tags for it to read how many you did of each one. It is off, and you connect it by
 comparing a code. It is in **Settings**, **Features**. [How a game connects](https://github.com/NOAFS/gtd-app/blob/main/docs/game.md).
 
 ## An assistant that suggests

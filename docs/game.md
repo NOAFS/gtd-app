@@ -134,6 +134,9 @@ Send `request` and, if you want, `days`: how many, from 1 to 30. Without it, 30.
         { "id": "important", "name": "Important" },
         { "id": "improvement", "name": "Optional" }
     ],
+    "tags": [
+        { "id": "0b6f2c1e-7d54-4a4e-9f0a-3c1d5e8a9b21", "name": "Meditation" }
+    ],
     "days": [
         {
             "day": "2026-03-04",
@@ -144,6 +147,9 @@ Send `request` and, if you want, `days`: how many, from 1 to 30. Without it, 30.
                 "essential": { "planned": 4, "done": 3 },
                 "important": { "planned": 2, "done": 2 },
                 "improvement": { "planned": 0, "done": 0 }
+            },
+            "tagCounts": {
+                "0b6f2c1e-7d54-4a4e-9f0a-3c1d5e8a9b21": { "planned": 1, "done": 1 }
             }
         },
         {
@@ -155,6 +161,9 @@ Send `request` and, if you want, `days`: how many, from 1 to 30. Without it, 30.
                 "essential": { "planned": 4, "done": 1 },
                 "important": { "planned": 1, "done": 0 },
                 "improvement": { "planned": 1, "done": 1 }
+            },
+            "tagCounts": {
+                "0b6f2c1e-7d54-4a4e-9f0a-3c1d5e8a9b21": { "planned": 1, "done": 0 }
             }
         }
     ]
@@ -165,10 +174,11 @@ Send `request` and, if you want, `days`: how many, from 1 to 30. Without it, 30.
   `today` instead of the clock of the phone.
 - `levels`: always these three `id`, from the most important to the least, which never change. `name` is what the person calls
   them now, only to be shown.
+- `tags` and `tagCounts`: only if the person shares some tag. See «Tags» below.
 - `days`: from the oldest to today, without gaps, also before the person used the app.
 - `complete`: whether the day had ended. Today's is there with `false`.
 - `resting`: whether a rest or holidays were on, of any kind. The reason is not told.
-- `updated`: when something of that day changed for the last time, in universal time (ISO 8601, with or without fractions). It
+- `updated`: when something of that day changed for the last time, its `tagCounts` included, in universal time (ISO 8601, with or without fractions). It
   always goes forward. On the first reading it is the moment of connecting. A day also changes when it ends.
 - `counts`: `planned` is how many things there were to do, and `done` how many of them were done. `done` is never more than `planned`.
 
@@ -184,18 +194,45 @@ Send `request` and, if you want, `days`: how many, from 1 to 30. Without it, 30.
   something paused is done all the same, it counts as planned and done.
 - Habits to avoid do not count, because there is nothing to do.
 
+### Tags
+
+The person can choose, one by one, tags that the game can read, for example so that what is done with «Meditation» feeds a craft of
+the hero. None is shared until then. Of the others nothing goes out, not even that they exist.
+
+- `tags` has those that are shared now: an `id`, which is only to tell them apart and never changes, and the present `name`, only to be shown.
+- `tagCounts`, in each day, has all the tags of `tags` by their `id`, also those with nothing that day, as `{ "planned": 0, "done": 0 }`.
+  They are counted with the same rules as the levels.
+- **Without any shared tag, both fields are missing**, as in an Urdimbre from before there were tags. A game that does not know them
+  goes on the same. Nobody has to connect again.
+- **Do not add tags to each other, or to the levels.** Something with two shared tags counts in both, and everything in a tag is already
+  counted in its level. What has no shared tag is only in the levels.
+
+What happens with the days already read:
+
+| What the person does | In the answer | In the game |
+| --- | --- | --- |
+| Begins to share a tag | It is in `tags` and in the 30 days, counted from the first one. `updated` changes in the 30 | Replace the 30 days: there is the past of the tag |
+| Stops sharing it, or deletes it | It goes from `tags` and from the 30 days. `updated` changes in the 30. Which of the two it was is not told | **Missing is «no longer known», not zero.** Keep the counts of that tag that you had, and do not add to them |
+| Shares it again, or takes it out of the trash | The same `id` is back, with its 30 days | Go on with it, replacing those days |
+| Renames it | The same `id` with another `name`. `updated` does not change | Take the names from `tags` each time |
+| Puts it on something, or takes it off | The past of that thing changes too, because Urdimbre does not keep since when it has a tag. `updated` changes in the days whose counts change | Replace those days |
+| Deletes it and makes another one with the same name | Another `id`, which is not shared until it is chosen | It is another tag |
+| Disconnects the game | Nothing is shared any more, and the choice is forgotten | After connecting again, the tags have to be chosen again. Their `id` is the same |
+
+So, when replacing a day, replace `counts` whole, and in `tagCounts` only the tags that come in it.
+
 ### Days change afterwards
 
 A mark can be corrected, undone or arrive late from another device. **Read the 30 days each time, and replace what you had of
 each one whose `updated` is another.** Work out what the game gives from what is kept of each day, and do not add up what is new.
 The changes that can surprise are:
 
-- Changing the level of a task changes it also in the past, because Urdimbre only keeps the present one.
+- Changing the level or the tags of a task changes them also in the past, because Urdimbre only keeps the present ones.
 - Deleting a task takes it out of its days. Finishing a project, or pausing it, does not touch what was already done.
 
 What is older than 30 days can no longer be corrected: take it as final.
 
-Names, notes, areas, tags, values, moods and reasons never go out. How much each level is worth is decided in the game.
+The names of what is done, notes, areas, values, moods and reasons never go out. Of the tags, only those that the person shares. How much each level is worth is decided in the game.
 
 ## `state`: what Urdimbre reads
 

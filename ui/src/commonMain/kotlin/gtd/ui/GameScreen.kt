@@ -33,6 +33,8 @@ data class GameView(
     /** The last that the game told. */
     val state: GameState? = null,
     val problem: GameProblem? = null,
+    /** The ids of the tags that are shared. Some may no longer exist. */
+    val tags: Set<String> = emptySet(),
 )
 
 /** The connection with a game on the same phone. */
@@ -47,6 +49,9 @@ interface GameControl {
     /** Connects the game that shows the [code]. False if it could not be. */
     fun accept(code: String): Boolean
     fun disconnect()
+
+    /** Lets the game read how much is done of a tag, and what it is called, or no longer. */
+    fun shareTag(id: String, isShared: Boolean)
 
     /** Asks the game how it is. */
     suspend fun refresh()
@@ -102,7 +107,8 @@ fun GameScreen(ui: Ui) {
                 view.name?.let { Hint(if (it == view.id) it else "$it · ${view.id}") }
                 view.problem?.let { Hint(explain(it)) }
                 view.state?.let { GameSummary(it) }
-                WhatIsShared(ui)
+                WhatIsShared(ui, view.tags)
+                TagsToShare(ui, control)
                 NewBlock()
                 OptionRow(t("Desconectar", "Disconnect"), t("El juego deja de poder leer. Lo que ya leyó sigue en él.", "The game can no longer read. What it has already read stays in it.")) { isDisconnecting = true }
             }
@@ -128,23 +134,36 @@ private fun GameSummary(state: GameState) {
 
 /** What goes out, with the numbers of today as an example. */
 @Composable
-private fun WhatIsShared(ui: Ui) {
+private fun WhatIsShared(ui: Ui, shared: Set<String> = emptySet()) {
     val store = ui.store
-    val today = store.data.gameDays(store.today, 1).single()
+    val today = store.data.gameDays(store.today, 1, shared).single()
+    val tags = store.data.tags.values.filter { it.id in shared }.sortedBy { it.name.lowercase() }
     GroupHeader(t("Qué se comparte", "What is shared"), null)
     Hint(
         t(
-            "De los últimos 30 días: la fecha, cuántas cosas tocaban y cuántas hiciste de cada nivel, si descansabas y cuándo cambió por última vez. Hoy sería:",
-            "Of the last 30 days: the date, how many things there were to do and how many you did of each level, whether you were resting and when it last changed. Today it would be:",
+            "De los últimos 30 días: la fecha, cuántas cosas tocaban y cuántas hiciste de cada nivel y de cada etiqueta que elijas, si descansabas y cuándo cambió por última vez. Hoy sería:",
+            "Of the last 30 days: the date, how many things there were to do and how many you did of each level and of each tag that you choose, whether you were resting and when it last changed. Today it would be:",
         ),
     )
     Hint(
-        Importance.entries.joinToString("\n") { level ->
-            val count = today.counts.getValue(level.gameId)
-            t("${store.nameOf(level)}: ${count.done} de ${count.planned}", "${store.nameOf(level)}: ${count.done} of ${count.planned}")
-        } + if (today.resting) "\n" + t("Descansando", "Resting") else "",
+        (Importance.entries.map { store.nameOf(it) to today.counts.getValue(it.gameId) } + tags.map { "#${it.name}" to today.tagCounts.getValue(it.id) })
+            .joinToString("\n") { (name, count) -> "$name: " + t("${count.done} de ${count.planned}", "${count.done} of ${count.planned}") } + if (today.resting) "\n" + t("Descansando", "Resting") else "",
     )
-    Hint(t("Nunca salen los nombres de lo que haces, las notas, lo que anotas con números ni el motivo de un descanso.", "The names of what you do, the notes, what you note with numbers and the reason for a rest never go out."))
+    Hint(t("Nunca salen los nombres de lo que haces, las demás etiquetas, las notas, lo que anotas con números ni el motivo de un descanso.", "The names of what you do, the other tags, the notes, what you note with numbers and the reason for a rest never go out."))
+}
+
+@Composable
+private fun TagsToShare(ui: Ui, control: GameControl) {
+    val tags = ui.store.data.tags.values.sortedBy { it.name.lowercase() }
+    if (tags.isEmpty()) return
+    GroupHeader(t("Etiquetas que se comparten", "Tags that are shared"), null)
+    Hint(
+        t(
+            "Toca las que quieras. El juego verá su nombre y cuántas cosas con ella hiciste, también en los últimos 30 días. De las demás no sabe nada.",
+            "Touch the ones you want. The game will see their name and how many things with them you did, also in the last 30 days. Of the others it knows nothing.",
+        ),
+    )
+    Choices(tags.map { it.id to it.name }, { it in control.view.tags }) { control.shareTag(it, it !in control.view.tags) }
 }
 
 private fun explain(problem: GameProblem) = when (problem) {

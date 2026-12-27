@@ -18,7 +18,10 @@ import gtd.core.GameDays
 import gtd.core.Importance
 import gtd.core.Record
 import gtd.core.RecordType
+import gtd.core.Tag
+import gtd.core.forGame
 import gtd.core.gameDays
+import gtd.core.membersOf
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import gtd.sync.SecretStore
@@ -67,9 +70,12 @@ class GameLinkTest {
         override fun save(secret: String?) { this.secret = secret }
     }
     private val secrets = Secrets()
-    private val memory = object : GameLink.Memory { override var text: String? = null }
+    private val memory = object : GameLink.Memory {
+        override var text: String? = null
+        override var tags = emptySet<String>()
+    }
 
-    private fun open() = GameLink(context, secrets, scope, { data.gameDays(today) }, memory, { "Nivel ${it.ordinal}" }, { time })
+    private fun open() = GameLink(context, secrets, scope, { tags -> data.forGame(today, tags) { "Nivel ${it.ordinal}" } }, memory, { time })
     private var link = open()
 
     @After fun stop() = scope.cancel()
@@ -245,6 +251,55 @@ class GameLinkTest {
         time -= 600_000
         data = data.with(listOf(Record("u", "a", RecordType.UNDONE, today, 2, cancels = setOf("r"))))
         assertEquals(listOf("2026-03-04T04:53:20Z", "2026-03-04T04:54:20.001Z"), updated())
+    }
+
+    @Test fun onlyTheTagsThatThePersonChoosesAreRead() {
+        val (read, calm) = Tag("t-1", "Leer") to Tag("t-2", "Calma")
+        fun put(vararg things: gtd.core.Entity) { data = data.with(things.associateBy { Kinds.of(it).name to it.id }) }
+        put(read, calm, data.actions.getValue("a").copy(tags = membersOf("t-1", "t-2")))
+        connect()
+        fun updated() = Regex("\"updated\":\"([^\"]*)\"").findAll(game.days(30)).map { it.groupValues[1] }.toSet()
+        fun hasTags() = "tag" in game.days(30)
+        // With none, the answer is as if there were no tags.
+        assertFalse(hasTags() || "Leer" in game.days(30))
+        assertEquals(setOf("2026-03-04T04:53:20Z"), updated())
+
+        time += 60_000
+        link.shareTag("t-1", true)
+        assertEquals(setOf("t-1"), link.view.tags)
+        val shared = game.days(30)
+        assertTrue("\"tags\":[{\"id\":\"t-1\",\"name\":\"Leer\"}]" in shared)
+        assertTrue("\"tagCounts\":{\"t-1\":{\"planned\":1,\"done\":0}}" in shared)
+        assertEquals(30, Regex("tagCounts").findAll(shared).count())
+        assertFalse("Calma" in shared || "t-2" in shared)
+        // All the days have changed, so the game replaces them all.
+        assertEquals(setOf("2026-03-04T04:54:20Z"), updated())
+
+        time += 60_000
+        put(read.copy(name = "Lectura"))
+        assertTrue("\"name\":\"Lectura\"" in game.days(1))
+        assertEquals(setOf("2026-03-04T04:54:20Z"), updated())
+        // It is still so after opening the app again, and who is not connected reads nothing of this either.
+        link = open()
+        assertEquals(setOf("t-1"), link.view.tags)
+        assertEquals("not_paired", other.days(30))
+
+        link.shareTag("t-1", false)
+        assertFalse(hasTags())
+        assertEquals(setOf("2026-03-04T04:55:20Z"), updated())
+
+        link.shareTag("t-1", true)
+        assertTrue(hasTags())
+        data = data.with(mapOf((Kinds.TAG.name to "t-1") to null))
+        assertFalse(hasTags())
+
+        put(read)
+        assertTrue(hasTags())
+        // Another game begins with none.
+        link.disconnect()
+        connect()
+        assertEquals(emptySet<String>(), link.view.tags)
+        assertFalse(hasTags())
     }
 
     @Test fun anAnswerOnlyServesForItsQuestionAndItsKey() {

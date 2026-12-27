@@ -35,6 +35,7 @@ import gtd.core.GameState
 import gtd.core.GameVillage
 import gtd.core.Goal
 import gtd.core.Settings
+import gtd.core.Tag
 import gtd.sync.PostQuantum
 import gtd.sync.Problem
 import gtd.sync.SyncException
@@ -208,6 +209,7 @@ class SettingsTest : PhoneTest() {
 
     @Test fun aGameIsConnectedByComparingItsCode() {
         sample()
+        db.write { put(Tag("t-lectura", "lectura")); put(Tag("t-calma", "calma")) }
         val game = object : GameControl {
             override var view by mutableStateOf(GameView())
             override fun start() { view = GameView(GameStep.WAITING) }
@@ -218,6 +220,7 @@ class SettingsTest : PhoneTest() {
                 return true
             }
             override fun disconnect() { view = GameView() }
+            override fun shareTag(id: String, isShared: Boolean) { view = view.copy(tags = if (isShared) view.tags + id else view.tags - id) }
             override suspend fun refresh() {
                 view = view.copy(state = GameState(GameHero("Ana", 3, 0.5), GameVillage(buildings = 1)))
             }
@@ -240,6 +243,15 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Héroe: Ana · nivel 3 · 50 % hasta el siguiente").assertExists()
             onNodeWithText("Poblado: 1 edificio").assertExists()
             shot("game-on")
+            // No tag is shared until it is chosen.
+            onNodeWithText("#lectura", substring = true).assertDoesNotExist()
+            onNodeWithText("lectura").performScrollTo().performClick()
+            runOnIdle { assertEquals(setOf("t-lectura"), game.view.tags) }
+            onNodeWithText("#lectura: 0 de 0", substring = true).assertExists()
+            onNodeWithText("#calma", substring = true).assertDoesNotExist()
+            shot("game-tags")
+            onNodeWithText("lectura").performScrollTo().performClick()
+            runOnIdle { assertEquals(emptySet(), game.view.tags) }
             runOnIdle { game.view = game.view.copy(problem = GameProblem.NOT_INSTALLED) }
             onNodeWithText("El juego no está instalado", substring = true).assertExists()
             onNodeWithText("Desconectar").performScrollTo().performClick()

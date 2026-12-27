@@ -136,6 +136,29 @@ class GameDaysTest {
     }
 
     @Test
+    fun `only the chosen tags go out and each one counts by itself`() {
+        val it = of(
+            Tag("t1", "Leer"), Tag("t2", "Calma"), Tag("t3", "Secreta"),
+            Action("a", "a", start, Importance.ESSENTIAL, tags = membersOf("t1", "t2", "t3"), routine = mapOf(start to Routine(Cadence.Every(1, Period.DAY, start)))),
+            Action("b", "b", start, tags = mapOf("t1" to true, "t2" to false), due = march(3)),
+            records = listOf(record(march(3))),
+        )
+        val without = it.forGame(march(3), emptySet()) { "n" }
+        assertFalse("tag" in without.text(), "It is as it was before there were tags")
+        val some = it.forGame(march(3), setOf("t1", "t2", "gone")) { "n" }
+        assertEquals(listOf(GameTag("t1", "Leer"), GameTag("t2", "Calma")), some.tags)
+        assertEquals(mapOf("t1" to GameCount(1, 0), "t2" to GameCount(1, 0)), some.days.single { d -> d.day == march(2) }.tagCounts)
+        // What has two is in both, and what no longer has one is not there.
+        assertEquals(mapOf("t1" to GameCount(2, 1), "t2" to GameCount(1, 1)), some.days.last().tagCounts)
+        // Every day has them all, also with nothing.
+        assertTrue(some.days.all { d -> d.tagCounts.keys == setOf("t1", "t2") })
+        assertFalse("t3" in some.text() || "Secreta" in some.text())
+        assertEquals(without.days.map { d -> d.counts }, some.days.map { d -> d.counts })
+        assertTrue(""""tags":[{"id":"t1","name":"Leer"},{"id":"t2","name":"Calma"}],"days":""" in some.text())
+        assertTrue(""""tagCounts":{"t1":{"planned":2,"done":1},"t2":{"planned":1,"done":1}}}]}""" in some.text())
+    }
+
+    @Test
     fun `the state of the game is read without trusting it`() {
         val state = GameState.read("""{"format":"urdimbre game state 1","hero":{"name":"Ana\nB","level":3,"progress":7,"gold":1},"village":{"name":"${"x".repeat(500)}","buildings":-1},"new":[]}""")
         assertEquals(GameHero("Ana B", 3, null), state.hero)

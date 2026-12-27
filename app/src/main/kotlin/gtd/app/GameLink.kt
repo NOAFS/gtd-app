@@ -10,12 +10,8 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import gtd.core.GameDay
 import gtd.core.GameDays
-import gtd.core.GameLevel
 import gtd.core.GameState
-import gtd.core.Importance
-import gtd.core.gameId
 import gtd.sync.SecretStore
 import gtd.sync.UnreadableSecrets
 import gtd.ui.GameControl
@@ -69,14 +65,19 @@ class GameLink(
     private val context: Context,
     private val secrets: SecretStore,
     private val scope: CoroutineScope,
-    /** Today and the days before it, as many as there can be, without saying when they changed. */
-    private val lastDays: () -> List<GameDay>,
-    /** Where this phone keeps when each day changed. */
+    /** What there is to read, with the tags that it is given, and without saying when each day changed. */
+    private val read: (tags: Set<String>) -> GameDays,
+    /** What this phone keeps of the connection, besides the keys. */
     private val memory: Memory,
-    private val levelName: (Importance) -> String,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : GameControl {
-    interface Memory { var text: String? }
+    interface Memory {
+        /** When each day changed. */
+        var text: String?
+
+        /** The ids of the tags that the person shares. */
+        var tags: Set<String>
+    }
 
     private class Paired(val app: GameApp, val keys: GameKeys)
 
@@ -140,6 +141,7 @@ class GameLink(
         view = GameView(
             step, app?.let(::labelOf), app?.name, pairing?.code,
             view.state.takeIf { paired != null }, if (isUnreadable) GameProblem.UNREADABLE else view.problem.takeIf { paired != null && it != GameProblem.UNREADABLE },
+            memory.tags,
         )
     }
 
@@ -197,7 +199,17 @@ class GameLink(
         isUnreadable = false
         runCatching { secrets.save(null) }.onFailure { Log.w("gtd", "The connection with the game cannot be deleted: ${it.javaClass.simpleName}") }
         memory.text = null
+        // They were chosen for this game, and another one begins with none.
+        memory.tags = emptySet()
         show()
+    }
+
+    @Synchronized
+    override fun shareTag(id: String, isShared: Boolean) {
+        if (paired == null) return
+        memory.tags = if (isShared) memory.tags + id else memory.tags - id
+        show()
+        scope.launch { note() }
     }
 
     // What the game asks for
@@ -264,8 +276,7 @@ class GameLink(
         val keys = paired?.keys?.takeIf { isPaired(caller) } ?: return error(NOT_PAIRED)
         val request = extras.getByteArray("request")?.takeIf { it.size == GameCrypto.NONCE_BYTES } ?: return error(BAD_REQUEST)
         val count = extras.getInt("days", GameDays.MOST_DAYS).coerceIn(1, GameDays.MOST_DAYS)
-        val days = seen()
-        val text = GameDays(today = days.last().day, levels = Importance.entries.map { GameLevel(it.gameId, levelName(it)) }, days = days.takeLast(count)).text()
+        val text = seen().run { copy(days = days.takeLast(count)) }.text()
         return answer { putByteArray("data", GameCrypto.seal(keys.toGame, "days", request, text)) }
     }
 
@@ -275,14 +286,15 @@ class GameLink(
         if (paired != null) seen()
     }
 
-    /** The last days, each one with the moment in which it was first seen as it is now. */
-    private fun seen(): List<GameDay> {
+    /** What there is to read, each day with the moment in which it was first seen as it is now. */
+    private fun seen(): GameDays {
         val old = memory.text
         val before = old.orEmpty().lines().map { it.split(' ', limit = 3) }.filter { it.size == 3 }.associateBy { it[0] }
-        val time = now()
+        val time = clock()
         val lines = ArrayList<String>()
-        val days = lastDays().map { day ->
-            val what = "${day.complete} ${day.resting} " + day.counts.entries.joinToString(" ") { (level, it) -> "$level:${it.done}/${it.planned}" }
+        val now = read(memory.tags)
+        val days = now.days.map { day ->
+            val what = "${day.complete} ${day.resting} " + (day.counts.entries + day.tagCounts.entries).joinToString(" ") { (level, it) -> "$level:${it.done}/${it.planned}" }
             val known = before[day.day.toString()]
             val last = known?.get(1)?.toLongOrNull()
             // It always goes forward, even if the clock of the phone goes back.
@@ -292,7 +304,7 @@ class GameLink(
         }
         val text = lines.joinToString("\n")
         if (text != old) memory.text = text
-        return days
+        return now.copy(days = days)
     }
 
     // What is read from the game
@@ -302,13 +314,13 @@ class GameLink(
 
     override suspend fun refresh() = withContext(Dispatchers.IO) {
         val paired = synchronized(this@GameLink) { if (isReadable()) paired else null } ?: return@withContext
-        val (state, problem) = read(paired)
+        val (state, problem) = readGame(paired)
         synchronized(this@GameLink) {
             if (this@GameLink.paired === paired) view = view.copy(state = state ?: view.state, problem = problem)
         }
     }
 
-    private fun read(paired: Paired): Pair<GameState?, GameProblem?> {
+    private fun readGame(paired: Paired): Pair<GameState?, GameProblem?> {
         val packages = context.packageManager
         val authority = "${paired.app.name}.urdimbre"
         if (runCatching { packages.getApplicationInfo(paired.app.name, 0) }.isFailure) return null to GameProblem.NOT_INSTALLED

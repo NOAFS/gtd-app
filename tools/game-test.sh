@@ -37,6 +37,25 @@ touch_text game-today 'More options'
 shows game-menu 'Settings'
 touch_text game-menu 'Settings'
 shows game-settings 'Features'
+touch_text game-settings 'Data and copies'
+goes_down_to game-data 'Tags'
+touch_text game-data 'Tags'
+shows game-tags 'New tag'
+for tag in reading secret; do
+  touch_text game-tags 'New tag'
+  "$adb" shell input text $tag
+  "$adb" shell input keyevent KEYCODE_ENTER
+  sleep 2
+done
+# The keyboard, and then back to the settings.
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 1
+look game-back
+! grep -q 'Hold it to delete it' build/phone/game-back.xml || "$adb" shell input keyevent KEYCODE_BACK
+sleep 1
+look game-back
+! grep -q 'Synchronisation and copies' build/phone/game-back.xml || "$adb" shell input keyevent KEYCODE_BACK
+shows game-settings 'Features'
 touch_text game-settings 'Features'
 goes_down_to game-features 'Connection with a game'
 touch_text game-features 'Connection with a game'
@@ -64,6 +83,19 @@ shows game-on 'Hero: Ana · level 3'
 echo "Connected, the game reads and nobody else does"
 game read
 shows game-read 'accepted: .*urdimbre game days 1'
+if grep -qE 'tags|tagCounts|reading|secret' build/phone/game-read.xml; then
+  status=1
+  echo "Tags go out before choosing any" >&2
+fi
+start
+goes_down_to game-choose 'secret'
+touch_text game-choose reading
+game read
+shows game-tagged 'tags.*reading.*tagCounts'
+if grep -q secret build/phone/game-tagged.xml; then
+  status=1
+  echo "A tag that is not shared goes out" >&2
+fi
 asks_unknown days not_paired
 asks_unknown pair_start not_pairing
 asks_unknown other not_paired
@@ -82,6 +114,8 @@ game close
 # The one that the game has just started, with the screen as it was left: that of the connection.
 before=$("$adb" shell pidof $app || true)
 start
+# What went wrong is said at the top.
+"$adb" shell input swipe 500 800 500 1900 500
 shows game-failed 'did not answer well'
 [ -n "$before" ] && [ "$before" = "$("$adb" shell pidof $app || true)" ] || { status=1; echo "The app closed with the game" >&2; }
 echo "Disconnected, the game reads nothing"

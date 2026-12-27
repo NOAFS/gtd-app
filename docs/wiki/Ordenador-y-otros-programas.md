@@ -29,7 +29,7 @@ Deja un archivo por día en tu servidor, para que lo lea un resumen o un panel t
 
 ## Conexión con un juego
 
-Un juego del mismo teléfono puede leer cuántas cosas hiciste cada día, sin internet y sin ver cuáles eran. Está apagada, y se conecta comparando un
+Un juego del mismo teléfono puede leer cuántas cosas hiciste cada día, sin internet y sin ver cuáles eran. También puedes elegir etiquetas para que lea cuántas hiciste de cada una. Está apagada, y se conecta comparando un
 código. Está en **Ajustes**, **Funciones**. [Cómo se conecta un juego](https://github.com/NOAFS/gtd-app/blob/main/docs/game.md) (en inglés).
 
 ## Un asistente que propone
