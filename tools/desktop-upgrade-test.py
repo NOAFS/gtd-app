@@ -118,6 +118,7 @@ db.close()
 (original / "data/copies").mkdir(exist_ok=True)
 for name in ("2026-12-20", "week-2026-12-14", "month-2026-12-01"):
     shutil.copy(original / "data/gtd.db", original / f"data/copies/{name}.db")
+copies = len(list((original / "data/copies").glob("*.db")))
 everything = set(readable(original))
 assert len(everything) >= CAPTURES
 
@@ -168,7 +169,7 @@ stages = {
     "the old one is empty": lambda: size("urdimbre.db") >= 0 and size("gtd.db") < 100_000,
     "encrypting the copies": lambda: size("urdimbre.db") >= 0 and size("gtd.db") < 100_000 and size("unfinished.db") >= 0,
     "one copy is ready": lambda: encrypted_copies() >= 1,
-    "all the copies are ready": lambda: encrypted_copies() >= 3,
+    "all the copies are ready": lambda: encrypted_copies() == copies,
 }
 for stage, is_reached in stages.items():
     for later in (0, 0.03, 0.12):
@@ -182,12 +183,13 @@ for stage, is_reached in stages.items():
         cut.kill()
         moment = f"{stage} + {later * 1000:.0f} ms, with {sorted(f.name for f in data.iterdir())}"
         again = Cut(data.parent)
-        end = time.time() + 40
-        # The last thing is to open the data, once nothing can be read any more.
-        while not (size("urdimbre.db-wal") >= 0 and encrypted_copies() >= 3 and size("unfinished.db") < 0):
-            assert time.time() < end and again.process.poll() is None, f"It does not open after: {moment}"
+        begun = quiet = time.time()
+        # Without opening the copies to look: Windows would not let the program change them meanwhile.
+        while time.time() < begun + 5 or time.time() < quiet + 2:
+            if size("urdimbre.db") < 0 or size("gtd.db") > 100_000 or size("unfinished.db") >= 0:
+                quiet = time.time()
+            assert time.time() < begun + 60 and again.process.poll() is None, f"It does not open after: {moment}"
             time.sleep(0.1)
-        time.sleep(1)
         there = set(Program(program, data.parent).captures().splitlines())
         again.kill()
         assert everything <= there, f"{len(everything - there)} missing after: {moment}"
