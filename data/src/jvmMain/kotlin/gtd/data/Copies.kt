@@ -10,7 +10,9 @@ import java.io.File
  * Opens the database in [folder] and keeps a few daily copies next to it, in case the file gets
  * damaged. Nothing is ever deleted because it cannot be read: it is set aside.
  */
-class Copies(private val driver: SQLiteDriver, private val folder: File, private val clock: () -> Long, name: String = "gtd.db") {
+class Copies(private val driver: SQLiteDriver, private val folder: File, name: String, private val clock: () -> Long) {
+    constructor(driver: SQLiteDriver, folder: File, clock: () -> Long) : this(driver, folder, "gtd.db", clock)
+
     private val file = File(folder, name)
     private val copies = File(folder, "copies")
 

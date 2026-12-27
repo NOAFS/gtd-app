@@ -28,7 +28,7 @@ class EncryptedFiles(private val folder: File, key: ByteArray, private val clock
     private val plain = EncryptedDriver(null)
     private val encrypted = EncryptedDriver(key)
 
-    val copies = Copies(encrypted, folder, clock, NAME)
+    val copies = Copies(encrypted, folder, NAME, clock)
 
     fun open(installation: String): Copies.Opened {
         folder.mkdirs()

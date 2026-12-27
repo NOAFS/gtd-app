@@ -272,7 +272,7 @@ fun StartLockScreen(ui: Ui) {
                             "Write it on paper or keep it outside this computer. It opens your data even if you forget the password or the system loses the key. Whoever has it and gets to your files can read them.",
                         ),
                     )
-                    SelectionContainer { Text(text, Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center) }
+                    SelectionContainer { Text(text.split('-').chunked(4) { it.joinToString("-") }.joinToString("\n"), Modifier.fillMaxWidth(), fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center) }
                     TextButton({ save(t("clave de recuperación de Urdimbre.txt", "recovery key of Urdimbre.txt")) { text.encodeToByteArray() } }) { Text(t("Guardar en un archivo", "Save to a file")) }
                 }
             },

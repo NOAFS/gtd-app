@@ -2,7 +2,6 @@
 """Uses the program for the computer with the keyboard, as a person would, on Windows or Linux."""
 import os
 import signal
-import sqlite3
 import subprocess
 import sys
 import time
@@ -32,6 +31,8 @@ class Program:
     def __init__(self, program, home):
         self.program, self.home = str(program), Path(home).resolve()
         self.process = None
+        # The one that is asked for on opening, if there is one.
+        self.password = None
 
     def start(self):
         environment = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
@@ -40,9 +41,31 @@ class Program:
         self.process = subprocess.Popen([self.program], env={**environment, "URDIMBRE_HOME": str(self.home)}, stdout=self.log, stderr=self.log)
         self.wait("the window opens", self.window, 60)
         print(f"ok: the window opens in {time.time() - begun:.1f} s", flush=True)
-        self.wait("the data are ready", lambda: (self.home / "data/gtd.db").exists(), 30)
+        self.wait("the data are ready", lambda: (self.home / "data/urdimbre.db").exists(), 30)
         time.sleep(4)
         self.focus()
+
+    def set_password(self, password):
+        """Just opened, in Today: the menu, Settings, Data and copies, Password or PIN on opening."""
+        self.tab(4)
+        self.key("Return")
+        time.sleep(1)
+        self.key("shift+Tab", "Return")
+        time.sleep(1)
+        for tabs in (5, 3, 2):
+            self.tab(tabs)
+            self.key("Return")
+            time.sleep(1)
+        self.type(password)
+        self.key("Return")
+        self.wait("the key asks for the password", lambda: "salt" in (self.home / "data.key").read_text(), 30)
+        self.password = password
+
+    def unlock(self, password):
+        """The question is already waiting for it."""
+        self.type(password)
+        self.key("Return")
+        time.sleep(4)
 
     def window(self):
         if WINDOWS:
@@ -96,9 +119,14 @@ class Program:
 
     def captures(self):
         """What has ever been captured, read from outside while the program is open."""
-        with sqlite3.connect(f"file:{self.home / 'data/gtd.db'}?mode=ro", uri=True) as db:
-            rows = db.execute("select body from change where kind = 'capture'").fetchall()
-        return "\n".join(str(r[0]) for r in rows)
+        folder = Path(self.program).resolve().parent
+        jars = folder / "app" if WINDOWS else folder.parent / "lib/app"
+        command = ["java", "-cp", str(jars / "*"), str(Path(__file__).with_name("DesktopData.java")), str(self.home), *([self.password] if self.password else [])]
+        # They are encrypted, so the program itself is what reads them. Another one of these may be writing.
+        result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=60)
+        if result.returncode:
+            print(result.stderr[-1500:], flush=True)
+        return result.stdout
 
     def wait(self, what, until, seconds=20):
         end = time.time() + seconds

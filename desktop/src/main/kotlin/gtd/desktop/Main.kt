@@ -49,6 +49,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.sun.jna.Function
 import gtd.ui.App
 import gtd.ui.AppTheme
+import gtd.ui.Centered
 import gtd.ui.Language
 import gtd.ui.Look
 import gtd.ui.Navigator
@@ -177,6 +178,7 @@ fun main(arguments: Array<String>) {
                         val scope = rememberCoroutineScope()
                         if (open != null) open.fold({ Ready(it, DesktopLock(door, it.key), nav, language, updates) { frame } }, { Failed(it) })
                         else if (question != null) Door(question, door, home, { program = withContext(Dispatchers.IO) { opened(it) } }) { scope.launch { start() } }
+                        else Opening()
                     }
                 }
             }
@@ -258,6 +260,17 @@ private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: D
             )
         },
     ) { isToldAbout = true }
+}
+
+/** Only seen if it takes long: the first time with encryption, or while the keyring asks for its password. */
+@Composable
+private fun Opening() {
+    var isLong by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1_500)
+        isLong = true
+    }
+    if (isLong) Centered { Text(t("Abriendo tus datos…", "Opening your data…")) }
 }
 
 /** Above everything, until the person looks at it or leaves it for later. */

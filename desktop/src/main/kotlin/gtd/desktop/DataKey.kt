@@ -27,7 +27,7 @@ class KeyLost(cause: Throwable? = null) : Exception("The key of the data cannot 
  * keeps. If the person sets a password, that file takes both: what the system keeps and the password.
  * So a short one is not enough for whoever takes the disk, nor the account for whoever sits at it.
  */
-class DataKey(private val home: Home, private val keeper: (id: String) -> KeyKeeper = { systemKeeper(home, "data-system.key", "data $it") }) {
+class DataKey @JvmOverloads constructor(private val home: Home, private val keeper: (id: String) -> KeyKeeper = { systemKeeper(home, "data-system.key", "data $it") }) {
     private class Kept(val id: String, val salt: ByteArray?, val sealed: ByteArray)
 
     private fun about(id: String, salt: ByteArray?) = "urdimbre data key 1 $id ${if (salt == null) "open" else "password"}"
@@ -38,7 +38,7 @@ class DataKey(private val home: Home, private val keeper: (id: String) -> KeyKee
     private val exists get() = file.exists()
 
     /** Null if the file is damaged, which is the same as having lost the key. */
-    private fun kept(): Kept? = runCatching {
+    private fun kept(): Kept? = if (!exists) null else runCatching {
         val all = Json.parseToJsonElement(file.readText()).jsonObject
         fun text(name: String) = all[name]?.jsonPrimitive?.contentOrNull
         check(text("version") == "1") { "Of another version" }
