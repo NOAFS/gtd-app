@@ -4,6 +4,10 @@ on:
   push:
     paths: [".github/workflows/desktop.yml", "desktop/src/main/**"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Release to which the files are added once tested, such as v0.3.20. Empty for none
+        default: ""
 
 permissions:
   contents: read
@@ -14,8 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The run of Check that built the version 0.3.17 of the app.
-  APP_RUN: "52004735177"
+  # The run of Check that built the version 0.3.21 of the app.
+  APP_RUN: "52163158195"
 
 jobs:
   package:
@@ -90,3 +94,23 @@ jobs:
           timeout 700 python3 -u tools/desktop-phone-test.py apks/release/app-release.apk urdimbre/bin/Urdimbre 2>&1 | tee result.txt
       - if: always()
         run: python3 tools/notice.py result.txt failed.png build/phone/failed.png
+
+  # The programs that are open look for these files to say that there is a new version.
+  publish:
+    needs: [package, windows, phone]
+    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: desktop, path: package }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          ls "package/urdimbre-${RELEASE#v}-linux.tar.gz" "package/urdimbre-${RELEASE#v}-windows.zip"
+          gh release upload "$RELEASE" package/urdimbre-*
