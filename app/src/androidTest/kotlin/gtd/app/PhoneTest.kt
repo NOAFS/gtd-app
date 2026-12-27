@@ -5,6 +5,7 @@ import java.io.File
 import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Bitmap
+import android.app.ActivityOptions
 import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -19,7 +20,10 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -39,6 +43,8 @@ import gtd.core.Period
 import gtd.core.Routine
 import gtd.core.Tag
 import gtd.core.log.Kinds
+import gtd.core.measureOf
+import gtd.core.withMeasure
 import gtd.ui.AppStore
 import gtd.ui.Language
 import gtd.ui.LanguageChoice
@@ -229,6 +235,40 @@ class PhoneTest {
 
     @Test fun theLicencesComeWithTheApp() {
         for (file in listOf("gpl-3.0", "apache-2.0", "others")) assertTrue(file, app.await().platform.license(file).length > 1000)
+    }
+
+    /** What is noted is asked for over whatever there is, and nothing is done until it is answered. */
+    @Test fun aReminderAsksForWhatIsNoted() {
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        shell("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+        store.remindHere(true)
+        val at = LocalDateTime.now().plusSeconds(80).truncatedTo(ChronoUnit.MINUTES)
+        store.save(store.data.actions.getValue(meditate).withMeasure("energy", measureOf("Energy", 0.0)).copy(time = LocalTime(at.hour, at.minute)))
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        fun shown() = notifications.activeNotifications.firstOrNull { it.tag == meditate }
+        fun done() = store.data.agenda.today(store.today).done.singleOrNull { it.action.id == meditate }
+        waitFor(110) { shown() != null }
+        open().use {
+            // Android lets the system open it from the notification. Here it is the app that does.
+            val options = if (Build.VERSION.SDK_INT < 34) null else ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+            fun touchDone() {
+                shown()!!.notification.actions.single().actionIntent.send(context, 0, null, null, null, null, options)
+                waitFor(20) { compose.onAllNodesWithContentDescription("Energy: 4").fetchSemanticsNodes().isNotEmpty() }
+            }
+            touchDone()
+            compose.onNodeWithText("Cancel").performClick()
+            compose.waitForIdle()
+            assertTrue(done() == null && shown() != null)
+            Thread.sleep(1_000)
+            touchDone()
+            compose.onNodeWithContentDescription("Energy: 4").performClick()
+            // Behind it, Today has a group with the same name.
+            compose.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
+            waitFor(10) { done() != null && shown() == null }
+            assertEquals(mapOf("energy" to 4), done()!!.measures)
+        }
+        store.remindHere(false)
     }
 
     @Test fun remindsAtItsTimeAndIsDoneFromThere() {

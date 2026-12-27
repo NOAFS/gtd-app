@@ -26,7 +26,7 @@ the language, English or Spanish, whatever that of the phone is. It only changes
 
 ## Reminders
 
-In Settings, **Features**, turn on the reminders of this phone. Only what has a time of day gives one, and it does not insist. If they arrive
+In Settings, **Features**, turn on the reminders of this phone. Only what has a time of day gives one, and it does not insist. Its **Done** button completes it without opening the app, and asks first for what the action notes, if it does. If they arrive
 late, touch **Allow the exact time** there.
 
 ## Appointments of the day

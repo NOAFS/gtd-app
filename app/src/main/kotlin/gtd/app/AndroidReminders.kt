@@ -117,18 +117,25 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             .setContentIntent(open)
             .addExtras(Bundle().apply { putString(DAY, "${store.today}") })
         if (!hasSteps) {
-            val done = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
-                .putExtra(DAY, "${store.today}")
-            builder.addAction(Notification.Action.Builder(null, t("Hecho", "Done"), PendingIntent.getBroadcast(context, 0, done, FLAGS)).build())
+            // What has something to note asks for it first, as in Today and in the widget.
+            val done = if (action.measuresAsked.isNotEmpty()) {
+                PendingIntent.getActivity(context, 0, NotingActivity.intent(context, action.id, store.today), FLAGS)
+            } else {
+                val intent = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
+                PendingIntent.getBroadcast(context, 0, intent.putExtra(DAY, "${store.today}"), FLAGS)
+            }
+            builder.addAction(Notification.Action.Builder(null, t("Hecho", "Done"), done).build())
         }
         notifications.notify(action.id, ID, builder.build())
     }
 
-    /** From the button of a reminder. */
-    fun complete(actionId: String, day: LocalDate) {
-        notifications.cancel(actionId, ID)
-        store.completeFor(day, actionId)
+    /** From the button of a reminder, with what was noted if it asked for something. */
+    fun complete(actionId: String, day: LocalDate, measures: Map<String, Int> = emptyMap(), note: String = "") {
+        remove(actionId)
+        store.completeFor(day, actionId, measures, note)
     }
+
+    fun remove(actionId: String) = notifications.cancel(actionId, ID)
 
     companion object {
         const val TIME = "gtd.app.REMINDER"

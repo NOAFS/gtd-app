@@ -26,7 +26,8 @@ color, y el idioma, español o inglés, sea cual sea el del teléfono. Solo camb
 
 ## Avisos
 
-En Ajustes, **Funciones**, enciende los avisos de este teléfono. Solo avisa lo que tiene una hora, y no insiste. Si llegan tarde, toca ahí
+En Ajustes, **Funciones**, enciende los avisos de este teléfono. Solo avisa lo que tiene una hora, y no insiste. Su botón **Hecho** la completa sin abrir la app, y antes pregunta los
+valores si la acción los anota. Si llegan tarde, toca ahí
 **Permitir la hora exacta**.
 
 ## Citas del día

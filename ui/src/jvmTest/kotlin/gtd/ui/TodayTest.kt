@@ -1087,6 +1087,20 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun aReminderAsksForWhatIsNotedOnItsDay() {
+        db.write { put(daily("Correr", Importance.ESSENTIAL).withMeasure("energy", measureOf("Energía", 0.0))) }
+        store = AppStore(db) { time }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        val yesterday = LocalDate(2026, 3, 11)
+        fun ask() = store.notingFor(yesterday, "Correr") { measures, note -> store.completeFor(yesterday, "Correr", measures, note) }
+        ask()!!.onSave(mapOf("energy" to 4), "Con lluvia")
+        val done = store.data.agenda.today(yesterday).done.single()
+        assertEquals(mapOf("energy" to 4) to "Con lluvia", done.measures to done.note)
+        assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Correr" })
+        // It was already done, here or on another phone.
+        assertNull(ask())
+    }
+
     @Test fun someThingsAreNeverOfferedForTheDay() {
         sample()
         db.write {

@@ -114,9 +114,18 @@ fun NotingInWidget(noting: Noting, onClose: () -> Unit) = NotingDialog(noting, o
 fun AppStore.widgetRows(): List<WidgetRow> = widgetGroups().flatMap { it.rows }
 
 /** Completes what was asked for on [day], from a reminder that may have been there since then. */
-fun AppStore.completeFor(day: LocalDate, actionId: String) {
+fun AppStore.completeFor(day: LocalDate, actionId: String, measures: Map<String, Int> = emptyMap(), note: String = "") {
     refreshDay()
-    data.agenda.today(day).toDo(actionId)?.let { complete(it, day = day) }
+    data.agenda.today(day).toDo(actionId)?.let { complete(it, day = day, measures = measures, note = note) }
+}
+
+/**
+ * What the button of a reminder asks for before completing something on [day], alone, over whatever there is.
+ * Null if there is nothing to do any more.
+ */
+fun AppStore.notingFor(day: LocalDate, actionId: String, onComplete: (Map<String, Int>, String) -> Unit): Noting? {
+    refreshDay()
+    return data.agenda.today(day).toDo(actionId)?.let { Noting(it.action, onSave = onComplete) }
 }
 
 /** Completes a line of the widget, or takes it back. The widget may be showing something old. */
