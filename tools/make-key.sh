@@ -24,6 +24,8 @@ openssl req -x509 -newkey rsa:4096 -sha256 -days 36500 -subj "/CN=Urdimbre" \
 openssl pkcs12 -export -name urdimbre -inkey "$work/key.pem" -in "$work/certificate.pem" \
     -passin env:PASSWORD -passout env:PASSWORD -out "$folder/urdimbre.p12"
 openssl base64 -A -in "$folder/urdimbre.p12" -out "$folder/for-github.txt"
+# So that a terminal does not show its own text on the same line, and it gets copied too.
+echo >> "$folder/for-github.txt"
 sum=$(openssl x509 -in "$work/certificate.pem" -outform DER | openssl dgst -sha256 -r | cut -d' ' -f1)
 echo "$sum" > "$folder/fingerprint.txt"
 

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,6 +34,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runSkikoComposeUiTest
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Attribute
@@ -69,6 +73,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.serialization.json.Json
 import kotlinx.datetime.plus
 
@@ -94,6 +100,44 @@ class TodayTest : PhoneTest() {
         phone { onNodeWithText("Meditar").performScrollTo().assertIsOn() }
         time = LocalDateTime(2026, 3, 12, 5, 0)
         phone { onNodeWithText("Meditar").assertIsOff() }
+    }
+
+    @Test fun whatIsDoneGoesInTheOrderOfTheMarks() {
+        sample()
+        db.write { put(daily("Noche", Importance.IMPORTANT) { copy(measures = mapOf("e" to Measure("Energía"))) }) }
+        fun at(hour: Int, minute: Int) {
+            millis = LocalDateTime(2026, 3, 11, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        }
+        phone {
+            fun done() = store.data.agenda.today(store.today).done.map { it.action.id }
+            // The least important one first, and the essential one last.
+            at(9, 5)
+            runOnIdle { done("Caligrafía", 11) }
+            at(15, 30)
+            runOnIdle { done("Noche", 11) }
+            at(21, 40)
+            runOnIdle { done("Meditar", 11) }
+            // Noting something later moves nothing.
+            at(22, 15)
+            runOnIdle { store.note(store.data.agenda.today(store.today).done[1], mapOf("e" to 4), "") }
+            runOnIdle {
+                assertEquals(listOf("Caligrafía", "Noche", "Meditar"), done())
+                assertEquals(done(), store.widgetGroups().single { it.name == WidgetGroup.DONE }.rows.map { it.actionId })
+            }
+            // What is corrected afterwards says no time, because it would be that of another day.
+            runOnIdle { done("Leer", 10) }
+            openDone()
+            onNodeWithText("9:05").assertExists()
+            onNodeWithText("15:30 · Energía 4").performScrollTo()
+            onNodeWithText("21:40").performScrollTo()
+            shot("done-in-order")
+            touchIcon("Día anterior")
+            waitForIdle()
+            onNodeWithText("Leer").performScrollTo().assertIsOn()
+            onNodeWithText("22:15", substring = true).assertDoesNotExist()
+        }
+        reopen()
+        assertEquals(listOf("Caligrafía", "Noche", "Meditar"), db.snapshot.agenda.today(LocalDate(2026, 3, 11)).done.map { it.action.id })
     }
 
     @Test fun theSnackbarUndoes() {
@@ -468,6 +512,61 @@ class TodayTest : PhoneTest() {
         // A second touch on something old does nothing.
         assertNotNull(store.completeInWidget("once", emptyList()))
         assertNull(store.completeInWidget("once", emptyList()))
+    }
+
+    @Test fun theWidgetAsksForWhatIsNoted() {
+        db.write {
+            put(daily("Correr", Importance.ESSENTIAL).withMeasure("energy", measureOf("Energía", 0.0)))
+            put(daily("Leer", Importance.ESSENTIAL))
+        }
+        store = AppStore(db) { time }
+        var held = emptyList<WidgetHeld>()
+        fun row() = store.widgetGroups(held).flatMap { it.rows }.single { it.actionId == "Correr" }
+        fun done() = store.data.agenda.today(store.today).done.filter { it.action.id == "Correr" }
+        assertEquals(mapOf("Correr" to true, "Leer" to false), store.widgetRows().associate { it.actionId to it.asks })
+
+        runSkikoComposeUiTest {
+            var noting by mutableStateOf<Noting?>(null)
+            fun ask() = runOnIdle { noting = store.notingInWidget("Correr") { measures, note -> held = held + store.completeInWidget("Correr", held, measures, note)!! } }
+            setContent { AppTheme(Look.LIGHT, store.accent) { noting?.let { NotingInWidget(it) { noting = null } } } }
+            // Leaving it does nothing.
+            ask()
+            touch("Cancelar")
+            waitForIdle()
+            assertFalse(row().isDone)
+            assertTrue(done().isEmpty())
+
+            ask()
+            touchIcon("Energía: 4")
+            touch("Hecho")
+            waitForIdle()
+            assertEquals(mapOf("energy" to 4), done().single().measures)
+            // While it stays in its place, a touch only takes it back.
+            assertTrue(row().run { isDone && !asks })
+            held.single().undo()
+            held = emptyList()
+            assertTrue(done().isEmpty() && row().run { !isDone && asks })
+
+            // Also without answering anything, and afterwards it can be changed or taken back.
+            ask()
+            touch("Hecho")
+            waitForIdle()
+            held = emptyList()
+            assertEquals(emptyMap(), done().single().measures)
+            assertTrue(row().run { isDone && asks })
+            ask()
+            touchIcon("Energía: 2")
+            touch("Guardar")
+            waitForIdle()
+            assertEquals(mapOf("energy" to 2), done().single().measures)
+            ask()
+            touch("Quitar de hechas")
+            waitForIdle()
+            assertTrue(done().isEmpty())
+            // The widget showed something that is no longer there.
+            runOnIdle { store.delete(store.data.actions.getValue("Correr")) }
+            assertNull(store.notingInWidget("Correr") { _, _ -> })
+        }
     }
 
     @Test fun whatTheWidgetCompletesStaysAMomentWhereItWas() {

@@ -67,9 +67,9 @@ data class WidgetLook(
 /** With its colour when the phone is light and when it is dark. */
 @Serializable
 enum class WidgetBackground(internal val light: Color?, internal val dark: Color?) {
-    SYSTEM(Color(0xFFF7F9F8), Color(0xFF1A211E)),
-    LIGHT(Color(0xFFF7F9F8), Color(0xFFF7F9F8)),
-    DARK(Color(0xFF1A211E), Color(0xFF1A211E)),
+    SYSTEM(Color(0xFFFBF8F6), Color(0xFF221B18)),
+    LIGHT(Color(0xFFFBF8F6), Color(0xFFFBF8F6)),
+    DARK(Color(0xFF221B18), Color(0xFF221B18)),
     WALLPAPER(null, null),
     GREEN(Color(0xFFD3E9E2), Color(0xFF123A31)),
     BLUE(Color(0xFFDCE8F7), Color(0xFF16294A)),
@@ -80,7 +80,7 @@ enum class WidgetBackground(internal val light: Color?, internal val dark: Color
 @Serializable
 enum class WidgetAccent(internal val light: Color?, internal val dark: Color?) {
     /** Turned to the colour that the person chose for the app. */
-    APP(Color(0xFF1D6B5B), Color(0xFF86CDB9)),
+    APP(Color(0xFFA84A32), Color(0xFFF2B09A)),
     WALLPAPER(null, null),
     GREEN(Color(0xFF1D6B5B), Color(0xFF86CDB9)),
     BLUE(Color(0xFF1F5FB0), Color(0xFF9CC3F5)),
@@ -147,7 +147,7 @@ data class PhoneColors(
     val darkAccent: Color? = null,
     val lightBackground: Color? = null,
     val darkBackground: Color? = null,
-    val app: Accent = Accent.GREEN,
+    val app: Accent = Accent.TERRACOTTA,
 )
 
 data class WidgetColors(

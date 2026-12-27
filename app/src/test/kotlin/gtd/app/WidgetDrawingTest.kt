@@ -111,6 +111,18 @@ class WidgetDrawingTest {
         assertEquals(name, listOf("Paused · 2", "Swim", "Study", "30 min", "Read", "Done · 1"), texts(look.copy(groups = false)))
     }
 
+    /** The home screen would fill it when touched, and it would stay so when the questions are left without answering. */
+    @Test fun whatAsksHasTheSameCircleButTheHomeScreenDoesNotFillIt() = looks.forEach { (name, look) ->
+        fun show(asks: Boolean, isDone: Boolean) = show(look, listOf(WidgetGroup("ROUTINES", "Routines", TASKS.map { if (it == "Read") row(it).copy(asks = asks, isDone = isDone) else row(it) })))
+        for (isDone in listOf(false, true)) {
+            show(asks = false, isDone)
+            val before = draw("$name-asks-not-$isDone")
+            show(asks = true, isDone)
+            assertEquals("$name $isDone", emptyList<String>(), changed(before, draw("$name-asks-$isDone")))
+            assertTrue(name, all<CheckBox>(line("Read")).isEmpty())
+        }
+    }
+
     private fun row(name: String) = WidgetRow(name, name, null, isDone = false, needsApp = false)
 
     private fun show(look: WidgetLook, done: String?) {

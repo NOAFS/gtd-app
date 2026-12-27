@@ -35,6 +35,8 @@ data class Accent(val hue: Int?) {
     override fun toString() = hue?.toString() ?: "grey"
 
     companion object {
+        /** The one of the icon, and the one that the colours of the app are written in. */
+        val TERRACOTTA = Accent(12)
         val GREEN = Accent(168)
         val BLUE = Accent(214)
         val PURPLE = Accent(265)
@@ -48,8 +50,8 @@ data class Accent(val hue: Int?) {
 }
 
 private fun named() = listOf(
-    Accent.GREEN to t("Verde", "Green"), Accent.BLUE to t("Azul", "Blue"), Accent.PURPLE to t("Morado", "Purple"),
-    Accent.PINK to t("Rosa", "Pink"), Accent.RED to t("Rojo", "Red"), Accent.ORANGE to t("Naranja", "Orange"),
+    Accent.TERRACOTTA to t("Terracota", "Terracotta"), Accent.GREEN to t("Verde", "Green"), Accent.BLUE to t("Azul", "Blue"),
+    Accent.PURPLE to t("Morado", "Purple"), Accent.PINK to t("Rosa", "Pink"), Accent.RED to t("Rojo", "Red"), Accent.ORANGE to t("Naranja", "Orange"),
     Accent.GREY to t("Gris", "Grey"),
 )
 
@@ -60,7 +62,7 @@ internal fun nameOf(accent: Accent) = named().firstOrNull { it.first == accent }
  * because contrast only depends on the light of both colours.
  */
 internal fun Color.turnedTo(accent: Accent): Color {
-    if (accent == Accent.GREEN) return this
+    if (accent == Accent.TERRACOTTA) return this
     val high = max(red, max(green, blue))
     val low = min(red, min(green, blue))
     if (high == low) return this
@@ -77,7 +79,7 @@ internal fun Color.turnedTo(accent: Accent): Color {
 }
 
 internal fun ColorScheme.turnedTo(accent: Accent): ColorScheme {
-    if (accent == Accent.GREEN) return this
+    if (accent == Accent.TERRACOTTA) return this
     fun Color.turned() = turnedTo(accent)
     return copy(
         primary = primary.turned(), onPrimary = onPrimary.turned(),
@@ -111,7 +113,7 @@ internal fun AccentChoice(store: AppStore) {
         Box(Modifier.fillMaxWidth().height(14.dp).background(wheel, CircleShape))
         val none = Color.Transparent
         Slider(
-            (store.accent.hue ?: Accent.GREEN.hue!!).toFloat(),
+            (store.accent.hue ?: Accent.TERRACOTTA.hue!!).toFloat(),
             // While it moves it is only shown.
             { store.changeAccent(Accent(it.roundToInt()), isFinal = false) },
             Modifier.semantics { contentDescription = t("Tono del color de la app", "Shade of the colour of the app") },

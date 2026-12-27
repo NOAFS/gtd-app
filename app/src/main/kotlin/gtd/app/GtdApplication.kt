@@ -29,6 +29,7 @@ import gtd.ui.AppStore
 import gtd.ui.Language
 import gtd.ui.Platform
 import gtd.ui.WidgetHeld
+import gtd.ui.completeInWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -147,8 +148,15 @@ class GtdApplication : Application(), SyncHost {
         }
     }
 
+    /** Completes a line of the widget and leaves it marked in its place for a moment. */
+    fun completeInWidget(actionId: String, measures: Map<String, Int> = emptyMap(), note: String = "") {
+        val line = await().store.completeInWidget(actionId, widgets.held, measures, note) ?: return
+        widgets.hold(line)
+        releaseLater(line)
+    }
+
     /** Lets a [line] that was completed in the widget go, after the moment that the person has to take it back. */
-    fun releaseLater(line: WidgetHeld) {
+    private fun releaseLater(line: WidgetHeld) {
         scope.launch {
             delay(TIME_TO_TAKE_BACK)
             widgets.release(line)

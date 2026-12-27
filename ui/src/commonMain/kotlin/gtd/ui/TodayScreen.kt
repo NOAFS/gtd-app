@@ -218,7 +218,7 @@ private fun LazyListScope.finished(ui: Ui, today: Today) {
     val store = ui.store
     val day = store.shownDay
     val isOpen = DONE in store.openGroups
-    val finished = today.done.filter { d -> today.pending.none { it.action.id == d.action.id } }.sortedBy { groupOf(it, day) }
+    val finished = today.done.filter { d -> today.pending.none { it.action.id == d.action.id } }
     val count = finished.size + today.advanced.size
     if (count > 0) {
         item(key = DONE) { GroupHeader(t("Hechas", "Done"), "$count", isOpen) { store.toggleGroup(DONE) } }
@@ -236,7 +236,10 @@ private fun LazyListScope.finished(ui: Ui, today: Today) {
                     val note = d.note.split(' ', '\n').filter { it.isNotBlank() }.joinToString(" ").ifEmpty { null }
                     ActionRow(
                         titleOf(d.action, d.variant),
-                        notedValues(d.action, d.measures) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks && note == null },
+                        listOfNotNull(
+                            store.markedAt(d, day)?.let(::shortTime),
+                            notedValues(d.action, d.measures) ?: t("Sin anotar nada. Toca para hacerlo.", "Nothing noted. Touch to do it.").takeIf { asks && note == null },
+                        ).joinToString(" · ").ifEmpty { null },
                         true,
                         { if (asks) ui.changeNoted(d) else store.undo(d) },
                         { ui.nav.open(Route.EditAction(d.action.id)) },
