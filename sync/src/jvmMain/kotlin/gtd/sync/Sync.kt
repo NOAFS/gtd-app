@@ -3,6 +3,7 @@ package gtd.sync
 
 import gtd.core.log.ChangeLog
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.io.encoding.Base64
 import kotlin.concurrent.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
@@ -227,6 +228,16 @@ class Sync(
     }
 
     fun sync(): SyncResult = run(null) { it.sync() }
+
+    /** Whether [password] is the one in use, as far as this device knows. */
+    fun isPassword(password: String): Boolean = lock.withLock {
+        val state = load()?.state ?: return false
+        try {
+            crypto.unlockKey(Base64.decode(state.keyFile), password) != null
+        } catch (_: DamagedFileException) {
+            false
+        }
+    }
 
     fun changePassword(password: String): SyncResult = run(null) { it.changePassword(password) }
 

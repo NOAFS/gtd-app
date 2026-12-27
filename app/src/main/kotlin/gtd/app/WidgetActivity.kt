@@ -22,6 +22,16 @@ class WidgetActivity : ComponentActivity() {
         AppLanguage.override(base)?.let(::applyOverrideConfiguration)
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as GtdApplication).lock.comeBack()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        (application as GtdApplication).lock.leave()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -39,7 +49,7 @@ class WidgetActivity : ComponentActivity() {
         }
         setContent {
             AppTheme(app.opened?.getOrNull()?.store?.look ?: Look.SYSTEM, app.opened?.getOrNull()?.store?.accent ?: Accent.TERRACOTTA) {
-                app.opened?.getOrNull()?.let { App(it.store, nav, it.platform) }
+                Guarded(app.lock) { app.opened?.getOrNull()?.let { App(it.store, nav, it.platform) } }
             }
         }
     }

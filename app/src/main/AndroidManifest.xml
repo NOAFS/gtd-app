@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Only if the person sets a password or PIN for the app and wants the fingerprint too. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- To see the game that the person connects, whatever it is called. See docs/game.md. -->
     <queries>
         <intent>

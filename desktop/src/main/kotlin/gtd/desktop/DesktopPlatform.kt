@@ -10,6 +10,7 @@ import gtd.ui.LanguageControl
 import gtd.ui.Platform
 import gtd.ui.PhoneCalendar
 import gtd.ui.Reminders
+import gtd.ui.StartLock
 import gtd.ui.SyncControl
 import gtd.ui.t
 import java.awt.FileDialog
@@ -28,7 +29,7 @@ private fun resource(name: String): String =
 
 val appVersion: String by lazy { resource("version.txt").trim() }
 
-class DesktopPlatform(override val sync: SyncControl?, override val language: LanguageControl, override val updates: Updates, private val window: () -> Frame?) : Platform {
+class DesktopPlatform(override val sync: SyncControl?, override val language: LanguageControl, override val updates: Updates, override val lock: StartLock, private val window: () -> Frame?) : Platform {
     override val version = "$appVersion (${if (isWindows) "Windows" else System.getProperty("os.name")})"
 
     // Not in this first version. The phone already reminds, and shows its own calendar.
