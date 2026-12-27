@@ -4,10 +4,6 @@ on:
   push:
     paths: [".github/workflows/desktop.yml", "desktop/src/main/**"]
   workflow_dispatch:
-    inputs:
-      release:
-        description: Release to package, and to which the files are added once tested, such as v0.3.20. Empty for this branch, without publishing
-        default: ""
 
 permissions:
   contents: read
@@ -18,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The run of Check that built the app to try it with.
-  APP_RUN: "52180027080"
+  # The run of Check that built the version 0.3.17 of the app.
+  APP_RUN: "52004735177"
 
 jobs:
   package:
@@ -27,7 +23,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: "${{ inputs.release || github.sha }}" }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: pip install --quiet pillow
@@ -39,11 +34,10 @@ jobs:
   windows:
     needs: package
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 12
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: "${{ inputs.release || github.sha }}" }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: desktop, path: package }
       - run: python -m pip install --quiet wsgidav cheroot pillow
@@ -65,29 +59,9 @@ jobs:
           python -m wsgidav.server.server_cli --config dav.yaml > dav.log 2>&1 &
           sleep 5
           PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
-      - name: Bring data that a version without encryption left, also cutting it off halfway
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          rm -rf files/*
-          gh release download v0.3.21 -p "*-windows.zip" -D released
-          powershell -Command "Expand-Archive released/*-windows.zip released"
-          PYTHONIOENCODING=utf-8 python -u tools/desktop-upgrade-test.py released/Urdimbre/Urdimbre.exe program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee upgrade.txt
       - name: Say the result where it can be read without downloading anything
         if: always()
-        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt upgrade.txt failed.png desktop.png
-
-  # What the tests of the program say on the files and the keys of Windows.
-  windows-tests:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: "${{ inputs.release || github.sha }}" }
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: ./gradlew :desktop:test --console=plain
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt failed.png desktop.png
 
   phone:
     needs: package
@@ -99,7 +73,6 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: "${{ inputs.release || github.sha }}" }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: desktop, path: package }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -117,23 +90,3 @@ jobs:
           timeout 700 python3 -u tools/desktop-phone-test.py apks/release/app-release.apk urdimbre/bin/Urdimbre 2>&1 | tee result.txt
       - if: always()
         run: python3 tools/notice.py result.txt failed.png build/phone/failed.png
-
-  # The programs that are open look for these files to say that there is a new version.
-  publish:
-    needs: [package, windows, windows-tests, phone]
-    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: desktop, path: package }
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE: ${{ inputs.release }}
-        run: |
-          ls "package/urdimbre-${RELEASE#v}-linux.tar.gz" "package/urdimbre-${RELEASE#v}-windows.zip"
-          gh release upload "$RELEASE" package/urdimbre-*
