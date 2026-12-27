@@ -49,4 +49,4 @@ Si cambias cómo se repite algo, vale desde ese día. Lo anterior se queda como 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/measure.png" alt="Anotar la energía al completar algo" width="260">
 
 En **Qué anotar al hacerla**, añade una medida y su escala. Si quieres, di qué significa cada valor. Al completar la acción, toca
-el valor o déjalo en blanco, y añade una nota. El historial enseña la media.
+cada valor. Hacen falta todos: si uno no te sirve, quítalo de la acción. La nota es opcional. El historial enseña la media.

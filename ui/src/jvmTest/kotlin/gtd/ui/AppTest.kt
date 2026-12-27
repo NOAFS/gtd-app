@@ -46,6 +46,7 @@ import gtd.core.Project
 import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.Routine
+import gtd.core.Stats
 import gtd.core.Status
 import gtd.core.Tag
 import gtd.core.at
@@ -59,6 +60,7 @@ import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 
 @OptIn(ExperimentalTestApi::class)
@@ -425,6 +427,100 @@ class AppTest : PhoneTest() {
         assertEquals(before.captures, store.data.captures, "Notes are left alone")
     }
 
+    @Test fun aLinkAsksBeforeAddingOrMarking() {
+        db.write { put(daily("Correr", Importance.ESSENTIAL)) }
+        val inbox = { store.inbox.map { it.text } }
+        phone {
+            store.draft = "A medias"
+            fun link(what: String, id: String?, vararg values: Pair<String, String>) = runOnIdle { nav.follow(what, id, values.toMap()::get) }
+            fun yes(text: String) {
+                onNodeWithText(text).assertIsNotEnabled()
+                mainClock.advanceTimeBy(SEEN_MILLIS + 100)
+                touch(text)
+                waitForIdle()
+            }
+            link("new", null, "text" to "Comprar leche")
+            onNodeWithText("Comprar leche").assertExists()
+            shot("link-new")
+            touch("Cancelar")
+            waitForIdle()
+            assertEquals(emptyList(), inbox())
+            link("new", null, "text" to "Comprar leche", "due" to "no")
+            yes("Añadir")
+            assertEquals(listOf("Comprar leche") to "A medias", inbox() to store.draft)
+            link("new", null, "text" to "Dentista", "due" to "2026-03-12", "time" to "18:00")
+            yes("Añadir")
+            assertEquals(LocalDate(2026, 3, 12) to LocalTime(18, 0), store.data.actions.values.single { it.name == "Dentista" }.run { due to time })
+            fun isDone() = store.data.agenda.today(store.today).done.any { it.action.id == "Correr" }
+            link("done", "Correr")
+            assertFalse(isDone())
+            yes("Hecho")
+            assertTrue(isDone())
+            link("done", "Correr")
+            onNodeWithText("No se puede marcar").assertExists()
+            touch("Entendido")
+            waitForIdle()
+            assertNull(nav.asked)
+        }
+    }
+
+    @Test fun deletingOrHidingWhatAnAssistantSaysAlwaysWarns() {
+        sample()
+        val action = db.snapshot.actions.values.first { !it.isRoutine }
+        db.write {
+            put(Area("old", "Antigua", status = mapOf(start to Status.CLOSED)))
+            put(Proposal("1", start, ProposalKind.CHANGE, action = action.id, place = "old", time = 1))
+            put(Proposal("2", start, ProposalKind.DELETE, action = action.id, time = 2))
+        }
+        phone {
+            touch("Siguientes")
+            touch("Bandeja")
+            touch("Propuestas de asistentes")
+            fun warned(text: String, picture: String) {
+                accept()
+                onNodeWithText("$text (5)").assertIsNotEnabled()
+                shot(picture)
+                mainClock.advanceTimeBy(4_000)
+                onNodeWithText("$text (1)").assertIsNotEnabled()
+                mainClock.advanceTimeBy(1_500)
+                touch(text)
+                waitForIdle()
+            }
+            warned("Llevar", "proposal-hide")
+            assertEquals("old", store.data.actions.getValue(action.id).place)
+            accept()
+            touch("Cancelar")
+            waitForIdle()
+            assertTrue(action.id in store.data.actions)
+            warned("Borrar", "proposal-delete")
+            assertTrue(action.id !in store.data.actions && store.recentlyDeleted().any { it.id == action.id })
+        }
+    }
+
+    @Test fun erasingLeavesWhatThePersonWants() {
+        for (name in listOf("Nada", "Algo", "Nombre")) db.write { put(daily(name, Importance.ESSENTIAL)) }
+        phone {
+            runOnIdle {
+                listOf("Nada", "Algo", "Nombre").forEach { done(it, 9, 10) }
+                for (name in listOf("Nada", "Algo", "Nombre")) store.delete(store.data.actions.getValue(name))
+                nav.open(Route.Trash)
+            }
+            for ((name, choice) in listOf("Nada" to "No dejar nada", "Algo" to "Dejar que algo se hizo", "Nombre" to "Conservar solo el nombre")) {
+                touch(name)
+                touch("Eliminar para siempre")
+                touch(choice)
+                shot("erase-$name")
+                touch("Eliminar")
+                waitForIdle()
+            }
+            fun left() = Stats(store.data, start, store.today, store.today).actionsOf(null).associate { it.name to it.times }
+            assertEquals(mapOf("" to 2, "Nombre" to 2), left())
+            runOnIdle { db.eraseOld(0) }
+            assertEquals(mapOf("" to 2, "Nombre" to 2), left())
+            assertTrue(store.data.actions.isEmpty() && db.deletedInLastDays(30).none { it is Action })
+        }
+    }
+
     @Test fun aProposalAloneShowsTheInbox() {
         sample()
         db.write {
@@ -509,6 +605,8 @@ class AppTest : PhoneTest() {
         nav.follow("review", null)
         assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
         nav.follow("delete", "bano")
+        nav.follow("new", null) { null }
+        assertNull(nav.asked)
         assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
     }
 

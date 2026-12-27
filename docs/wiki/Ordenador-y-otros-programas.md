@@ -37,12 +37,12 @@ código. Está en **Ajustes**, **Funciones**. [Cómo se conecta un juego](https:
 ## Un asistente que propone
 
 La app no lleva inteligencia artificial. Si quieres una, `urdimbre-assistant` es un programa aparte para el ordenador: la IA que elijas puede leer lo
-que le permitas y **proponer** cambios. Cada propuesta espera en la bandeja hasta que la aceptas o la descartas. Lo que lee sale del cifrado, así que lee
+que le permitas y **proponer** cambios. Cada propuesta espera en la bandeja hasta que la aceptas o la descartas. Si propone borrar algo o llevarlo a un sitio cerrado, la app avisa y espera cinco segundos. Lo que lee sale del cifrado, así que lee
 antes [lo que hay que saber](https://github.com/NOAFS/gtd-app/blob/main/docs/assistant.md) (en inglés).
 
 ## Enlaces
 
-Desde una nota u otra app, estas direcciones abren Urdimbre. Solo enseñan cosas: ninguna cambia nada.
+Desde una nota u otra app, estas direcciones abren Urdimbre:
 
 ```
 urdimbre://today    urdimbre://next    urdimbre://areas    urdimbre://review
@@ -50,3 +50,12 @@ urdimbre://capture?text=Comprar%20leche
 ```
 
 **Copiar enlace**, en el menú de una acción, un proyecto o un objetivo, da el suyo.
+
+Otras dos añaden algo o lo marcan como hecho. Siempre preguntan antes, porque un enlace lo puede escribir cualquiera:
+
+```
+urdimbre://new?text=Comprar%20leche&due=2027-01-31&time=18:00
+urdimbre://done/…
+```
+
+La fecha y la hora son opcionales. En la segunda va lo que hay detrás de `action/` en el enlace copiado de la acción.

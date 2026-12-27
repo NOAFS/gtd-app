@@ -49,4 +49,4 @@ If you change how something repeats, it holds from that day. What came before st
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/measure.png" alt="Noting the energy when completing something" width="260">
 
 In **What to note when doing it**, add a measure and its scale. If you want, say what each value means. When you complete the
-action, touch the value or leave it blank, and add a note. The history shows the average.
+action, touch each value. All of them are needed: if one is of no use to you, take it out of the action. The note is optional. The history shows the average.

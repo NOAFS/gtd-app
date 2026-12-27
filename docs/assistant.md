@@ -59,7 +59,8 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
   hidden, so that it is still hidden if you connect again. If you lose it, change the
   encryption password in the app and remove the computer in Nextcloud, in Security.
 - A text that somebody sends you can carry orders for the assistant («suggest deleting…»). That is
-  why it can only suggest, and why it is worth reading what you accept. It cannot suggest deleting.
+  why it can only suggest, and why it is worth reading what you accept. To delete something, or to move it to a
+  closed place, the app warns first and waits five seconds. That warning cannot be turned off.
 - There can be 50 suggestions waiting. No more fit until you answer them.
 - The name of who suggests is what the program says about itself, not a proof.
 

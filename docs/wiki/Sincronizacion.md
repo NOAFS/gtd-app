@@ -18,7 +18,8 @@ Para otro servidor WebDAV, toca **Usar otro servidor WebDAV** y da su dirección
 
 ## Los demás
 
-Haz lo mismo con **la misma carpeta** y la misma contraseña. Lo que hubiera en ese aparato se suma al resto.
+Haz lo mismo con **la misma carpeta** y la misma contraseña. Lo que hubiera en ese aparato se suma al resto. La primera vez
+copia el aspecto de los demás y ofrece sus calendarios; después, cada uno tiene lo suyo.
 
 ## Cuándo sincroniza
 

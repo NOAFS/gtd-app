@@ -415,12 +415,51 @@ class AgendaTest {
         assertEquals((0..2).map { it to 9 }, all(agenda(routine(Cadence.Every(1, Period.DAY, monday))), days = 3))
         // Late, it does not insist.
         assertEquals(listOf(0 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), ifMissed = IfMissed.WAITS))))
-        // With the whole week, the first day and the last chance.
-        assertEquals(listOf(0 to 9, 6 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), Period.WEEK))))
+        // With the whole week, the first day, halfway, and the last chance.
+        assertEquals(listOf(0 to 9, 2 to 9, 6 to 9, 7 to 9), all(agenda(routine(Cadence.Every(1, Period.WEEK, monday), Period.WEEK))))
+        // An action between two days too, although until the last one it is only in Next.
+        fun between(last: Int) = once.copy(visibleFrom = monday, due = monday.plusDays(last))
+        assertEquals(listOf(0 to 9, 2 to 9, 6 to 9), all(agenda(between(6))))
+        assertEquals(listOf(0 to 9, 1 to 9, 3 to 9), all(agenda(between(3))))
+        assertEquals(listOf(0 to 9, 2 to 9), all(agenda(between(2))))
+        assertEquals(emptyList(), all(agenda(between(6), Record("d", "a", RecordType.DONE, monday, 1))))
         // One in the morning still belongs to the day before.
         val night = agenda(routine(Cadence.Every(1, Period.WEEK, monday), time = LocalTime(1, 0)))
         assertEquals(day(1, 1), night.nextReminder(day(0, 9), 4))
         assertEquals(1, night.reminders(day(1, 1), day(1, 2), 4).size)
         assertEquals(null, agenda(once.copy(time = null)).nextReminder(day(0), 4))
+    }
+
+    @Test fun aReminderStaysUntilItIsDoneOrBeginsAgain() {
+        val monday = LocalDate(2026, 3, 9)
+        val nine = LocalTime(9, 0)
+        fun stays(action: Action, days: Int, vararg records: Record) =
+            Agenda(listOf(action), RecordBook.EMPTY + records.toList()).isStillRecalled(monday, monday.plusDays(days), "a")
+        fun routine(cadence: Cadence, window: Period = Period.DAY) = Action("a", "a", monday, time = nine, routine = mapOf(monday to Routine(cadence, window, IfMissed.EXPIRES)))
+        val daily = routine(Cadence.Every(1, Period.DAY, monday))
+        assertEquals(listOf(true, false), listOf(0, 1).map { stays(daily, it) })
+        // On other days it stays until the next one, even if it can no longer be done today.
+        val some = routine(Cadence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)))
+        assertEquals(listOf(true, true, false), (0..2).map { stays(some, it) })
+        val weekly = routine(Cadence.Every(1, Period.WEEK, monday), Period.WEEK)
+        assertEquals(listOf(true, true, false), listOf(1, 6, 7).map { stays(weekly, it) })
+        val once = Action("a", "a", monday, due = monday, time = nine)
+        assertTrue(stays(once, 20))
+        fun done(day: Int, occasion: LocalDate?) = Record("d", "a", RecordType.DONE, monday.plusDays(day), 1, occasion)
+        assertFalse(stays(once, 2, done(1, null)))
+        assertFalse(stays(weekly, 2, done(1, monday)))
+        assertFalse(Agenda(emptyList(), RecordBook.EMPTY).isStillRecalled(monday, monday, "a"))
+    }
+
+    @Test fun whatHasMarginCanPressTwoDaysBefore() {
+        val monday = LocalDate(2026, 3, 9)
+        fun pressing(cadence: Cadence, before: Int, vararg records: Record) = (0..6).filter { day ->
+            val action = Action("a", "a", monday, routine = mapOf(monday to Routine(cadence, Period.WEEK, IfMissed.EXPIRES)))
+            Agenda(listOf(action), RecordBook.EMPTY + records.toList(), daysBefore = before).today(monday.plusDays(day)).pending.singleOrNull()?.isPressing == true
+        }
+        val weekly = Cadence.Every(1, Period.WEEK, monday)
+        assertEquals(listOf(6), pressing(weekly, 0))
+        assertEquals(listOf(4, 5, 6), pressing(weekly, DAYS_EARLY))
+        assertEquals(listOf(2, 3, 4, 5, 6), pressing(Cadence.Quota(3, Period.WEEK), DAYS_EARLY))
     }
 }

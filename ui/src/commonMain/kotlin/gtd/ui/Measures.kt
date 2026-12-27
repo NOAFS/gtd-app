@@ -116,12 +116,13 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
                     if (m.to.toLong() - m.from < MANY_VALUES) {
                         Text(m.title, Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
                         ValueCells(m, value) { texts[key] = if (it == value) "" else "$it" }
-                        MeaningOf(value, m)
+                        // What fits in the value itself is not said twice.
+                        MeaningOf(value, m.meanings.filterValues { it != shortMeaning(it) })
                     } else {
                         OutlinedTextField(
                             texts[key].orEmpty(), { texts[key] = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
                             label = { Text("${m.title}, ${scaleOf(m)}") },
-                            supportingText = if (m.meanings.isEmpty()) null else { { MeaningOf(value, m) } },
+                            supportingText = if (m.meanings.isEmpty()) null else { { MeaningOf(value, m.meanings) } },
                             singleLine = true, shape = MaterialTheme.shapes.medium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         )
@@ -173,7 +174,8 @@ private fun ValueCells(m: Measure, chosen: Int?, onTouch: (Int) -> Unit) = BoxWi
             return words.all { measurer.measure(it, style.copy(fontSize = size), density = density).size.width <= room }
         }
         val most = if (values.size <= 6) values.size else (values.size + 1) / 2
-        (most downTo 1).firstNotNullOfOrNull { columns -> CELL_TEXTS.firstOrNull { fits(columns, it) }?.let { columns to it } } ?: (1 to CELL_TEXTS.first())
+        // One left alone in the last line looks like a mistake.
+        (most downTo 1).filter { it == 1 || values.size % it != 1 }.firstNotNullOfOrNull { columns -> CELL_TEXTS.firstOrNull { fits(columns, it) }?.let { columns to it } } ?: (1 to CELL_TEXTS.first())
     }
     Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
         for (line in values.chunked(columns)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
@@ -205,8 +207,8 @@ private val CELL_PADDING = 3.dp
 
 /** It always takes the room of the longest one, so that nothing below moves when choosing. */
 @Composable
-private fun MeaningOf(value: Int?, measure: Measure) = Box {
-    for ((of, meaning) in measure.meanings) {
+private fun MeaningOf(value: Int?, meanings: Map<Int, String>) = Box {
+    for ((of, meaning) in meanings) {
         Text(
             meaning, if (of == value) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -5,7 +5,7 @@
 Hoy tiene tres niveles: **Esencial**, **Importante** y **Mejora**. Lo esencial está siempre abierto y los demás se pueden cerrar.
 La importancia dice cuánto importa algo, no cuándo se hace. Puedes poner nombres propios a los niveles en Ajustes, **Planificación**.
 
-**Con más margen** tiene lo que vale cualquier día de la semana o del mes.
+**Con más margen** tiene lo que vale cualquier día de la semana o del mes. Sube con lo demás su último día o, si lo eliges en Ajustes, **Funciones**, dos días antes.
 
 ## La tarea del día
 
@@ -13,7 +13,8 @@ Una cosa que, aunque fuera la única, haría que el día valiera la pena. Elíge
 
 - **He avanzado**: para tareas largas. Cuenta por hoy y la tarea sigue abierta.
 - **Proponer una según un orden**, en Ajustes, **Funciones**: ordena áreas y etiquetas, y Hoy propone la tarea más antigua de la
-  primera que tenga alguna. Tú decides.
+  primera que tenga alguna. Cuando no queda nada de la lista, lo más importante de lo demás. Tú decides, y también si va antes
+  el orden o la última tarea en la que avanzaste.
 - **Rutina que se marca con ella**: si tienes una rutina como *Trabajar en algo importante*, se completa a la vez.
 
 Se puede apagar en Ajustes, **Funciones**.

@@ -709,12 +709,14 @@ class TodayTest : PhoneTest() {
             held = emptyList()
             assertTrue(done().isEmpty() && row().run { !isDone && asks })
 
-            // Also without answering anything, and afterwards it can be changed or taken back.
+            // Not without answering, and afterwards it can be changed or taken back.
             ask()
+            onNodeWithText("Hecho").assertIsNotEnabled()
+            touchIcon("Energía: 3")
             touch("Hecho")
             waitForIdle()
             held = emptyList()
-            assertEquals(emptyMap(), done().single().measures)
+            assertEquals(mapOf("energy" to 3), done().single().measures)
             assertTrue(row().run { isDone && asks })
             ask()
             touchIcon("Energía: 2")
@@ -1152,36 +1154,38 @@ class TodayTest : PhoneTest() {
             onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextInput("40000")
             onNodeWithText("Hecho").assertIsNotEnabled()
             onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextReplacement("")
+            onNodeWithText("Hecho").assertIsNotEnabled()
+            onNode(hasText("Pasos, de 0 a 30000") and hasSetTextAction()).performTextReplacement("8000")
             onNode(hasText("Nota") and hasSetTextAction()).performTextInput("He dormido bien")
             shot("noting")
             touch("Hecho")
-            val energy = store.data.actions["Mañana"]!!.measuresAsked.first().first
+            val (energy, steps) = store.data.actions["Mañana"]!!.measuresAsked.map { it.first }
             runOnIdle {
                 val mark = marks("Mañana").single()
-                assertEquals(mapOf(energy to 4), mark.measures) // What is blank is missing, not zero.
+                assertEquals(mapOf(energy to 4, steps to 8000), mark.measures)
                 assertEquals("He dormido bien", mark.note)
             }
 
             // What was noted can be changed afterwards, or taken back.
             touch("Hechas")
-            onNodeWithText("Energía 4").assertExists()
+            onNodeWithText("Energía 4 · Pasos 8000").assertExists()
             onNodeWithText("He dormido bien").assertExists()
             shot("noted")
             touch("Mañana")
             touchIcon("Energía: 2")
             touch("Guardar")
             onNodeWithText("Deshacer").assertDoesNotExist()
-            runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            runOnIdle { assertEquals(mapOf(energy to 2, steps to 8000), marks("Mañana").single().measures) }
             // With another scale since then, the note can still be changed, and the value stays.
             runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 3, to = 9) })) } }
             touch("Mañana")
             onNodeWithText("Guardar").assertIsEnabled()
             touch("Guardar")
-            runOnIdle { assertEquals(mapOf(energy to 2), marks("Mañana").single().measures) }
+            runOnIdle { assertEquals(mapOf(energy to 2, steps to 8000), marks("Mañana").single().measures) }
             runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 1, to = 5) })) } }
             runOnIdle { nav.open(Route.History("Mañana")) }
             onNodeWithText("Energía, media de 28 días").assertExists()
-            onNodeWithText("Energía 2 · He dormido bien").assertExists()
+            onNodeWithText("Energía 2 · Pasos 8000 · He dormido bien").assertExists()
             shot("noted-history")
 
             // What is no longer asked for keeps its name in what was noted.
@@ -1190,7 +1194,7 @@ class TodayTest : PhoneTest() {
             touch("Dejar de anotarlo")
             onNodeWithText("Energía").assertDoesNotExist()
             runOnIdle { nav.open(Route.History("Mañana")) }
-            onNodeWithText("Energía 2 · He dormido bien").assertExists()
+            onNodeWithText("Energía 2 · Pasos 8000 · He dormido bien").assertExists()
             runOnIdle { nav.open(Tab.TODAY) }
             touch("Mañana")
             touch("Quitar de hechas")
@@ -1386,7 +1390,7 @@ class TodayTest : PhoneTest() {
         fun saved() = store.data.actions.getValue("Mañana")
         phone {
             touch("Mañana")
-            touch("2 · Baja")
+            touchIcon("Energía: 2. Baja: menos de lo habitual")
             onNodeWithText("Baja: menos de lo habitual").assertExists()
             touchIcon("Fatiga: 4")
             shot("noting-meanings")

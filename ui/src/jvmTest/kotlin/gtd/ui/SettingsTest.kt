@@ -225,6 +225,35 @@ class SettingsTest : PhoneTest() {
         }
     }
 
+    @Test fun aNewDeviceBeginsLikeTheOthers() {
+        sample()
+        db.write { put(db.snapshot.settings.copy(look = "BLACK", accent = "${Accent.BLUE}", appointments = true, hiddenCalendars = setOf("Cumpleaños\nyo"))) }
+        val calendar = object : PhoneCalendar {
+            @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { onAnswer(true) }
+            override suspend fun calendars() = listOf(CalendarName("8", "Personal", "yo"), CalendarName("9", "Cumpleaños", "yo"))
+            override suspend fun appointments(day: LocalDate, without: Set<String>) = emptyList<Appointment>()
+            override fun open(day: LocalDate) = Unit
+        }
+        phone(platform = object : Platform.Bare() { override val calendar = calendar }) {
+            assertEquals(Look.SYSTEM, store.look)
+            runOnIdle { store.beginLikeOthers() }
+            assertEquals(Look.BLACK to Accent.BLUE, store.look to store.accent)
+            shot("offer-appointments")
+            touch("Sí")
+            waitForIdle()
+            assertTrue(store.showsAppointments && !store.offersAppointments)
+            assertEquals(setOf("9"), store.hiddenCalendars)
+            // From then on each one has its own, and says it for the next new one.
+            runOnIdle {
+                store.changeLook(Look.LIGHT)
+                db.write { put(db.snapshot.settings.copy(look = "DARK")) }
+                store.beginLikeOthers()
+                store.keepOwn()
+            }
+            assertEquals(Look.LIGHT to "DARK", store.look to store.data.settings.look)
+        }
+    }
+
     @Test fun daysAreLeftForOtherProgramsOnlyAfterTheWarning() {
         sample()
         val days = object : DaysControl {

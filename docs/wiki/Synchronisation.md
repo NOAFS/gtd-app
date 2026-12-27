@@ -18,7 +18,8 @@ For another WebDAV server, touch **Use another WebDAV server** and give its addr
 
 ## The others
 
-Do the same with **the same folder** and the same password. What was on that device is added to the rest.
+Do the same with **the same folder** and the same password. What was on that device is added to the rest. The first time it
+copies the look of the others and offers their calendars; from then on each one has its own.
 
 ## When it synchronises
 

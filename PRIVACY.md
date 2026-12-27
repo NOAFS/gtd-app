@@ -34,7 +34,7 @@ What you share or export yourself goes where you send it.
 
 ## Permissions
 
-- **Calendar**: only if you want to see the appointments of the day. They are read on the device, and never kept or sent.
+- **Calendar**: only if you want to see the appointments of the day. They are read on the device, and never kept or sent. Only the names and accounts of the calendars that you hide are kept with your data, so that a new device begins the same.
 - **Notifications, exact alarms and starting with the phone**: only for the reminders that you set.
 - **Fingerprint and lock of the phone**: only to open the app, if you turn that on, or to confirm that it is you. Android
   checks it, and the app only learns whether it was right.
@@ -47,7 +47,7 @@ device, from its seven daily copies and, the next time it synchronises, from you
 trash, does it without waiting. Each device also keeps a weekly and a monthly copy, in case its data get damaged: what
 was erased stays there until another copy takes their place, two months at most if you go on opening the app. The earlier texts of what you edit, and what was noted in a mark that you undo, are
 erased between 30 and 40 days later. What stays is that something was done on a day, without its name or its notes,
-for the statistics.
+for the statistics. «Erase for good» also lets you leave nothing in the statistics, or keep only its name.
 
 A device that does not open the app, or does not synchronise, keeps what it had until it does. The files that you export
 are yours to delete. To remove everything, uninstall the app and delete the encrypted folder. In your server, turning off «Tasks in Nextcloud» or the «Record for other programs» deletes their files.

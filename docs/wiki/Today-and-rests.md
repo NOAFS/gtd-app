@@ -6,7 +6,7 @@ Today has three levels: **Essential**, **Important** and **Improvement**. The es
 closed. Importance says how much something matters, not when it is done. You can give the levels names of your own in
 Settings, **Planning**.
 
-**With more time** has what can be done on any day of the week or the month.
+**With more time** has what can be done on any day of the week or the month. It goes up with the rest on its last day or, if you choose so in Settings, **Features**, two days before.
 
 ## The task of the day
 
@@ -14,7 +14,8 @@ One thing that, if it were the only one, would make the day worth it. Choose it 
 
 - **I made progress**: for long tasks. It counts for today and the task stays open.
 - **Offer one by an order**, in Settings, **Features**: put areas and tags in order, and Today offers the oldest task of the first one
-  that has any. You decide.
+  that has any. When nothing of the list is left, the most important of the rest. You decide, also whether the order or the
+  last task that advanced goes first.
 - **Routine that is marked with it**: if you have a routine such as *Work on something important*, it is completed with it.
 
 It can be turned off in Settings, **Features**.

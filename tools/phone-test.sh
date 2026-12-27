@@ -162,6 +162,7 @@ shows paused-open 'Complete Swim'
 touch_text paused-open 'Complete Swim'
 # It has something to note.
 shows paused-questions 'Energy: 4'
+touch_text paused-questions 'Energy: 4'
 touch_text paused-questions Done
 # It stays marked for a moment, and then it goes with what is done.
 sleep 6
