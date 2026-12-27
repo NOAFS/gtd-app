@@ -21,8 +21,20 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
-/** The phone's own calendar. It is only read, and nothing from it is stored or synchronised. */
+/** The phone's own calendar, or that of the server on a computer. It is only read, and nothing from it is stored or synchronised. */
 interface PhoneCalendar {
+    /** Where the appointments come from. */
+    val source: String
+        get() = t("Se leen del calendario de este teléfono y salen en Hoy. No se guardan ni se envían.", "They are read from the calendar of this phone and appear in Today. They are not stored or sent.")
+
+    /** What to do if there is no permission. */
+    val whenNotAllowed: String
+        get() = t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android.")
+
+    /** What is said if there are no calendars. */
+    val whenNone: String
+        get() = t("Este teléfono no tiene ningún calendario visible.", "This phone has no visible calendar.")
+
     /** Asks for permission to read it, if it is missing, and says whether there is. */
     @Composable fun rememberPermission(onAnswer: (Boolean) -> Unit): () -> Unit
 
@@ -81,7 +93,7 @@ internal fun CalendarsDialog(ui: Ui, calendar: PhoneCalendar, onClose: () -> Uni
     LaunchedEffect(Unit) { all = calendar.calendars() }
     val found = all ?: return
     ListDialog(t("Calendarios", "Calendars"), onClose, closeText = t("Listo", "Done")) {
-        if (found.isEmpty()) Hint(t("Este teléfono no tiene ningún calendario visible.", "This phone has no visible calendar."))
+        if (found.isEmpty()) Hint(calendar.whenNone)
         for (one in found) {
             SwitchRow(one.name, one.account.takeIf { it != one.name }, one.id !in ui.store.hiddenCalendars) { ui.store.showCalendar(one.id, it) }
         }

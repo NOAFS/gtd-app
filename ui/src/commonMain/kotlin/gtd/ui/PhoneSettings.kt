@@ -95,11 +95,11 @@ open class PhoneSettings(val db: Database) {
     }
 
     /** Each phone decides, because each has its own calendars. */
-    var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) != null)
+    var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) == "yes")
         private set
 
     fun showAppointments(on: Boolean) {
-        setLocal(APPOINTMENTS, "yes".takeIf { on })
+        setLocal(APPOINTMENTS, if (on) "yes" else "no")
         showsAppointments = on
     }
 
@@ -123,6 +123,12 @@ open class PhoneSettings(val db: Database) {
         setLocal(REMINDERS, if (on) "yes" else "no")
         remindsHere = on
         onRemindersChanged()
+    }
+
+    /** Where no permission is needed they are on, unless the person has turned them off. */
+    fun remindAndShowAppointmentsByDefault() {
+        if (remindsHere == null) remindHere(true)
+        if (db.local(APPOINTMENTS) == null) showAppointments(true)
     }
 
     /** Whether the list of recent apps shows an empty screen instead of the last one. */

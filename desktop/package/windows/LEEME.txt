@@ -16,6 +16,9 @@ Necesita Windows 10 u 11 de 64 bits.
 Teclas: Ctrl+N captura, Ctrl+Intro guarda lo capturado, Ctrl+F busca,
 Ctrl+1 a Ctrl+4 cambian de pestaña y Esc vuelve atrás.
 
+Te avisa de lo que tenga hora mientras está abierto, aunque esté minimizado, y enseña en
+Hoy las citas de tu Nextcloud. Las dos cosas se apagan en Ajustes, «Funciones».
+
 Para actualizar, cierra el programa y cambia esta carpeta por la nueva.
 Tus datos no están aquí, sino en %LOCALAPPDATA%\urdimbre
 Van cifrados. La primera vez tarda un poco más, porque cifra lo que ya tenías, y después

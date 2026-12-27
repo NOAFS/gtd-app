@@ -351,14 +351,14 @@ class DesktopTest {
         val here = home("computer")
         fun secrets() = DesktopSecrets(here, FileKey(here))
         var computer = Program(here, secrets(), open = open)
-        var control = ServerSync(computer.sync, computer.connection)
+        var control = ServerSync(computer.sync, computer.tasks, computer.connection)
         control.connect(account.url, account.user, account.password, "Urdimbre")
         assertEquals(gtd.ui.Connecting(isWaiting = false, folder = "Datos/Mis cosas/Urdimbre", hasData = true), control.view.connecting)
 
         // Closing the program halfway does not lose the way.
         computer.close()
         computer = Program(here, secrets(), open = open)
-        control = ServerSync(computer.sync, computer.connection)
+        control = ServerSync(computer.sync, computer.tasks, computer.connection)
         control.resume()
         assertEquals(true, control.view.connecting?.hasData)
         assertNull(control.start(password).problem)
@@ -396,7 +396,7 @@ class DesktopTest {
             phone.close()
         }
         val computer = Program(home("computer"), MemorySecrets(), open = open)
-        val control = ServerSync(computer.sync, computer.connection)
+        val control = ServerSync(computer.sync, computer.tasks, computer.connection)
         control.connect(account.url, account.user, account.password, "Urdimbre")
         assertNull(control.start(password).problem)
         // The same place only gets the new password of the server.
@@ -416,7 +416,7 @@ class DesktopTest {
         val phone = Program(home("phone"), MemorySecrets(), open = open)
         assertNull(phone.sync.create(account.copy(folder = "Datos/Urdimbre"), password).problem)
         val computer = Program(home("computer"), MemorySecrets(), open = open)
-        val control = ServerSync(computer.sync, computer.connection)
+        val control = ServerSync(computer.sync, computer.tasks, computer.connection)
         control.connect(account.url, account.user, account.password, "Urdimbre")
         assertEquals("Datos/Urdimbre", control.view.connecting?.folder)
         control.chooseFolder("")
@@ -473,6 +473,30 @@ class DesktopTest {
         program.close()
     }
 
+    @Test
+    fun `what comes after synchronising waits for it to go well, and nobody waits too long for the others`() {
+        val server = Server()
+        val program = Program(home("a"), MemorySecrets()) { server }
+        program.sync.create(account, password)
+        val after = java.util.concurrent.atomic.AtomicInteger()
+        var delay = 0L
+        val background = Background(program.sync, { 1 }, afterwards = { after.incrementAndGet(); Thread.sleep(delay) })
+        background.bring(5_000)
+        assertEquals(1, after.get())
+        server.isOff = true
+        background.bring(5_000)
+        assertEquals(1, after.get())
+        server.isOff = false
+        delay = 1_500
+        val begun = System.nanoTime()
+        background.bring(200)
+        assertTrue(System.nanoTime() - begun < 1_000_000_000)
+        background.finish(3_000)
+        // It is closing: there is nothing to bring any more.
+        background.bring(5_000)
+        program.close()
+    }
+
     /** With a Nextcloud started for the occasion. See tools/desktop-test.sh. */
     @Test
     fun `shares its data with a phone through a real Nextcloud`() {
@@ -510,7 +534,7 @@ class DesktopTest {
         val root = WebDavFolder(account.copy(folder = ""), requireHttps = false)
         assertNull(root.list(account.folder), "the old folder is gone")
         val other = Program(home("other"), MemorySecrets(), open = open)
-        val control = ServerSync(other.sync, other.connection, requireHttps = false)
+        val control = ServerSync(other.sync, other.tasks, other.connection, requireHttps = false)
         runBlocking { control.connect(account.url, account.user, account.password, "Urdimbre") }
         assertEquals("$moved/Mis cosas/Urdimbre", control.view.connecting?.folder)
         assertNull(runBlocking { control.start(password) }.problem)

@@ -30,6 +30,13 @@ interface Reminders {
 
     /** Opens the place where the person can let them come on time. */
     fun askToBeOnTime()
+
+    /** What to do if there is no permission. */
+    val whenNotAllowed: String
+        get() = t("Falta el permiso de notificaciones. Se da en los ajustes de Android.", "The notification permission is missing. It is in the settings of Android.")
+
+    /** What the person has to know while they are on. */
+    val limits: String? get() = null
 }
 
 /** Whether this will give a reminder some day, unless it is done before. */
@@ -78,7 +85,7 @@ internal fun OfferReminders(ui: Ui) {
 @Composable
 internal fun rememberTurnOnReminders(ui: Ui, reminders: Reminders): () -> Unit = reminders.rememberPermission { isAllowed ->
     ui.store.remindHere(isAllowed)
-    if (!isAllowed) ui.say(t("Falta el permiso de notificaciones. Se da en los ajustes de Android.", "The notification permission is missing. It is in the settings of Android."))
+    if (!isAllowed) ui.say(reminders.whenNotAllowed)
 }
 
 @Composable
@@ -86,10 +93,11 @@ internal fun ReminderSettings(ui: Ui, reminders: Reminders) {
     val store = ui.store
     val turnOn = rememberTurnOnReminders(ui, reminders)
     SwitchRow(
-        t("Avisos en este teléfono", "Reminders on this phone"),
+        here("Avisos en este teléfono", "Reminders on this phone"),
         t("Solo de lo que tenga hora: un aviso a cada hora que le pongas. No insisten.", "Only for what has a time: one reminder at each time you give it. They do not insist."),
         store.remindsHere == true,
     ) { if (it) turnOn() else store.remindHere(false) }
+    if (store.remindsHere == true) reminders.limits?.let { Hint(it) }
     if (store.remindsHere == true && !reminders.areOnTime) {
         Hint(t("Android puede retrasarlos un rato si el teléfono está en reposo.", "Android may hold them back for a while if the phone is idle."))
         QuietButton(t("Permitir la hora exacta", "Allow the exact time")) { reminders.askToBeOnTime() }

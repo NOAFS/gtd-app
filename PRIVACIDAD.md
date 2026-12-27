@@ -30,6 +30,9 @@ El programa de ordenador hace una cosa más, y esta viene encendida hasta que la
 al día pregunta a GitHub cuál es la última versión. No envía nada tuyo, pero GitHub ve la dirección de tu conexión,
 como cuando visitas su página. La app de Android no lo hace.
 
+También lee las citas de los calendarios de tu Nextcloud, si sincronizas con uno, para enseñarlas en Hoy. Solo las lee, no las
+guarda, y se apaga en Ajustes, Funciones.
+
 Todas las conexiones con un servidor son https. Cada servidor tiene su propia política de privacidad, y lo que guarda es cosa suya y
 tuya. Lo que compartes o exportas tú va adonde lo envíes.
 

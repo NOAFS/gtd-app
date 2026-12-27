@@ -218,11 +218,11 @@ private fun FeatureSettings(ui: Ui) {
         ui.platform.calendar?.let { calendar ->
             val ask = calendar.rememberPermission { isAllowed ->
                 store.showAppointments(isAllowed)
-                if (!isAllowed) ui.say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
+                if (!isAllowed) ui.say(calendar.whenNotAllowed)
             }
             SwitchRow(
                 t("Citas del día", "Appointments of the day"),
-                t("Se leen del calendario de este teléfono y salen en Hoy. No se guardan ni se envían.", "They are read from the calendar of this phone and appear in Today. They are not stored or sent."),
+                calendar.source,
                 store.showsAppointments,
             ) { if (it) ask() else store.showAppointments(false) }
             if (store.showsAppointments) ValueRow(t("Calendarios", "Calendars"), t("Elegir", "Choose")) { isChoosingCalendars = true }
