@@ -1,0 +1,39 @@
+name: Wiki
+# The wiki is a copy of docs/wiki: what is changed in the wiki by hand is lost the next time. GitHub only makes
+# its repository when somebody saves the first page, so that has to be done once by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          key=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$key"
+          wiki() { git -c http.extraHeader="Authorization: Basic $key" "$@"; }
+          wiki clone --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.wiki.git" "$RUNNER_TEMP/wiki" ||
+            { echo "::error::The wiki has no pages yet. Save the first one at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki and run this again."; exit 1; }
+          find "$RUNNER_TEMP/wiki" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a docs/wiki/. "$RUNNER_TEMP/wiki/"
+          cd "$RUNNER_TEMP/wiki"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Copy of docs/wiki at ${GITHUB_SHA::7}"
+          wiki push

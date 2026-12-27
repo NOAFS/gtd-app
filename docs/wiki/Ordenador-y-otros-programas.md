@@ -1,0 +1,45 @@
+> [English](Computer-and-other-programs) · **Español**
+
+## El programa para Windows y Linux
+
+La misma app en una ventana. Se une a tu carpeta cifrada como un aparato más, así que necesita la [sincronización](Sincronizacion). No tiene avisos
+ni calendario. De momento no está entre las versiones publicadas: se [construye desde el código](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md) (en inglés).
+
+| Teclas | Qué hacen |
+| --- | --- |
+| Ctrl+N | Apuntar algo |
+| Ctrl+Intro | Guardar lo apuntado |
+| Ctrl+F | Buscar |
+| Ctrl+1 a Ctrl+4 | Cambiar de pestaña |
+| Esc | Volver atrás |
+
+## Tareas en Nextcloud
+
+Enseña tus acciones de una sola vez en la app Tareas de Nextcloud, y en cualquier otra que use CalDAV. Si marcas una allí, queda marcada en la app, y
+lo que añadas va a la bandeja. [Cómo funciona](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md) (en inglés).
+
+## Registro para otros programas
+
+Deja un archivo por día en tu servidor, para que lo lea un resumen o un panel tuyo.
+[Qué hay en los archivos](https://github.com/NOAFS/gtd-app/blob/main/docs/days.md) (en inglés).
+
+> [!IMPORTANT]
+> Estas dos opciones van **sin cifrar**, porque si no los otros programas no podrían leerlas. Están apagadas, eliges qué áreas se quedan
+> fuera, y se encienden en un solo teléfono.
+
+## Un asistente que propone
+
+La app no lleva inteligencia artificial. Si quieres una, `urdimbre-assistant` es un programa aparte para el ordenador: la IA que elijas puede leer lo
+que le permitas y **proponer** cambios. Cada propuesta espera en la bandeja hasta que la aceptas o la descartas. Lo que lee sale del cifrado, así que lee
+antes [lo que hay que saber](https://github.com/NOAFS/gtd-app/blob/main/docs/assistant.md) (en inglés).
+
+## Enlaces
+
+Desde una nota u otra app, estas direcciones abren Urdimbre. Solo enseñan cosas: ninguna cambia nada.
+
+```
+urdimbre://today    urdimbre://next    urdimbre://areas    urdimbre://review
+urdimbre://capture?text=Comprar%20leche
+```
+
+**Copiar enlace**, en el menú de una acción, un proyecto o un objetivo, da el suyo.

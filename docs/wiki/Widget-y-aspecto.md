@@ -1,0 +1,34 @@
+> [English](Widget-and-look) · **Español**
+
+## El widget
+
+<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/widget.png" alt="El widget" width="420">
+
+Mantén pulsada una parte libre de la pantalla de inicio, elige **Widgets** y busca Urdimbre. Los pasos cambian un poco con cada teléfono.
+Al colocarlo se abre su aspecto, para elegirlo en el momento.
+
+- Toca el círculo para completar algo. Se queda ahí, tachado, unos tres segundos: tócalo otra vez para deshacerlo. Después está en
+  **Hechas**.
+- Toca **+** para apuntar algo.
+- Si la acción anota valores, te los pregunta sobre la pantalla de inicio, sin abrir la app.
+
+En Ajustes, **Aspecto e idioma**, **Aspecto del widget**, elige si lleva grupos, lo juntas que van las filas, los colores, la sombra de la letra
+y cuánto se ve el fondo de pantalla. Cada widget tiene su propio aspecto.
+
+## El aspecto de la app
+
+<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/look.png" alt="El aspecto de la app" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/today-dark.png" alt="Oscuro" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/ink.png" alt="Tinta electrónica" width="260">
+
+En Ajustes, **Aspecto e idioma**: claro, oscuro, negro puro para pantallas AMOLED, o blanco y negro para tinta electrónica. También el
+color, y el idioma, español o inglés, sea cual sea el del teléfono. Solo cambia en ese aparato.
+
+**Ocultar en las apps recientes** enseña una pantalla vacía en vez de tus tareas al cambiar de app.
+
+## Avisos
+
+En Ajustes, **Funciones**, enciende los avisos de este teléfono. Solo avisa lo que tiene una hora, y no insiste. Si llegan tarde, toca ahí
+**Permitir la hora exacta**.
+
+## Citas del día
+
+También en **Funciones**. Se leen de los calendarios del teléfono que elijas y salen en Hoy. No se guardan ni se envían.
