@@ -39,7 +39,7 @@ jobs:
   windows:
     needs: package
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,9 +65,29 @@ jobs:
           python -m wsgidav.server.server_cli --config dav.yaml > dav.log 2>&1 &
           sleep 5
           PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
+      - name: Bring data that a version without encryption left, also cutting it off halfway
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          rm -rf files/*
+          gh release download v0.3.21 -p "*-windows.zip" -D released
+          powershell -Command "Expand-Archive released/*-windows.zip released"
+          PYTHONIOENCODING=utf-8 python -u tools/desktop-upgrade-test.py released/Urdimbre/Urdimbre.exe program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee upgrade.txt
       - name: Say the result where it can be read without downloading anything
         if: always()
-        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt failed.png desktop.png
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt upgrade.txt failed.png desktop.png
+
+  # What the tests of the program say on the files and the keys of Windows.
+  windows-tests:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ inputs.release || github.sha }}" }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew :desktop:test --console=plain
 
   phone:
     needs: package
@@ -100,7 +120,7 @@ jobs:
 
   # The programs that are open look for these files to say that there is a new version.
   publish:
-    needs: [package, windows, phone]
+    needs: [package, windows, windows-tests, phone]
     if: github.event_name == 'workflow_dispatch' && inputs.release != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
