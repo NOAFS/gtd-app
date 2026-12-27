@@ -79,18 +79,11 @@ shows game-woken 'accepted: .*urdimbre game days 1'
 
 echo "A game that closes while it answers does not take the app with it"
 game close
+# The one that the game has just started, with the screen as it was left: that of the connection.
+before=$("$adb" shell pidof $app || true)
 start
-shows game-app 'Today'
-before=$("$adb" shell pidof $app)
-touch_text game-app 'More options'
-shows game-menu2 'Settings'
-touch_text game-menu2 'Settings'
-shows game-settings2 'Features'
-touch_text game-settings2 'Features'
-goes_down_to game-features2 'Connection with a game'
-touch_text game-features2 'Connection with a game'
 shows game-failed 'did not answer well'
-[ "$before" = "$("$adb" shell pidof $app)" ] || { status=1; echo "The app closed with the game" >&2; }
+[ -n "$before" ] && [ "$before" = "$("$adb" shell pidof $app || true)" ] || { status=1; echo "The app closed with the game" >&2; }
 echo "Disconnected, the game reads nothing"
 goes_down_to game-end 'Disconnect'
 touch_text game-end 'Disconnect'
