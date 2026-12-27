@@ -2,6 +2,7 @@
 package gtd.core
 
 import gtd.core.log.Snapshot
+import kotlinx.datetime.LocalDate
 
 /** An area, a goal or a project, and how deep it is inside others. */
 data class Nested(val place: Lasting, val depth: Int)
@@ -58,6 +59,10 @@ fun Snapshot.actionsAt(place: String?): List<Action> = actions.values
 /** What is still to be done in [place], or in none, in the order of its screen. */
 fun Snapshot.movableFrom(place: String?): List<Action> =
     actionsAt(place).filter { it.isRoutine || Agenda.isOpen(it, records) }.sortedBy { it.isRoutine }
+
+/** Whether [action] is also in the inbox. Once it is done or closed there is nothing to decide. */
+fun Snapshot.isInInbox(action: Action, today: LocalDate): Boolean =
+    action.inInbox && action.statusAt(today) != Status.CLOSED && (action.isRoutine || Agenda.isOpen(action, records))
 
 fun Snapshot.countLoose(): Int = movableFrom(null).size
 

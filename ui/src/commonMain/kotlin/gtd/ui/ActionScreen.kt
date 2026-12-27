@@ -31,6 +31,7 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
+import gtd.core.isInInbox
 import gtd.core.orderAfter
 import gtd.core.ordersToMove
 import gtd.data.Database
@@ -82,6 +83,10 @@ fun ActionScreen(ui: Ui, id: String) {
             )
         }
 
+        if (data.isInInbox(action, today)) {
+            Hint(t("Está también en la bandeja, por si quieres darle un sitio o algo más.", "It is also in the inbox, in case you want to give it a place or something else."))
+            QuietButton(t("Está bien así", "It is fine like this")) { ui.offerUndo(t("Aceptada", "Accepted"), store.acceptDated(action)) }
+        }
         NewBlock()
         ValueRow(t("Sitio", "Place"), nameOfPlace(data.place(action.place))) { asking = Question.PLACE }
         ValueRow(
@@ -249,7 +254,7 @@ private fun Answer(
     val store = ui.store
     val today = store.today
     when (question) {
-        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }) } }
+        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }, inInbox = inInbox && it == null) } }
         Question.DATE -> DateDialog(action.due, onClose = close, onClear = { store.reschedule(action, due = null) }) { store.reschedule(action, due = it) }
         Question.TIME -> TimeDialog(action.time, close) { time ->
             change { at(time) }

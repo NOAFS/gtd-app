@@ -105,6 +105,8 @@ class ToolsTest {
     @Test
     fun `what is hidden does not exist, whatever is asked`() {
         val privacy = Privacy(setOf("health"), inbox = true)
+        // It is in the inbox too.
+        db.write { put(Action("noted", "Recado", day, due = day, inInbox = true)) }
         call("propose_done", """{"id":"doctor"}""")
         call("propose_action", """{"name":"Pedir cita","place":"clinic"}""")
         val asked = listOf(
@@ -112,7 +114,7 @@ class ToolsTest {
         ) + listOf("next", "waiting", "someday", "routines", "all").map { "list_actions" to """{"status":"$it"}""" }
         for ((tool, arguments) in asked) {
             val answer = call(tool, arguments, privacy).toString()
-            for (word in listOf("Salud", "Clínica", "médico", "SECRETO", "Gimnasio", "Correr", "cita", "health", "clinic")) {
+            for (word in listOf("Salud", "Clínica", "médico", "SECRETO", "Gimnasio", "Correr", "cita", "health", "clinic", "Recado")) {
                 assertFalse(word in answer, "$tool $arguments: $word")
             }
         }

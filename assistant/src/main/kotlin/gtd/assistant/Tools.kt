@@ -10,6 +10,7 @@ import gtd.core.ProposalKind
 import gtd.core.RecordType
 import gtd.core.Status
 import gtd.core.at
+import gtd.core.isInInbox
 import gtd.core.log.Snapshot
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
@@ -61,7 +62,10 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     /** Also when the private area was deleted, because that leaves loose what was in it. */
     private fun isPrivate(place: String?) = data.idsAbove(place).any { it in privacy.places }
 
-    private fun action(id: String): Action = data.actions[id]?.takeUnless { isPrivate(it.place) }
+    /** What was noted with a date is in the inbox too until the person accepts it. */
+    private fun isPrivate(action: Action) = isPrivate(action.place) || privacy.inbox && data.isInInbox(action, today)
+
+    private fun action(id: String): Action = data.actions[id]?.takeUnless(::isPrivate)
         ?: throw ToolException("There is no action with the id $id")
 
     private fun placeName(id: String?) = data.place(id)?.name
@@ -82,7 +86,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     }
 
     private fun JsonObjectBuilder.actions(key: String, actions: List<Action>, limit: Int = MAX_LIST) {
-        val visible = actions.filterNot { isPrivate(it.place) }
+        val visible = actions.filterNot(::isPrivate)
         putJsonArray(key) { visible.take(limit).forEach { addJsonObject { about(it) } } }
         if (visible.size > limit) put("not_shown", visible.size - limit)
     }
@@ -90,7 +94,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     private fun today() = buildJsonObject {
         val agenda = data.agenda.today(today)
         put("day", today.toString())
-        val pending = agenda.pending.filterNot { isPrivate(it.action.place) }
+        val pending = agenda.pending.filterNot { isPrivate(it.action) }
         putJsonArray("pending") {
             for (one in pending) addJsonObject {
                 about(one.action)
@@ -193,7 +197,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
         val from = today.minus(days - 1, DateTimeUnit.DAY)
         put("from", from.toString())
         put("to", today.toString())
-        val visible = data.actionsInPlace.filterNot { isPrivate(it.place) }
+        val visible = data.actionsInPlace.filterNot(::isPrivate)
         putJsonArray("done") {
             visible.filterNot { it.isRoutine }.flatMap { action ->
                 data.records.of(action.id).filter { it.type == RecordType.DONE && it.day in from..today }.map { it.day to action }
@@ -234,7 +238,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
     }
 
     private fun isVisible(proposal: Proposal) =
-        !isPrivate(proposal.place) && !isPrivate(data.actions[proposal.action]?.place)
+        !isPrivate(proposal.place) && data.actions[proposal.action]?.let(::isPrivate) != true
 
     private fun JsonObjectBuilder.about(proposal: Proposal) {
         put("proposal_id", proposal.id)

@@ -41,7 +41,7 @@ object Background {
     }
 
     /** After a change. It waits a little, so that several in a row go up together. */
-    fun changed(context: Context) = once(context, delaySeconds = 20, ExistingWorkPolicy.REPLACE)
+    fun changed(context: Context) = once(context, delaySeconds = 5, ExistingWorkPolicy.REPLACE)
 
     /**
      * When opening the app, to see what the other phone has done. It replaces a retry that could

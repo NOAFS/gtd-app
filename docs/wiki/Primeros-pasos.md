@@ -22,7 +22,7 @@ cambiar cuando quieras. Si vienes de Todoist o ya tienes datos de Urdimbre, en e
 Toca **+**, escribe y guarda. También puedes hacerlo desde el widget, manteniendo pulsado el icono de la app o compartiendo un
 texto desde otra app. Si ya tienes algo parecido, sale debajo.
 
-Lo que no lleva fecha va a la **Bandeja**, dentro de **Siguientes**. Cuando tengas un momento, toca cada nota y di qué es: una
+Todo va a la **Bandeja**, dentro de **Siguientes**. Lo que lleva fecha sale además en **Hoy** su día, y puedes aceptarlo como está. Cuando tengas un momento, toca cada nota y di qué es: una
 acción, un proyecto, un objetivo, algo para algún día, o nada.
 
 ## Las cuatro pestañas

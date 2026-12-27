@@ -327,7 +327,9 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     fun move(actions: List<Action>, place: String?, created: Area? = null): Undo {
         val first = nextOrder(place)
         val gains = gainsIn(place)
-        val moved = actions.mapIndexed { i, a -> a.copy(place = place, order = first + i, gains = a.gains.ifEmpty { gains }) }
+        val moved = actions.mapIndexed { i, a -> 
+            a.copy(place = place, order = first + i, gains = a.gains.ifEmpty { gains }, inInbox = a.inInbox && place == null)
+        }
         return save(*(listOfNotNull(created) + moved).toTypedArray())
     }
 

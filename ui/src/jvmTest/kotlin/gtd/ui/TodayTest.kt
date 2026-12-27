@@ -417,6 +417,50 @@ class TodayTest : PhoneTest() {
         assertEquals("Buscar una receta", db.snapshot.actions.values.single { it.place == bread.id }.name)
     }
 
+    @Test fun whatIsNotedWithADateIsInTodayAndInTheInbox() {
+        sample()
+        db.write { store0().captures.values.forEach { delete(it) } }
+        phone {
+            runOnIdle {
+                for (name in listOf("Llamar", "Comprar pan", "Regar", "Barrer", "Nada")) store.capture(name, due = store.today)
+                assertEquals(5, store.waiting)
+            }
+            fun id(name: String) = store.data.actions.values.single { it.name == name }.id
+            // Done in Today, there is nothing left to decide.
+            touch("Importante")
+            onNodeWithText("Barrer").performScrollTo()
+            touch("Barrer")
+            waitForIdle()
+            assertEquals(listOf("Barrer"), store.data.agenda.today(store.today).done.map { it.action.name })
+            assertEquals(4, store.waiting)
+            touch("Siguientes")
+            touch("Bandeja")
+            shot("inbox-dated")
+            touch("Comprar pan")
+            shot("clarify-dated")
+            touch("Está bien así")
+            waitForIdle()
+            assertEquals(3, store.waiting)
+            touch("Llamar")
+            touch("Darle un sitio o más detalles")
+            waitForIdle()
+            onNodeWithText("Está bien así").assertDoesNotExist()
+            touchIcon("Volver")
+            touch("Nada")
+            touch("Tirar")
+            waitForIdle()
+            assertEquals(1, store.waiting)
+            // Giving it a place, wherever it is done, is also an answer.
+            runOnIdle {
+                store.save(gtd.core.Area("casa", "Casa"))
+                store.move(listOf(store.data.actions.getValue(id("Regar"))), "casa")
+                assertEquals(0, store.waiting)
+                val names = store.data.agenda.today(store.today).pending.map { it.action.name }
+                for (name in listOf("Llamar", "Comprar pan", "Regar")) assertEquals(1, names.count { it == name }, name)
+            }
+        }
+    }
+
     @Test fun leavingCaptureKeepsTheText() {
         sample()
         phone {

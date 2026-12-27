@@ -14,6 +14,7 @@ import gtd.core.ProposalKind
 import gtd.core.RecordType
 import gtd.core.Status
 import gtd.core.Step
+import gtd.core.isInInbox
 import gtd.core.momentOf
 import gtd.data.Database
 import kotlinx.datetime.LocalDate
@@ -23,13 +24,13 @@ import kotlinx.datetime.LocalTime
 enum class Clarified { ACTION, PROJECT, GOAL, SOMEDAY, ALREADY_DONE, DISCARDED }
 
 /**
- * With a date it is already clear what it is, so it does not go through the inbox. Returns
- * false if it could not be saved. Then it is still in [draft].
+ * With a date it is already an action that appears on its day, and it is in the inbox too, to add
+ * the rest or accept it like that. Returns false if it could not be saved. Then it is still in [draft].
  */
 fun AppStore.capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null, time: LocalTime? = null): Boolean {
     val clean = text.trim()
     val noted = Capture(Database.newId(), clean, today, origin, db.now())
-    val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due, time = time) }
+    val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due, time = time, inInbox = true) }
     if (clean.isNotEmpty() && !write { put(new) }) return false
     draft = ""
     return true
@@ -39,6 +40,12 @@ fun AppStore.capture(text: String, origin: Origin = Origin.APP, due: LocalDate? 
 internal fun AppStore.isStillToCome(time: LocalTime): Boolean = momentOf(today, time, data.settings.changeHour) > this.time
 
 val AppStore.inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))
+
+/** What was noted with a date and still has to be looked at, the nearest first. */
+val AppStore.dated: List<Action> get() = data.actions.values.filter { data.isInInbox(it, today) }.sortedWith(compareBy({ it.due }, { it.time }, { it.order }))
+
+/** Takes [action] out of the inbox, as it is. */
+fun AppStore.acceptDated(action: Action): Undo = save(action.copy(inInbox = false))
 
 private fun Capture.titleAndNote() = text.lines().let { it.first().trim() to it.drop(1).joinToString("\n").trim() }
 
@@ -74,7 +81,7 @@ fun AppStore.clarify(capture: Capture, answer: Clarified, firstAction: String = 
 val AppStore.proposals: List<Proposal> get() = data.proposals.values.sortedWith(compareBy({ it.time }, { it.id }))
 
 /** How many things wait in the inbox for the person to decide. */
-val AppStore.waiting: Int get() = data.captures.size + data.proposals.size
+val AppStore.waiting: Int get() = data.captures.size + dated.size + data.proposals.size
 
 /** Whether [proposal] still makes sense: what it is about may have been done or deleted meanwhile. */
 fun AppStore.isPossible(proposal: Proposal): Boolean = when (proposal.kind) {

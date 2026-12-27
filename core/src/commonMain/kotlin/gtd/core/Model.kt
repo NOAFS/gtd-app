@@ -140,6 +140,8 @@ data class Action(
     val measures: Map<String, Measure> = emptyMap(),
     /** Other times at which to give a reminder, such as «16:00». Without [time] they say nothing. */
     val alsoAt: Members = emptyMap(),
+    /** Noted with a date, so it already counts on its day, and nobody has said yet that it is fine like that. */
+    val inInbox: Boolean = false,
 ) : Entity {
     /** The reminders besides the one of [time], in order. What cannot be read comes from a newer version. */
     val otherTimes: List<LocalTime>
