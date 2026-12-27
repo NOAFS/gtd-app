@@ -1,0 +1,39 @@
+> [English](First-steps) · **Español**
+
+## La primera vez
+
+La app pregunta qué partes de tu vida quieres cuidar, como Salud, Casa o Aprender. Son tus **áreas**. Elige unas pocas: se pueden
+cambiar cuando quieras. Si vienes de Todoist o ya tienes datos de Urdimbre, en esa pantalla hay un botón para cada caso.
+
+## Cada día
+
+<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/today.png" alt="Hoy" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/hold.png" alt="Las opciones al mantener algo pulsado" width="260">
+
+**Hoy** enseña solo lo que toca, con lo esencial primero.
+
+- **Toca** algo para completarlo. Tócalo otra vez en **Hechas** para deshacerlo.
+- **Mantenlo pulsado** para lo demás: dejarlo para mañana u otra fecha, saltarlo esta vez, hacer otra variante o ver su detalle.
+- Las flechas llevan a otros días, para marcar algo que olvidaste. Desde hoy, la derecha enseña los **próximos días**.
+
+## Apunta lo que se te ocurra
+
+<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/capture.png" alt="Capturar" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/clarify.png" alt="Aclarar" width="260">
+
+Toca **+**, escribe y guarda. También puedes hacerlo desde el widget, manteniendo pulsado el icono de la app o compartiendo un
+texto desde otra app. Si ya tienes algo parecido, sale debajo.
+
+Lo que no lleva fecha va a la **Bandeja**, dentro de **Siguientes**. Cuando tengas un momento, toca cada nota y di qué es: una
+acción, un proyecto, un objetivo, algo para algún día, o nada.
+
+## Las cuatro pestañas
+
+| Pestaña | Qué tiene |
+| --- | --- |
+| **Hoy** | Lo que toca |
+| **Siguientes** | Lo que ya se puede hacer y no tiene día. Se puede agrupar, y filtrar por el tiempo que tienes, el sitio o las etiquetas |
+| **Áreas** | Todo, en su sitio: áreas, proyectos y objetivos |
+| **Revisión** | La revisión semanal, los resultados que quieres y las estadísticas |
+
+<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/group.png" alt="Siguientes, agrupado por área" width="260">
+
+Sigue en [Acciones y rutinas](Acciones-y-rutinas).

@@ -1,0 +1,45 @@
+> **English** · [Español](Ordenador-y-otros-programas)
+
+## The program for Windows and Linux
+
+The same app in a window. It joins your encrypted folder as one more device, so it needs [synchronisation](Synchronisation). It has no reminders or
+calendar. For now it is not among the releases: it is [built from the code](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md).
+
+| Keys | What they do |
+| --- | --- |
+| Ctrl+N | Note something |
+| Ctrl+Enter | Save what was noted |
+| Ctrl+F | Search |
+| Ctrl+1 to Ctrl+4 | Change tab |
+| Esc | Go back |
+
+## Tasks in Nextcloud
+
+It shows your one-off actions in the Tasks app of Nextcloud, and in any other that uses CalDAV. If you tick one there, it is ticked in the app, and
+what you add goes to the inbox. [How it works](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md).
+
+## Record for other programs
+
+It leaves a file for each day in your server, so that a summary or a dashboard of yours can read it.
+[What is in the files](https://github.com/NOAFS/gtd-app/blob/main/docs/days.md).
+
+> [!IMPORTANT]
+> These two options are **not encrypted**, because otherwise other programs could not read them. They are off, you choose which areas stay out,
+> and they are turned on in only one phone.
+
+## An assistant that suggests
+
+The app has no artificial intelligence. If you want one, `urdimbre-assistant` is a separate program for the computer: the AI that you choose can read
+what you allow and **suggest** changes. Each suggestion waits in the inbox until you accept or discard it. What it reads leaves the encryption, so
+read first [what to know before using it](https://github.com/NOAFS/gtd-app/blob/main/docs/assistant.md).
+
+## Links
+
+From a note or another app, these addresses open Urdimbre. They only show things: none of them changes anything.
+
+```
+urdimbre://today    urdimbre://next    urdimbre://areas    urdimbre://review
+urdimbre://capture?text=Buy%20milk
+```
+
+**Copy link**, in the menu of an action, a project or a goal, gives its own.
