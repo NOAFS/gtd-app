@@ -30,7 +30,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import gtd.core.Action
 import gtd.core.Area
+import gtd.core.Attribute
 import gtd.core.DaySharing
+import gtd.core.Gain
 import gtd.core.GameHero
 import gtd.core.GameState
 import gtd.core.GameVillage
@@ -360,6 +362,23 @@ class SettingsTest : PhoneTest() {
             touch("Sí, avísame")
             runOnIdle { assertEquals(1 to true, reminders.asked to store.remindsHere) }
             onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+        }
+    }
+
+    @Test fun oneQuestionAtATimeWhenOpening() {
+        sample()
+        db.write {
+            put(Settings(asksUnmarked = true, askedUntil = LocalDate(2026, 3, 9), attributes = true))
+            put(Attribute("f", "Fuerza"))
+            put(store0().actions.getValue("Meditar").copy(time = LocalTime(9, 0), gains = mapOf(start to Gain(mapOf("f" to 2)))))
+        }
+        phone(platform = phoneWith(FakeReminders())) {
+            onNodeWithText("¿Hiciste algo de esto?").assertExists()
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+            touch("Meditar")
+            onNodeWithText("+2 Fuerza").assertExists()
+            touch("Listo")
+            onNodeWithText("¿Quieres que te avise?").assertExists()
         }
     }
 
