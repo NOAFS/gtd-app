@@ -34,6 +34,9 @@ interface Platform {
     /** Null where something else takes care of new versions, such as F-Droid. */
     val updates: UpdatesControl? get() = null
 
+    /** Null where it is not possible. */
+    val lock: StartLock? get() = null
+
     /** Whether the system can keep what the app shows out of the list of recent apps. */
     val canHideInRecents: Boolean get() = false
 

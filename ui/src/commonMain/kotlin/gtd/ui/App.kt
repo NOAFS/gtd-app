@@ -201,6 +201,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Tasks -> TasksScreen(ui)
     Route.Days -> DaysScreen(ui)
     Route.Game -> GameScreen(ui)
+    Route.StartLock -> StartLockScreen(ui)
     Route.TaskOrder -> TaskOrderScreen(ui)
     Route.Closings -> ClosingsScreen(ui)
     Route.ExampleAreas -> ExampleAreasScreen(ui)

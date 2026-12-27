@@ -5,6 +5,8 @@
 La misma app en una ventana. Se une a tu carpeta cifrada como un aparato más, así que necesita la [sincronización](Sincronizacion). No tiene avisos
 ni calendario. De momento no está entre las versiones publicadas: se [construye desde el código](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md) (en inglés).
 
+Tus datos se guardan cifrados en el ordenador, y puedes pedir además una [contraseña al abrir](Datos-y-copias#contraseña-o-pin-al-abrir).
+
 | Teclas | Qué hacen |
 | --- | --- |
 | Ctrl+N | Apuntar algo |

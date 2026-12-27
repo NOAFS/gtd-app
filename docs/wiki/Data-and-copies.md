@@ -26,6 +26,17 @@ To bring one back, **Restore a copy**. It is added to what there is: nothing is 
 
 **Export without encryption** leaves a readable file with everything, for other programs. Whoever opens it can read it.
 
+## Password or PIN on opening
+
+It is off. It is set in **Password or PIN**, with at least 4 letters or numbers.
+
+| | What it does | If you forget it |
+| --- | --- | --- |
+| **Phone** | It is a door: it stops whoever picks up your unlocked phone from entering the app. The widget and the reminders still show tasks | You get in with the fingerprint or the lock of the phone, if you left that on. If not, the app has to be installed again and connected |
+| **Computer** | Your data are always encrypted. With the password, besides, they do not open without it | You get in with the **recovery key**, if you kept it. If not, you start again and connect again |
+
+If you do not synchronise, save an encrypted copy first: it is all you would have left. On the computer, write the recovery key on paper.
+
 ## Deleting
 
 What you delete stays in the **Trash** for 30 days. Then it is erased for good, also from the daily copies and from your server. **Erase for

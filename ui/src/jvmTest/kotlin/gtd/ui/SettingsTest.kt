@@ -86,6 +86,7 @@ class SettingsTest : PhoneTest() {
         }
         override suspend fun start(password: String) = finish(password)
         override suspend fun sync() = SyncResult(0, 0)
+        override suspend fun isPassword(password: String) = password == used.last()
         override suspend fun changePassword(password: String) = finish(password)
         override suspend fun enterNewPassword(password: String) = finish(password)
         /** Why the list of tasks cannot be deleted. */
@@ -103,6 +104,70 @@ class SettingsTest : PhoneTest() {
 
     private fun withSync(sync: FakeSync, test: ComposeUiTest.() -> Unit) =
         phone(platform = object : Platform.Bare() { override val sync = sync }, test = test)
+
+    @Test fun theEncryptionPasswordIsChangedKnowingThePresentOne() {
+        val sync = FakeSync(folderHasData = true)
+        sync.used += "la de ahora mismo"
+        sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+        withSync(sync) {
+            nav.open(Route.Sync)
+            waitForIdle()
+            onNodeWithText("Cambiar la contraseña de cifrado").performScrollTo().performClick()
+            onNode(hasSetTextAction()).performTextInput("otra")
+            touch("Seguir")
+            onNodeWithText("No es esa.").assertExists()
+            onNodeWithText("uno dos tres cuatro cinco seis").assertDoesNotExist()
+            shot("sync-present-password")
+            onNode(hasSetTextAction()).performTextReplacement("la de ahora mismo")
+            touch("Seguir")
+            onNodeWithText("uno dos tres cuatro cinco seis").assertExists()
+            touch("Cancelar")
+        }
+    }
+
+    /** Whoever has forgotten it can still set another, but having the device in the hand is not enough. */
+    @Test fun whoeverForgetsTheEncryptionPasswordConfirmsWhoTheyAre() {
+        var isOwner = false
+        val fingerprint = object : PhoneLock {
+            override val isAllowed = false
+            override fun allow(on: Boolean) = Unit
+            override suspend fun ask() = isOwner
+        }
+        class Lock(override val phone: PhoneLock?, override val isOn: Boolean) : StartLock {
+            override suspend fun isRight(password: String) = password == "1234"
+            override suspend fun change(password: String?) = true
+            override val whatItDoes = ""
+            override val ifForgotten = ""
+        }
+        fun forgetting(phone: PhoneLock?, isOn: Boolean, test: ComposeUiTest.() -> Unit) {
+            val sync = FakeSync(folderHasData = true)
+            sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+            val lock = Lock(phone, isOn)
+            phone(platform = object : Platform.Bare() { override val sync = sync; override val lock = lock }) {
+                nav.open(Route.Sync)
+                waitForIdle()
+                onNodeWithText("Cambiar la contraseña de cifrado").performScrollTo().performClick()
+                touch("La he olvidado")
+                waitForIdle()
+                test()
+            }
+        }
+        val new = "uno dos tres cuatro cinco seis"
+        forgetting(fingerprint, isOn = false) { onNodeWithText(new).assertDoesNotExist() }
+        isOwner = true
+        forgetting(fingerprint, isOn = false) { onNodeWithText(new).assertExists() }
+        forgetting(null, isOn = true) {
+            onNodeWithText(new).assertDoesNotExist()
+            onNode(hasSetTextAction()).performTextInput("1234")
+            touch("Seguir")
+            onNodeWithText(new).assertExists()
+        }
+        forgetting(null, isOn = false) {
+            onNodeWithText("Falta confirmar que eres tú").assertExists()
+            touch("Entendido")
+            onNodeWithText(new).assertDoesNotExist()
+        }
+    }
 
     private fun ComposeUiTest.field(label: String) = onNode(hasText(label) and hasSetTextAction())
 

@@ -10,7 +10,8 @@ statistics of use or tracking.
 
 What you write and mark (tasks, habits, areas, goals, notes and records, which may be about your health if you
 write that) stays in the storage of the app on your phone or computer, with the copies it makes by itself. Android does not
-let other apps read it, and the app does not let Android take it to a backup in the cloud.
+let other apps read it, and the app does not let Android take it to a backup in the cloud. On the computer they are encrypted, with a key that Windows or the keyring
+of Linux keeps. In a Linux without a keyring the key is next to the data, and there only a password on opening protects them.
 
 If the app closes by itself, it keeps the reason on the device for you to read. It is not sent to anybody.
 
@@ -35,6 +36,8 @@ What you share or export yourself goes where you send it.
 
 - **Calendar**: only if you want to see the appointments of the day. They are read on the device, and never kept or sent.
 - **Notifications, exact alarms and starting with the phone**: only for the reminders that you set.
+- **Fingerprint and lock of the phone**: only to open the app, if you turn that on, or to confirm that it is you. Android
+  checks it, and the app only learns whether it was right.
 - **Internet**: only for what the section above says.
 
 ## Keeping it and deleting it

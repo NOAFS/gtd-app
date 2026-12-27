@@ -280,6 +280,11 @@ private fun DataSettings(ui: Ui) {
         ui.platform.tasks?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud"), state(it.isOn)) { ui.nav.open(Route.Tasks) } }
         ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.sharing != null)) { ui.nav.open(Route.Days) } }
 
+        ui.platform.lock?.let { lock ->
+            GroupHeader(t("Protección", "Protection"), null)
+            OptionRow(lockName(), state(lock.isOn)) { ui.nav.open(Route.StartLock) }
+        }
+
         GroupHeader(t("Traer y llevar", "Bring and take"), null)
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }
         OptionRow(

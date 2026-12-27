@@ -201,6 +201,7 @@ class ServerSync(
     override suspend fun deleteOldFolder() = trying { sync.deleteOldFolders() }
 
     override suspend fun sync() = trying { sync.sync().also { tasks.update(); days.update() } }
+    override suspend fun isPassword(password: String) = blocking { sync.isPassword(password) }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {

@@ -12,8 +12,10 @@ import java.io.File
  * Opens the database in [folder] and keeps a few copies next to it, in case the file gets damaged: the
  * last seven daily ones, one that is at least a week older and one that is at least a month older. Nothing is ever deleted because it cannot be read: it is set aside.
  */
-class Copies(private val driver: SQLiteDriver, private val folder: File, private val clock: () -> Long) {
-    private val file = File(folder, "gtd.db")
+class Copies(private val driver: SQLiteDriver, private val folder: File, name: String, private val clock: () -> Long) {
+    constructor(driver: SQLiteDriver, folder: File, clock: () -> Long) : this(driver, folder, "gtd.db", clock)
+
+    private val file = File(folder, name)
     private val copies = File(folder, "copies")
 
     class Opened(val db: Database, /** The day of the copy in use, if the database was damaged. */ val recoveredFrom: LocalDate?)
@@ -146,20 +148,21 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, private
         }
     }
 
-    private fun isDamage(e: Exception): Boolean {
-        val message = e.message.orEmpty()
-        return Regex("""code:? (11|26)\b""").containsMatchIn(message) || "malformed" in message || "not a database" in message
-    }
-
-    private companion object {
-        const val INSTALLATION = "installation"
-        const val LAST_COPY = "lastCopy"
-        const val LAST_TIDY = "lastTidy"
-        const val KEPT = 7
-        const val WEEKLY = "week-"
-        const val MONTHLY = "month-"
+    companion object {
+        private const val INSTALLATION = "installation"
+        private const val LAST_COPY = "lastCopy"
+        private const val LAST_TIDY = "lastTidy"
+        private const val KEPT = 7
+        private const val WEEKLY = "week-"
+        private const val MONTHLY = "month-"
 
         /** In days. */
-        const val LONGEST = 60
+        private const val LONGEST = 60
+
+        /** Whether [e] says that the file is damaged, and not that something else has failed, such as the space. */
+        fun isDamage(e: Exception): Boolean {
+            val message = e.message.orEmpty()
+            return Regex("""code:? (11|26)\b""").containsMatchIn(message) || "malformed" in message || "not a database" in message
+        }
     }
 }
