@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_background">#1D6B5B</color>
+    <!-- Of the example that is seen when choosing the widget: the usual ones of a new one. -->
+    <color name="preview_background">#FBF8F6</color>
+    <color name="preview_ink">#17211E</color>
+    <color name="preview_quiet">#4F5B57</color>
+    <color name="preview_accent">#A84A32</color>
+    <color name="preview_line">#2E17211E</color>
 </resources>

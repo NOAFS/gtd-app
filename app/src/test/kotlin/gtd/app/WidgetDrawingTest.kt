@@ -25,6 +25,8 @@ import gtd.ui.PhoneColors
 import gtd.ui.WidgetGroup
 import gtd.ui.WidgetLook
 import gtd.ui.WidgetRow
+import gtd.ui.WidgetShadow
+import gtd.ui.WidgetShadowColor
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -121,6 +123,42 @@ class WidgetDrawingTest {
             assertEquals("$name $isDone", emptyList<String>(), changed(before, draw("$name-asks-$isDone")))
             assertTrue(name, all<CheckBox>(line("Read")).isEmpty())
         }
+    }
+
+    /** How strong it is and its colour come from a style, so each one of the screen needs its own. */
+    @Test fun theShadowIsTheOneThatWasChosen() {
+        for (color in WidgetShadowColor.entries - WidgetShadowColor.AUTO) for (shade in listOf(color.light, color.dark)) assertTrue("$color", shade in TodayWidget.SHADOW_COLORS)
+        fun picture(shadow: WidgetShadow, color: WidgetShadowColor = WidgetShadowColor.AUTO, opacity: Int = 0): List<Int> {
+            show(WidgetLook(opacity = opacity, shadow = shadow, shadowColor = color), done = "Read")
+            val picture = draw("shadow-$opacity-$shadow-$color")
+            return (0 until HEIGHT).flatMap { y -> (0 until WIDTH).map { x -> picture.getPixel(x, y) } }
+        }
+        for (opacity in listOf(0, 100)) {
+            val pictures = WidgetShadow.entries.drop(1).map { picture(it, opacity = opacity) } +
+                (WidgetShadowColor.entries - WidgetShadowColor.AUTO).map { picture(WidgetShadow.STRONG, it, opacity) }
+            // Black is what the automatic colour gives to white letters.
+            assertEquals("$opacity", pictures.size - 1, pictures.distinct().size)
+        }
+        assertEquals(picture(WidgetShadow.AUTO), picture(WidgetShadow.MEDIUM))
+        assertEquals(picture(WidgetShadow.AUTO, opacity = 100), picture(WidgetShadow.NONE, opacity = 100))
+    }
+
+    /** What is seen when choosing the widget. The pictures, for home screens that do not draw the example, are copied from here. */
+    @Test fun theExampleCanBeDrawnByTheHomeScreen() = example("en")
+
+    @Test @Config(qualifiers = "es-w400dp-h800dp-xhdpi") fun theExampleInSpanish() = example("es")
+
+    @Test @Config(qualifiers = "w400dp-h800dp-night-xhdpi") fun theExampleWhenThePhoneIsDark() = example("night")
+
+    private fun example(name: String) {
+        val view = RemoteViews(activity.packageName, R.layout.widget_preview).apply(activity, FrameLayout(activity))
+        val width = 600
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        view.layout(0, 0, width, view.measuredHeight)
+        val picture = Bitmap.createBitmap(width, view.measuredHeight, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(picture))
+        File("build/widget/example-$name.png").apply { parentFile?.mkdirs() }.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(all<TextView>(view).all { it.text.isNotEmpty() && it.height > 0 })
     }
 
     private fun row(name: String) = WidgetRow(name, name, null, isDone = false, needsApp = false)

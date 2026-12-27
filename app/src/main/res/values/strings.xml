@@ -3,5 +3,13 @@
     <string name="app_name">Urdimbre</string>
     <string name="capture">Capture</string>
     <string name="widget_name">Today</string>
-    <string name="widget_description">What is left today, to complete it with a touch</string>
+    <string name="widget_description">Your tasks for today: touch the circle of one to complete it</string>
+    <!-- The example that is seen when choosing the widget. -->
+    <string name="preview_today">Today · 2</string>
+    <string name="preview_group">Essential · 2</string>
+    <string name="preview_first">Water the plants</string>
+    <string name="preview_first_note">5 min</string>
+    <string name="preview_second">Call the garage</string>
+    <string name="preview_second_note">since yesterday</string>
+    <string name="preview_done"><strike>Read for a while</strike></string>
 </resources>

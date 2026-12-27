@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No periodic updates: the app updates it when something changes and when the day does. -->
+<!-- The look is chosen when it is placed, and can be changed later. No periodic updates: the app updates it when something changes and when the day does. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="gtd.app.WidgetActivity"
     android:description="@string/widget_description"
@@ -8,9 +8,11 @@
     android:minHeight="110dp"
     android:minResizeWidth="120dp"
     android:minResizeHeight="60dp"
+    android:previewImage="@drawable/widget_preview"
+    android:previewLayout="@layout/widget_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="3"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
-    android:widgetFeatures="reconfigurable|configuration_optional" />
+    android:widgetFeatures="reconfigurable" />

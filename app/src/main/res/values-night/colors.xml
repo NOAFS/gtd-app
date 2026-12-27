@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="preview_background">#221B18</color>
+    <color name="preview_ink">#F1F6F4</color>
+    <color name="preview_quiet">#B3BDB9</color>
+    <color name="preview_accent">#F2B09A</color>
+    <color name="preview_line">#2EF1F6F4</color>
+</resources>

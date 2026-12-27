@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours are those of WidgetShadowColor. A widget can only take a shadow from a style. -->
+<resources>
+    <attr name="shadowSoft" format="color" />
+    <attr name="shadowMedium" format="color" />
+    <attr name="shadowStrong" format="color" />
+    <style name="Shadow.Black" parent="">
+        <item name="shadowSoft">#8C000000</item>
+        <item name="shadowMedium">#E6000000</item>
+        <item name="shadowStrong">#FF000000</item>
+    </style>
+    <style name="Shadow.White" parent="">
+        <item name="shadowSoft">#8CFFFFFF</item>
+        <item name="shadowMedium">#E6FFFFFF</item>
+        <item name="shadowStrong">#FFFFFFFF</item>
+    </style>
+    <style name="Shadow.Green.Light" parent="">
+        <item name="shadowSoft">#8CB5EBDA</item>
+        <item name="shadowMedium">#E6B5EBDA</item>
+        <item name="shadowStrong">#FFB5EBDA</item>
+    </style>
+    <style name="Shadow.Green.Dark" parent="">
+        <item name="shadowSoft">#8C0B4538</item>
+        <item name="shadowMedium">#E60B4538</item>
+        <item name="shadowStrong">#FF0B4538</item>
+    </style>
+    <style name="Shadow.Blue.Light" parent="">
+        <item name="shadowSoft">#8CBFD9FB</item>
+        <item name="shadowMedium">#E6BFD9FB</item>
+        <item name="shadowStrong">#FFBFD9FB</item>
+    </style>
+    <style name="Shadow.Blue.Dark" parent="">
+        <item name="shadowSoft">#8C0F3A73</item>
+        <item name="shadowMedium">#E60F3A73</item>
+        <item name="shadowStrong">#FF0F3A73</item>
+    </style>
+    <style name="Shadow.Purple.Light" parent="">
+        <item name="shadowSoft">#8CDDCDFA</item>
+        <item name="shadowMedium">#E6DDCDFA</item>
+        <item name="shadowStrong">#FFDDCDFA</item>
+    </style>
+    <style name="Shadow.Purple.Dark" parent="">
+        <item name="shadowSoft">#8C442375</item>
+        <item name="shadowMedium">#E6442375</item>
+        <item name="shadowStrong">#FF442375</item>
+    </style>
+    <style name="Shadow.Orange.Light" parent="">
+        <item name="shadowSoft">#8CFFD3B0</item>
+        <item name="shadowMedium">#E6FFD3B0</item>
+        <item name="shadowStrong">#FFFFD3B0</item>
+    </style>
+    <style name="Shadow.Orange.Dark" parent="">
+        <item name="shadowSoft">#8C6B3300</item>
+        <item name="shadowMedium">#E66B3300</item>
+        <item name="shadowStrong">#FF6B3300</item>
+    </style>
+
+    <!-- The radius is in pixels. The span reads the colour as a number, so it cannot come from a file of res/color. -->
+    <style name="ShadowText.Soft" parent="">
+        <item name="android:shadowColor">?attr/shadowSoft</item>
+        <item name="android:shadowRadius">4</item>
+    </style>
+    <style name="ShadowText.Medium" parent="">
+        <item name="android:shadowColor">?attr/shadowMedium</item>
+        <item name="android:shadowRadius">7</item>
+    </style>
+    <style name="ShadowText.Strong" parent="">
+        <item name="android:shadowColor">?attr/shadowStrong</item>
+        <item name="android:shadowRadius">10</item>
+    </style>
+</resources>

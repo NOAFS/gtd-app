@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -51,6 +52,8 @@ import gtd.ui.Appointment
 import gtd.ui.WidgetAccent
 import gtd.ui.WidgetBackground
 import gtd.ui.WidgetLook
+import gtd.ui.WidgetShadow
+import gtd.ui.WidgetShadowColor
 import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalTime
@@ -280,6 +283,14 @@ class PhoneTest {
                 }
                 throw AssertionError("\"$text\" is not in the widget, but $shown")
             }
+            // What is seen before placing it, and what is opened when it is placed.
+            val info = manager.getAppWidgetInfo(id)
+            assertEquals(ComponentName(context, WidgetActivity::class.java), info.configure)
+            assertEquals(R.drawable.widget_preview, info.previewImage)
+            if (Build.VERSION.SDK_INT >= 31) {
+                assertEquals(R.layout.widget_preview, info.previewLayout)
+                assertEquals(0, info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL)
+            }
             waitFor("Today · 1")
             waitFor("Essential · 1")
             store.touchWidgetRow(meditate, wasDone = false)
@@ -289,6 +300,8 @@ class PhoneTest {
             onMain { assertFalse("Meditate" in textsIn(view)) }
             val widgets = (context.applicationContext as GtdApplication).widgets
             widgets.change(id, WidgetLook(opacity = 30, background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, isTight = true, closed = emptySet()))
+            waitFor("Meditate")
+            for (color in WidgetShadowColor.entries) widgets.change(id, widgets.of(id).copy(shadow = WidgetShadow.STRONG, shadowColor = color))
             waitFor("Meditate")
             keepPicture(view)
         } finally {

@@ -1,0 +1,1 @@
+The language is chosen when opening the app for the first time. Placing the widget opens the settings of its look, and the list of widgets shows an example. The shadow of the letters of the widget can be removed, made softer or stronger and given another colour. “I already use the app on another phone” is now called “I already have Urdimbre data”.

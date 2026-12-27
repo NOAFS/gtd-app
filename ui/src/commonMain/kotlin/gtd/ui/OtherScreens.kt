@@ -236,26 +236,39 @@ fun ExampleAreasScreen(ui: Ui) = Page(ui, t("Áreas de ejemplo", "Example areas"
 @Composable
 fun StartScreen(ui: Ui) {
     val suggested = exampleAreas()
-    var chosen by rememberSaveable { mutableStateOf(suggested.take(4)) }
+    // By their place, because their names change with the language.
+    var chosen by rememberSaveable { mutableStateOf(listOf(0, 1, 2, 3)) }
     var own by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val all = suggested + own
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = 24.dp, bottom = 24.dp)) {
+        ui.platform.language?.let { language ->
+            // Each one in its own words, for who cannot read the rest.
+            Choices(listOf(LanguageChoice.SPANISH, LanguageChoice.ENGLISH).map { it to nameOf(it) }, { (it == LanguageChoice.SPANISH) == Language.isSpanish }, language::choose)
+        }
         ScreenTitle(t("¿Qué partes de tu vida quieres cuidar?", "Which parts of your life do you want to look after?"))
         Hint(t("Son un punto de partida. Podrás cambiarlas, borrarlas o añadir otras.", "They are a starting point. You can change them, delete them or add others."))
-        Choices((suggested + own).map { it to it }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
+        Choices(all.mapIndexed { i, name -> i to name }, { it in chosen }) { chosen = if (it in chosen) chosen - it else chosen + it }
         AddField(t("Otra", "Another one"), Modifier.padding(bottom = 16.dp)) {
-            if (it !in suggested + own) own = own + it
-            if (it !in chosen) chosen = chosen + it
+            val place = all.indexOf(it).takeIf { i -> i >= 0 } ?: all.size
+            if (place == all.size) own = own + it
+            if (place !in chosen) chosen = chosen + place
         }
         MainButton(t("Empezar", "Start")) {
-            val areas = (suggested + own).filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = i + 1.0) }
+            val areas = all.filterIndexed { i, _ -> i in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = i + 1.0) }
             if (areas.isNotEmpty()) ui.store.save(*areas.toTypedArray())
             ui.store.finishStart()
         }
         if (ui.platform.sync != null) {
-            QuietButton(here("Ya uso la app en otro teléfono", "I already use the app on another phone")) {
+            QuietButton(t("Ya tengo datos de Urdimbre", "I already have Urdimbre data")) {
                 ui.store.finishStart()
                 ui.nav.open(Route.Sync)
             }
+            Hint(
+                here(
+                    "Si usas la app en otro teléfono o la acabas de reinstalar: conecta tu servidor o abre una copia, y lo tendrás todo aquí.",
+                    "If you use the app on another phone or have just installed it again: connect your server or open a copy, and you will have everything here.",
+                ),
+            )
         }
         QuietButton(t("Vengo de Todoist", "I come from Todoist")) {
             ui.store.finishStart()

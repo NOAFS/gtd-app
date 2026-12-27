@@ -12,11 +12,14 @@ import android.os.Build.VERSION_CODES.S
 import android.text.SpannableString
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import android.text.style.TextAppearanceSpan
 import android.util.TypedValue
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +69,8 @@ import gtd.ui.WidgetColors
 import gtd.ui.WidgetGroup
 import gtd.ui.WidgetLook
 import gtd.ui.WidgetRow
+import gtd.ui.WidgetShadow
+import gtd.ui.WidgetShadowColor
 import gtd.ui.colors
 import gtd.ui.t
 import gtd.ui.touchWidgetRow
@@ -86,6 +91,9 @@ internal class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
     private val light = if (now.halo == null) look.colors(isDark = false, phone) else now
     private val dark = if (now.halo == null) look.colors(isDark = true, phone) else now
     val halo: Color? = now.halo
+    val shadow: WidgetShadow = now.shadow
+    /** The shadow of a drawing, which by itself is half as strong as its colour. */
+    val behindDrawings = halo?.let { it.copy(alpha = if (shadow == WidgetShadow.SOFT) 0.6f else 1f) }?.let { ColorProvider(it, it) }
     private fun of(color: WidgetColors.() -> Color) = ColorProvider(light.color(), dark.color())
     val background = of { background }
     val ink = of { ink }
@@ -192,7 +200,7 @@ class TodayWidget : GlanceAppWidget() {
         val shadow = if (row.isDone) R.drawable.ic_circle_done_shadow else R.drawable.ic_circle_shadow
         if (SDK_INT < S) return Icon(if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, shadow, description, colors, onTouch, look.isTight)
         Box(GlanceModifier.size(width = 48.dp, height = if (look.isTight) 36.dp else 48.dp), contentAlignment = Alignment.Center) {
-            colors.halo?.let { Image(ImageProvider(shadow), null, GlanceModifier.size(24.dp), colorFilter = ColorFilter.tint(ColorProvider(it, it))) }
+            Shadow(shadow, colors, GlanceModifier.size(24.dp))
             CheckBox(
                 row.isDone, onTouch, GlanceModifier.semantics { contentDescription = description },
                 colors = CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.accent),
@@ -218,11 +226,17 @@ class TodayWidget : GlanceAppWidget() {
 
     @Composable
     private fun Drawing(image: Int, shadow: Int, description: String?, colors: Palette, color: Palette.() -> ColorProvider, modifier: GlanceModifier) = Box(modifier) {
-        colors.halo?.let { Image(ImageProvider(shadow), null, modifier, colorFilter = ColorFilter.tint(ColorProvider(it, it))) }
+        Shadow(shadow, colors, modifier)
         Image(ImageProvider(image), description, modifier, colorFilter = ColorFilter.tint(colors.color()))
     }
 
-    /** Glance cannot give letters a shadow. If they need it, they come from a file that has it. */
+    @Composable
+    private fun Shadow(image: Int, colors: Palette, modifier: GlanceModifier) {
+        val color = colors.behindDrawings ?: return
+        repeat(if (colors.shadow == WidgetShadow.STRONG) 2 else 1) { Image(ImageProvider(image), null, modifier, colorFilter = ColorFilter.tint(color)) }
+    }
+
+    /** Glance cannot give letters a shadow. If they have it, they go in a file of their own. */
     @Composable
     private fun Letters(
         context: Context,
@@ -242,11 +256,12 @@ class TodayWidget : GlanceAppWidget() {
             note?.let { Text(it, modifier, TextStyle(colors.quiet, NOTE_SIZE.sp), maxLines = 1) }
             return
         }
-        val layout = if (halo == Color.Black) R.layout.widget_text_shadow_dark else R.layout.widget_text_shadow_light
-        val views = RemoteViews(context.packageName, layout).apply {
+        val shadow = shadowOf(context, halo, colors.shadow)
+        val views = RemoteViews(context.packageName, R.layout.widget_text_shadow).apply {
             setTextViewText(
                 R.id.widget_text,
                 SpannableString(text).apply {
+                    setSpan(shadow, 0, length, 0)
                     if (isBold) setSpan(StyleSpan(Typeface.BOLD), 0, length, 0)
                     if (isCrossedOut) setSpan(StrikethroughSpan(), 0, length, 0)
                 },
@@ -256,7 +271,7 @@ class TodayWidget : GlanceAppWidget() {
             setInt(R.id.widget_text, "setMaxLines", maxLines)
             // In the same file, because of two of them one below the other Glance only leaves space for the first.
             setViewVisibility(R.id.widget_note, if (note == null) View.GONE else View.VISIBLE)
-            setTextViewText(R.id.widget_note, note)
+            setTextViewText(R.id.widget_note, note?.let { SpannableString(it).apply { setSpan(shadow, 0, length, 0) } })
             setTextColor(R.id.widget_note, colors.quiet.getColor(context).toArgb())
             setTextViewTextSize(R.id.widget_note, TypedValue.COMPLEX_UNIT_SP, NOTE_SIZE.toFloat())
         }
@@ -303,6 +318,25 @@ class TodayWidget : GlanceAppWidget() {
     companion object {
         private const val NOTE_SIZE = 12
         private val oneAtATime = Mutex()
+
+        /** The only shadow that can be sent to the home screen, which has to come from a style. */
+        private fun shadowOf(context: Context, color: Color, amount: WidgetShadow): TextAppearanceSpan {
+            val theme = SHADOW_COLORS[color] ?: if (color.luminance() < 0.5f) R.style.Shadow_Black else R.style.Shadow_White
+            val style = when (amount) {
+                WidgetShadow.SOFT -> R.style.ShadowText_Soft
+                WidgetShadow.STRONG -> R.style.ShadowText_Strong
+                else -> R.style.ShadowText_Medium
+            }
+            return TextAppearanceSpan(ContextThemeWrapper(context, theme), style)
+        }
+
+        internal val SHADOW_COLORS = mapOf(
+            WidgetShadowColor.BLACK.dark to R.style.Shadow_Black, WidgetShadowColor.WHITE.light to R.style.Shadow_White,
+            WidgetShadowColor.GREEN.light to R.style.Shadow_Green_Light, WidgetShadowColor.GREEN.dark to R.style.Shadow_Green_Dark,
+            WidgetShadowColor.BLUE.light to R.style.Shadow_Blue_Light, WidgetShadowColor.BLUE.dark to R.style.Shadow_Blue_Dark,
+            WidgetShadowColor.PURPLE.light to R.style.Shadow_Purple_Light, WidgetShadowColor.PURPLE.dark to R.style.Shadow_Purple_Dark,
+            WidgetShadowColor.ORANGE.light to R.style.Shadow_Orange_Light, WidgetShadowColor.ORANGE.dark to R.style.Shadow_Orange_Dark,
+        )
         private val ACTION = ActionParameters.Key<String>("action")
         private val GROUP = ActionParameters.Key<String>("group")
         private val WAS_DONE = ActionParameters.Key<Boolean>("wasDone")

@@ -280,7 +280,7 @@ class SettingsTest : PhoneTest() {
         try {
             val sync = FakeSync(folderHasData = true)
             withSync(sync) {
-                touch("Ya uso la app en otro dispositivo")
+                touch("Ya tengo datos de Urdimbre")
                 field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
                 touch("Conectar")
                 runOnIdle { sync.acceptInTheBrowser() }
@@ -297,10 +297,38 @@ class SettingsTest : PhoneTest() {
         }
     }
 
+    @Test fun theLanguageCanBeChosenBeforeStarting() {
+        val control = object : LanguageControl {
+            override var chosen by mutableStateOf(LanguageChoice.SYSTEM)
+            override fun choose(new: LanguageChoice) {
+                chosen = new
+                Language.isSpanish = new == LanguageChoice.SPANISH
+            }
+        }
+        try {
+            phone(platform = object : Platform.Bare() {
+                override val language = control
+                override val sync = FakeSync(folderHasData = true)
+            }) {
+                shot("start-language")
+                touch("Hogar")
+                touch("Ocio")
+                touch("English")
+                onNodeWithText("Which parts of your life do you want to look after?").assertExists()
+                shot("start-language-english")
+                touch("Start")
+                // What had been chosen is still chosen, now with its name in the other language.
+                runOnIdle { assertEquals(listOf("Health", "Work", "Family and friends", "Leisure"), store.data.areas.values.sortedBy { it.order }.map { it.name }) }
+            }
+        } finally {
+            Language.isSpanish = true
+        }
+    }
+
     @Test fun startSynchronising() {
         val sync = FakeSync(folderHasData = false)
         withSync(sync) {
-            touch("Ya uso la app en otro teléfono")
+            touch("Ya tengo datos de Urdimbre")
             field("Dirección de tu Nextcloud").performTextInput("nube")
             shot("sync-connect")
             touch("Conectar")
@@ -338,7 +366,7 @@ class SettingsTest : PhoneTest() {
         val sync = FakeSync(folderHasData = true)
         sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, isConnectionPostQuantum = false)
         withSync(sync) {
-            touch("Ya uso la app en otro teléfono")
+            touch("Ya tengo datos de Urdimbre")
             onNodeWithText("Tu servidor no admite la protegida", substring = true).performScrollTo()
             shot("sync-post-quantum")
             touch("Exigir conexión poscuántica")
@@ -375,7 +403,7 @@ class SettingsTest : PhoneTest() {
         sync.view = SyncView("ana en nube.example.org", lastSuccess = 0)
         sync.obstacle = Problem.Offline
         withSync(sync) {
-            touch("Ya uso la app en otro teléfono")
+            touch("Ya tengo datos de Urdimbre")
             touch("Dejar de sincronizar")
             onAllNodesWithText("Dejar de sincronizar").onLast().performClick()
             onNodeWithText("seguirán en tu servidor sin cifrar", substring = true).assertExists()
@@ -388,7 +416,7 @@ class SettingsTest : PhoneTest() {
     @Test fun joinFromASecondPhone() {
         val sync = FakeSync(folderHasData = true)
         withSync(sync) {
-            touch("Ya uso la app en otro teléfono")
+            touch("Ya tengo datos de Urdimbre")
             field("Dirección de tu Nextcloud").performTextInput("nube.example.org")
             touch("Conectar")
             runOnIdle { sync.acceptInTheBrowser() }
@@ -405,7 +433,7 @@ class SettingsTest : PhoneTest() {
         val sync = FakeSync(folderHasData = true)
         sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
         withSync(sync) {
-            touch("Ya uso la app en otro teléfono")
+            touch("Ya tengo datos de Urdimbre")
             touch("Carpeta")
             touch("Datos")
             touch("Elegir esta")
@@ -477,6 +505,28 @@ class SettingsTest : PhoneTest() {
         assertEquals(Color.White to Color.Black, ink(false) to ink(true))
     }
 
+    @Test fun theShadowOfAWidgetIsTheOneChosen() {
+        val pictures = listOf(Color.Black, Color.White, Color.Gray, Color(0xFF2060C0), Color(0xFFE0A030))
+        for (picture in pictures) for (isDark in listOf(true, false)) for (opacity in 0..100 step 20) for (isLight in listOf(null, true, false)) {
+            fun look(shadow: WidgetShadow, color: WidgetShadowColor = WidgetShadowColor.AUTO, text: WidgetText = WidgetText.AUTO) =
+                WidgetLook(opacity = opacity, shadow = shadow, shadowColor = color, text = text).colors(isDark, PhoneColors(picture, isLight))
+            val case = "$picture $isDark $opacity $isLight"
+            val none = look(WidgetShadow.NONE)
+            assertNull(none.halo, case)
+            // Without a shadow, the letters stay as they were, and the details are at least seen over the main colour.
+            val usual = look(WidgetShadow.AUTO)
+            assertEquals(listOf(usual.ink, usual.quiet, usual.line), listOf(none.ink, none.quiet, none.line), case)
+            assertTrue(none.accent == none.ink || contrast(none.accent, none.background.compositeOver(picture)) >= 3f, case)
+            for (color in WidgetShadowColor.entries) for (text in WidgetText.entries) {
+                val colors = look(WidgetShadow.SOFT, color, text)
+                assertEquals(WidgetShadow.SOFT, colors.shadow, case)
+                if (color != WidgetShadowColor.AUTO) assertTrue(colors.halo in listOf(color.light, color.dark), case)
+                // The letters that the app chooses can always be read over the shadow that the person did.
+                if (opacity < 60 && text == WidgetText.AUTO) assertTrue(contrast(colors.ink, colors.halo!!) >= 4.5f, "$case $color")
+            }
+        }
+    }
+
     @Test fun eachWidgetHasItsOwnLook() {
         sample()
         val control = object : WidgetControl {
@@ -489,13 +539,17 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
             touch("Filas más juntas")
             onNodeWithText("Oscuro").performScrollTo().performClick()
-            onNodeWithText("Blanco").performScrollTo().performClick()
+            onAllNodesWithText("Blanco")[0].performScrollTo().performClick()
             onAllNodesWithText("Naranja").onLast().performScrollTo().performClick()
+            touch("Sin sombra")
+            onNodeWithText("Color de la sombra").assertDoesNotExist()
+            touch("Fuerte")
+            onAllNodesWithText("Azul")[1].performScrollTo().performClick()
             onNode(hasContentDescription("Opacidad del fondo")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
             waitForIdle()
             shot("widget-look")
             assertEquals(WidgetLook(), control.looks[7])
-            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, text = WidgetText.WHITE, isTight = true), control.looks[9])
+            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, text = WidgetText.WHITE, shadow = WidgetShadow.STRONG, shadowColor = WidgetShadowColor.BLUE, isTight = true), control.looks[9])
             assertEquals(listOf("ESSENTIAL", "IMPORTANT", "IMPROVEMENT", "WIDE"), store.widgetGroups().map { it.name })
         }
     }

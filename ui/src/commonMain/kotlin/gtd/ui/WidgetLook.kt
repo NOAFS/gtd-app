@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,8 @@ data class WidgetLook(
     val background: WidgetBackground = WidgetBackground.SYSTEM,
     val accent: WidgetAccent = WidgetAccent.APP,
     val text: WidgetText = WidgetText.AUTO,
+    val shadow: WidgetShadow = WidgetShadow.AUTO,
+    val shadowColor: WidgetShadowColor = WidgetShadowColor.AUTO,
     val isTight: Boolean = false,
     /** The groups that are closed, by name. */
     val closed: Set<String> = setOf(WidgetGroup.DONE),
@@ -104,6 +107,44 @@ enum class WidgetText(internal val light: Color?, internal val dark: Color?) {
     ORANGE(Color(0xFFFFDDC2), Color(0xFF6B3300)),
 }
 
+/** How much shadow there is around letters and drawings. */
+@Serializable
+enum class WidgetShadow {
+    /** Only where the letters could be lost without it. */
+    AUTO, NONE, SOFT, MEDIUM, STRONG
+}
+
+/** With its light shade, for dark letters, and its dark one. */
+@Serializable
+enum class WidgetShadowColor(val light: Color?, val dark: Color?) {
+    /** Black or white, whichever is the opposite of the letters. */
+    AUTO(null, null),
+    BLACK(Color.Black, Color.Black),
+    WHITE(Color.White, Color.White),
+    GREEN(Color(0xFFB5EBDA), Color(0xFF0B4538)),
+    BLUE(Color(0xFFBFD9FB), Color(0xFF0F3A73)),
+    PURPLE(Color(0xFFDDCDFA), Color(0xFF442375)),
+    ORANGE(Color(0xFFFFD3B0), Color(0xFF6B3300)),
+}
+
+private fun nameOf(shadow: WidgetShadow) = when (shadow) {
+    WidgetShadow.AUTO -> t("Automática", "Automatic")
+    WidgetShadow.NONE -> t("Sin sombra", "No shadow")
+    WidgetShadow.SOFT -> t("Suave", "Soft")
+    WidgetShadow.MEDIUM -> t("Media", "Medium")
+    WidgetShadow.STRONG -> t("Fuerte", "Strong")
+}
+
+private fun nameOf(color: WidgetShadowColor) = when (color) {
+    WidgetShadowColor.AUTO -> t("Automático", "Automatic")
+    WidgetShadowColor.BLACK -> t("Negro", "Black")
+    WidgetShadowColor.WHITE -> t("Blanco", "White")
+    WidgetShadowColor.GREEN -> t("Verde", "Green")
+    WidgetShadowColor.BLUE -> t("Azul", "Blue")
+    WidgetShadowColor.PURPLE -> t("Morado", "Purple")
+    WidgetShadowColor.ORANGE -> t("Naranja", "Orange")
+}
+
 private fun nameOf(text: WidgetText) = when (text) {
     WidgetText.AUTO -> t("Automático", "Automatic")
     WidgetText.WHITE -> t("Blanco", "White")
@@ -156,12 +197,12 @@ data class WidgetColors(
     val quiet: Color,
     val accent: Color,
     val line: Color,
-    /** The shadow around letters and drawings, when what is behind them cannot be known. */
+    /** The shadow around letters and drawings, if there is one. */
     val halo: Color? = null,
-) {
-    /** For the titles of the groups. A pale colour with a shadow is harder to read than white. */
-    val title: Color get() = if (halo == null) accent else ink
-}
+    val shadow: WidgetShadow = WidgetShadow.NONE,
+    /** For the titles of the groups. Over a picture, a pale colour is harder to read than white. */
+    val title: Color = accent,
+)
 
 private val DarkInk = Color(0xFF17211E)
 private val LightInk = Color(0xFFF1F6F4)
@@ -187,7 +228,7 @@ private fun WidgetLook.textShades(phone: PhoneColors): List<Color>? = when (text
     else -> listOf(text.light!!, text.dark!!)
 }
 
-/** Whether letters could be lost over what is behind: a picture that shows through, or a colour chosen too much like the background. */
+/** Whether letters could be lost over what is behind, if nothing helps them: a picture that shows through, or a colour chosen too much like the background. */
 private fun WidgetLook.needsHalo(phone: PhoneColors) = opacity < SOLID || listOf(false, true).any { isDark ->
     val seen = seen(isDark, phone)
     textShades(phone)?.let { contrast(best(it, seen), seen) < 3f } == true
@@ -202,19 +243,26 @@ fun WidgetLook.colors(isDark: Boolean, phone: PhoneColors): WidgetColors {
     val chosen = background(isDark, phone)
     val part = opacity.coerceIn(0, 100) / 100f
     val seen = seen(isDark, phone)
-    val hasHalo = needsHalo(phone)
+    val isUnsure = needsHalo(phone)
+    val shadow = if (shadow != WidgetShadow.AUTO) shadow else if (isUnsure) WidgetShadow.MEDIUM else WidgetShadow.NONE
+    val hasHalo = shadow != WidgetShadow.NONE
+    // The person can choose a shadow of one colour only. Then the letters are what gives way.
+    val onlyHalo = shadowColor.light?.takeIf { hasHalo && isUnsure && it == shadowColor.dark }
     // With something halfway behind, only pure black or white can be read.
     val automatic = when {
         // Without a background the picture decides. If it has a bit of everything, white, as the names of the apps.
-        hasHalo && part < 0.3f && phone.isLight != null -> if (phone.isLight) Color.Black else Color.White
-        hasHalo -> best(listOf(Color.Black, Color.White), seen)
+        onlyHalo != null -> opposite(onlyHalo)
+        isUnsure && part < 0.3f && phone.isLight != null -> if (phone.isLight) Color.Black else Color.White
+        isUnsure -> best(listOf(Color.Black, Color.White), seen)
         else -> best(listOf(DarkInk, LightInk), seen).takeIf { contrast(it, seen) >= 4.5f } ?: best(listOf(Color.Black, Color.White), seen)
     }
     // The shade of a colour that goes with a shadow is the one furthest from it.
-    val ink = textShades(phone)?.let { shades -> best(shades, if (hasHalo) opposite(automatic) else seen) } ?: automatic
-    val behind = if (hasHalo) opposite(ink) else seen
+    val ink = textShades(phone)?.let { shades -> best(shades, if (isUnsure) opposite(automatic) else seen) } ?: automatic
+    val halo = if (!hasHalo) null else if (shadowColor == WidgetShadowColor.AUTO) opposite(ink) else best(listOf(shadowColor.light!!, shadowColor.dark!!), ink)
+    // Over a solid background the shadow is only an ornament.
+    val behind = halo?.takeIf { isUnsure } ?: seen
     // Over a picture, greys are lost before the rest.
-    val quiet = lerp(ink, seen, 0.3f).takeIf { !hasHalo && part >= 0.7f && contrast(it, seen) >= 4.5f } ?: ink
+    val quiet = lerp(ink, seen, 0.3f).takeIf { !isUnsure && part >= 0.7f && contrast(it, seen) >= 4.5f } ?: ink
     val ofApp = listOf(WidgetAccent.APP.light!!, WidgetAccent.APP.dark!!).map { it.turnedTo(phone.app) }
     val accents = when (accent) {
         WidgetAccent.APP -> ofApp
@@ -222,9 +270,10 @@ fun WidgetLook.colors(isDark: Boolean, phone: PhoneColors): WidgetColors {
         WidgetAccent.WALLPAPER -> listOfNotNull(phone.lightAccent, phone.darkAccent).ifEmpty { ofApp }
         else -> listOf(accent.light!!, accent.dark!!)
     }
+    val details = best(accents, behind).takeIf { contrast(it, behind) >= 3f } ?: ink
     return WidgetColors(
-        chosen.copy(alpha = part), ink, quiet, best(accents, behind).takeIf { contrast(it, behind) >= 3f } ?: ink,
-        ink.copy(alpha = if (hasHalo) 0.35f else 0.18f), if (hasHalo) behind else null,
+        chosen.copy(alpha = part), ink, quiet, details,
+        ink.copy(alpha = if (isUnsure) 0.35f else 0.18f), halo, shadow, if (isUnsure) ink else details,
     )
 }
 
@@ -242,7 +291,10 @@ interface WidgetControl {
 }
 
 @Composable
-fun WidgetLookScreen(ui: Ui, id: Int) = Page(ui, t("Aspecto del widget", "Look of the widget")) {
+fun WidgetLookScreen(ui: Ui, id: Int, isFromOutside: Boolean) = Page(
+    ui, t("Aspecto del widget", "Look of the widget"),
+    actions = { if (isFromOutside) TextButton(ui.nav::back) { Text(t("Listo", "Done")) } },
+) {
     val control = ui.platform.widgets ?: return@Page
     val look = control.looks[id] ?: WidgetLook()
     fun save(new: WidgetLook) = control.change(id, new)
@@ -256,11 +308,17 @@ fun WidgetLookScreen(ui: Ui, id: Int) = Page(ui, t("Aspecto del widget", "Look o
         Modifier.padding(horizontal = 20.dp).semantics { contentDescription = t("Opacidad del fondo", "Opacity of the background") },
         valueRange = 0f..100f, steps = 100 / STEP - 1,
     )
-    if (look.opacity < SOLID) {
-        Hint(t("La letra lleva una sombra para leerse sobre cualquier parte de la foto. Con más opacidad no hace falta.", "The letters have a shadow, to be read over any part of the picture. With more opacity it is not needed."))
-    }
     GroupHeader(t("Color de la letra", "Colour of the letters"), null)
     Choices(WidgetText.entries.map { it to nameOf(it) }, { it == look.text }) { save(look.copy(text = it)) }
+    GroupHeader(t("Sombra de la letra", "Shadow of the letters"), null)
+    Hint(t("La automática solo sale cuando hace falta para leer sobre la foto.", "The automatic one only appears when it is needed to read over the picture."))
+    Choices(WidgetShadow.entries.map { it to nameOf(it) }, { it == look.shadow }) { save(look.copy(shadow = it)) }
+    if (look.shadow == WidgetShadow.NONE) {
+        if (look.opacity < SOLID) Hint(t("Con este fondo, la letra puede perderse en algunas partes de la foto.", "With this background, the letters may be lost over some parts of the picture."))
+    } else {
+        GroupHeader(t("Color de la sombra", "Colour of the shadow"), null)
+        Choices(WidgetShadowColor.entries.map { it to nameOf(it) }, { it == look.shadowColor }) { save(look.copy(shadowColor = it)) }
+    }
     GroupHeader(t("Color del fondo", "Colour of the background"), null)
     Choices(WidgetBackground.entries.map { it to nameOf(it) }, { it == look.background }) { save(look.copy(background = it)) }
     GroupHeader(t("Color de los detalles", "Colour of the details"), null)
@@ -284,7 +342,12 @@ private fun Preview(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
 @Composable
 internal fun WidgetSample(look: WidgetLook, colors: WidgetColors) {
     val space = if (look.isTight) 4.dp else 10.dp
-    val style = TextStyle(shadow = colors.halo?.let { Shadow(it, blurRadius = with(LocalDensity.current) { 2.5.dp.toPx() }) })
+    val (strength, blur) = when (colors.shadow) {
+        WidgetShadow.SOFT -> 0.55f to 1.5.dp
+        WidgetShadow.STRONG -> 1f to 4.dp
+        else -> 0.9f to 2.5.dp
+    }
+    val style = TextStyle(shadow = colors.halo?.let { Shadow(it.copy(alpha = strength), blurRadius = with(LocalDensity.current) { blur.toPx() }) })
     Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
         Row {
             Text(t("Hoy · 2", "Today · 2"), Modifier.weight(1f), color = colors.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, style = style)
@@ -296,7 +359,7 @@ internal fun WidgetSample(look: WidgetLook, colors: WidgetColors) {
         for ((name, note) in listOf(t("Regar las plantas", "Water the plants") to t("5 min", "5 min"), t("Llamar al taller", "Call the garage") to t("desde ayer", "since yesterday"))) {
             Row(Modifier.fillMaxWidth().padding(vertical = space), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                    if (colors.halo != null) Box(Modifier.size(22.dp).border(4.dp, colors.halo.copy(alpha = 0.5f), CircleShape))
+                    if (colors.halo != null) Box(Modifier.size(22.dp).border(4.dp, colors.halo.copy(alpha = strength / 2), CircleShape))
                     Box(Modifier.size(20.dp).border(2.dp, colors.accent, CircleShape))
                 }
                 Column(Modifier.padding(start = 12.dp)) {
