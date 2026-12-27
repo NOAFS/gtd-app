@@ -14,8 +14,10 @@ import gtd.core.ProposalKind
 import gtd.core.RecordType
 import gtd.core.Status
 import gtd.core.Step
+import gtd.core.momentOf
 import gtd.data.Database
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** What a captured note turns out to be. */
 enum class Clarified { ACTION, PROJECT, GOAL, SOMEDAY, ALREADY_DONE, DISCARDED }
@@ -24,14 +26,17 @@ enum class Clarified { ACTION, PROJECT, GOAL, SOMEDAY, ALREADY_DONE, DISCARDED }
  * With a date it is already clear what it is, so it does not go through the inbox. Returns
  * false if it could not be saved. Then it is still in [draft].
  */
-fun AppStore.capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null): Boolean {
+fun AppStore.capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null, time: LocalTime? = null): Boolean {
     val clean = text.trim()
     val noted = Capture(Database.newId(), clean, today, origin, db.now())
-    val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due) }
+    val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due, time = time) }
     if (clean.isNotEmpty() && !write { put(new) }) return false
     draft = ""
     return true
 }
+
+/** Whether [time] has not come yet in the day of today. */
+internal fun AppStore.isStillToCome(time: LocalTime): Boolean = momentOf(today, time, data.settings.changeHour) > this.time
 
 val AppStore.inbox: List<Capture> get() = data.captures.values.sortedWith(compareBy({ it.time }, { it.id }))
 

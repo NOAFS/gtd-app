@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Bitmap
 import android.app.ActivityOptions
+import android.app.Notification
 import android.app.NotificationManager
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -294,13 +295,20 @@ class PhoneTest {
         store.remindHere(true)
         // At least twenty seconds ahead, on a whole minute.
         val at = LocalDateTime.now().plusSeconds(80).truncatedTo(ChronoUnit.MINUTES)
-        store.save(store.data.actions.getValue(meditate).copy(time = LocalTime(at.hour, at.minute)))
+        val again = at.plusMinutes(1)
+        store.save(store.data.actions.getValue(meditate).at(LocalTime(at.hour, at.minute)).alsoAt(null, LocalTime(again.hour, again.minute)))
         val notifications = context.getSystemService(NotificationManager::class.java)
         fun shown() = notifications.activeNotifications.firstOrNull { it.tag == meditate }
         assertEquals(null, shown())
         waitFor(110) { shown() != null }
         val late = Duration.between(at, LocalDateTime.now()).seconds
         assertTrue("It came $late s after its time", late in 0..20)
+        assertTrue(shown()!!.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString().startsWith("Time: "))
+        // As if the person put it aside: the other reminder comes all the same.
+        notifications.cancel(meditate, shown()!!.id)
+        waitFor(5) { shown() == null }
+        waitFor(90) { shown() != null }
+        assertTrue(LocalDateTime.now() >= again)
         shown()!!.notification.actions.single().actionIntent.send()
         waitFor(10) { store.data.agenda.today(store.today).done.any { it.action.id == meditate } && shown() == null }
         store.remindHere(false)

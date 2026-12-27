@@ -25,6 +25,7 @@ import gtd.ui.AppStore
 import gtd.ui.LINK_SCHEME
 import gtd.ui.Reminders
 import gtd.ui.completeFor
+import gtd.ui.shortTime
 import gtd.ui.t
 import gtd.ui.titleOf
 import java.time.LocalDateTime
@@ -112,6 +113,8 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             .setSmallIcon(R.drawable.ic_reminder)
             .setColor(context.getColor(R.color.icon_background))
             .setContentTitle(titleOf(action, pending.variant))
+            // It can come before or after its time, so it says which one it is.
+            .setContentText(action.time?.takeIf { action.otherTimes.isNotEmpty() }?.let { t("Hora: ${shortTime(it)}", "Time: ${shortTime(it)}") })
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)

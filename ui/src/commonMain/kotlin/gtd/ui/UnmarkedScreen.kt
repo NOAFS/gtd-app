@@ -46,7 +46,10 @@ internal fun UnmarkedScreen(ui: Ui) {
 
     fun mark(item: Unmarked, day: LocalDate) {
         fun done(measures: Map<String, Int>, note: String) {
+            val gain = store.gainOf(item.pending, day)
             val undo = store.complete(item.pending, day = day, measures = measures, note = note)
+            ui.withdrawUndo()
+            if (gain.isNotEmpty()) ui.say(gain)
             val before = marked[item.key]?.undo
             marked[item.key] = Marked(item) {
                 undo()
@@ -87,7 +90,10 @@ internal fun UnmarkedScreen(ui: Ui) {
                         titleOf(item.pending.action, item.pending.variant), noteOf(item, isDone, item.key in stillOpen), isDone,
                         onClick = {
                             when {
-                                isDone -> marked.remove(item.key)?.undo?.invoke()
+                                isDone -> {
+                                    ui.withdrawUndo()
+                                    marked.remove(item.key)?.undo?.invoke()
+                                }
                                 item.days.size == 1 -> mark(item, item.days.single())
                                 else -> choosingDay = item
                             }

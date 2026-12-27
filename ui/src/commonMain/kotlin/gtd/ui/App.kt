@@ -38,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** What every screen needs. */
 class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, private val scope: CoroutineScope) {
@@ -62,14 +63,17 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     /** What is being noted about an action, in a dialog over any screen. */
     var noting by mutableStateOf<Noting?>(null)
 
-    /** The date chosen for what is being captured, while one looks at something else that is similar. */
-    var dateAside: LocalDate? = null
+    /** Whether it has already been asked if this phone gives reminders, also if the person said nothing. */
+    var hasOfferedReminders by mutableStateOf(false)
+
+    /** The date and time chosen for what is being captured, while one looks at something else that is similar. */
+    var dateAside: Pair<LocalDate?, LocalTime?> = null to null
 
     /** Completes [pending]. If it has something to note, it asks first. */
     fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null, startsAgain: Boolean = false) {
         val name = pending.action.name
         fun done(measures: Map<String, Int>, note: String) {
-            val gain = store.gainOf(pending, store.shownDay).let { if (it.isEmpty()) "" else ". $it" }
+            val gain = store.gainOf(pending, store.shownDay).ifEmpty { null }?.let { ". $it" }.orEmpty()
             val undo = if (startsAgain) store.startReviewsAgain(pending, measures, note) else store.complete(pending, variant, quantity, measures = measures, note = note)
             offerUndo((message ?: t("$name, hecho", "$name, done")) + gain + nextReview(pending.action.id), undo)
         }
@@ -124,7 +128,10 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     val isStarting = !store.hasStarted && route == null
     // Only from Today: whoever comes to write something down is not kept waiting.
     val canAsk = route == null && !isStarting && nav.tab == Tab.TODAY && store.shownDay == store.today && ui.noting == null
-    if (canAsk && remember(store.data, store.today) { store.hasToAsk() }) LaunchedEffect(store.today) { nav.open(Route.Unmarked) }
+    val asks = canAsk && remember(store.data, store.today) { store.hasToAsk() }
+    if (asks) LaunchedEffect(store.today) { nav.open(Route.Unmarked) }
+    // While giving something a time or writing, its own screen asks, or it waits until one has finished. One question at a time.
+    if (!isStarting && !asks && route !is Route.EditAction && route !is Route.Capture && route != Route.Unmarked) OfferReminders(ui)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {

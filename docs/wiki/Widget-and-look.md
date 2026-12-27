@@ -26,8 +26,9 @@ the language, English or Spanish, whatever that of the phone is. It only changes
 
 ## Reminders
 
-In Settings, **Features**, turn on the reminders of this phone. Only what has a time of day gives one, and it does not insist. Its **Done** button completes it without opening the app, and asks first for what the action notes, if it does. If they arrive
-late, touch **Allow the exact time** there.
+As soon as something has a time of day, the app asks whether this phone should give reminders. You can change it in Settings, **Features**. An
+action gives one at its time and, with **Add another reminder**, at as many others as you want, until it is done. They do not insist. The **Done** button completes it without opening the app, and asks first for what the action notes, if it does. If they arrive
+late, touch **Allow the exact time** in Settings.
 
 ## Appointments of the day
 
