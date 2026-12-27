@@ -10,7 +10,9 @@ and neither the repository nor those who write the code, an AI included, ever ha
 2. Keep `urdimbre.p12` in two places, such as an encrypted USB stick and another computer, and the password in a
    password manager.
 3. In GitHub, Settings, Environments, New environment: `release`. There:
-   - «Required reviewers»: oneself. Without this anybody who can write in the repository could use the key.
+   - «Required reviewers»: oneself. Without this anybody who can write in the repository could use the key,
+     or take it by changing the workflow in `main`. It is off since 27 December 2026, while the app is only
+     being tested, so that the versions come out by themselves. **Turn it on again before publishing the app.**
    - «Deployment branches»: only `main`.
    - Two secrets of the environment: `SIGNING_KEY`, with what `for-github.txt` has, copied from a text
      editor, and `SIGNING_PASSWORD`.
@@ -20,8 +22,9 @@ Reviewers of environments are only free in public repositories, so it is done af
 
 ## Signing a version
 
-The workflow "Sign a version", with the number of the run of Check that tested it. GitHub notifies the
-reviewer, and the key is not used until they accept.
+The workflow "Sign a version", from `main`, with the number of the run of Check that built it. It signs the app
+and leaves it among the releases of the repository, marked as a version to be tested. With a reviewer, GitHub
+notifies them first, and the key is not used until they accept.
 
 F-Droid can offer the app with this same signature, because the build is reproducible: it builds it, checks that
 both are the same and keeps the fingerprint of the key in `AllowedAPKSigningKeys`.
