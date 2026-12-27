@@ -1,0 +1,1 @@
+El idioma se elige al abrir la app por primera vez. Al colocar el widget se abren sus ajustes de aspecto, y en la lista de widgets se ve un ejemplo. La sombra de la letra del widget se puede quitar, hacer más suave o más fuerte y cambiar de color. «Ya uso la app en otro teléfono» se llama ahora «Ya tengo datos de Urdimbre».

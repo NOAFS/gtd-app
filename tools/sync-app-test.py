@@ -133,7 +133,7 @@ def through_the_browser():
     run(ADB, "uninstall", APP)
     run(ADB, "install", apk)
     start()
-    tap("I already use the app on another phone")
+    tap("I already have Urdimbre data")
     find("Address of your Nextcloud")
     fill([f"10.0.2.2:{NEXTCLOUD}"])
     tap("^Connect$")
@@ -195,7 +195,7 @@ def connect(folder=None):
 def install():
     run(ADB, "install", apk)
     start()
-    tap("I already use the app on another phone")
+    tap("I already have Urdimbre data")
 
 
 phone.more_about_a_failure = lambda: f"\nIn the folder: {sorted(uploaded())}"

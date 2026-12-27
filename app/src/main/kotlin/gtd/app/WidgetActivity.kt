@@ -15,7 +15,7 @@ import gtd.ui.Look
 import gtd.ui.Navigator
 import gtd.ui.Route
 
-/** What the home screen opens to change the look of one widget. */
+/** What the home screen opens when a widget is placed, and later to change its look. */
 class WidgetActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)

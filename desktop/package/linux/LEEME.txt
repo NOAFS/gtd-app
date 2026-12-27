@@ -2,7 +2,7 @@ Urdimbre para Linux (prueba)
 
 1. Abre una terminal en esta carpeta y ejecuta: ./instalar.sh
 2. Busca Urdimbre en el menú de aplicaciones.
-3. Pulsa «Ya uso la app en otro dispositivo», conecta tu Nextcloud y escribe
+3. Pulsa «Ya tengo datos de Urdimbre», conecta tu Nextcloud y escribe
    la contraseña de cifrado que apuntaste en el teléfono.
    Encuentra sola la carpeta con tus datos, aunque la hayas movido.
 

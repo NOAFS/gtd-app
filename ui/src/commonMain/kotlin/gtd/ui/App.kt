@@ -190,7 +190,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.TaskOrder -> TaskOrderScreen(ui)
     Route.Closings -> ClosingsScreen(ui)
     Route.ExampleAreas -> ExampleAreasScreen(ui)
-    is Route.LookOfWidget -> WidgetLookScreen(ui, route.id)
+    is Route.LookOfWidget -> WidgetLookScreen(ui, route.id, route.fromOutside)
 }
 
 @Composable

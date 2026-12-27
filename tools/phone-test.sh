@@ -28,7 +28,12 @@ apk=$apks/release/app-release.apk
 "$adb" install -r "$apk"
 start
 shows opened 'Start'
-touch_text opened Start
+# The language is chosen there, by its own name.
+touch_text opened Español
+shows opened-spanish 'Empezar'
+touch_text opened-spanish English
+shows opened-english 'Start'
+touch_text opened-english Start
 shows today 'Today'
 start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Plants
 shows shared 'Plants'
@@ -186,6 +191,29 @@ if [ "$api" -ge 33 ]; then
   "$adb" shell cmd locale set-app-locales $app --locales en
   shows english 'Next'
 fi
+
+echo "== What the home screen opens when a widget is placed"
+"$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows placed 'Today'
+# The last one that was placed. What is chosen is kept, so it is seen when opening it again.
+widget=$("$adb" shell dumpsys appwidget | grep -oE '\] id=[0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1)
+configure() { "$adb" shell am start -W -a android.appwidget.action.APPWIDGET_CONFIGURE -n $app/gtd.app.WidgetActivity --ei appWidgetId "$widget" | grep -E 'Status|Error' || true; }
+configure
+shows look 'Look of the widget'
+"$adb" shell input swipe 500 1800 500 800 1000
+shows look-shadow 'Strong'
+touch_text look-shadow Strong
+"$adb" exec-out screencap -p > build/phone/look.png
+echo "PICTURE look $(base64 -w 0 build/phone/look.png)"
+touch_text look-shadow Done
+look look-closed
+if grep -q 'Look of the widget' build/phone/look-closed.xml; then
+  status=1
+  echo "The look of the widget does not close" >&2
+fi
+if ! "$adb" logcat -d | grep -E 'AndroidRuntime.*(gtd|urdimbre)' | grep -q FATAL; then echo "look: ok"; else status=1; echo "It closed by itself" >&2; fi
+"$adb" uninstall $app.test
 
 echo "== What Android would take to another phone"
 # Changing to root restarts what adb talks to, and the answer can get lost on the way.

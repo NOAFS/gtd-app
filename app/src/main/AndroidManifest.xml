@@ -44,7 +44,7 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
-        <!-- The home screen opens it when the person wants to change a widget. -->
+        <!-- The home screen opens it when the person places a widget, or wants to change it. -->
         <activity
             android:name=".WidgetActivity"
             android:exported="true"

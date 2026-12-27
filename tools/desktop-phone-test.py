@@ -47,7 +47,7 @@ server = subprocess.Popen(["wsgidav", "--config", str(work / "wsgidav.yaml")], s
 try:
     run(ADB, "install", apk)
     start()
-    tap("I already use the app on another phone")
+    tap("I already have Urdimbre data")
     find("Address of your Nextcloud")
     tap("Use another WebDAV server")
     find("Address of the WebDAV folder")
