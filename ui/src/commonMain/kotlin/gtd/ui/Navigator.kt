@@ -35,8 +35,10 @@ sealed interface Route {
     @Serializable data class MoveSeveral(val from: String?) : Route
     @Serializable data class Arrange(val place: String?) : Route
     @Serializable data object Stats : Route
-    /** What was done in the period that begins on [start], in the main area with this [id] or in none. */
-    @Serializable data class AreaStats(val id: String?, val horizon: Horizon, val start: LocalDate) : Route
+    /** What was done from [start] to [end], which is all or the beginning of a period. */
+    @Serializable data class PeriodStats(val horizon: Horizon, val start: LocalDate, val end: LocalDate) : Route
+    /** The same only in the main area with this [id], or in none. */
+    @Serializable data class AreaStats(val id: String?, val horizon: Horizon, val start: LocalDate, val end: LocalDate = horizon.end(start)) : Route
     @Serializable data class History(val id: String) : Route
     @Serializable data object WeeklyReview : Route
     @Serializable data class WideReview(val horizon: Horizon) : Route

@@ -39,6 +39,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import gtd.core.Action
 import gtd.core.Agenda
+import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.DayChoice
@@ -48,8 +49,6 @@ import gtd.core.Horizon
 import gtd.core.IfMissed
 import gtd.core.Importance
 import gtd.core.Measure
-import gtd.core.withMeasure
-import gtd.core.measureOf
 import gtd.core.Milestone
 import gtd.core.Period
 import gtd.core.Plan
@@ -63,7 +62,9 @@ import gtd.core.Tag
 import gtd.core.VariantRule
 import gtd.core.Variants
 import gtd.core.at
+import gtd.core.measureOf
 import gtd.core.taskByOrder
+import gtd.core.withMeasure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1627,6 +1628,88 @@ class TodayTest : PhoneTest() {
             touch("Semana del 2 de marzo")
             onNodeWithText("Domingo, 8 de marzo").assertExists()
             runOnIdle { assertTrue(store.data.agenda.today(store.shownDay).pending.any { it.action.id == "Correr" }) }
+        }
+    }
+
+    /** Four weeks of somebody who does most things and rests for some days. Today is Wednesday, 25 March. */
+    private fun fourWeeks() {
+        sample()
+        time = LocalDateTime(2026, 3, 25, 9, 0)
+        db.write {
+            put(Area("aprender", "Aprender", order = 4.0))
+            put(Area("amigos", "Amigos", order = 5.0))
+            put(db.snapshot.actions.getValue("Caligrafía").copy(place = "aprender"))
+            put(db.snapshot.actions.getValue("Leer").copy(place = "aprender", gains = mapOf(start to Gain(mapOf("sabiduria" to 1), 3))))
+            put(db.snapshot.actions.getValue("Ejercicio de fuerza").copy(gains = mapOf(start to Gain(mapOf("fuerza" to 2), 5))))
+            put(Attribute("fuerza", "Fuerza", 1.0))
+            put(Attribute("sabiduria", "Sabiduría", 2.0))
+            put(db.snapshot.settings.copy(attributes = true, coins = true, rests = mapOf(LocalDate(2026, 3, 9) to Rest.ONLY_ESSENTIAL, LocalDate(2026, 3, 10) to Rest.NONE)))
+        }
+    }
+
+    private fun liveFourWeeks() {
+        done("Meditar", 2, 3, 4, 5, 7, 9, 10, 11, 13, 16, 17, 19, 21, 23, 24, 25)
+        done("Ejercicio de fuerza", 2, 4, 9, 17, 20, 23, 24, 25)
+        done("Leer", 2, 3, 4, 6, 10, 11, 12, 16, 17, 18, 22, 24)
+        done("Caligrafía", 3, 11, 17, 18)
+        done("Maleta", 11)
+    }
+
+    @Test fun aWeekIsSeenNextToTheThreeBefore() {
+        fourWeeks()
+        phone {
+            runOnIdle {
+                liveFourWeeks()
+                nav.open(Route.Stats)
+            }
+            waitForIdle()
+            shot("compare-1")
+            onNodeWithText("Con las semanas anteriores").performScrollTo()
+            onNodeWithText("Esta semana").assertExists()
+            onNodeWithText("Del 23 al 25 de marzo").assertExists()
+            onNodeWithText("Del 9 al 11 de marzo · 1 día de descanso").assertExists()
+            onNodeWithText("Áreas con más que antes").assertExists()
+            onNodeWithText("Áreas con menos que antes").assertExists()
+            onNodeWithText("Hogar, Amigos").assertExists()
+            onNodeWithText("1, 2 y 3 semanas antes: +2, +2 y +4").assertExists()
+            onNodeWithText("Fuerza").performScrollTo()
+            shot("compare-2")
+            onNodeWithText("3 semanas antes").performScrollTo().performClick()
+            waitForIdle()
+            onNodeWithText("Del 2 al 4 de marzo").assertExists()
+            touch("Esencial")
+            waitForIdle()
+            shot("compare-week")
+            onNodeWithText("3 veces · 45 min").assertExists()
+            touch("Ver la semana entera")
+            waitForIdle()
+            onNodeWithText("Semana del 2 de marzo").assertExists()
+            onNodeWithText("Ver la semana entera").assertDoesNotExist()
+            onNodeWithText("Salud").performScrollTo().performClick()
+            waitForIdle()
+            onNodeWithText("Semana del 2 de marzo").assertExists()
+            runOnIdle { nav.back(); nav.back() }
+            onNodeWithText("Estadísticas").assertExists()
+        }
+        phone(dark = true) {
+            runOnIdle { nav.open(Route.Stats) }
+            waitForIdle()
+            shot("compare-dark")
+        }
+        phone(look = Look.INK) {
+            runOnIdle { nav.open(Route.Stats) }
+            waitForIdle()
+            shot("compare-ink")
+            touch("Mes")
+            waitForIdle()
+            onNodeWithText("Por importancia").assertExists()
+            onNodeWithText("Cuando haya meses anteriores, saldrán aquí para comparar.").assertExists()
+        }
+        phone(fontScale = 1.8f) {
+            runOnIdle { nav.open(Route.Stats) }
+            waitForIdle()
+            onNodeWithText("Con las semanas anteriores").performScrollTo()
+            shot("compare-large")
         }
     }
 

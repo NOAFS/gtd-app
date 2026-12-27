@@ -30,5 +30,10 @@ With time, the app tells you how many outcomes you usually plan, how many work o
 In **Review**, **Statistics**, by week, month or year: what you did, the time according to your estimates, how it is shared among the
 areas, and how each habit goes. Touch an area to see what adds up to it.
 
+Each period appears next to the three before it, with how much there was of each importance. Touch one to see what you did. If the period
+is not over, the others count only until the same day. It also says which areas have more or less than in all of those before, and if
+attributes or coins are on, it compares them. Days of rest are shown, and a period in which you rested half of the days or more is not
+used to say whether an area has more or less. The importance is the one that each action has now.
+
 The **History** of a routine shows each day. For something you want to avoid, it says how many of the last 30 days you overcame. Touch one to go to it and correct it. What you skipped, postponed or had paused does
 not count against you.

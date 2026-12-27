@@ -52,6 +52,7 @@ class SpeedTest {
                 data.with(listOf(Record("new", "a0", RecordType.DONE, today, Long.MAX_VALUE, today))).agenda.today(today)
             },
             "statistics of a year" to best { Stats(data, today.plus(-364, DateTimeUnit.DAY), today, today).run { times; areas; routines } },
+            "comparison of four years" to best { Comparison(data, Horizon.YEAR, Horizon.YEAR.start(today), today).run { areas; untouched } },
             "rewards" to best { Rewards(data, today).run { balance; totals() } },
         )
         println("Speed with ${data.records.all.count()} records: $times")

@@ -80,4 +80,75 @@ class StatsTest {
         assertEquals(emptyList(), stats.areas)
         assertEquals(emptyList(), stats.routines)
     }
+
+    private fun compared(now: Snapshot, today: LocalDate, horizon: Horizon = Horizon.WEEK, on: LocalDate = today) = Comparison(now, horizon, horizon.start(on), today)
+    private fun Comparison.days() = (listOf(shown) + before).map { it.start to it.end }
+
+    @Test fun whatHasNotEndedIsComparedUntilTheSameDay() {
+        val now = of(habit("read")).with((0..400).map { did("read", LocalDate(2025, 1, 1).plusDays(it)) })
+        val wednesday = LocalDate(2026, 1, 28)
+        assertEquals(listOf(26 to 28, 19 to 21, 12 to 14, 5 to 7), compared(now, wednesday).days().map { it.first.day to it.second.day })
+        assertEquals(listOf(3, 3, 3, 3), compared(now, wednesday).run { listOf(shown) + before }.map { it.stats.times })
+        // Once it ends, whole ones are compared, and so are the ones that ended before.
+        val whole = compared(now, wednesday, on = LocalDate(2026, 1, 20))
+        assertEquals(false, whole.isPartial)
+        assertEquals(LocalDate(2026, 1, 25), whole.shown.end)
+        assertEquals(LocalDate(2026, 1, 18), whole.before.first().end)
+        assertEquals(false, compared(now, LocalDate(2026, 2, 1)).isPartial)
+        // The last days that a shorter month does not have.
+        assertEquals(listOf(30, 28, 30, 30), compared(now, LocalDate(2026, 3, 30), Horizon.MONTH).days().map { it.second.day })
+        assertEquals(listOf(31, 28, 31, 31), compared(now, LocalDate(2026, 3, 31), Horizon.MONTH).days().map { it.second.day })
+        assertEquals(listOf(LocalDate(2028, 2, 29), LocalDate(2027, 2, 28)), compared(now, LocalDate(2028, 2, 29), Horizon.YEAR).days().map { it.second }.take(2))
+    }
+
+    @Test fun beforeTheFirstThingThereIsNothingToCompareWith() {
+        assertEquals(emptyList(), compared(of(), sunday).before)
+        assertEquals(emptyList(), compared(sample, sunday).before)
+        assertEquals(listOf(monday), compared(sample, sunday.plusDays(1)).before.map { it.start })
+        // It began later that week than what is compared.
+        val now = of(habit("read")).with(listOf(did("read", monday.plusDays(4))))
+        assertEquals(emptyList(), compared(now, monday.plusDays(8)).before)
+        assertEquals(1, compared(now, monday.plusDays(11)).before.size)
+    }
+
+    @Test fun eachImportanceIsCountedApart() {
+        val now = of(habit("a").copy(importance = Importance.ESSENTIAL), habit("b").copy(importance = Importance.IMPROVEMENT, minutes = 5))
+            .with(listOf(did("a", monday), did("b", monday), did("b", monday.plusDays(1)), did("gone", monday)))
+        fun Snapshot.stats() = Stats(this, monday, sunday, sunday)
+        assertEquals(listOf(Importance.ESSENTIAL to 1, Importance.IMPROVEMENT to 2, null to 1), now.stats().levels.map { it.importance to it.times })
+        assertEquals(listOf("b" to 10), now.stats().actionsAt(Importance.IMPROVEMENT).map { it.name to it.minutes })
+        // Deleting it does not change of which importance it was.
+        val kept = Rewards(now, sunday).toKeep(now.actions.getValue("b"))!!
+        assertEquals(now.stats().levels, now.with(mapOf(("action" to "b") to null, ("kept" to "b") to kept)).stats().levels)
+    }
+
+    @Test fun anAreaIsComparedWithAllThePeriodsBefore() {
+        fun done(action: String, vararg times: Int) = times.flatMapIndexed { week, n -> (0 until n).map { did(action, monday.plusDays(7 * week + it)) } }
+        val areas = arrayOf(Area("a", "A"), Area("b", "B"), Area("c", "C"), Area("d", "D"), Area("e", "E", status = mapOf(monday to Status.PAUSED)))
+        val now = of(*areas, habit("x", "a"), habit("y", "b"), habit("z", "c"))
+            .with(done("x", 1, 3, 2, 4) + done("y", 1, 3, 2, 2) + done("z", 1, 3, 2, 0))
+        val last = compared(now, monday.plusDays(27))
+        assertEquals(listOf("a" to 1, "b" to 0, "c" to -1), last.areas.map { it.area?.id to last.changeOf(it) })
+        assertEquals(listOf(2, 3, 1), last.areas.first().before)
+        assertEquals(listOf("d"), last.untouched.map { it.id })
+
+        // A week of rest does not say how much is usual.
+        fun resting(from: Int, to: Int) = now.with(mapOf(("settings" to Settings.ID) to Settings(rests = mapOf(monday.plusDays(from) to Rest.EVERYTHING, monday.plusDays(to) to Rest.NONE))))
+        val afterRest = compared(resting(0, 7), monday.plusDays(27))
+        assertEquals(listOf(0, 0, 7), afterRest.before.map { it.restDays })
+        assertEquals(listOf(1, 0, -1), afterRest.areas.map(afterRest::changeOf))
+        val without = compared(resting(0, 21), monday.plusDays(27))
+        assertEquals(listOf(null, null, null), without.areas.map(without::changeOf))
+        val inRest = compared(resting(21, 25), monday.plusDays(27))
+        assertEquals(4, inRest.shown.restDays)
+        assertEquals(listOf(null, null, null), inRest.areas.map(inRest::changeOf))
+    }
+
+    @Test fun whatWasEarnedIsCountedInItsPeriod() {
+        val now = of(habit("read").copy(gains = mapOf(monday to Gain(mapOf("x" to 2), 3)))).with(listOf(did("read", monday), did("read", sunday), did("read", sunday.plusDays(1))))
+        val rewards = Rewards(now, sunday.plusDays(1))
+        assertEquals(mapOf("x" to 4), rewards.totals(monday, sunday))
+        assertEquals(6, rewards.coins(monday, sunday))
+        assertEquals(3, rewards.coins(sunday.plusDays(1), sunday.plusDays(7)))
+    }
 }

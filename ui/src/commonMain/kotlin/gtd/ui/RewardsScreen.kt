@@ -33,7 +33,7 @@ private fun rewards(ui: Ui) = remember(ui.store.data, ui.store.today) { Rewards(
 
 internal fun coins(n: Int) = if (n == 1) t("1 moneda", "1 coin") else t("$n monedas", "$n coins")
 
-private fun signed(n: Int) = if (n > 0) "+$n" else "$n"
+internal fun signed(n: Int) = if (n > 0) "+$n" else "$n"
 
 /** The total of each attribute and what it gained in a year. Touching one says where it comes from. */
 @Composable
