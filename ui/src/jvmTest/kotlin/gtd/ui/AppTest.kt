@@ -38,7 +38,9 @@ import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Gain
 import gtd.core.Importance
+import gtd.core.Pending
 import gtd.core.Period
+import gtd.core.Project
 import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.Routine
@@ -141,11 +143,50 @@ class AppTest : PhoneTest() {
             touchIcon("Más opciones")
             touch("Borrar")
             waitForIdle()
+            shot("project-delete")
+            onNodeWithText("Quedan 3 acciones abiertas. ¿Qué hago con ellas?").assertExists()
+            touch("Cancelar")
+            assertTrue("bano" in store.data.projects)
+
+            touchIcon("Más opciones")
+            touch("Borrar")
+            touch("Borrar también las acciones")
+            waitForIdle()
             onNodeWithText("Reformar el baño").assertDoesNotExist()
+            assertFalse("Medidas" in store.data.actions)
             touch("Deshacer")
             onNodeWithText("Reformar el baño").assertExists()
+            assertEquals(3, store.data.actions.values.count { it.place == "bano" })
+
+            touch("Reformar el baño")
+            touchIcon("Más opciones")
+            touch("Borrar")
+            touch("Conservar las acciones, en Hogar")
+            waitForIdle()
+            assertFalse("bano" in store.data.projects)
+            assertEquals(3, store.data.actions.values.count { it.place == "casa" })
+            touch("Deshacer")
+            waitForIdle()
         }
         assertEquals(3, db.snapshot.actions.values.count { it.place == "bano" })
+        assertTrue("bano" in db.snapshot.projects)
+    }
+
+    @Test fun aProjectWithNothingOpenIsDeletedWithoutAsking() {
+        db.write {
+            put(Project("p", "Pintar", start))
+            put(Action("a", "Comprar pintura", start, place = "p"))
+        }
+        phone {
+            runOnIdle {
+                store.complete(store.data.agenda.today(store.today).pending.firstOrNull { it.action.id == "a" } ?: Pending(store.data.actions.getValue("a"), null))
+                nav.open(Route.ShowPlace("p"))
+            }
+            touchIcon("Más opciones")
+            touch("Borrar")
+            waitForIdle()
+            assertTrue(store.data.projects.isEmpty() && store.data.actions.isEmpty())
+        }
     }
 
     @Test fun editingTextSavesItself() {

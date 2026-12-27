@@ -291,6 +291,15 @@ private fun About(ui: Ui) = Page(ui, nameOf(SettingsPart.ABOUT)) {
     OptionRow(t("Política de privacidad", "Privacy policy"), t("Se abre en el navegador.", "It opens in the browser.")) {
         browser.openUri("https://github.com/NOAFS/gtd-app/blob/main/" + t("PRIVACIDAD.md", "PRIVACY.md"))
     }
+    ui.platform.updates?.let { updates ->
+        GroupHeader(t("Versiones nuevas", "New versions"), null)
+        updates.newer?.let { new -> OptionRow(t("Descargar la $new", "Download $new"), t("Se abre en el navegador.", "It opens in the browser.")) { browser.openUri(updates.page) } }
+        SwitchRow(
+            t("Avisar de las versiones nuevas", "Tell about new versions"),
+            t("Una vez al día pregunta a GitHub cuál es la última. No envía nada tuyo.", "Once a day it asks GitHub which is the latest. It sends nothing of yours."),
+            updates.isOn, updates::turn,
+        )
+    }
     if (ui.platform.keepsClosings) {
         GroupHeader(t("Si algo falla", "If something fails"), null)
         OptionRow(t("Cierres inesperados", "Unexpected closings")) { ui.nav.open(Route.Closings) }

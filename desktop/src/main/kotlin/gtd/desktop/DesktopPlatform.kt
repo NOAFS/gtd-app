@@ -28,7 +28,7 @@ private fun resource(name: String): String =
 
 val appVersion: String by lazy { resource("version.txt").trim() }
 
-class DesktopPlatform(override val sync: SyncControl?, override val language: LanguageControl, private val window: () -> Frame?) : Platform {
+class DesktopPlatform(override val sync: SyncControl?, override val language: LanguageControl, override val updates: Updates, private val window: () -> Frame?) : Platform {
     override val version = "$appVersion (${if (isWindows) "Windows" else System.getProperty("os.name")})"
 
     // Not in this first version. The phone already reminds, and shows its own calendar.

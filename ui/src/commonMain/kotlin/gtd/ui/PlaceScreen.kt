@@ -32,7 +32,7 @@ import gtd.core.projectsIn
 import gtd.core.routineFor
 import gtd.data.Database
 
-private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN }
+private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN, DELETE }
 
 /** Everything that has no place. Otherwise what is paused or not due yet could only be searched for. */
 @Composable
@@ -56,6 +56,7 @@ fun PlaceScreen(ui: Ui, id: String) {
     var asking by remember { mutableStateOf<PlaceQuestion?>(null) }
     val status = place.statusAt(store.today)
 
+    fun offerUndoOfDeleting(undo: Undo) = ui.offerUndo(t("${place.name}, borrado", "${place.name}, deleted"), undo)
     fun change(to: Status) = ui.offerUndo("${place.name}: ${nameOf(to).lowercase()}", store.setStatus(place, to))
 
     Page(ui, place.name, actions = {
@@ -73,7 +74,8 @@ fun PlaceScreen(ui: Ui, id: String) {
             if (status != Status.CLOSED) Item(t("Cerrar", "Close")) { change(Status.CLOSED) }
             Item(t("Copiar enlace", "Copy link")) { ui.copyLink(place) }
             Item(t("Borrar", "Delete")) {
-                ui.offerUndo(t("${place.name}, borrado", "${place.name}, deleted"), store.deletePlace(place))
+                if (place is Project && store.openIn(place).isNotEmpty()) asking = PlaceQuestion.DELETE
+                else offerUndoOfDeleting(store.deletePlace(place))
             }
         }
     }) {
@@ -146,7 +148,35 @@ fun PlaceScreen(ui: Ui, id: String) {
         PlaceQuestion.GAIN -> GainDialog(ui, (place as Area).gain ?: Gain(), close) { gain ->
             store.data.areas[id]?.let { store.save(it.copy(gain = gain)) }
         }
+        PlaceQuestion.DELETE -> DeleteProjectDialog(ui, place as Project, close, ::offerUndoOfDeleting)
         null -> Unit
+    }
+}
+
+/** What to do with what is still open in a project that is going to be deleted. */
+@Composable
+private fun DeleteProjectDialog(ui: Ui, project: Project, onClose: () -> Unit, onDeleted: (Undo) -> Unit) {
+    val store = ui.store
+    val open = store.openIn(project).size
+    val above = store.data.place(project.place)
+    fun answer(delete: (Project) -> Undo) {
+        onClose()
+        onDeleted(delete(project))
+    }
+    ListDialog(t("¿Borrar «${project.name}»?", "Delete “${project.name}”?"), onClose) {
+        Hint(
+            if (open == 1) t("Queda 1 acción abierta. ¿Qué hago con ella?", "1 action is still open. What should happen to it?")
+            else t("Quedan $open acciones abiertas. ¿Qué hago con ellas?", "$open actions are still open. What should happen to them?"),
+        )
+        OptionRow(
+            if (above == null) t("Conservar las acciones, sin sitio", "Keep the actions, without a place")
+            else t("Conservar las acciones, en ${above.name}", "Keep the actions, in ${above.name}"),
+            t("Se borra solo el proyecto.", "Only the project is deleted."),
+        ) { answer(store::deleteKeepingActions) }
+        OptionRow(
+            t("Borrar también las acciones", "Delete the actions too"),
+            t("Todo va a la papelera, y allí queda 30 días.", "Everything goes to the trash, and stays there for 30 days."),
+        ) { answer(store::deletePlace) }
     }
 }
 

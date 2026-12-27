@@ -40,10 +40,19 @@ Once connected it follows the folder if it is moved, as the phones do ([sync.md]
 When it opens, when one comes back to the window, 20 seconds after a change, every 10 minutes while it is
 open, and on closing, for 8 seconds at most. Closed, it does nothing.
 
+## New versions
+
+It is a folder that is copied, without an installer, and it does not update itself. When it opens, and once a day
+while it is open, it asks GitHub for the list of releases, and says so above everything if there is a later one with
+a file for its system. It opens the page in the browser, and the person downloads it and copies the folder. It sends
+nothing about the person, but GitHub sees the address of the connection, like any web page. It can be turned off in
+Settings, About.
+
+The files go to a release with the workflow "Program for the computer", on request, with the name of the release.
+
 ## What it does not have
 
-Reminders, the calendar and the list of Nextcloud Tasks, which the phone does. It does not update itself,
-is not signed, and is only for 64-bit Intel and AMD computers.
+Reminders, the calendar and the list of Nextcloud Tasks, which the phone does. It is not signed, and is only for 64-bit Intel and AMD computers.
 
 ## Making and testing it
 

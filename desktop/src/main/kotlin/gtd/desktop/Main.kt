@@ -3,12 +3,17 @@ package gtd.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +77,7 @@ fun main(arguments: Array<String>) {
     val turn = Turn.take(home, arguments.joinToString(" ")) ?: return
     if (System.getenv("URDIMBRE_HOME") == null) writeLogIn(home.file("log.txt"))
     val language = DesktopLanguage(home)
+    val updates = Updates(home)
     Language.isOnComputer = true
     home.file(Turn.SHOW).delete()
     val size = home.file("window").takeIf { it.exists() }?.readText().orEmpty().split(' ').mapNotNull { it.toIntOrNull() }
@@ -153,7 +159,7 @@ fun main(arguments: Array<String>) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), Alignment.TopCenter) {
                     val focus = LocalFocusManager.current
                     Box(Modifier.widthIn(max = WIDEST).fillMaxHeight().onPreviewKeyEvent { goOn(it, focus) }) {
-                        program?.fold({ Ready(it, nav, language) { frame } }, { Failed(it) })
+                        program?.fold({ Ready(it, nav, language, updates) { frame } }, { Failed(it) })
                     }
                 }
             }
@@ -198,11 +204,20 @@ private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
 }
 
 @Composable
-private fun Ready(program: Program, nav: Navigator, language: DesktopLanguage, frame: () -> Frame?) {
-    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.connection), language, frame) }
+private fun Ready(program: Program, nav: Navigator, language: DesktopLanguage, updates: Updates, frame: () -> Frame?) {
+    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.connection), language, updates, frame) }
     var address by remember { mutableStateOf<String?>(null) }
     val browser = remember { Browser { address = it } }
-    CompositionLocalProvider(LocalUriHandler provides browser) { App(program.store, nav, platform) }
+    LaunchedEffect(updates.isOn) {
+        while (updates.isOn) {
+            withContext(Dispatchers.IO) { updates.look() }
+            delay(Updates.EVERY)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        updates.untold?.let { NewVersion(it, { browser.openUri(updates.page) }, updates::leaveForLater) }
+        Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalUriHandler provides browser) { App(program.store, nav, platform) } }
+    }
     address?.let {
         Notice(
             t("No se ha podido abrir el navegador", "The browser could not be opened"),
@@ -226,6 +241,16 @@ private fun Ready(program: Program, nav: Navigator, language: DesktopLanguage, f
             )
         },
     ) { isToldAbout = true }
+}
+
+/** Above everything, until the person looks at it or leaves it for later. */
+@Composable
+private fun NewVersion(version: String, onSee: () -> Unit, onLater: () -> Unit) = Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(t("Hay una versión nueva: $version", "There is a new version: $version"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        TextButton(onLater) { Text(t("Ahora no", "Not now")) }
+        TextButton(onSee) { Text(t("Ver", "See")) }
+    }
 }
 
 @Composable

@@ -1411,6 +1411,30 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun theHistoryOfSomethingToAvoidSaysHowManyDaysWereOvercome() {
+        sample()
+        phone {
+            runOnIdle { nav.open(Route.History("Bebidas azucaradas")) }
+            waitForIdle()
+            // Nothing has happened yet, and that is good news to show. From the 2nd to the 10th.
+            onNodeWithText("9 de 9 días").assertExists()
+            onNodeWithText("Todavía no hay nada anotado").assertDoesNotExist()
+            runOnIdle {
+                for (day in listOf(4, 4, 7)) {
+                    store.show(LocalDate(2026, 3, day))
+                    store.happened(store.data.agenda.today(store.shownDay).avoid.single())
+                }
+                store.show(store.today)
+            }
+            waitForIdle()
+            shot("history-avoid")
+            onNodeWithText("7 de 9 días").assertExists()
+            onNodeWithText("ocurrió 2 veces").assertExists()
+            touch("Sábado, 7 de marzo")
+            runOnIdle { assertEquals(LocalDate(2026, 3, 7), store.shownDay) }
+        }
+    }
+
     @Test fun theHistorySaysWhichWeeksWereLeftHalfway() {
         db.write { put(Action("Correr", "Correr", start, routine = mapOf(start to Routine(Cadence.Quota(3, Period.WEEK))))) }
         time = LocalDateTime(2026, 3, 18, 9, 0)

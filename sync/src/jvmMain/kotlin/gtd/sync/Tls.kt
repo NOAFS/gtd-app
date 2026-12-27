@@ -123,6 +123,6 @@ private val REFUSALS = listOf("ALERT_HANDSHAKE_FAILURE", "ALERT_PROTOCOL_VERSION
 
 class Answer(val code: Int, val text: String)
 
-/** What [url] answers to whoever has [token]. Throws [SyncException] if it cannot be reached. */
-fun ask(url: String, token: String): Answer =
-    httpClient.exchange(Request.Builder().url(url).header("Authorization", "Bearer $token").build()) { Answer(it.code, it.bytes(MAX_FILE).decodeToString()) }
+/** What [url] answers to whoever has [token], or to anybody without one. Throws [SyncException] if it cannot be reached. */
+fun ask(url: String, token: String? = null): Answer =
+    httpClient.exchange(Request.Builder().url(url).apply { if (token != null) header("Authorization", "Bearer $token") }.build()) { Answer(it.code, it.bytes(MAX_FILE).decodeToString()) }

@@ -1,6 +1,6 @@
 # Privacy policy of Urdimbre
 
-*[En español](PRIVACIDAD.md). Last changed on 26 December 2026.*
+*[En español](PRIVACIDAD.md). Last changed on 27 December 2026.*
 
 Urdimbre is a personal-management app, free software, published by [NOAFS](https://github.com/NOAFS).
 **Whoever publishes the app receives none of your data.** There is no account, server of our own, advertising,
@@ -23,6 +23,10 @@ If the app closes by itself, it keeps the reason on the device for you to read. 
 | Record for other programs | Your server | The same. Notes and numbers stay out unless you turn them on |
 | Import from Todoist | Todoist | The app only reads, with the token that you give it. It is not kept |
 
+The program for the computer does one more thing, and this one is on until you turn it off in Settings, About: once a day
+it asks GitHub which is the latest version. It sends nothing of yours, but GitHub sees the address of your connection,
+as when you visit its page. The app for Android does not do it.
+
 All the connections are https. Each server has its own privacy policy, and what it keeps is between it and you.
 What you share or export yourself goes where you send it.
 
@@ -30,7 +34,7 @@ What you share or export yourself goes where you send it.
 
 - **Calendar**: only if you want to see the appointments of the day. They are read on the device, and never kept or sent.
 - **Notifications, exact alarms and starting with the phone**: only for the reminders that you set.
-- **Internet**: only for what the table above says.
+- **Internet**: only for what the section above says.
 
 ## Keeping it and deleting it
 

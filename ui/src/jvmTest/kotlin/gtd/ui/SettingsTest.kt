@@ -701,4 +701,28 @@ class SettingsTest : PhoneTest() {
             shot("large-rest")
         }
     }
+
+    @Test fun aNewVersionCanBeDownloadedAndNotAskedFor() {
+        val updates = object : UpdatesControl {
+            override var isOn by mutableStateOf(true)
+            override var newer by mutableStateOf<String?>("9.9")
+            override val page = "https://example.org/"
+            override fun turn(on: Boolean) { isOn = on; newer = null }
+        }
+        phone(platform = object : Platform.Bare() { override val updates = updates }) {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.ABOUT)) }
+            waitForIdle()
+            shot("about-updates")
+            onNodeWithText("Descargar la 9.9").assertExists()
+            touch("Avisar de las versiones nuevas")
+            waitForIdle()
+            assertFalse(updates.isOn)
+            onNodeWithText("Descargar la 9.9").assertDoesNotExist()
+        }
+        phone {
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.ABOUT)) }
+            waitForIdle()
+            onNodeWithText("Versiones nuevas").assertDoesNotExist()
+        }
+    }
 }

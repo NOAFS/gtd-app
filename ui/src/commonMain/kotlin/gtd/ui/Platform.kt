@@ -28,6 +28,9 @@ interface Platform {
     /** Null where it is not possible. */
     val widgets: WidgetControl? get() = null
 
+    /** Null where something else takes care of new versions, such as F-Droid. */
+    val updates: UpdatesControl? get() = null
+
     /** Whether the system can keep what the app shows out of the list of recent apps. */
     val canHideInRecents: Boolean get() = false
 
@@ -68,6 +71,19 @@ interface Platform {
         override fun copy(text: String) = Unit
         override suspend fun fetch(url: String, token: String): String = throw FetchException(null)
     }
+}
+
+/** Tells when there is a new version. It does not download or change anything. */
+interface UpdatesControl {
+    val isOn: Boolean
+
+    /** The number of a version later than this one, or null if none is known. */
+    val newer: String?
+
+    /** Where [newer] can be downloaded. */
+    val page: String
+
+    fun turn(on: Boolean)
 }
 
 /** [code] is what the server answered, or null if there was no answer. */

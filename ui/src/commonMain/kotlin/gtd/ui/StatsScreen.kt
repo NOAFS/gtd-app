@@ -242,6 +242,7 @@ fun HistoryScreen(ui: Ui, id: String) {
     }
     val counted = shown.filter { it.first.type != RecordType.SKIPPED }
     val missed = remember(data, id, today) { missedBy(data, id, today) }
+    val overcome = remember(data, id, today) { overcomeLately(data, id, today) }
     val lines = shown.map { (record, times) -> Line(record.id, record.day, longDate(record.day), noteOf(record, times, action), record.type != RecordType.SKIPPED) } +
         missed.map { (o, done) ->
             val value = if (done == 0) t("sin marcar", "not marked") else t("$done de ${o.times} veces", "$done of ${o.times} times")
@@ -252,12 +253,12 @@ fun HistoryScreen(ui: Ui, id: String) {
         TopBar(ui, t("Historial", "History"))
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "name") { Text(action.name, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge) }
-            if (lines.isEmpty()) {
+            if (lines.isEmpty() && overcome == null) {
                 item(key = "empty") { Empty(t("Todavía no hay nada anotado", "Nothing has been recorded yet")) }
                 return@LazyColumn
             }
-            item(key = "totals") { InBlock(isFirst = true, isLast = true) { Totals(ui, action, counted) } }
-            if (missed.isNotEmpty()) item(key = "help") { Hint(t("Toca un día para ir a él y corregirlo.", "Touch a day to go to it and correct it.")) }
+            item(key = "totals") { InBlock(isFirst = true, isLast = true) { Totals(ui, action, counted, overcome) } }
+            if (missed.isNotEmpty() || overcome != null && lines.isNotEmpty()) item(key = "help") { Hint(t("Toca un día para ir a él y corregirlo.", "Touch a day to go to it and correct it.")) }
             for ((month, inMonth) in lines.sortedByDescending { it.day }.groupBy { startOf(Period.MONTH, it.day) }) {
                 item(key = "$month") {
                     val name = monthName(month.month.number).replaceFirstChar { it.uppercase() }
@@ -286,16 +287,31 @@ private fun missedBy(data: Snapshot, id: String, today: LocalDate): List<Pair<Oc
         .filter { it.second == Result.MISSED }.map { (o, _) -> o to done[o.start].orEmpty().size }
 }
 
+/** How something to avoid has gone in the last [LATELY] days, not counting today, which has not ended. Null for the rest. */
+private fun overcomeLately(data: Snapshot, id: String, today: LocalDate): String? {
+    val action = data.actionsInPlace.firstOrNull { it.id == id && it.isRoutine } ?: return null
+    if (action.routine.at(today)?.direction != Direction.AVOID) return null
+    val results = data.agenda.results(action, today.minus(LATELY, DateTimeUnit.DAY), today, today)
+    if (results.isEmpty()) return null
+    val good = results.count { it.second == Result.FULFILLED }
+    // Something that goes by weeks or months is not counted by days.
+    return if (results.all { (o, _) -> o.start == o.end }) t("$good de ${results.size} días", "$good of ${results.size} days") else t("$good de ${results.size} veces", "$good of ${results.size} times")
+}
+
+private const val LATELY = 30
 private const val MEASURED_DAYS = 28
 
 @Composable
-private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>) = Column {
+private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>, overcome: String?) = Column {
+    if (overcome != null) Figure(t("Superado en los últimos $LATELY días", "Overcome in the last $LATELY days"), overcome)
+    val isAvoid = action.routine.at(ui.store.today)?.direction == Direction.AVOID
     val store = ui.store
     val inYear = counted.filter { it.first.day.year == store.today.year }
     fun sum(list: List<Pair<Record, Int>>) = timesOf(list.sumOf { if (it.first.type == RecordType.HAPPENED) it.second else 1 }) +
         list.sumOf { it.first.quantity ?: 0.0 }.takeIf { it > 0 }?.let { " · " + amount(it, action.unit) }.orEmpty()
-    Figure(t("En total", "In all"), sum(counted))
-    if (inYear.size < counted.size) Figure(t("Este año", "This year"), sum(inYear))
+    // Next to the days that were overcome, a plain total could be taken for more of them.
+    if (!isAvoid) Figure(t("En total", "In all"), sum(counted)) else if (counted.isNotEmpty()) Figure(t("Ocurrió, en total", "It happened, in all"), sum(counted))
+    if (inYear.size < counted.size) Figure(if (isAvoid) t("Ocurrió este año", "It happened this year") else t("Este año", "This year"), sum(inYear))
     val lately = counted.map { it.first }.filter { it.day > store.today.minus(MEASURED_DAYS, DateTimeUnit.DAY) }
     for ((key, measure) in action.measuresAsked) {
         val values = lately.mapNotNull { it.measures[key] }
@@ -307,7 +323,6 @@ private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>) = C
         }
         if (c.fulfilled + c.missed > 0) {
             val total = c.fulfilled + c.missed
-            val isAvoid = action.routine.at(store.today)?.direction == Direction.AVOID
             Figure(
                 if (isAvoid) t("Superado en 12 meses", "Overcome in 12 months") else t("Cumplido en 12 meses", "Fulfilled in 12 months"),
                 t("${c.fulfilled} de $total", "${c.fulfilled} of $total"),

@@ -1,6 +1,6 @@
 # Política de privacidad de Urdimbre
 
-*[In English](PRIVACY.md). Último cambio: 26 de diciembre de 2026.*
+*[In English](PRIVACY.md). Último cambio: 27 de diciembre de 2026.*
 
 Urdimbre es una app de gestión personal, de software libre, que publica [NOAFS](https://github.com/NOAFS).
 **Quien publica la app no recibe ningún dato tuyo.** No hay cuenta, ni servidor propio, ni publicidad, ni
@@ -23,6 +23,10 @@ Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo.
 | Registro para otros programas | Tu servidor | Igual. Las notas y los números quedan fuera si no los activas |
 | Importar de Todoist | Todoist | La app solo lee, con la clave que le das. No la guarda |
 
+El programa de ordenador hace una cosa más, y esta viene encendida hasta que la apagues en Ajustes, Acerca de: una vez
+al día pregunta a GitHub cuál es la última versión. No envía nada tuyo, pero GitHub ve la dirección de tu conexión,
+como cuando visitas su página. La app de Android no lo hace.
+
 Todas las conexiones son https. Cada servidor tiene su propia política de privacidad, y lo que guarda es cosa suya y
 tuya. Lo que compartes o exportas tú va adonde lo envíes.
 
@@ -30,7 +34,7 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 
 - **Calendario**: solo si quieres ver las citas del día. Se leen en el aparato, y no se guardan ni se envían.
 - **Avisos, alarmas exactas y arrancar con el teléfono**: solo para los avisos que pongas.
-- **Internet**: solo para lo que dice la tabla de arriba.
+- **Internet**: solo para lo que dice el apartado de arriba.
 
 ## Cuánto se guarda y cómo se borra
 

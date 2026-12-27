@@ -35,6 +35,35 @@ class DesktopTest {
 
     @AfterTest fun clean() { root.deleteRecursively() }
 
+    private fun release(version: String, vararg files: String) =
+        """{"tag_name":"v$version","assets":[${files.joinToString { """{"name":"urdimbre-$version$it"}""" }}],"body":"x"}"""
+
+    @Test fun `a new version is told once, and only if it has a file for this system`() {
+        var answer: String? = "[" + release("0.3.10", ".apk", "-linux.tar.gz") + "," + release("0.3.9", "-linux.tar.gz") + "," +
+            release("0.3.11", ".apk") + "," + release("0.3.12", "-windows.zip") + "," + release("9/../../evil", "-linux.tar.gz") + "]"
+        fun updates(current: String) = Updates(home("a"), current, "linux.tar.gz") { answer }
+        assertNull(updates("0.3.10").apply { look() }.newer)
+        val old = updates("0.3.9").apply { look() }
+        assertEquals("0.3.10", old.untold)
+        assertEquals("https://github.com/NOAFS/gtd-app/releases/tag/v0.3.10", old.page)
+        // Something strange in the answer, or no answer, does not take away what was known.
+        for (strange in listOf(null, "", "{}", """[{"tag_name":3}]""")) {
+            answer = strange
+            old.look()
+            assertEquals("0.3.10", old.newer)
+        }
+        answer = "[" + release("0.3.10", "-linux.tar.gz") + "]"
+        old.leaveForLater()
+        assertNull(old.untold)
+        val again = updates("0.3.9").apply { look() }
+        assertEquals("0.3.10" to null, again.newer to again.untold)
+        answer = "[" + release("0.4.0", "-linux.tar.gz") + "]"
+        assertEquals("0.4.0", again.apply { look() }.untold)
+        again.turn(false)
+        assertNull(again.newer)
+        assertFalse(updates("0.3.9").isOn)
+    }
+
     private class MemorySecrets : SecretStore {
         private var secret: String? = null
         override fun load() = secret

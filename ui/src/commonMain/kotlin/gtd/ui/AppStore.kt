@@ -300,10 +300,27 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
         return save(*(listOfNotNull(created) + moved).toTypedArray())
     }
 
+    /** What is still to be done in a project, also what is paused or waiting. */
+    fun openIn(project: Project): List<Action> = data.actions.values.filter {
+        it.place == project.id && it.statusAt(today) != Status.CLOSED && (it.isRoutine || Agenda.isOpen(it, data.records))
+    }
+
     /** Deletes a project with what is in it. What was in an area stays, without a place. */
     fun deletePlace(place: Entity): Undo {
         val inside = if (place is Project) data.actions.values.filter { it.place == place.id } else emptyList()
         return delete(place, *inside.toTypedArray())
+    }
+
+    /** Deletes only the project. Everything in it, also what was done, goes to where the project was. */
+    fun deleteKeepingActions(project: Project): Undo {
+        val inside = data.actions.values.filter { it.place == project.id }.sortedBy { it.order }
+        val to = data.place(project.place)?.id
+        val first = nextOrder(to)
+        write {
+            delete(project)
+            inside.forEachIndexed { i, action -> put(action.copy(place = to, order = first + i)) }
+        }
+        return { save(project, *inside.toTypedArray()) }
     }
 
     private fun <T : Entity> current(entity: T): T? = data.all(Kinds.of(entity))[entity.id]
