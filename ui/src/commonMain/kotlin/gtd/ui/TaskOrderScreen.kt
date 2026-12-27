@@ -35,8 +35,8 @@ fun TaskOrderScreen(ui: Ui) {
     Page(ui, t("Orden para la tarea del día", "Order for the task of the day")) {
         Hint(
             t(
-                "Hoy te propondrá la tarea más antigua de lo primero de esta lista que tenga alguna. Tú decides si la eliges. Lo que no esté aquí no se propone. Para ordenar, arrastra por las rayas.",
-                "Today will offer the oldest task of the first thing in this list that has any. You decide whether to choose it. What is not here is not offered. To put it in order, drag by the lines.",
+                "Hoy te propondrá la tarea más antigua de lo primero de esta lista que tenga alguna. Tú decides si la eliges. Cuando no quede nada de la lista, propondrá lo más importante de lo demás y, después, lo que venza antes. Para ordenar, arrastra por las rayas.",
+                "Today will offer the oldest task of the first thing in this list that has any. You decide whether to choose it. When nothing of the list is left, it will offer the most important of the rest and, then, what is due first. To put it in order, drag by the lines.",
             ),
         )
         NewBlock()
@@ -49,6 +49,11 @@ fun TaskOrderScreen(ui: Ui) {
         AddField(t("Nueva etiqueta", "New tag")) { name ->
             if (name.any { it.isLetterOrDigit() }) store.tag(name).id.let { if (it !in order) add(it) }
         }
+        if (order.isNotEmpty()) SwitchRow(
+            t("Seguir siempre el orden", "Always follow the order"),
+            t("Apagado, propone antes la última tarea en la que avanzaste.", "When it is off, the last task that advanced is offered before."),
+            data.settings.orderComesFirst,
+        ) { store.save(data.settings.copy(orderComesFirst = it)) }
         if (order.isNotEmpty() || never.isNotEmpty()) {
             GroupHeader(t("No proponer nunca", "Never offer"), null)
             Hint(t("Lo que lleve algo de esto no se propone, aunque también tenga algo de la lista de arriba. Puedes elegirlo tú.", "What has any of this is not offered, even if it also has something of the list above. You can still choose it."))

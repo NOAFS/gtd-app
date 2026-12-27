@@ -208,6 +208,14 @@ private fun FeatureSettings(ui: Ui) {
             ) { ui.nav.open(Route.TaskOrder) }
         }
         SwitchRow(
+            t("Subir antes lo que tiene margen", "Raise what has time left earlier"),
+            t(
+                "Lo que vale para varios días sale de «Con más margen» dos días antes de acabar: si acaba el domingo, el viernes. Apagado, sube el último día.",
+                "What can be done on several days leaves “With more time” two days before it ends: if it ends on Sunday, on Friday. When it is off, it goes up on the last day.",
+            ),
+            settings.risesEarly,
+        ) { save(settings.copy(risesEarly = it)) }
+        SwitchRow(
             t("Preguntar por lo que quedó sin marcar", "Ask about what was not marked"),
             t(
                 "Al abrir la app al día siguiente, pregunta si hiciste lo que terminaba ese día. Vale para todos tus dispositivos.",
@@ -217,8 +225,7 @@ private fun FeatureSettings(ui: Ui) {
         )
         ui.platform.calendar?.let { calendar ->
             val ask = calendar.rememberPermission { isAllowed ->
-                store.showAppointments(isAllowed)
-                if (!isAllowed) ui.say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
+                ui.showAppointments(calendar, isAllowed)
             }
             SwitchRow(
                 t("Citas del día", "Appointments of the day"),

@@ -24,7 +24,7 @@ import gtd.core.Today
 import gtd.core.candidates
 import gtd.core.routineFor
 import gtd.core.startOf
-import gtd.core.taskByOrder
+import gtd.core.offeredTask
 import gtd.core.taskToGoOnWith
 import kotlinx.datetime.LocalDate
 
@@ -158,8 +158,9 @@ private fun pausedToChoose(store: AppStore, today: Today): List<Action> =
 /** What can be the task of the day, when there is none yet. */
 private fun LazyListScope.taskToChoose(store: AppStore, onChoose: () -> Unit) {
     val day = store.shownDay
-    val last = store.data.taskToGoOnWith(day)
-    val next = if (last == null) store.data.taskByOrder(day) else null
+    val offered = store.data.offeredTask(day)
+    val last = offered?.takeIf { it.id == store.data.taskToGoOnWith(day)?.id }
+    val next = offered.takeIf { last == null }
     if (last != null) item(key = "go-on") {
         QuietButton(t("Seguir con «${last.name}»", "Go on with “${last.name}”")) { store.chooseTaskOfTheDay(last) }
     }

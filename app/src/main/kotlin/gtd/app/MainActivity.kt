@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.isHierarchical && it.scheme == LINK_SCHEME }
         if (link != null) {
             shared = link.takeIf { it.host == "capture" }?.getQueryParameter("text")?.take(MAX_SHARED)
-            return nav.follow(link.host, link.lastPathSegment)
+            return nav.follow(link.host, link.lastPathSegment, link::getQueryParameter)
         }
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
         if (text != null) shared = text.take(MAX_SHARED)

@@ -4,6 +4,7 @@ package gtd.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -11,10 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,9 +27,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Area
@@ -34,11 +41,11 @@ import gtd.core.Entity
 import gtd.core.Goal
 import gtd.core.Prize
 import gtd.core.Project
-import gtd.core.Tag
-import gtd.core.orderAfter
 import gtd.core.RecordType
 import gtd.core.Status
+import gtd.core.Tag
 import gtd.core.isOver
+import gtd.core.orderAfter
 import gtd.core.search
 import gtd.core.statusOf
 import gtd.core.title
@@ -174,24 +181,65 @@ fun TrashScreen(ui: Ui) {
     }
     if (erasing.isNotEmpty()) {
         val entities = erasing
-        ConfirmDialog(
-            entities.singleOrNull()?.title ?: t("Vaciar la papelera", "Empty the trash"),
-            t(
-                "No se podrá recuperar. Se elimina de este aparato y de tu servidor, y de los demás aparatos cuando se sincronicen. " +
-                    "En las copias semanal y mensual de cada aparato queda hasta que se renuevan, dos meses como mucho. " +
-                    "Las estadísticas siguen contando lo que hiciste, sin su nombre ni sus notas.",
-                "It cannot be brought back. It is erased from this device and from your server, and from the others when they synchronise. " +
-                    "In the weekly and monthly copies of each device it stays until they are renewed, two months at most. " +
-                    "Statistics go on counting what you did, without its name or its notes.",
-            ),
-            t("Eliminar", "Erase"), { erasing = emptyList() },
-        ) {
-            if (store.erase(entities)) {
-                ui.withdrawUndo()
-                ui.say(t("Eliminado", "Erased"))
-            }
-        }
+        EraseDialog(ui, entities) { erasing = emptyList() }
     }
+}
+
+private fun nameOf(trace: Trace) = when (trace) {
+    Trace.NOTHING -> t("No dejar nada", "Leave nothing")
+    Trace.NO_NAME -> t("Dejar que algo se hizo", "Leave that something was done")
+    Trace.NAME -> t("Conservar solo el nombre", "Keep only the name")
+}
+
+private fun help(trace: Trace) = when (trace) {
+    Trace.NOTHING -> t("Desaparece también de las estadísticas, con lo que sumó.", "It goes from the statistics too, with what it added.")
+    Trace.NO_NAME -> t("Las estadísticas lo cuentan, sin nombre ni notas.", "Statistics count it, without its name or its notes.")
+    Trace.NAME -> t("Sigue en las estadísticas con su nombre, sin notas, y no se te vuelve a pedir.", "It stays in the statistics with its name, without notes, and is not asked for again.")
+}
+
+@Composable
+private fun EraseDialog(ui: Ui, entities: List<Entity>, onClose: () -> Unit) {
+    var trace by remember { mutableStateOf(Trace.NO_NAME) }
+    val hasTrace = remember { entities.any(ui.store::hasTrace) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(entities.singleOrNull()?.title ?: t("Vaciar la papelera", "Empty the trash")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    t(
+                        "No se podrá recuperar. Se elimina de este aparato y de tu servidor, y de los demás aparatos cuando se sincronicen. " +
+                            "En las copias semanal y mensual de cada aparato queda hasta que se renuevan, dos meses como mucho.",
+                        "It cannot be brought back. It is erased from this device and from your server, and from the others when they synchronise. " +
+                            "In the weekly and monthly copies of each device it stays until they are renewed, two months at most.",
+                    ),
+                )
+                if (hasTrace) {
+                    Text(t("¿Qué dejar de lo que ya hiciste?", "What to leave of what you did?"), Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+                    for (one in Trace.entries) Row(
+                        Modifier.fillMaxWidth().selectable(one == trace, role = Role.RadioButton) { trace = one }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(one == trace, onClick = null)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(nameOf(one), style = MaterialTheme.typography.bodyLarge)
+                            Text(help(one), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({
+                onClose()
+                if (ui.store.erase(entities, trace)) {
+                    ui.withdrawUndo()
+                    ui.say(t("Eliminado", "Erased"))
+                }
+            }) { Text(t("Eliminar", "Erase")) }
+        },
+        dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
+    )
 }
 
 internal val LICENSES = mapOf("gpl-3.0" to "GPL 3.0", "apache-2.0" to "Apache 2.0", "others" to null)

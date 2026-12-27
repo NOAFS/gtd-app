@@ -194,7 +194,7 @@ private fun Halfway(ui: Ui, control: SyncControl, connecting: Connecting) {
         connecting.hasData -> JoinWithPassword(ui, control)
         else -> {
             Hint(t("¿Ya usas la app en otro aparato? Elige la misma carpeta que allí.", "Do you already use the app on another device? Choose the same folder as there."))
-            CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { control.start(it) }
+            CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { password -> control.start(password).also { if (it.problem == null) ui.store.keepOwn() } }
         }
     }
     QuietButton(t("Cancelar", "Cancel"), control::cancelConnecting)
@@ -269,6 +269,7 @@ private fun JoinWithPassword(ui: Ui, control: SyncControl) {
         isWorking = true
         ui.launch {
             problem = control.start(password).problem
+            if (problem == null) ui.store.beginLikeOthers()
             isWorking = false
         }
     }

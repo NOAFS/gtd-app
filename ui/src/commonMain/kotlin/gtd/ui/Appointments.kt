@@ -5,8 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ fun AppointmentsLine(ui: Ui, calendar: PhoneCalendar) {
     var text by remember(day) { mutableStateOf("") }
     // They can change in another app, so they are read again while they are on screen.
     WhileVisible(day to store.hiddenCalendars) {
+        if (store.data.settings.hiddenCalendars == null) store.shareCalendars(calendar.calendars())
         while (true) {
             text = textOf(calendar.appointments(day, store.hiddenCalendars), store.time.takeIf { it.date == day }?.time)
             delay(60_000)
@@ -74,6 +77,43 @@ fun AppointmentsLine(ui: Ui, calendar: PhoneCalendar) {
     )
 }
 
+/** After asking for permission to read [calendar], with the answer. */
+internal fun Ui.showAppointments(calendar: PhoneCalendar, isAllowed: Boolean) {
+    if (!isAllowed) {
+        store.showAppointments(false)
+        return say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
+    }
+    launch {
+        store.hideAsOthers(calendar.calendars())
+        store.showAppointments(true)
+    }
+}
+
+/** On a new device, asks once whether it shows the appointments of its calendars as the others do. */
+@Composable
+internal fun OfferAppointments(ui: Ui, calendar: PhoneCalendar) {
+    val turnOn = calendar.rememberPermission { ui.showAppointments(calendar, it) }
+    AlertDialog(
+        onDismissRequest = ui.store::answerAppointments,
+        title = { Text(t("¿Ver aquí también tus citas?", "Do you want your appointments here too?")) },
+        text = {
+            Text(
+                here(
+                    "En tu otro aparato, Hoy enseña las citas del calendario. Este teléfono puede hacer lo mismo con los suyos. Se cambia en Ajustes, Funciones.",
+                    "On your other device, Today shows the appointments of the calendar. This phone can do the same with its own. You can change it in Settings, Features.",
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton({
+                ui.store.answerAppointments()
+                turnOn()
+            }) { Text(t("Sí", "Yes")) }
+        },
+        dismissButton = { TextButton(ui.store::answerAppointments) { Text(t("No", "No")) } },
+    )
+}
+
 /** Which calendars appear in Today on this phone. */
 @Composable
 internal fun CalendarsDialog(ui: Ui, calendar: PhoneCalendar, onClose: () -> Unit) {
@@ -83,7 +123,7 @@ internal fun CalendarsDialog(ui: Ui, calendar: PhoneCalendar, onClose: () -> Uni
     ListDialog(t("Calendarios", "Calendars"), onClose, closeText = t("Listo", "Done")) {
         if (found.isEmpty()) Hint(t("Este teléfono no tiene ningún calendario visible.", "This phone has no visible calendar."))
         for (one in found) {
-            SwitchRow(one.name, one.account.takeIf { it != one.name }, one.id !in ui.store.hiddenCalendars) { ui.store.showCalendar(one.id, it) }
+            SwitchRow(one.name, one.account.takeIf { it != one.name }, one.id !in ui.store.hiddenCalendars) { ui.store.showCalendar(one.id, it, found) }
         }
     }
 }

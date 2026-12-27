@@ -72,6 +72,7 @@ class Program(
     val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopy)
 
     init {
+        if (sync.status.isOn) store.keepOwn()
         db.listen { background.changed() }
         background.start()
     }

@@ -81,12 +81,11 @@ class AndroidReminders(private val context: Context, private val store: AppStore
         val expected = state.getString(NEXT, null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         // One that is about to come must not be lost.
         if (expected == null || expected > now || store.remindsHere != true) schedule(now)
-        // What has been done somewhere else needs no reminder.
-        val left = store.data.agenda.today(store.today).pending.mapTo(HashSet()) { it.action.id }
-        // One of another day would only weigh: if it is still to be done, it is in Today.
+        // What has been done somewhere else needs no reminder, and what has begun again has its own.
         for (shown in notifications.activeNotifications) {
-            val isOld = shown.notification.extras.getString(DAY) != "${store.today}"
-            if (shown.id == ID && (isOld || shown.tag !in left)) notifications.cancel(shown.tag, ID)
+            if (shown.id != ID) continue
+            val day = shown.notification.extras.getString(DAY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            if (day == null || !store.data.agenda.isStillRecalled(day, store.today, shown.tag)) notifications.cancel(shown.tag, ID)
         }
     }
 
@@ -107,7 +106,8 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             NotificationChannel(CHANNEL, t("Avisos", "Reminders"), NotificationManager.IMPORTANCE_HIGH),
         )
         val hasSteps = action.steps.values.any { !it.done }
-        val link = Uri.parse(if (hasSteps) "$LINK_SCHEME://action/${action.id}" else "$LINK_SCHEME://today")
+        val isInToday = store.data.agenda.today(store.today).toDo(action.id) != null
+        val link = Uri.parse(if (hasSteps || !isInToday) "$LINK_SCHEME://action/${action.id}" else "$LINK_SCHEME://today")
         val open = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java), FLAGS)
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_reminder)

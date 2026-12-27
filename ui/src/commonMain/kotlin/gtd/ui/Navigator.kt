@@ -75,6 +75,9 @@ class Navigator {
     /** Set by Today while it shows an earlier day: from there one goes back to the present one before leaving the app. */
     var backToPresent by mutableStateOf<(() -> Unit)?>(null)
 
+    /** What a link asks to do, until the person answers. */
+    var asked by mutableStateOf<AskedByLink?>(null)
+
     /** Set by the platform, to leave the app when something opened from outside is finished. */
     var onLeave: () -> Unit = {}
 

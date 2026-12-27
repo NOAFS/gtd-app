@@ -86,7 +86,7 @@ val AppStore.waiting: Int get() = data.captures.size + dated.size + data.proposa
 /** Whether [proposal] still makes sense: what it is about may have been done or deleted meanwhile. */
 fun AppStore.isPossible(proposal: Proposal): Boolean = when (proposal.kind) {
     ProposalKind.NEW_ACTION, ProposalKind.NEW_PROJECT -> !proposal.name.isNullOrBlank()
-    ProposalKind.CHANGE, ProposalKind.SOMEDAY -> data.actions[proposal.action] != null
+    ProposalKind.CHANGE, ProposalKind.SOMEDAY, ProposalKind.DELETE -> data.actions[proposal.action] != null
     ProposalKind.DONE -> data.actions[proposal.action]?.let { pendingToday(it) } != null
 }
 
@@ -94,8 +94,12 @@ private fun AppStore.pendingToday(action: Action): Pending? =
     if (action.isRoutine) data.agenda.today(today).toDo(action.id)
     else Pending(action, null).takeIf { Agenda.isOpen(action, data.records) }
 
+/** Whether [proposal] takes something out of sight: it deletes it, or puts it in a place that is closed. */
+fun AppStore.hides(proposal: Proposal): Boolean =
+    proposal.kind == ProposalKind.DELETE || data.placesAbove(proposal.place).any { it.statusAt(today) == Status.CLOSED }
+
 /** Does what [proposal] says. Returns the action or project it leaves, and how to undo it. */
-fun AppStore.accept(proposal: Proposal): Pair<Entity?, Undo> {
+fun AppStore.accept(proposal: Proposal, measures: Map<String, Int> = emptyMap(), note: String = ""): Pair<Entity?, Undo> {
     // A second tap finds it already answered.
     if (proposal.id !in data.proposals || !isPossible(proposal)) return null to {}
     val place = proposal.place?.takeIf { data.place(it) != null }
@@ -123,12 +127,13 @@ fun AppStore.accept(proposal: Proposal): Pair<Entity?, Undo> {
         }
         ProposalKind.CHANGE -> listOf(before!!.withDetails())
         ProposalKind.SOMEDAY -> listOf(before!!.copy(status = before.status + (today to Status.PAUSED)))
-        ProposalKind.DONE -> emptyList()
+        ProposalKind.DONE, ProposalKind.DELETE -> emptyList()
     }
     // As in reschedule, new dates replace the day to which it had been postponed.
     val hasDates = proposal.kind == ProposalKind.CHANGE && (proposal.due != null || proposal.visibleFrom != null)
     val postponed = if (!hasDates) emptyList() else data.records.of(before!!.id).filter { it.type == RecordType.POSTPONED }
-    val done = if (proposal.kind == ProposalKind.DONE) complete(pendingToday(before!!)!!, day = today) else null
+    val done = if (proposal.kind == ProposalKind.DONE) complete(pendingToday(before!!)!!, day = today, measures = measures, note = note) else null
+    val restore = if (proposal.kind == ProposalKind.DELETE) delete(before!!) else null
     write {
         delete(proposal)
         for (entity in new) if (before == null) put(entity) else put(entity, from = before)
@@ -136,6 +141,7 @@ fun AppStore.accept(proposal: Proposal): Pair<Entity?, Undo> {
     }
     return (new.firstOrNull() ?: before) to {
         done?.invoke()
+        restore?.invoke()
         write {
             for (entity in new) if (before == null) delete(entity) else put(before, from = entity)
             postponed.forEach { add(it.copy(id = Database.newId())) }

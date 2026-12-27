@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,14 +33,22 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import gtd.core.Action
 import gtd.core.Explained
 import gtd.core.Measure
@@ -66,7 +84,7 @@ private const val MANY_VALUES = 11
 private fun scaleOf(m: Measure) = nameOf(m.scale)
 private fun nameOf(scale: IntRange) = t("de ${scale.first} a ${scale.last}", "from ${scale.first} to ${scale.last}")
 
-/** Nothing has to be filled in: what is left blank is simply not noted. */
+/** Every value has to be filled in: what is not wanted should not be asked for. Only what was already noted without one can stay so. */
 @Composable
 internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
     val asked = remember(noting) { noting.action.measuresAsked }
@@ -75,35 +93,29 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
     val isValid = asked.all { (key, m) ->
         val value = texts[key].orEmpty().trim()
         // What was noted with another scale is still what it was.
-        value.isEmpty() || value.toIntOrNull().let { it in m.from..m.to || it != null && it == noting.measures[key] }
+        if (value.isEmpty()) noting.onUndo != null && key !in noting.measures
+        else value.toIntOrNull().let { it in m.from..m.to || it != null && it == noting.measures[key] }
     }
     AlertDialog(
         onDismissRequest = onClose,
+        // Five values with their meaning only fit side by side if it takes nearly the whole width.
+        modifier = Modifier.padding(horizontal = 12.dp).widthIn(max = 560.dp).fillMaxWidth(),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(noting.action.name) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (noting.action.note.isNotBlank()) {
                     var isExplained by remember(noting) { mutableStateOf(false) }
                     if (isExplained) Text(noting.action.note, style = MaterialTheme.typography.bodyMedium)
-                    TextButton({ isExplained = !isExplained }) {
+                    TextButton({ isExplained = !isExplained }, contentPadding = PaddingValues(0.dp)) {
                         Text(if (isExplained) t("Ocultar la nota de la acción", "Hide the note of the action") else t("Ver la nota de la acción", "Show the note of the action"))
                     }
                 }
                 for ((key, m) in asked) {
                     val value = texts[key]?.trim()?.toIntOrNull()
                     if (m.to.toLong() - m.from < MANY_VALUES) {
-                        Text(m.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (option in m.from..m.to) {
-                                val isChosen = texts[key] == "$option"
-                                val means = m.meanings[option]
-                                FilterChip(
-                                    isChosen, { if (isChosen) texts -= key else texts[key] = "$option" },
-                                    { Text(listOfNotNull("$option", means?.let(::shortMeaning)).joinToString(" · ")) },
-                                    Modifier.semantics { contentDescription = listOfNotNull("${m.title}: $option", means).joinToString(". ") },
-                                )
-                            }
-                        }
+                        Text(m.title, Modifier.padding(top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+                        ValueCells(m, value) { texts[key] = if (it == value) "" else "$it" }
                         MeaningOf(value, m)
                     } else {
                         OutlinedTextField(
@@ -119,6 +131,11 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
                     note, { note = it }, Modifier.fillMaxWidth().padding(top = 12.dp),
                     label = { Text(t("Nota", "Note")) }, shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                // It keeps its room when it is no longer needed, so that nothing moves.
+                if (asked.isNotEmpty() && noting.onUndo == null) Text(
+                    t("Hacen falta todos los valores. La nota es opcional.", "Every value is needed. The note is optional."),
+                    Modifier.padding(top = 8.dp).then(if (isValid) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 noting.onUndo?.let { undo ->
                     TextButton({
@@ -138,6 +155,53 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
         dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
     )
 }
+
+private val CELL_TEXTS = listOf(12.sp, 11.sp, 10.sp)
+
+/** The values side by side, all of the same size, in as few lines as their meanings let. */
+@Composable
+private fun ValueCells(m: Measure, chosen: Int?, onTouch: (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val values = (m.from..m.to).toList()
+    val labels = values.associateWith { m.meanings[it]?.let(::shortMeaning).orEmpty() }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall
+    val density = LocalDensity.current
+    val (columns, size) = remember(m, maxWidth, density) {
+        val words = labels.values.flatMap { it.split(' ') }.distinct()
+        fun fits(columns: Int, size: TextUnit): Boolean {
+            val room = with(density) { ((maxWidth - CELL_GAP * (columns - 1)) / columns - CELL_PADDING * 2).roundToPx() }
+            return words.all { measurer.measure(it, style.copy(fontSize = size), density = density).size.width <= room }
+        }
+        val most = if (values.size <= 6) values.size else (values.size + 1) / 2
+        (most downTo 1).firstNotNullOfOrNull { columns -> CELL_TEXTS.firstOrNull { fits(columns, it) }?.let { columns to it } } ?: (1 to CELL_TEXTS.first())
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+        for (line in values.chunked(columns)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+            for (value in line) {
+                val isChosen = value == chosen
+                val colors = MaterialTheme.colorScheme
+                Surface(
+                    selected = isChosen, onClick = { onTouch(value) },
+                    modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
+                        .semantics { contentDescription = listOfNotNull("${m.title}: $value", m.meanings[value]).joinToString(". ") },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isChosen) colors.secondaryContainer else Color.Transparent,
+                    contentColor = if (isChosen) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    border = BorderStroke(1.dp, if (isChosen) colors.onSecondaryContainer else colors.outlineVariant),
+                ) {
+                    Column(Modifier.padding(horizontal = CELL_PADDING, vertical = 6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                        Text("$value", style = MaterialTheme.typography.titleMedium)
+                        labels.getValue(value).ifEmpty { null }?.let { Text(it, fontSize = size, style = style, textAlign = TextAlign.Center) }
+                    }
+                }
+            }
+            repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private val CELL_GAP = 4.dp
+private val CELL_PADDING = 3.dp
 
 /** It always takes the room of the longest one, so that nothing below moves when choosing. */
 @Composable
