@@ -71,6 +71,16 @@ class Database(
         private set
 
     init {
+        try {
+            begin()
+        } catch (e: Throwable) {
+            // Windows does not let a damaged file be put aside while it is open.
+            runCatching { db.close() }
+            throw e
+        }
+    }
+
+    private fun begin() {
         db.execSQL("PRAGMA journal_mode = WAL")
         // What is erased is written over, and does not stay in the free parts of the file.
         db.execSQL("PRAGMA secure_delete = ON")

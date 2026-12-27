@@ -25,8 +25,13 @@ def shell(command):
 
 
 def prepare():
-    run(ADB, "root")
-    time.sleep(3)
+    # It restarts what adb talks to, and the answer can get lost on the way.
+    for _ in range(5):
+        subprocess.run([ADB, "root"], capture_output=True, timeout=60)
+        time.sleep(3)
+        run(ADB, "wait-for-device")
+        if subprocess.run([ADB, "shell", "id", "-u"], capture_output=True, text=True, timeout=60).stdout.strip() == "0":
+            break
     run(ADB, "wait-for-device")
     # A slow phone says that some app of the system does not respond, on top of ours.
     shell("settings put global hide_error_dialogs 1")
