@@ -17,16 +17,20 @@ import gtd.core.Goal
 import gtd.core.Importance
 import gtd.core.Pending
 import gtd.core.Period
+import gtd.core.Place
 import gtd.core.Project
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Review
 import gtd.core.Rewards
 import gtd.core.Status
+import gtd.core.Step
 import gtd.core.Tag
 import gtd.core.Timeline
+import gtd.core.Unmarked
 import gtd.core.at
 import gtd.core.effectiveDay
+import gtd.core.inside
 import gtd.core.log.Kinds
 import gtd.core.log.Snapshot
 import gtd.core.occasions
@@ -41,6 +45,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -106,9 +111,11 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
             .copy(measures = measures, note = note)
         val action = data.actions[pending.action.id]
         if (action != null && !action.isRoutine && choice(day).task == action.id) return markDay(day, record)
-        if (action == null || !action.isRoutine || action.steps.values.none { it.done }) return add(record)
+        // Those ticked for another occasion stay: marking yesterday must not take away what was begun today.
+        fun isOver(step: Step) = step.done && (step.occasion == null || step.occasion == pending.occasion?.start)
+        if (action == null || !action.isRoutine || action.steps.values.none(::isOver)) return add(record)
         // The steps of something that repeats start again the next time.
-        val restarted = action.copy(steps = action.steps.mapValues { it.value.copy(done = false) })
+        val restarted = action.copy(steps = action.steps.mapValues { (_, step) -> if (isOver(step)) step.copy(done = false) else step })
         write {
             put(restarted)
             add(record)
@@ -261,6 +268,30 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
         quantity: Double? = null,
     ) = Record(Database.newId(), action.id, type, day, 0, occasion, postponedTo, variant, quantity)
 
+    // Asking about the days before
+
+    /** Kept also here, so that if it cannot be saved it is not asked again and again. */
+    private var askedHere: LocalDate? = null
+
+    private val yesterday: LocalDate get() = today.minus(1, DateTimeUnit.DAY)
+
+    /** The first of the days not asked about yet. After a long time away, only the last few matter. */
+    internal fun askFrom(): LocalDate = listOfNotNull(data.settings.askedUntil, askedHere).maxOrNull()?.plus(1, DateTimeUnit.DAY)
+        .let { maxOf(it ?: yesterday, today.minus(DAYS_ASKED, DateTimeUnit.DAY)) }
+
+    internal fun unmarkedSince(from: LocalDate): List<Unmarked> = data.agenda.unmarked(from, yesterday)
+
+    fun hasToAsk(): Boolean = data.settings.asksUnmarked && askFrom().let { it <= yesterday && unmarkedSince(it).isNotEmpty() }
+
+    /** What was not marked stays as it was, and is not asked about any more. */
+    internal fun finishAsking() {
+        askedHere = yesterday
+        save(data.settings.copy(askedUntil = yesterday))
+    }
+
+    /** It begins with today, which will be asked about tomorrow. */
+    fun askUnmarked(on: Boolean) = save(data.settings.copy(asksUnmarked = on, askedUntil = if (on) yesterday else data.settings.askedUntil))
+
     // Changing
 
     /** Saves new versions of things, or new things. */
@@ -303,6 +334,42 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     /** What is still to be done in a project, also what is paused or waiting. */
     fun openIn(project: Project): List<Action> = data.actions.values.filter {
         it.place == project.id && it.statusAt(today) != Status.CLOSED && (it.isRoutine || Agenda.isOpen(it, data.records))
+    }
+
+    /** Deletes an area with everything in it, at any depth. */
+    fun deleteWithAll(area: Area): Undo = delete(area, *data.inside(area.id).map { it.entity }.toTypedArray())
+
+    /** Deletes an area and puts what was in it in [to], also what was done, after what there is there. */
+    fun deleteMoving(area: Area, to: String): Undo {
+        val first = nextOrder(to)
+        val before = data.inside(area.id).filter { it.depth == 0 }.map { it.entity }
+        val after = before.filterIsInstance<Action>().mapIndexed { i, a -> a.copy(place = to, order = first + i) } +
+            before.filterIsInstance<Goal>().map { it.copy(place = to) } +
+            before.filterIsInstance<Project>().map { it.copy(place = to) } +
+            before.filterIsInstance<Area>().map { it.copy(parent = to) }
+        write {
+            delete(area)
+            after.forEach(::put)
+        }
+        return { save(area, *before.toTypedArray()) }
+    }
+
+    /** What went to the trash and was inside [place], at any depth. */
+    fun deletedInside(place: Entity, deleted: List<Entity>): List<Entity> {
+        val found = LinkedHashSet<Entity>()
+        fun add(id: String) {
+            for (one in deleted) if (placeOf(one) == id && one.id != place.id && found.add(one)) add(one.id)
+        }
+        if (place is Place) add(place.id)
+        return found.toList()
+    }
+
+    private fun placeOf(entity: Entity): String? = when (entity) {
+        is Action -> entity.place
+        is Project -> entity.place
+        is Goal -> entity.place
+        is Area -> entity.parent
+        else -> null
     }
 
     /** Deletes a project with what is in it. What was in an area stays, without a place. */
@@ -357,6 +424,32 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     fun gainsIn(place: String?): Timeline<Gain> =
         data.placesAbove(place).firstNotNullOfOrNull { (it as? Area)?.gain }?.takeIf { !it.isEmpty }?.let { mapOf(today to it) }.orEmpty()
 
+    /**
+     * The open actions for which [area] is the one that proposes, by whether they still have what it
+     * proposed [before] or nothing at all, or somebody gave them something else.
+     */
+    fun askedByGain(area: String, before: Gain): Pair<List<Action>, List<Action>> = data.actions.values
+        .filter { it.statusAt(today) != Status.CLOSED && (it.isRoutine || Agenda.isOpen(it, data.records)) }
+        .filter { a -> data.placesAbove(a.place).firstOrNull { (it as? Area)?.gain != null }?.id == area }
+        .partition { a -> a.gains.at(today)?.isLike(before) ?: true }
+
+    /** From today on [actions] give [gain]. What was already earned stays as it was. */
+    fun give(gain: Gain, actions: List<Action>): Undo =
+        save(*actions.filterNot { (it.gains.at(today) ?: Gain()).isLike(gain) }.map { it.copy(gains = it.gains + (today to gain)) }.toTypedArray())
+
+    /** What doing [pending] on [day] is going to give, in few words. Empty if nothing, or if that is not in use. */
+    fun gainOf(pending: Pending, day: LocalDate): String {
+        val gain = pending.action.gains.at(day) ?: return ""
+        // The same occasion counts once a day.
+        val occasion = pending.occasion?.start
+        if (data.records.of(pending.action.id).any { it.type == RecordType.DONE && it.day == day && it.occasion == occasion }) return ""
+        val settings = data.settings
+        val attributes = if (settings.attributes) data.attributes.values.sortedBy { it.order } else emptyList()
+        val parts = attributes.mapNotNull { one -> gain.attributes[one.id]?.takeIf { it > 0 }?.let { "+$it ${one.name}" } } +
+            listOfNotNull(gain.coins.takeIf { settings.coins && it > 0 }?.let { "+" + coins(it) })
+        return parts.joinToString()
+    }
+
     fun nextOrder(place: String?) = data.actions.values.filter { it.place == place }.orderAfter { it.order }
 
     private fun choice(day: LocalDate) = data.days[day.toString()] ?: DayChoice(day.toString())
@@ -392,6 +485,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     private companion object {
         const val MONTH_DAYS = 31
+        const val DAYS_ASKED = 7
         const val STARTED = "started"
     }
 }

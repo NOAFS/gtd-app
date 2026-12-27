@@ -16,7 +16,7 @@ like the result, **Remove what I imported** takes it to the trash.
 
 | Copy | How |
 | --- | --- |
-| **Daily, on the device** | By itself, in case the data get damaged. It goes away if you uninstall the app |
+| **Daily, weekly and monthly, on the device** | By itself, in case the data get damaged: the app opens the newest one that is well. It goes away if you uninstall the app |
 | **Encrypted, in a file** | **Synchronisation and copies**, **Save an encrypted copy**. It asks for a password: without it, the copy cannot be opened |
 | **On your server** | The [synchronisation](Synchronisation) |
 
@@ -29,4 +29,4 @@ To bring one back, **Restore a copy**. It is added to what there is: nothing is 
 ## Deleting
 
 What you delete stays in the **Trash** for 30 days. Then it is erased for good, also from the daily copies and from your server. **Erase for
-good** does it without waiting. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).
+good** does it without waiting. It stays in the weekly and the monthly copy of the device until others take their place, two months at most. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).

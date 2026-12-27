@@ -19,20 +19,24 @@ import gtd.core.Area
 import gtd.core.Entity
 import gtd.core.Gain
 import gtd.core.Goal
+import gtd.core.Inside
 import gtd.core.Project
 import gtd.core.Status
 import gtd.core.actionsAt
 import gtd.core.areasIn
+import gtd.core.at
 import gtd.core.goalsIn
+import gtd.core.inside
 import gtd.core.listWith
 import gtd.core.movableFrom
 import gtd.core.moved
 import gtd.core.orderAfter
 import gtd.core.projectsIn
 import gtd.core.routineFor
+import gtd.core.title
 import gtd.data.Database
 
-private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN, DELETE }
+private enum class PlaceQuestion { NAME, PLACE, NEW_PROJECT, NEW_AREA, NEW_GOAL, GOALS, GAIN, APPLY_GAIN, DELETE, MOVE_AND_DELETE }
 
 /** Everything that has no place. Otherwise what is paused or not due yet could only be searched for. */
 @Composable
@@ -54,6 +58,8 @@ fun PlaceScreen(ui: Ui, id: String) {
     LaunchedEffect(place == null) { if (place == null) ui.nav.back() }
     if (place == null) return
     var asking by remember { mutableStateOf<PlaceQuestion?>(null) }
+    // What was proposed here, by the area or by one above it, before changing it.
+    var gainBefore by remember { mutableStateOf(Gain()) }
     val status = place.statusAt(store.today)
 
     fun offerUndoOfDeleting(undo: Undo) = ui.offerUndo(t("${place.name}, borrado", "${place.name}, deleted"), undo)
@@ -74,7 +80,7 @@ fun PlaceScreen(ui: Ui, id: String) {
             if (status != Status.CLOSED) Item(t("Cerrar", "Close")) { change(Status.CLOSED) }
             Item(t("Copiar enlace", "Copy link")) { ui.copyLink(place) }
             Item(t("Borrar", "Delete")) {
-                if (place is Project && store.openIn(place).isNotEmpty()) asking = PlaceQuestion.DELETE
+                if (if (place is Project) store.openIn(place).isNotEmpty() else data.inside(id).isNotEmpty()) asking = PlaceQuestion.DELETE
                 else offerUndoOfDeleting(store.deletePlace(place))
             }
         }
@@ -106,7 +112,10 @@ fun PlaceScreen(ui: Ui, id: String) {
                     data.areas[id]?.let { store.save(it.copy(direction = text)) }
                 })
                 if (data.settings.attributes || data.settings.coins) {
-                    ValueRow(t("Las acciones nuevas suman", "New actions give"), describe(place.gain, store)) { asking = PlaceQuestion.GAIN }
+                    ValueRow(t("Las acciones nuevas suman", "New actions give"), describe(place.gain, store)) {
+                        gainBefore = store.gainsIn(id).at(store.today) ?: Gain()
+                        asking = PlaceQuestion.GAIN
+                    }
                 }
             }
         }
@@ -145,10 +154,20 @@ fun PlaceScreen(ui: Ui, id: String) {
         PlaceQuestion.GOALS -> GoalsDialog(ui, (place as Project).goals, close) { goals ->
             store.data.projects[id]?.let { store.save(it.copy(goals = goals)) }
         }
-        PlaceQuestion.GAIN -> GainDialog(ui, (place as Area).gain ?: Gain(), close) { gain ->
+        PlaceQuestion.GAIN -> GainDialog(ui, (place as Area).gain ?: Gain(), onClose = {
+            val changed = store.data.areas[id]?.gain?.takeIf { !it.isLike(gainBefore) }
+            val isUseful = changed != null && store.askedByGain(id, gainBefore).first.any { !(it.gains.at(store.today) ?: Gain()).isLike(changed) }
+            asking = if (isUseful) PlaceQuestion.APPLY_GAIN else null
+        }) { gain ->
             store.data.areas[id]?.let { store.save(it.copy(gain = gain)) }
         }
-        PlaceQuestion.DELETE -> DeleteProjectDialog(ui, place as Project, close, ::offerUndoOfDeleting)
+        PlaceQuestion.APPLY_GAIN -> ApplyGainDialog(ui, place as Area, gainBefore, close)
+        PlaceQuestion.DELETE ->
+            if (place is Project) DeleteProjectDialog(ui, place, close, ::offerUndoOfDeleting)
+            else DeleteAreaDialog(ui, place as Area, close, onMove = { asking = PlaceQuestion.MOVE_AND_DELETE }, ::offerUndoOfDeleting)
+        PlaceQuestion.MOVE_AND_DELETE -> PlaceDialog(
+            ui, withNone = false, withProjects = false, without = id, title = t("¿A qué área lo muevo?", "Which area should it go to?"), onClose = close,
+        ) { to -> if (to != null) offerUndoOfDeleting(store.deleteMoving(place as Area, to)) }
         null -> Unit
     }
 }
@@ -177,6 +196,82 @@ private fun DeleteProjectDialog(ui: Ui, project: Project, onClose: () -> Unit, o
             t("Borrar también las acciones", "Delete the actions too"),
             t("Todo va a la papelera, y allí queda 30 días.", "Everything goes to the trash, and stays there for 30 days."),
         ) { answer(store::deletePlace) }
+    }
+}
+
+/** What to do with everything that is in an area that is going to be deleted. */
+@Composable
+private fun DeleteAreaDialog(ui: Ui, area: Area, onClose: () -> Unit, onMove: () -> Unit, onDeleted: (Undo) -> Unit) {
+    val store = ui.store
+    val inside = remember(store.data) { store.data.inside(area.id) }
+    var isListed by remember { mutableStateOf(false) }
+    val hasOther = store.openAreas.any { other -> store.data.placesAbove(other.id).none { it.id == area.id } }
+    fun answer(delete: (Area) -> Undo) {
+        onClose()
+        onDeleted(delete(area))
+    }
+    ListDialog(t("¿Borrar «${area.name}»?", "Delete “${area.name}”?"), onClose) {
+        Hint(t("Dentro hay ", "Inside there is ") + summary(inside, store) + t(". ¿Qué hago con ello?", ". What should happen to it?"))
+        QuietButton(if (isListed) t("Ocultar la lista", "Hide the list") else t("Ver la lista", "See the list")) { isListed = !isListed }
+        if (isListed) {
+            for ((entity, depth) in inside.take(LISTED)) {
+                val mark = if (entity is Action) "" else ": " + kindOf(entity).lowercase()
+                Hint(entity.title.orEmpty() + mark, Modifier.padding(start = DETAIL_INDENT * depth))
+            }
+            if (inside.size > LISTED) Hint(t("Y ${inside.size - LISTED} más.", "And ${inside.size - LISTED} more."))
+        }
+        if (hasOther) {
+            OptionRow(t("Moverlo a otra área", "Move it to another area"), t("Todo sigue como está, dentro de la que elijas.", "Everything stays as it is, inside the one you choose.")) { onMove() }
+        }
+        OptionRow(t("Dejarlo sin sitio", "Leave it without a place"), t("Se borra solo el área.", "Only the area is deleted.")) { answer(store::deletePlace) }
+        OptionRow(
+            t("Borrar también lo de dentro", "Delete what is inside too"),
+            t("Todo va a la papelera, y allí queda 30 días.", "Everything goes to the trash, and stays there for 30 days."),
+        ) { answer(store::deleteWithAll) }
+    }
+}
+
+/** Longer than this, nobody would read it in a dialog. */
+private const val LISTED = 100
+
+/** How many there are of each kind, such as «3 acciones, 1 proyecto». */
+private fun summary(inside: List<Inside>, store: AppStore): String {
+    val all = inside.map { it.entity }
+    val (routines, single) = all.filterIsInstance<Action>().partition { it.isRoutine }
+    val (open, done) = single.partition { Agenda.isOpen(it, store.data.records) }
+    fun count(n: Int, one: String, many: String) = if (n == 0) null else if (n == 1) "1 $one" else "$n $many"
+    return listOfNotNull(
+        count(open.size, t("acción abierta", "open action"), t("acciones abiertas", "open actions")),
+        count(done.size, t("acción hecha", "done action"), t("acciones hechas", "done actions")),
+        count(routines.size, t("rutina", "routine"), t("rutinas", "routines")),
+        count(all.count { it is Goal }, t("objetivo", "goal"), t("objetivos", "goals")),
+        count(all.count { it is Project }, t("proyecto", "project"), t("proyectos", "projects")),
+        count(all.count { it is Area }, t("área", "area"), t("áreas", "areas")),
+    ).joinToString()
+}
+
+/** Whether what the area now proposes is also for the actions that it already has. */
+@Composable
+private fun ApplyGainDialog(ui: Ui, area: Area, before: Gain, onClose: () -> Unit) {
+    val store = ui.store
+    val gain = area.gain ?: Gain()
+    val (same, other) = store.askedByGain(area.id, before)
+    ListDialog(t("¿También para las que ya hay?", "Also for the ones there are?"), onClose) {
+        Hint(t("Las acciones nuevas suman: ", "New actions give: ") + describe(gain, store) + ".")
+        if (other.isNotEmpty()) {
+            Hint(
+                if (other.size == 1) t("1 acción que ajustaste a mano no cambia.", "1 action that you set by hand does not change.")
+                else t("${other.size} acciones que ajustaste a mano no cambian.", "${other.size} actions that you set by hand do not change."),
+            )
+        }
+        OptionRow(
+            if (same.size == 1) t("Aplicarlo a la que ya hay", "Apply it to the one there is") else t("Aplicarlo a las ${same.size} que ya hay", "Apply it to the ${same.size} there are"),
+            t("Desde hoy. Lo ganado antes no cambia.", "From today. What was earned before does not change."),
+        ) {
+            onClose()
+            ui.offerUndo(t("Aplicado", "Applied"), store.give(gain, same))
+        }
+        OptionRow(t("Solo a las nuevas", "Only to new ones")) { onClose() }
     }
 }
 

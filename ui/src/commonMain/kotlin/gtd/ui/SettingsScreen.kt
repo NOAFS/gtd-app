@@ -33,6 +33,7 @@ private fun summaryOf(part: SettingsPart, ui: Ui): String {
         SettingsPart.LOOK -> listOfNotNull(nameOf(store.look), nameOf(store.accent).takeIf { store.look != Look.INK }, ui.platform.language?.chosen?.takeIf { it != LanguageChoice.SYSTEM }?.let(::nameOf)).joinToString(" · ")
         SettingsPart.FEATURES -> listOfNotNull(
             t("Tarea del día", "Task of the day").takeIf { settings.taskOfTheDay },
+            t("Pregunta al día siguiente", "Asks the next day").takeIf { settings.asksUnmarked },
             t("Avisos", "Reminders").takeIf { ui.platform.reminders != null && store.remindsHere == true },
             t("Citas", "Appointments").takeIf { ui.platform.calendar != null && store.showsAppointments },
             t("Objetivos", "Goals").takeIf { settings.goals },
@@ -206,6 +207,14 @@ private fun FeatureSettings(ui: Ui) {
                 if (settings.taskOrder.isEmpty()) t("No", "No") else t("Sí", "Yes"),
             ) { ui.nav.open(Route.TaskOrder) }
         }
+        SwitchRow(
+            t("Preguntar por lo que quedó sin marcar", "Ask about what was not marked"),
+            t(
+                "Al abrir la app al día siguiente, pregunta si hiciste lo que terminaba ese día. Vale para todos tus dispositivos.",
+                "On opening the app the next day, it asks whether you did what ended that day. It holds for all your devices.",
+            ),
+            settings.asksUnmarked, store::askUnmarked,
+        )
         ui.platform.calendar?.let { calendar ->
             val ask = calendar.rememberPermission { isAllowed ->
                 store.showAppointments(isAllowed)

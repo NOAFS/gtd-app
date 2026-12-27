@@ -29,6 +29,8 @@ sealed interface Route {
     @Serializable data object Upcoming : Route
     /** What is expected on one day to come. */
     @Serializable data class ComingDay(val day: LocalDate) : Route
+    /** What ended the days before without being marked. */
+    @Serializable data object Unmarked : Route
     @Serializable data object Loose : Route
     @Serializable data class MoveSeveral(val from: String?) : Route
     @Serializable data class Arrange(val place: String?) : Route

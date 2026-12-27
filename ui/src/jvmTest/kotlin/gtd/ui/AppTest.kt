@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
@@ -37,6 +38,7 @@ import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Cadence
 import gtd.core.Gain
+import gtd.core.Goal
 import gtd.core.Importance
 import gtd.core.Pending
 import gtd.core.Period
@@ -46,6 +48,7 @@ import gtd.core.ProposalKind
 import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Tag
+import gtd.core.at
 import gtd.core.log.Kinds
 import kotlin.random.Random
 import kotlin.test.Test
@@ -582,6 +585,116 @@ class AppTest : PhoneTest() {
             // The project is inside the area, and keeps to it.
             runOnIdle { assertEquals(mapOf(store.today to Gain(mapOf("f" to 1))), store.newAction("Pintar", "bano").gains) }
             runOnIdle { assertEquals(emptyMap(), store.newAction("Correr", "salud").gains) }
+        }
+    }
+
+    @Test fun whatAnAreaProposesCanAlsoGoToTheActionsItHas() {
+        val old = Gain(mapOf("f" to 1))
+        val byHand = Gain(mapOf("f" to 5))
+        db.write {
+            put(store0().settings.copy(attributes = true))
+            put(Attribute("f", "Fuerza"))
+            put(Area("a", "Deporte", gain = old))
+            put(Area("b", "Montaña", parent = "a"))
+            put(Area("c", "Piscina", parent = "a", gain = old))
+            put(Action("same", "Correr", start, place = "a", gains = mapOf(start to old)))
+            put(Action("none", "Remar", start, place = "b"))
+            put(Action("hand", "Escalar", start, place = "a", gains = mapOf(start to byHand)))
+            put(Action("other", "Nadar", start, place = "c", gains = mapOf(start to old)))
+        }
+        phone {
+            runOnIdle { nav.open(Route.ShowPlace("a")) }
+            onNodeWithText("Las acciones nuevas suman").performClick()
+            touch("Listo")
+            waitForIdle()
+            onNodeWithText("Solo a las nuevas").assertDoesNotExist()
+            onNodeWithText("Las acciones nuevas suman").performClick()
+            touchIcon("Fuerza: más")
+            touch("Listo")
+            waitForIdle()
+            shot("gain-apply")
+            onNodeWithText("1 acción que ajustaste a mano no cambia.").assertExists()
+            touch("Aplicarlo a las 2 que ya hay")
+            waitForIdle()
+            fun now() = store.data.actions.mapValues { (_, a) -> a.gains.at(store.today)?.attributes?.get("f") }
+            assertEquals(mapOf("same" to 2, "none" to 2, "hand" to 5, "other" to 1), now())
+            touch("Deshacer")
+            waitForIdle()
+            assertEquals(mapOf("same" to 1, "none" to null, "hand" to 5, "other" to 1), now())
+        }
+    }
+
+    @Test fun deletingAnAreaAsksWhatToDoWithWhatIsInside() {
+        db.write {
+            put(Area("a", "Hogar"))
+            put(Area("b", "Jardín", parent = "a"))
+            put(Area("z", "Trabajo"))
+            put(Project("p", "Reformar el baño", start, "a"))
+            put(Goal("g", "Vivir sin trastos", start, "a"))
+            put(Action("1", "Regar", start, place = "b"))
+            put(Action("2", "Tomar medidas", start, place = "p"))
+            put(Action("3", "Barrer", start, place = "a"))
+            put(Area("empty", "Vacía"))
+        }
+        phone {
+            fun askToDelete(id: String) {
+                runOnIdle { nav.open(Route.ShowPlace(id)) }
+                touchIcon("Más opciones")
+                touch("Borrar")
+                waitForIdle()
+            }
+            val before = store.data
+            askToDelete("empty")
+            assertFalse("empty" in store.data.areas)
+            touch("Deshacer")
+            waitForIdle()
+
+            askToDelete("a")
+            onNodeWithText("Dentro hay 3 acciones abiertas, 1 objetivo, 1 proyecto, 1 área. ¿Qué hago con ello?").assertExists()
+            touch("Ver la lista")
+            shot("area-delete")
+            for (text in listOf("Barrer", "Reformar el baño: proyecto", "Tomar medidas", "Jardín: área", "Regar")) onAllNodesWithText(text).onLast().assertExists()
+            touch("Moverlo a otra área")
+            waitForIdle()
+            // Only in the screen behind: it cannot go inside what is being deleted.
+            onAllNodesWithText("Jardín").assertCountEquals(1)
+            touch("Trabajo")
+            waitForIdle()
+            assertEquals(setOf("b", "z", "empty"), store.data.areas.keys)
+            assertEquals("z", store.data.areas.getValue("b").parent)
+            assertEquals("z", store.data.projects.getValue("p").place)
+            assertEquals("z", store.data.goals.getValue("g").place)
+            assertEquals(listOf("b", "p", "z"), listOf("1", "2", "3").map { store.data.actions.getValue(it).place })
+            touch("Deshacer")
+            waitForIdle()
+            assertEquals(before.actions, store.data.actions)
+            assertEquals(before.areas, store.data.areas)
+
+            askToDelete("a")
+            touch("Dejarlo sin sitio")
+            waitForIdle()
+            assertEquals(3, store.data.actions.size)
+            assertEquals(null, store.data.place(store.data.actions.getValue("3").place))
+            touch("Deshacer")
+            waitForIdle()
+
+            askToDelete("a")
+            touch("Borrar también lo de dentro")
+            waitForIdle()
+            assertEquals(setOf("z", "empty"), store.data.areas.keys)
+            assertTrue(store.data.actions.isEmpty() && store.data.projects.isEmpty() && store.data.goals.isEmpty())
+
+            // All of it can come back together from the trash.
+            runOnIdle { nav.open(Route.Trash) }
+            touch("Hogar")
+            waitForIdle()
+            shot("trash-inside")
+            onNodeWithText("6 cosas más de la papelera").assertExists()
+            touch("Recuperar con lo que tenía dentro")
+            waitForIdle()
+            assertEquals(before.actions, store.data.actions)
+            assertEquals(before.areas, store.data.areas)
+            assertEquals(before.goals, store.data.goals)
         }
     }
 

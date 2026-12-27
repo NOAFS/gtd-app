@@ -31,7 +31,7 @@ import kotlinx.datetime.minus
 @Composable
 private fun rewards(ui: Ui) = remember(ui.store.data, ui.store.today) { Rewards(ui.store.data, ui.store.today) }
 
-private fun coins(n: Int) = if (n == 1) t("1 moneda", "1 coin") else t("$n monedas", "$n coins")
+internal fun coins(n: Int) = if (n == 1) t("1 moneda", "1 coin") else t("$n monedas", "$n coins")
 
 private fun signed(n: Int) = if (n > 0) "+$n" else "$n"
 

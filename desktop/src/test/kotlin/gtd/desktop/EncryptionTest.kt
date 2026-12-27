@@ -18,7 +18,9 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 class EncryptionTest {
     private val root = Files.createTempDirectory("gtd-encryption").toFile()
@@ -47,6 +49,35 @@ class EncryptionTest {
             close()
             device
         }
+    }
+
+    /** Also the weekly and the monthly ones, which are daily ones with another name. */
+    @Test
+    fun `every kind of copy is encrypted, and goes on being good`() {
+        oldData()
+        val copies = File(folder, "copies")
+        for (name in listOf("week-2026-03-02.db", "month-2026-02-01.db")) File(copies, "$day.db").copyTo(File(copies, name))
+        File(copies, "unfinished").writeText("SQLite format 3\u0000 uno secreto")
+        assertEquals(5, filesThatSay("secreto").size)
+        now().db.close()
+        assertEquals(emptyList(), filesThatSay("secreto"))
+        assertEquals(setOf("$day.db", "week-2026-03-02.db", "month-2026-02-01.db"), copies.list()!!.toSet())
+        for (copy in copies.listFiles()!!) Database(EncryptedDriver(key), copy.path) { time++ }.run {
+            assertEquals(setOf("uno"), notes())
+            close()
+        }
+        // Those made from now on are encrypted too, whatever their name ends up being.
+        val files = EncryptedFiles(folder, key) { time++ }
+        files.open("a").db.run {
+            for (i in 1..45) {
+                note("n$i")
+                files.copies.makeDaily(this, day.plus(i, DateTimeUnit.DAY))
+            }
+            close()
+        }
+        assertEquals(9, copies.list()!!.size)
+        assertEquals(emptyList(), filesThatSay("secreto"))
+        assertTrue(EncryptedFiles.opens(folder, key))
     }
 
     private fun filesThatSay(text: String) = folder.walk().filter { it.isFile && text in it.readText(Charsets.UTF_8) }.map { it.name }.toList()

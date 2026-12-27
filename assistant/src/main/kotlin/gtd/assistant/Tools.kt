@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -72,6 +73,7 @@ class Tools(private val db: Database, private val privacy: Privacy, private val 
         put("importance", action.importance.name.lowercase())
         action.due?.let { put("due", it.toString()) }
         action.time?.let { put("time", it.toString()) }
+        if (action.otherTimes.isNotEmpty()) putJsonArray("other_reminders") { action.otherTimes.forEach { add(it.toString()) } }
         action.minutes?.let { put("minutes", it) }
         if (action.isRoutine) put("repeats", true)
         val status = data.actionsInPlace.first { it.id == action.id }.statusAt(today)

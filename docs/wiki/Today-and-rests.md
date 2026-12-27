@@ -32,6 +32,11 @@ Both are in the menu of Today:
 What is paused stays in a closed group. **It does not count as missed**, and if you do it you can mark it. A rest can also begin in
 a past day.
 
+## What was not marked
+
+In Settings, **Features**, you can turn on **Ask about what was not marked**. On opening the app the next day, it shows what ended
+the day before, to mark what you did do. It counts on its day. The rest stays as it is, and it is not asked about again.
+
 ## Time available
 
 In Settings, **Planning**, say how much time you have each day. The app then tells you if a day does not fit, when you give

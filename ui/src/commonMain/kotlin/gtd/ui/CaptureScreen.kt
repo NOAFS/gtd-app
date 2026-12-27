@@ -46,8 +46,11 @@ private data object Other
 fun CaptureScreen(ui: Ui) {
     val store = ui.store
     var text by remember(store.arrivals) { store.draft.let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
-    var due by remember { mutableStateOf(ui.dateAside.also { ui.dateAside = null }) }
+    val aside = remember { ui.dateAside.also { ui.dateAside = null to null } }
+    var due by remember { mutableStateOf(aside.first) }
+    var time by remember { mutableStateOf(aside.second) }
     var isChoosing by remember { mutableStateOf(false) }
+    var isChoosingTime by remember { mutableStateOf(false) }
     val tomorrow = store.today.plus(1, DateTimeUnit.DAY)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -57,7 +60,7 @@ fun CaptureScreen(ui: Ui) {
     // A key that is held down repeats before the screen has gone.
     var isSaved by remember { mutableStateOf(false) }
     fun save() {
-        if (isSaved || !canSave || !store.capture(text.text, origin, due)) return
+        if (isSaved || !canSave || !store.capture(text.text, origin, due, time)) return
         isSaved = true
         ui.nav.back()
     }
@@ -87,14 +90,24 @@ fun CaptureScreen(ui: Ui) {
             listOf(null to t("Sin fecha", "No date"), store.today to t("Hoy", "Today"), tomorrow to t("Mañana", "Tomorrow")) +
                 (Other to (due?.takeIf { it > tomorrow }?.let { relativeDate(it, store.today) } ?: t("Otra", "Other"))),
             { it == due || it == Other && due != null && due!! > tomorrow },
-        ) { if (it == Other) isChoosing = true else due = it as LocalDate? }
+        ) {
+            if (it == Other) isChoosing = true else due = it as LocalDate?
+            if (due == null) time = null
+        }
         if (isChoosing) DateDialog(due, first = store.today, onClose = { isChoosing = false }) { due = it }
+        ValueRow(t("Hora", "Time of day"), time?.let(::shortTime) ?: t("Sin hora", "None")) { isChoosingTime = true }
+        if (isChoosingTime) TimeDialog(time, { isChoosingTime = false }) {
+            time = it
+            // A time says that there is a day: the next one in which it comes.
+            if (it != null && due == null) due = if (store.isStillToCome(it)) store.today else tomorrow
+        }
         MainButton(t("Guardar", "Save"), canSave, ::save)
         TextButton(
             {
-                if (store.capture(text.text, origin, due)) {
+                if (store.capture(text.text, origin, due, time)) {
                     text = TextFieldValue("")
                     due = null
+                    time = null
                 }
                 focus.requestFocus()
             },
@@ -105,7 +118,7 @@ fun CaptureScreen(ui: Ui) {
         val similar = remember(text.text, store.data) { store.data.similar(text.text) }
         if (similar.isNotEmpty()) GroupHeader(t("Ya tienes algo parecido", "You already have something similar"), null)
         similar.forEachIndexed { i, entity ->
-            InBlock(i == 0, i == similar.lastIndex) { FoundRow(ui, entity) { ui.dateAside = due } }
+            InBlock(i == 0, i == similar.lastIndex) { FoundRow(ui, entity) { ui.dateAside = due to time } }
         }
     }
 }

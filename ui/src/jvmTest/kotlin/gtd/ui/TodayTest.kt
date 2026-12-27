@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -82,6 +83,122 @@ import kotlinx.datetime.plus
 /** Noting, planning and doing: from the inbox to each day and the review of the week. */
 @OptIn(ExperimentalTestApi::class)
 class TodayTest : PhoneTest() {
+    /** Opens the app on Wednesday 11, when what ended on Tuesday is asked about. */
+    private fun asking(until: LocalDate = LocalDate(2026, 3, 9)) = db.write { put(Settings(asksUnmarked = true, askedUntil = until)) }
+
+    @Test fun whatWasNotMarkedIsAskedOnTheNextDay() {
+        sample()
+        asking()
+        phone {
+            onNodeWithText("¿Hiciste algo de esto?").assertExists()
+            onNodeWithText("Ayer").assertExists()
+            onNodeWithText("Bebidas azucaradas").assertDoesNotExist()
+            onNodeWithText("sigue en Hoy").assertExists()
+            shot("unmarked")
+            touch("Meditar")
+            touch("Caligrafía")
+            // It stays in its place, to take it back.
+            onNodeWithText("Caligrafía").assertIsOn().performClick().assertIsOff()
+            onNodeWithText("Meditar").assertIsOn()
+            shot("unmarked-done")
+            touch("Listo")
+            onNodeWithText("Nada más por hoy").assertDoesNotExist()
+            onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist()
+            // What was done yesterday is still to be done today.
+            onNodeWithText("Meditar").assertIsOff()
+            runOnIdle {
+                assertEquals(listOf("Meditar"), store.data.agenda.today(LocalDate(2026, 3, 10)).done.map { it.action.name })
+                assertEquals(LocalDate(2026, 3, 10), store.data.settings.askedUntil)
+                assertFalse(store.hasToAsk())
+            }
+        }
+        // It is not asked again until the day after.
+        phone { onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist() }
+        // Before four it is still the same day.
+        time = LocalDateTime(2026, 3, 12, 3, 0)
+        phone { onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist() }
+        time = LocalDateTime(2026, 3, 12, 9, 0)
+        phone { onNodeWithText("¿Hiciste algo de esto?").assertExists() }
+    }
+
+    @Test fun nothingIsAskedUnlessThePersonWants() {
+        sample()
+        phone {
+            onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist()
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
+            onNodeWithText("Preguntar por lo que quedó sin marcar").performScrollTo().performClick()
+            shot("unmarked-setting")
+            runOnIdle {
+                assertTrue(store.data.settings.asksUnmarked)
+                nav.back()
+            }
+            // It begins with today, so nothing of the past is asked now.
+            onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist()
+            time = LocalDateTime(2026, 3, 12, 9, 0)
+            runOnIdle { store.refreshDay() }
+            onNodeWithText("¿Hiciste algo de esto?").assertExists()
+            // Going back is an answer too.
+            runOnIdle { nav.back() }
+            onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist()
+            runOnIdle { assertEquals(LocalDate(2026, 3, 11), store.data.settings.askedUntil) }
+        }
+    }
+
+    @Test fun whoComesToWriteIsNotAsked() {
+        sample()
+        asking()
+        phone {
+            // Another device asked in the meantime.
+            touch("Listo")
+            runOnIdle { asking() }
+            onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist()
+        }
+        phone {
+            runOnIdle { nav.back(); nav.open(Tab.NEXT); asking() }
+            onNodeWithText("¿Hiciste algo de esto?").assertDoesNotExist()
+        }
+    }
+
+    @Test fun afterDaysAwayOnlyTheLatestIsOpen() {
+        sample()
+        asking(LocalDate(2026, 2, 1))
+        phone {
+            onAllNodesWithText("Meditar").assertCountEquals(1)
+            onNodeWithText("Lunes, 9 de marzo").assertExists()
+            onNodeWithText("Martes, 3 de marzo").assertDoesNotExist()
+            // On Sunday the week of what can be done on any day ended, so it asks which one.
+            onNodeWithText("Domingo, 8 de marzo").performScrollTo().performClick()
+            onNodeWithText("Limpiar el horno").performScrollTo().performClick()
+            shot("unmarked-which-day")
+            onNode(hasText("Viernes, 6 de marzo") and hasAnyAncestor(isDialog())).performClick()
+            onNodeWithText("Limpiar el horno").assertIsOn()
+            runOnIdle { assertEquals(LocalDate(2026, 3, 6), store.data.records.of("Limpiar").single().day) }
+            onNodeWithText("Limpiar el horno").performClick().assertIsOff()
+            shot("unmarked-days")
+        }
+    }
+
+    @Test fun askingAlsoNotesTheValuesAndKeepsTheStepsOfToday() {
+        db.write {
+            put(daily("Correr", Importance.ESSENTIAL).withMeasure("m", measureOf("Energía", 1.0)))
+            put(daily("Maletín", Importance.ESSENTIAL) { copy(steps = mapOf("1" to Step("Papeles", done = true, occasion = LocalDate(2026, 3, 11)), "2" to Step("Llaves", 1.0))) })
+        }
+        asking()
+        phone {
+            touch("Correr")
+            onNodeWithContentDescription("Energía: 4").performClick()
+            touch("Hecho")
+            onNodeWithText("Correr").assertIsOn()
+            touch("Maletín")
+            runOnIdle {
+                val yesterday = store.data.agenda.today(LocalDate(2026, 3, 10))
+                assertEquals(mapOf("m" to 4), yesterday.done.first { it.action.id == "Correr" }.measures)
+                assertEquals(2, yesterday.done.size)
+                assertTrue(store.data.actions.getValue("Maletín").steps.getValue("1").done)
+            }
+        }
+    }
+
     @Test fun oneTouchCompletesAndAnotherUndoes() {
         sample()
         phone {
@@ -1271,6 +1388,8 @@ class TodayTest : PhoneTest() {
         }
         phone {
             touch("Meditar")
+            onNodeWithText("Meditar, hecho. +2 Fuerza, +6 monedas").assertExists()
+            shot("mark-gives")
             touch("Revisión")
             onNodeWithText("Atributos").performScrollTo().performClick()
             touch("Fuerza")

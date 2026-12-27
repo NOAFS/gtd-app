@@ -16,7 +16,7 @@ te gusta el resultado, **Quitar lo que importé** lo lleva a la papelera.
 
 | Copia | Cómo |
 | --- | --- |
-| **Diaria, en el aparato** | Sola, por si los datos se dañan. Se va si desinstalas la app |
+| **Diaria, semanal y mensual, en el aparato** | Sola, por si los datos se dañan: la app abre la más nueva que esté bien. Se va si desinstalas la app |
 | **Cifrada, en un archivo** | **Sincronización y copias**, **Guardar una copia cifrada**. Pide una contraseña: sin ella, la copia no se puede abrir |
 | **En tu servidor** | La [sincronización](Sincronizacion) |
 
@@ -29,4 +29,4 @@ Para traer una de vuelta, **Recuperar una copia**. Se suma a lo que hay: no se b
 ## Borrar
 
 Lo que borras se queda 30 días en la **Papelera**. Después se elimina de verdad, también de las copias diarias y de tu servidor.
-**Eliminar para siempre** lo hace sin esperar. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).
+**Eliminar para siempre** lo hace sin esperar. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).

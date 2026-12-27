@@ -9,7 +9,7 @@ estadísticas de uso, ni rastreo.
 ## Qué guarda la app, y dónde
 
 Lo que escribes y marcas (tareas, hábitos, áreas, metas, notas y registros, que pueden ser de tu salud si tú los
-escribes) se queda en el espacio de la app en tu teléfono u ordenador, con sus copias diarias. Android no deja que
+escribes) se queda en el espacio de la app en tu teléfono u ordenador, con las copias que hace sola. Android no deja que
 otras apps lo lean, y la app no deja que Android se lo lleve a una copia en la nube.
 
 Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo. No se envía a nadie.
@@ -40,8 +40,9 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 ## Cuánto se guarda y cómo se borra
 
 Tus datos se guardan hasta que los quites. Lo que borras queda 30 días en la papelera, y después se elimina del
-aparato, de las copias que hace cada día y, la siguiente vez que se sincroniza, de tu servidor. «Eliminar para siempre»,
-en la papelera, lo hace sin esperar. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
+aparato, de sus siete copias diarias y, la siguiente vez que se sincroniza, de tu servidor. «Eliminar para siempre»,
+en la papelera, lo hace sin esperar. Cada aparato guarda también una copia semanal y otra mensual, por si sus datos se
+dañan: lo eliminado sigue en ellas hasta que otra las sustituye, dos meses como mucho si sigues abriendo la app. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
 se eliminan entre 30 y 40 días después. Queda que ese día se hizo algo, sin su nombre ni sus notas, para las estadísticas.
 
 Un aparato que no abre la app, o que no se sincroniza, conserva lo que tenía hasta que lo haga. Los archivos que exportas

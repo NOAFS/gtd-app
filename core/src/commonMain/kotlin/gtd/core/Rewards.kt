@@ -19,6 +19,10 @@ data class Gain(
     val penalty: Boolean = false,
 ) {
     val isEmpty: Boolean get() = attributes.values.all { it == 0 } && coins == 0
+
+    /** Whether both give the same, also if one of them says that it gives nothing of something. */
+    fun isLike(other: Gain) =
+        coins == other.coins && penalty == other.penalty && attributes.filterValues { it != 0 } == other.attributes.filterValues { it != 0 }
 }
 
 /** Something the person gives themselves in exchange for coins. */

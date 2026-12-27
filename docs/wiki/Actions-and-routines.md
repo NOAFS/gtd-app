@@ -7,7 +7,7 @@ piece, with one difference: what happens if it is not done.
 
 All of it is optional: place, date, importance and estimated time, and in **More options**, among others:
 
-- **Time of day**, for a [reminder](Widget-and-look#reminders).
+- **Time of day**, for a [reminder](Widget-and-look#reminders). It can have several, such as at 14:00 and at 16:00.
 - **Steps**, to tick inside.
 - **Tags**, such as *errands* or *at home*.
 - **Do not show until**, to hide it until a day.

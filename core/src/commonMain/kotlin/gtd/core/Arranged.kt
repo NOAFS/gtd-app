@@ -29,6 +29,27 @@ fun Snapshot.tree(withProjects: Boolean = true): List<Nested> {
     return found
 }
 
+/** Something that is inside a place, and how deep. */
+data class Inside(val entity: Entity, val depth: Int)
+
+/** Everything in the area [id], also what is done or closed, each thing below the one it is in. */
+fun Snapshot.inside(id: String): List<Inside> {
+    val found = ArrayList<Inside>()
+    val seen = hashSetOf(id)
+    fun add(place: String, depth: Int) {
+        actionsAt(place).forEach { found += Inside(it, depth) }
+        goalsIn(place).forEach { found += Inside(it, depth) }
+        for (inner in projectsIn(place) + areasIn(place)) {
+            // Two phones may have put areas inside each other.
+            if (!seen.add(inner.id)) continue
+            found += Inside(inner, depth)
+            add(inner.id, depth + 1)
+        }
+    }
+    add(id, 0)
+    return found
+}
+
 /** What is in [place] or, if it is null, in none that still exists. */
 fun Snapshot.actionsAt(place: String?): List<Action> = actions.values
     .filter { if (place == null) place(it.place) == null else it.place == place }

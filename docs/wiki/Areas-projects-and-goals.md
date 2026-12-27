@@ -12,6 +12,9 @@
 An area can have others inside, and a sentence that says where you want it to go. Nothing forces you to use it all: an
 action can have no place.
 
+On deleting an area with something inside, the app says how much there is and what, and asks: move it to another area, leave it without a place or
+delete it too. If you delete a project with open actions, it asks whether to keep them.
+
 ## Projects
 
 If the actions of a project have to be done **in order**, turn it on in the project, and only the first one appears in Next. A project
@@ -41,4 +44,7 @@ They are off, and nothing is lost by leaving them so. In Settings, **Features**:
 - **Attributes**: what you do adds a little to things you choose, such as Strength or Wisdom. The idea is small numbers that grow
   over years.
 - **Coins and rewards**: what you do gives coins, to exchange for rewards whose price you set.
+
+When you mark something, a short message says what it gives, such as “+2 Strength”. An area can propose what its new actions give. If you change it,
+the app asks whether to apply it to the ones there are too. The ones that you set by hand do not change.
 - **Penalties**: missing something can take away, only in the actions where you say so.

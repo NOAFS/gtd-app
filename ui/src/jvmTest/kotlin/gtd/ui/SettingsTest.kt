@@ -28,8 +28,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import gtd.core.Action
 import gtd.core.Area
+import gtd.core.Attribute
 import gtd.core.DaySharing
+import gtd.core.Gain
 import gtd.core.GameHero
 import gtd.core.GameState
 import gtd.core.GameVillage
@@ -364,6 +367,113 @@ class SettingsTest : PhoneTest() {
             runOnIdle { assertEquals(true to true, store.hidesInRecents to AppStore(db) { time }.hidesInRecents) }
             onNodeWithText("Ocultar en las apps recientes").performClick()
             runOnIdle { assertEquals(false to false, store.hidesInRecents to AppStore(db) { time }.hidesInRecents) }
+        }
+    }
+
+    private class FakeReminders(val isAllowed: Boolean = true) : Reminders {
+        var asked = 0
+        @Composable override fun rememberPermission(onAnswer: (Boolean) -> Unit) = { asked++; onAnswer(isAllowed) }
+        override val areOnTime = true
+        override fun askToBeOnTime() = Unit
+    }
+
+    private fun phoneWith(reminders: Reminders) = object : Platform.Bare() { override val reminders = reminders }
+
+    @Test fun anActionCanHaveSeveralReminders() {
+        sample()
+        phone(platform = phoneWith(FakeReminders())) {
+            onNodeWithText("Meditar").performTouchInput { longClick() }
+            touch("Ver detalle")
+            onNodeWithText("Añadir otro aviso").assertDoesNotExist()
+            onNodeWithText("Hora").performClick()
+            touch("Aceptar")
+            repeat(2) {
+                onNodeWithText("Añadir otro aviso").performScrollTo().performClick()
+                if (it == 1) shot("another-reminder")
+                touch("Aceptar")
+            }
+            fun times() = store.data.actions.getValue("Meditar").run { listOfNotNull(time) + otherTimes }.map { it.hour }
+            runOnIdle { assertEquals(listOf(9, 10, 11), times()) }
+            shot("several-reminders")
+            touch("10:00")
+            touch("Quitar")
+            runOnIdle { assertEquals(listOf(9, 11), times()) }
+            touch("9:00")
+            touch("Quitar")
+            runOnIdle { assertEquals(listOf(11), times()) }
+            runOnIdle { store.remindHere(false) }
+            touch("Encender los avisos")
+            runOnIdle { assertEquals(true, store.remindsHere) }
+            onNodeWithText("Encender los avisos").assertDoesNotExist()
+        }
+    }
+
+    @Test fun offersRemindersAsSoonAsSomethingHasATime() {
+        sample()
+        val reminders = FakeReminders()
+        phone(platform = phoneWith(reminders)) {
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+            // Nothing will come of what is avoided or is late.
+            runOnIdle {
+                store.save(store.data.actions.getValue("Bebidas azucaradas").copy(time = LocalTime(9, 0)))
+                store.save(Action("late", "Tarde", start, due = LocalDate(2026, 3, 8), time = LocalTime(9, 0)))
+            }
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+            // From another device or from Todoist.
+            runOnIdle { store.save(store.data.actions.getValue("Meditar").copy(time = LocalTime(9, 0))) }
+            onNodeWithText("¿Quieres que te avise?").assertExists()
+            shot("offer-reminders")
+            runOnIdle { assertEquals(0 to null, reminders.asked to store.remindsHere) }
+            touch("Sí, avísame")
+            runOnIdle { assertEquals(1 to true, reminders.asked to store.remindsHere) }
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+        }
+    }
+
+    @Test fun oneQuestionAtATimeWhenOpening() {
+        sample()
+        db.write {
+            put(Settings(asksUnmarked = true, askedUntil = LocalDate(2026, 3, 9), attributes = true))
+            put(Attribute("f", "Fuerza"))
+            put(store0().actions.getValue("Meditar").copy(time = LocalTime(9, 0), gains = mapOf(start to Gain(mapOf("f" to 2)))))
+        }
+        phone(platform = phoneWith(FakeReminders())) {
+            onNodeWithText("¿Hiciste algo de esto?").assertExists()
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+            touch("Meditar")
+            onNodeWithText("+2 Fuerza").assertExists()
+            touch("Listo")
+            onNodeWithText("¿Quieres que te avise?").assertExists()
+        }
+    }
+
+    @Test fun whoSaysNoToRemindersIsNotAskedAgain() {
+        sample()
+        db.write { put(Action("call", "Llamar", start, due = LocalDate(2026, 3, 20), time = LocalTime(9, 0))) }
+        val reminders = FakeReminders()
+        phone(platform = phoneWith(reminders)) {
+            touch("No")
+            runOnIdle { assertEquals(0 to false, reminders.asked to AppStore(db) { time }.remindsHere) }
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+        }
+    }
+
+    @Test fun whatIsCapturedCanHaveATime() {
+        sample()
+        phone(platform = phoneWith(FakeReminders())) {
+            touchIcon("Capturar")
+            onNode(hasSetTextAction()).performTextInput("Llamar al banco")
+            onNodeWithText("Hora").performClick()
+            touch("Aceptar")
+            shot("capture-time")
+            // It waits until one has finished writing.
+            onNodeWithText("¿Quieres que te avise?").assertDoesNotExist()
+            touch("Guardar")
+            val made = runOnIdle { store.data.actions.values.single { it.name == "Llamar al banco" } }
+            assertEquals(LocalTime(9, 0), made.time)
+            // It is nine already.
+            assertEquals(LocalDate(2026, 3, 12), made.due)
+            onNodeWithText("¿Quieres que te avise?").assertExists()
         }
     }
 

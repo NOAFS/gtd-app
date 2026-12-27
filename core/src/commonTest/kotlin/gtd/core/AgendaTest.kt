@@ -359,6 +359,40 @@ class AgendaTest {
         assertEquals(1, shown(3, record(RecordType.HAPPENED, march(3))))
     }
 
+    @Test fun remindsAtEachTimeUntilItIsDone() {
+        val day = LocalDate(2026, 3, 9)
+        fun at(hour: Int, date: LocalDate = day) = LocalDateTime(date, LocalTime(hour, 0))
+        fun times(vararg hours: Int) = membersOf(*hours.map { "${LocalTime(it, 0)}" }.toTypedArray())
+        val action = Action("a", "a", day, due = day, time = LocalTime(16, 0), alsoAt = times(14, 18, 16, 1) + ("a newer kind" to true))
+        fun agenda(vararg records: Record) = Agenda(listOf(action), RecordBook.EMPTY + records.toList())
+        fun all(agenda: Agenda) = generateSequence(agenda.nextReminder(at(5), 4)) { agenda.nextReminder(it, 4) }.toList()
+        // One in the morning is at the end of the day.
+        assertEquals(listOf(at(14), at(16), at(18), at(1, day.plusDays(1))), all(agenda()))
+        assertEquals(emptyList(), all(agenda(Record("d", "a", RecordType.DONE, day, 1))))
+        // If the phone was off at several of them, it comes once.
+        assertEquals(listOf("a"), agenda().reminders(at(14), at(18), 4).map { it.action.id })
+        assertEquals(emptyList(), agenda().reminders(at(15), LocalDateTime(day, LocalTime(15, 30)), 4))
+        // Without its time there is none, as an older version that takes it away expects.
+        assertEquals(null, Agenda(listOf(action.copy(time = null)), RecordBook.EMPTY).nextReminder(at(5), 4))
+    }
+
+    @Test fun theTimesOfAnActionChange() {
+        fun h(hour: Int) = LocalTime(hour, 0)
+        fun Action.all() = time to otherTimes
+        val none = Action("a", "a", LocalDate(2026, 3, 9))
+        val both = none.at(h(14)).alsoAt(null, h(16))
+        assertEquals(h(14) to listOf(h(16)), both.all())
+        assertEquals(both, both.alsoAt(null, h(14)).alsoAt(null, h(16)))
+        assertEquals(h(14) to listOf(h(17)), both.alsoAt(h(16), h(17)).all())
+        assertEquals(h(14) to emptyList(), both.alsoAt(h(16), null).all())
+        assertEquals(h(16) to emptyList(), both.at(h(16)).all())
+        // What is left is still an hour of the action.
+        assertEquals(h(16) to emptyList(), both.at(null).all())
+        assertEquals(none, both.at(null).at(null))
+        // What an older version left behind does not come back with a new time.
+        assertEquals(h(9) to emptyList(), both.copy(time = null).at(h(9)).all())
+    }
+
     @Test fun remindsOnceOfWhatHasATime() {
         val monday = LocalDate(2026, 3, 9)
         val nine = LocalTime(9, 0)
