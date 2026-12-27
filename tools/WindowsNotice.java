@@ -13,7 +13,8 @@ import java.util.List;
 import javax.imageio.ImageIO;
 
 /**
- * Shows a reminder on Windows as the program does, leaves a picture of the list of notifications in windows-notice.png, and takes it away.
+ * Shows a reminder on Windows as the program does, leaves pictures of it in windows-notice.png and of the list of
+ * notifications in windows-list.png, and takes it away.
  * Usage: java -cp "<jars of the program>/*" WindowsNotice.java
  */
 public class WindowsNotice {
@@ -32,23 +33,41 @@ public class WindowsNotice {
     private static void check() throws Exception {
         var notices = new WindowsNotices();
         if (!notices.isPossible()) throw new IllegalStateException("Windows does not let it");
+        // The machines of GitHub have "Do not disturb", whose button is the first one of the list of notifications.
+        var robot = new Robot();
+        list(robot);
+        press(robot, KeyEvent.VK_SPACE);
+        press(robot, KeyEvent.VK_ESCAPE);
+        Thread.sleep(1_000);
         notices.show("a", "Llamar al dentista", "Hora: 16:00", true);
         Thread.sleep(3_000);
         if (SystemTray.getSystemTray().getTrayIcons().length != 1) throw new IllegalStateException("There is no icon");
-        // With "Do not disturb", as on the machines of GitHub, it does not pop up, but it waits in the list that Windows + N opens.
-        var robot = new Robot();
-        robot.keyPress(KeyEvent.VK_WINDOWS);
-        robot.keyPress(KeyEvent.VK_N);
-        robot.keyRelease(KeyEvent.VK_N);
-        robot.keyRelease(KeyEvent.VK_WINDOWS);
-        Thread.sleep(3_000);
-        var screen = Toolkit.getDefaultToolkit().getScreenSize();
-        var side = new Rectangle(screen.width - 440, 0, 440, screen.height);
-        ImageIO.write(robot.createScreenCapture(side), "png", new File("windows-notice.png"));
+        photograph(robot, "windows-notice.png");
+        Thread.sleep(10_000);
+        list(robot);
+        photograph(robot, "windows-list.png");
         if (!isKept("Llamar al dentista")) throw new IllegalStateException("Windows has not received the reminder");
         notices.close();
         Thread.sleep(1_000);
         if (SystemTray.getSystemTray().getTrayIcons().length != 0) throw new IllegalStateException("The icon is still there");
+    }
+
+    private static void list(Robot robot) throws Exception {
+        press(robot, KeyEvent.VK_WINDOWS, KeyEvent.VK_N);
+        Thread.sleep(3_000);
+    }
+
+    private static void press(Robot robot, int... keys) {
+        for (var key : keys) robot.keyPress(key);
+        for (var key : keys) robot.keyRelease(key);
+        robot.delay(500);
+    }
+
+    /** The corner of the notifications. */
+    private static void photograph(Robot robot, String name) throws Exception {
+        var screen = Toolkit.getDefaultToolkit().getScreenSize();
+        var corner = new Rectangle(screen.width - 440, screen.height - 480, 440, 480);
+        ImageIO.write(robot.createScreenCapture(corner), "png", new File(name));
     }
 
     /** Whether Windows has a notification with this text among those it keeps. */

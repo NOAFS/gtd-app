@@ -74,6 +74,8 @@ jobs:
         run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt notice.txt failed.png desktop.png
       - if: always()
         run: PYTHONIOENCODING=utf-8 python tools/notice.py windows-notice.png
+      - if: always()
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py windows-list.png
 
   phone:
     needs: package
