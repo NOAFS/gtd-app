@@ -80,7 +80,7 @@ data class DayRoutine(
 enum class DayResult {
     @SerialName("done") DONE,
     @SerialName("missed") MISSED,
-    /** It did not count: it was skipped, or paused for a part of the time. */
+    /** It did not count: it was skipped, or paused or changed for a part of the time. */
     @SerialName("left_out") LEFT_OUT,
     @SerialName("open") OPEN,
 }

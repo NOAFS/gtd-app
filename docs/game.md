@@ -191,7 +191,8 @@ Send `request` and, if you want, `days`: how many, from 1 to 30. Without it, 30.
 - What is done late leaves the day on which it was missing and goes to the day on which it was done.
 - A task without a date only counts when it is done. One with a date that has not come does not count yet.
 - What was skipped, what waits for somebody, what a rest pauses and, on a day of only the essential, everything else do not count. If
-  something paused is done all the same, it counts as planned and done.
+  something paused is done all the same, it counts as planned and done. Nor does what is missing in the
+  week or month in which a routine changes its days or its times: what was done then does count.
 - Habits to avoid do not count, because there is nothing to do.
 
 ### Tags

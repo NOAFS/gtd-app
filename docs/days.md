@@ -70,7 +70,7 @@ missing or still say `"complete": false`: read it as "not known yet", not as "no
   or else the first one by the person's order. What the person asked never to offer is left out.
 - `routines`: those that could be done that day, between `from` and `to`, `times` times. A weekly one
   is in the seven files of its week, with the same result and marks: do not add them up.
-  - `result` is `done`, `missed`, `left_out` (skipped, or paused, so it does not count) or `open`
+  - `result` is `done`, `missed`, `left_out` (skipped, paused, or changed halfway through, so it does not count) or `open`
     (there is still time).
   - Without `from` and `to`, it is something done that day that belongs to another one, or that is
     counted from the last time it was done.
