@@ -215,6 +215,9 @@ fi
 if ! "$adb" logcat -d | grep -E 'AndroidRuntime.*(gtd|urdimbre)' | grep -q FATAL; then echo "look: ok"; else status=1; echo "It closed by itself" >&2; fi
 "$adb" uninstall $app.test
 
+# shellcheck source=tools/game-test.sh
+. tools/game-test.sh
+
 echo "== What Android would take to another phone"
 # Changing to root restarts what adb talks to, and the answer can get lost on the way.
 for _ in 1 2 3 4 5; do

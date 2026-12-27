@@ -284,6 +284,26 @@ class Agenda(
     private fun isNeutral(action: Action, o: Occasion) = o.excused || isSkipped(action, o) ||
         (o.start == o.end && isMinimum(o.start) && action.importance != Importance.ESSENTIAL)
 
+    /**
+     * The day on which each time that [action] was asked for, and not done, had to be done at the latest, from
+     * [from] to [today]. What still has time after [today] is not here, nor is what was skipped, paused or left
+     * out of a day on which only the essential counts.
+     */
+    internal fun notDone(action: Action, from: LocalDate, today: LocalDate): List<LocalDate> {
+        fun isAsked(day: LocalDate) = day in from..today && action.created <= day && action.statusAt(day) == Status.ACTIVE &&
+            (action.importance == Importance.ESSENTIAL || !isMinimum(day))
+        if (!action.isRoutine) return listOfNotNull((postponedTo(action, null) ?: action.due)?.takeIf { isOpen(action) && isAsked(it) })
+        fun lastDay(o: Occasion) = postponedTo(action, o)?.let { maxOf(it, o.end) } ?: o.end
+        val calendar = occasionsOf(action, from, today).filter { o ->
+            action.routineFor(o.start)?.direction != Direction.AVOID && !isNeutral(action, o) && lastDay(o) in from..today
+        }.flatMap { o -> List(maxOf(o.times - doneDays(action, o).size, 0)) { lastDay(o) } }
+        val rule = action.routineFor(today) ?: return calendar
+        // There is only one of these at a time: the next one is not known until it is done.
+        val waiting = (rule.cadence as? Cadence.AfterLast)?.takeIf { rule.direction != Direction.AVOID }
+            ?.let { lastDay(afterLast(action, it, rule.window)) }?.takeIf(::isAsked)
+        return calendar + listOfNotNull(waiting)
+    }
+
     private fun pendingOn(action: Action, day: LocalDate, isTaskOfTheDay: Boolean): Pending? {
         if (!action.isRoutine) return oneOff(action, day, isTaskOfTheDay)
         val o = currentOccasion(action, day) ?: return null

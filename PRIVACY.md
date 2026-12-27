@@ -14,20 +14,21 @@ let other apps read it, and the app does not let Android take it to a backup in 
 
 If the app closes by itself, it keeps the reason on the device for you to read. It is not sent to anybody.
 
-## What leaves the device, only if you turn it on
+## What leaves the app, only if you turn it on
 
 | What | Where to | How |
 | --- | --- | --- |
 | Synchronisation | The Nextcloud or WebDAV server that you choose | Encrypted on the device before leaving. The server cannot read it, and neither can we |
 | Tasks in Nextcloud | Your Nextcloud | Without encryption beyond the connection: whoever runs the server can read the tasks that you share |
 | Record for other programs | Your server | The same. Notes and numbers stay out unless you turn them on |
+| Connection with a game | A game on the same phone that you accept | Encrypted, without internet. Only how many things there were to do and were done each day by level and by the tags that you choose one by one, the names of those levels and tags, whether you were resting and when it changed |
 | Import from Todoist | Todoist | The app only reads, with the token that you give it. It is not kept |
 
 The program for the computer does one more thing, and this one is on until you turn it off in Settings, About: once a day
 it asks GitHub which is the latest version. It sends nothing of yours, but GitHub sees the address of your connection,
 as when you visit its page. The app for Android does not do it.
 
-All the connections are https. Each server has its own privacy policy, and what it keeps is between it and you.
+All the connections with a server are https. Each server has its own privacy policy, and what it keeps is between it and you.
 What you share or export yourself goes where you send it.
 
 ## Permissions

@@ -11,6 +11,13 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- To see the game that the person connects, whatever it is called. See docs/game.md. -->
+    <queries>
+        <intent>
+            <action android:name="io.github.noafs.urdimbre.action.GAME" />
+        </intent>
+    </queries>
+
     <application
         android:name=".GtdApplication"
         android:allowBackup="false"
@@ -64,6 +71,13 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Over"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Turned on only while the person connects a game or has one connected. It has no permission because
+             the game can be signed by anybody: GameProvider looks at who calls. -->
+        <provider
+            android:name=".GameProvider"
+            android:authorities="${applicationId}.game"
+            android:enabled="false"
+            android:exported="true" />
         <receiver android:name=".ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

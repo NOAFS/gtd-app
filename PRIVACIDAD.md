@@ -14,20 +14,21 @@ otras apps lo lean, y la app no deja que Android se lo lleve a una copia en la n
 
 Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo. No se envía a nadie.
 
-## Qué sale del aparato, solo si tú lo activas
+## Qué sale de la app, solo si tú lo activas
 
 | Qué | Adónde | Cómo |
 | --- | --- | --- |
 | Sincronización | El servidor Nextcloud o WebDAV que elijas | Cifrada en el aparato antes de salir. Ni el servidor ni nosotros podemos leerla |
 | Tareas de Nextcloud | Tu Nextcloud | Sin más cifrado que el de la conexión: quien lleva el servidor puede leer las tareas que compartas |
 | Registro para otros programas | Tu servidor | Igual. Las notas y los números quedan fuera si no los activas |
+| Conexión con un juego | Un juego del mismo teléfono que tú aceptes | Cifrada y sin internet. Solo cuántas cosas tocaban y se hicieron cada día por nivel y por las etiquetas que elijas una a una, el nombre de esos niveles y etiquetas, si descansabas y cuándo cambió |
 | Importar de Todoist | Todoist | La app solo lee, con la clave que le das. No la guarda |
 
 El programa de ordenador hace una cosa más, y esta viene encendida hasta que la apagues en Ajustes, Acerca de: una vez
 al día pregunta a GitHub cuál es la última versión. No envía nada tuyo, pero GitHub ve la dirección de tu conexión,
 como cuando visitas su página. La app de Android no lo hace.
 
-Todas las conexiones son https. Cada servidor tiene su propia política de privacidad, y lo que guarda es cosa suya y
+Todas las conexiones con un servidor son https. Cada servidor tiene su propia política de privacidad, y lo que guarda es cosa suya y
 tuya. Lo que compartes o exportas tú va adonde lo envíes.
 
 ## Permisos

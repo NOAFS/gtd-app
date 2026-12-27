@@ -17,6 +17,9 @@ interface Platform {
     val days: DaysControl? get() = null
 
     /** Null where it is not possible. */
+    val game: GameControl? get() = null
+
+    /** Null where it is not possible. */
     val calendar: PhoneCalendar?
 
     /** Null where it is not possible. */

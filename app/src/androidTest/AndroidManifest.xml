@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="io.github.noafs.urdimbre" /></queries>
     <application>
         <activity android:name="gtd.app.WidgetHost" android:exported="true" />
+        <!-- A game to connect with, as docs/game.md asks. -->
+        <activity android:name="gtd.app.FakeGameActivity" android:exported="true" android:label="Fake game">
+            <intent-filter>
+                <action android:name="io.github.noafs.urdimbre.action.GAME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <provider android:name="gtd.app.FakeGameProvider" android:authorities="${applicationId}.urdimbre" android:exported="true" />
     </application>
 </manifest>

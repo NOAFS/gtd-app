@@ -17,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import gtd.core.effectiveDay
+import gtd.core.forGame
 import gtd.data.Copies
 import gtd.sync.Connection
 import gtd.sync.Sync
@@ -43,6 +45,9 @@ import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class GtdApplication : Application(), SyncHost {
     /** What there is to show: null while the data are being read. */
@@ -50,7 +55,7 @@ class GtdApplication : Application(), SyncHost {
         private set
 
     class Opened(
-        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val platform: Platform,
+        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val game: GameLink, val platform: Platform,
         val reminders: AndroidReminders, val recoveredFrom: LocalDate?,
     )
 
@@ -103,13 +108,34 @@ class GtdApplication : Application(), SyncHost {
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         store.onAccentChanged = ::updateWidget
+        val game = GameLink(
+            this, KeystoreSecrets(this, "game"), scope,
+            read = { tags -> db.snapshot.run { forGame(effectiveDay(LocalDateTime.now().toKotlinLocalDateTime(), settings.changeHour), tags, store::nameOf) } },
+            memory = object : GameLink.Memory {
+                override var text
+                    get() = db.local("game.days")
+                    set(value) = db.setLocal("game.days", value)
+                override var tags
+                    get() = db.local("game.tags").orEmpty().lines().filter { it.isNotEmpty() }.toSet()
+                    set(value) = db.setLocal("game.tags", value.joinToString("\n").ifEmpty { null })
+            },
+        )
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, days, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, reminders, language, widgets), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, days, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, game, reminders, language, widgets), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
     fun await(): Opened = opening.get()
+
+    /** As [await], but null if it takes more than [seconds] or cannot be done. */
+    fun await(seconds: Long): Opened? = try {
+        opening.get(seconds, TimeUnit.SECONDS)
+    } catch (_: TimeoutException) {
+        null
+    } catch (_: ExecutionException) {
+        null
+    }
 
     override val sync: Sync get() = await().sync
 
@@ -145,6 +171,7 @@ class GtdApplication : Application(), SyncHost {
             widgets.refresh()
             TodayWidget().updateAll(this@GtdApplication)
             opened?.getOrNull()?.reminders?.update()
+            opened?.getOrNull()?.game?.note()
         }
     }
 
