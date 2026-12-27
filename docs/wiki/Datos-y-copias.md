@@ -26,6 +26,17 @@ Para traer una de vuelta, **Recuperar una copia**. Se suma a lo que hay: no se b
 
 **Exportar sin cifrar** deja un archivo legible con todo, para otros programas. Cualquiera que lo abra podrá leerlo.
 
+## Contraseña o PIN al abrir
+
+Está apagado. Se pone en **Contraseña o PIN al abrir**, con al menos 4 letras o números.
+
+| | Qué hace | Si la olvidas |
+| --- | --- | --- |
+| **Teléfono** | Es una puerta: evita que quien coja tu teléfono abierto entre en la app. El widget y los avisos siguen enseñando tareas | Entras con la huella o el bloqueo del teléfono, si lo dejaste activado. Si no, hay que reinstalar y volver a conectar |
+| **Ordenador** | Tus datos ya van siempre cifrados. Con la contraseña, además, no se abren sin ella | Entras con la **clave de recuperación**, si la guardaste. Si no, empiezas de nuevo y vuelves a conectar |
+
+Si no sincronizas, guarda antes una copia cifrada: es lo único que te quedaría. En el ordenador, apunta la clave de recuperación en papel.
+
 ## Borrar
 
 Lo que borras se queda 30 días en la **Papelera**. Después se elimina de verdad, también de las copias diarias y de tu servidor.

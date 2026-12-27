@@ -18,9 +18,14 @@ data class Pending(
     /** Leaving it for tomorrow means missing it. */
     val lastChance: Boolean = false,
     val isTaskOfTheDay: Boolean = false,
+    /** Its last chance is near, for a person who wants to see it before that. */
+    val isNear: Boolean = false,
 ) {
-    /** It has no margin left, however wide its window was. */
-    val isPressing: Boolean get() = late || lastChance
+    /** It has no margin left, however wide its window was, or so little that the person wants to know. */
+    val isPressing: Boolean get() = late || lastChance || isNear
+
+    /** As it is when nothing presses. */
+    internal fun atEase() = copy(late = false, lastChance = false, isNear = false)
 }
 
 /** Something done today, with the [records] to cancel if the person undoes it. */
@@ -85,6 +90,8 @@ class Agenda(
     private val held: Set<String> = emptySet(),
     /** Those of [actions] that a rest pauses at some time, as they are without any rest, by their id. */
     private val withoutRests: Map<String, Action> = emptyMap(),
+    /** How many days before its last chance something with margin begins to press. */
+    private val daysBefore: Int = 0,
 ) {
     /** The screen, the widget and the reminders ask for the same day after each change. */
     @Volatile
@@ -119,7 +126,7 @@ class Agenda(
         return Today(
             day = day,
             // Nothing presses while resting.
-            pending = asked(toDo + chosen).map { if (it.isTaskOfTheDay && chosen.isNotEmpty()) it.copy(late = false, lastChance = false) else it },
+            pending = asked(toDo + chosen).map { if (it.isTaskOfTheDay && chosen.isNotEmpty()) it.atEase() else it },
             done = actions.mapNotNull { a ->
                 val marks = of(a).filter { it.type == RecordType.DONE && it.day == day }
                 marks.lastOrNull()?.let { last ->
@@ -132,7 +139,7 @@ class Agenda(
                 Avoided(a, happened).takeIf { happened.isNotEmpty() || a.occasions(day, day).isNotEmpty() }
             },
             advanced = (active + rested).filter(::hasAdvanced),
-            paused = asked(paused).map { it.copy(late = false, lastChance = false) },
+            paused = asked(paused).map { it.atEase() },
         )
     }
 
@@ -169,14 +176,33 @@ class Agenda(
         if (action.steps.values.none { it.done && it.occasion != o?.start }) action
         else action.copy(steps = action.steps.mapValues { (_, s) -> s.copy(done = s.done && s.occasion == o?.start) })
 
+    /** What can be done on [day], also if it is not asked for until later. */
+    fun toDo(day: LocalDate, actionId: String): Pending? =
+        today(day).toDo(actionId) ?: next(day).firstOrNull { it.id == actionId }?.let { Pending(it, null) }
+
     /**
      * What has to be recalled on [day], with each of its times. What takes several days is recalled on the
-     * first and on the last chance, and what is late no more: it is in sight, and that is enough.
+     * first one, halfway and on the last chance, and what is late no more: it is in sight, and that is enough.
      */
-    private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> = today(day).pending.flatMap { p ->
-        val time = p.action.time?.takeIf { p.lastChance || p.isTaskOfTheDay || firstDayOf(p) == day }
-        if (time == null) emptyList() else (listOf(time) + p.action.otherTimes).map { it to p }
+    private fun remindersOn(day: LocalDate): List<Pair<LocalTime, Pending>> {
+        // Until its last day, an action that has one is only in Next.
+        val coming = next(day).filter { it.visibleFrom != null && it.due != null }.map { Pending(it, null) }
+        return (today(day).pending + coming).filter { isRecalledOn(day, it) }.flatMap { p ->
+            (listOfNotNull(p.action.time) + p.action.otherTimes).map { it to p }
+        }
     }
+
+    private fun isRecalledOn(day: LocalDate, p: Pending): Boolean {
+        val first = firstDayOf(p)
+        if (p.lastChance || p.isTaskOfTheDay || first == day) return true
+        val last = if (p.occasion != null) p.occasion.end else p.action.due
+        if (first == null || last == null || postponedTo(p.action, p.occasion) != null) return false
+        return day == middleOf(first, last) || p.occasion == null && day == last
+    }
+
+    /** The day on which half the time has gone, rather early than late: Wednesday from Monday to Sunday. Null if it is too short. */
+    private fun middleOf(first: LocalDate, last: LocalDate): LocalDate? =
+        ((first.daysUntil(last) + 1) / 2 - 1).takeIf { it > 0 }?.let(first::plusDays)
 
     private fun firstDayOf(p: Pending): LocalDate? =
         postponedTo(p.action, p.occasion) ?: p.occasion?.start ?: hiddenUntil(p.action) ?: p.action.due
@@ -209,9 +235,19 @@ class Agenda(
      */
     fun expectedOn(day: LocalDate): List<Pending> = Agenda(actions, records, held = held).today(day).pending
         .filter { p -> firstDayOf(p) == day || if (p.action.isRoutine) p.occasion?.contains(day) == true else p.action.due == day }
-        .map { it.copy(variant = null, late = false, lastChance = false) }
+        .map { it.copy(variant = null).atEase() }
 
     private fun timed() = Agenda(actions.filter { it.time != null }, records, choices, held)
+
+    /**
+     * Whether a reminder of [day] still makes sense [today]: what it recalls is still to be done, and has not begun
+     * again. What comes nearly every day goes with its day, and the rest stays so that it is not forgotten.
+     */
+    fun isStillRecalled(day: LocalDate, today: LocalDate, actionId: String): Boolean {
+        val action = actions.firstOrNull { it.id == actionId } ?: return false
+        if (day > today || toDo(day, actionId) == null) return false
+        return day == today || !action.isRoutine || action.occasions(day.plusDays(1), today).none { it.start > day }
+    }
 
     /** What has to be recalled from one moment to another, both included, of the day in which the second one is. Each thing comes once. */
     fun reminders(from: LocalDateTime, to: LocalDateTime, changeHour: Int): List<Pending> {
@@ -352,13 +388,14 @@ class Agenda(
             variant = variantFor(action, day),
             late = day > o.end,
             lastChance = o.end > o.start && day <= o.end && left >= day.daysUntil(o.end) + 1,
+            isNear = daysBefore > 0 && o.end > o.start && day <= o.end && left + daysBefore >= day.daysUntil(o.end) + 1,
             isTaskOfTheDay = isTaskOfTheDay,
         )
     }
 
     private fun wasPressing(action: Action, day: LocalDate, done: Set<String>): Boolean {
         if (action.routineFor(day)?.isWide != true) return false
-        val before = Agenda(listOf(action), RecordBook.of(of(action).filter { it.id !in done }), choices)
+        val before = Agenda(listOf(action), RecordBook.of(of(action).filter { it.id !in done }), choices, daysBefore = daysBefore)
         return before.pendingOn(action, day, false)?.isPressing ?: false
     }
 

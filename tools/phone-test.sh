@@ -262,6 +262,47 @@ if [ "$api" -ge 31 ]; then
   { grep -oP 'text="\K[^"]+' build/phone/closings.xml || true; } | head -20
 fi
 
+echo "== A PIN on opening"
+"$adb" shell am force-stop $app
+start
+shows open 'More options'
+touch_text open 'More options'
+shows pin-menu 'Settings'
+touch_text pin-menu 'Settings'
+shows pin-settings 'Data and copies'
+touch_text pin-settings 'Data and copies'
+shows pin-data 'Password or PIN on opening'
+touch_text pin-data 'Password or PIN on opening'
+shows pin-off 'Set a password or a PIN'
+touch_text pin-off 'Set a password or a PIN'
+shows pin-new 'New password or PIN'
+"$adb" shell input text 2468
+sleep 1
+"$adb" shell input keyevent KEYCODE_ENTER
+shows pin-on 'Take away'
+"$adb" shell am force-stop $app
+start
+shows locked 'I have forgotten it'
+"$adb" shell input text 1357
+"$adb" shell input keyevent KEYCODE_ENTER
+shows not-it 'That is not it'
+"$adb" shell input text 2468
+"$adb" shell input keyevent KEYCODE_ENTER
+shows unlocked 'More options'
+# What another app shares does not get around it.
+"$adb" shell am force-stop $app
+start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Secret
+shows shared-locked 'I have forgotten it'
+# With a lock on the phone, that one serves too, for whoever forgot the PIN.
+"$adb" shell locksettings set-pin 1111
+"$adb" shell am force-stop $app
+start
+"$adb" shell input text 1111
+"$adb" shell input keyevent KEYCODE_ENTER
+sleep 3
+shows by-phone 'More options'
+"$adb" shell locksettings clear --old 1111
+
 echo "== Coming back from the list of recent apps"
 "$adb" uninstall $app
 "$adb" install -r "$apk"

@@ -5,6 +5,8 @@
 The same app in a window. It joins your encrypted folder as one more device, so it needs [synchronisation](Synchronisation). It has no reminders or
 calendar. For now it is not among the releases: it is [built from the code](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md).
 
+Your data are kept encrypted on the computer, and you can also ask for a [password on opening](Data-and-copies#password-or-pin-on-opening).
+
 | Keys | What they do |
 | --- | --- |
 | Ctrl+N | Note something |

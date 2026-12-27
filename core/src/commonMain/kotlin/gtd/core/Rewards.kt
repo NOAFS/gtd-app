@@ -58,6 +58,8 @@ data class Kept(
     val area: String? = null,
     /** Null in what was deleted before version 0.3.23, which did not keep it. */
     val importance: Importance? = null,
+    /** The person wants its name to stay, also after the action is erased. */
+    val named: Boolean = false,
 ) : Entity
 
 /** What an action gave, or took away if [times] is negative, by one day. */

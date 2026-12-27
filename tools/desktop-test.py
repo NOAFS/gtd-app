@@ -28,11 +28,11 @@ one.connect(address, user, password)
 one.create(ENCRYPTION)
 one.wait("the folder has its key", uploaded)
 print("ok: the certificate of the system is trusted, and the folder is created")
-key = home / "sync.key"
+key = home / "data-system.key"
 if WINDOWS:
     assert key.stat().st_size > 32, "Windows does not protect the key"
     print("ok: Windows protects the key")
-for secret in home.glob("sync.*"):
+for secret in [*home.glob("*.*"), *home.glob("data/**/*.db*")]:
     assert password.encode() not in secret.read_bytes(), secret
 
 before = uploaded()
@@ -82,3 +82,22 @@ three.wait("a new computer finds the other folder by itself", lambda: all(w in t
 three.close()
 assert not usual.exists(), "Something wrote in the old folder"
 print("ok: the folder is moved, one computer follows it and a new one finds it")
+
+one.start()
+one.set_password("4821")
+one.close()
+one.start()
+one.unlock("4822")
+one.picture("wrong.png")
+before = uploaded()
+one.unlock("4821")
+one.capture("Fresas")
+one.close()
+assert uploaded() - before, "With a PIN it does not synchronise"
+print("ok: with a PIN it only opens with it, and it goes on synchronising")
+for place in (home, home.parent / "other", home.parent / "third"):
+    for file in place.rglob("*"):
+        if file.is_file() and file.name != "lock":
+            content = file.read_bytes()
+            assert not any(word.encode() in content for word in ("Manzanas", "Kiwis", "Fresas", password)), file
+print("ok: nothing on the disk of the computer can be read")

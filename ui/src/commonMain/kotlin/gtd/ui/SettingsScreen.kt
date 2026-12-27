@@ -208,6 +208,14 @@ private fun FeatureSettings(ui: Ui) {
             ) { ui.nav.open(Route.TaskOrder) }
         }
         SwitchRow(
+            t("Subir antes lo que tiene margen", "Raise what has time left earlier"),
+            t(
+                "Lo que vale para varios días sale de «Con más margen» dos días antes de acabar: si acaba el domingo, el viernes. Apagado, sube el último día.",
+                "What can be done on several days leaves “With more time” two days before it ends: if it ends on Sunday, on Friday. When it is off, it goes up on the last day.",
+            ),
+            settings.risesEarly,
+        ) { save(settings.copy(risesEarly = it)) }
+        SwitchRow(
             t("Preguntar por lo que quedó sin marcar", "Ask about what was not marked"),
             t(
                 "Al abrir la app al día siguiente, pregunta si hiciste lo que terminaba ese día. Vale para todos tus dispositivos.",
@@ -217,8 +225,7 @@ private fun FeatureSettings(ui: Ui) {
         )
         ui.platform.calendar?.let { calendar ->
             val ask = calendar.rememberPermission { isAllowed ->
-                store.showAppointments(isAllowed)
-                if (!isAllowed) ui.say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
+                ui.showAppointments(calendar, isAllowed)
             }
             SwitchRow(
                 t("Citas del día", "Appointments of the day"),
@@ -279,6 +286,11 @@ private fun DataSettings(ui: Ui) {
         fun state(isOn: Boolean) = if (isOn) t("Encendido", "On") else t("Apagado", "Off")
         ui.platform.tasks?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud"), state(it.isOn)) { ui.nav.open(Route.Tasks) } }
         ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.sharing != null)) { ui.nav.open(Route.Days) } }
+
+        ui.platform.lock?.let { lock ->
+            GroupHeader(t("Protección", "Protection"), null)
+            OptionRow(lockName(), state(lock.isOn)) { ui.nav.open(Route.StartLock) }
+        }
 
         GroupHeader(t("Traer y llevar", "Bring and take"), null)
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }

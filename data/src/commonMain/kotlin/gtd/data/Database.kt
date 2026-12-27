@@ -310,8 +310,8 @@ class Database(
         val gone = synchronized(lock) {
             states.filterValues { it.isErased || (it.deletedAt ?: Long.MAX_VALUE) < limit }.keys.toHashSet()
         }
-        // The name that the statistics keep of an action goes with it.
-        val named = synchronized(lock) { snapshot.kept.values.filter { it.name.isNotEmpty() && Kinds.ACTION.name to it.id in gone } }
+        // The name that the statistics keep of an action goes with it, unless the person wants it to stay.
+        val named = synchronized(lock) { snapshot.kept.values.filter { it.name.isNotEmpty() && !it.named && Kinds.ACTION.name to it.id in gone } }
         if (named.isNotEmpty()) write { named.forEach { put(it.copy(name = "")) } }
 
         val replaced = HashSet<Stamp>()

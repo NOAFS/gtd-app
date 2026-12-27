@@ -84,6 +84,7 @@ everything. A copy exported to a file opens in one step: `age -d copy.age | gunz
 | --- | --- |
 | Whoever runs the server, or steals its disk | See how many devices there are, and the number, size and dates of the files. Not read them, nor create or alter one without it being noticed |
 | Somebody with a stolen phone | Read what is on it if they unlock it. Changing the password on another phone makes a new key, so they can no longer read anything new. Their access to the server has to be withdrawn too, in Nextcloud's security settings |
+| Somebody with an open phone or computer in their hands | Not change the encryption password, which would leave the owner out: the app asks for the present one. Whoever forgot it confirms with the fingerprint or the lock of the phone, or with the password on opening Urdimbre |
 | Somebody listening to the connection | Nothing: only https is accepted |
 
 What it does not protect from:

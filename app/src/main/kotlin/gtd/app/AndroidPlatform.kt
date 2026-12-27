@@ -39,6 +39,7 @@ class AndroidPlatform(
     override val reminders: Reminders,
     override val language: LanguageControl,
     override val widgets: WidgetControl,
+    override val lock: AndroidLock,
 ) : Platform {
     override val calendar = AndroidCalendar(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
@@ -55,7 +56,10 @@ class AndroidPlatform(
                 )
             }
         }
-        return { launcher.launch(arrayOf("*/*")) }
+        return {
+            lock.waitForAnswer()
+            launcher.launch(arrayOf("*/*"))
+        }
     }
 
     @Composable
@@ -76,6 +80,7 @@ class AndroidPlatform(
         }
         return { name, bytes ->
             content = bytes
+            lock.waitForAnswer()
             launcher.launch(name)
         }
     }
