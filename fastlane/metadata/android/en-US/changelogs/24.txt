@@ -1,0 +1,2 @@
+• The “Done” button of a reminder asks for the values before completing, if the action notes any. The rest is completed with one touch, as before.
+• Connection with a game on the same phone, in Settings, Features. It is off at first. The game only gets how many things you did each day by level and by the tags you choose, encrypted and without internet.

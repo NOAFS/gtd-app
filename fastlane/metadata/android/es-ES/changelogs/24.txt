@@ -1,0 +1,2 @@
+• El botón «Hecho» de un aviso pregunta los valores antes de completar, si la acción los anota. Lo demás se completa con un toque, como hasta ahora.
+• Conexión con un juego del mismo teléfono, en Ajustes, Funciones. Viene apagada. El juego solo recibe cuántas cosas hiciste cada día por nivel y por las etiquetas que elijas, cifrado y sin internet.
