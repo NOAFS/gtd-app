@@ -65,10 +65,6 @@ jobs:
           python -m wsgidav.server.server_cli --config dav.yaml > dav.log 2>&1 &
           sleep 5
           PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
-      - name: A notification of Windows
-        run: |
-          java -cp "program/Urdimbre/app/*" tools/WindowsNotice.java 2>&1 | tee notice.txt
-          test "${PIPESTATUS[0]}" = 0
       - name: Bring data that a version without encryption left, also cutting it off halfway
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -76,6 +72,10 @@ jobs:
           gh release download v0.3.21 -p "*-windows.zip" -D released
           powershell -Command "Expand-Archive released/*-windows.zip released"
           PYTHONIOENCODING=utf-8 python -u tools/desktop-upgrade-test.py released/Urdimbre/Urdimbre.exe program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee upgrade.txt
+      - name: A notification of Windows
+        run: |
+          java -cp "program/Urdimbre/app/*" tools/WindowsNotice.java 2>&1 | tee notice.txt
+          test "${PIPESTATUS[0]}" = 0
       - name: Say the result where it can be read without downloading anything
         if: always()
         run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt notice.txt upgrade.txt

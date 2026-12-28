@@ -57,6 +57,7 @@ public class WindowsNotice {
         Thread.sleep(10_000);
         list(robot);
         photograph(robot, "windows-list.png");
+        press(robot, KeyEvent.VK_ESCAPE);
         if (!isKept("Llamar al dentista")) throw new IllegalStateException("Windows has not received the reminder");
         notices.close();
         Thread.sleep(1_000);
