@@ -206,8 +206,7 @@ widget=$("$adb" shell dumpsys appwidget | grep -oE '\] id=[0-9]+' | grep -oE '[0
 configure() { "$adb" shell am start -W -a android.appwidget.action.APPWIDGET_CONFIGURE -n $app/gtd.app.WidgetActivity --ei appWidgetId "$widget" | grep -E 'Status|Error' || true; }
 configure
 shows look 'Look of the widget'
-"$adb" shell input swipe 500 1800 500 800 1000
-shows look-shadow 'Strong'
+goes_down_to look-shadow 'Strong'
 touch_text look-shadow Strong
 "$adb" exec-out screencap -p > build/phone/look.png
 echo "PICTURE look $(base64 -w 0 build/phone/look.png)"

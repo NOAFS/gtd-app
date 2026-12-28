@@ -13,17 +13,6 @@ asks_unknown() {
 }
 # FLAG_ACTIVITY_CLEAR_TASK and NEW_TASK, so that it does it again each time.
 game() { "$adb" shell am start -W -f 0x10008000 -n $app.test/gtd.app.FakeGameActivity --es do "$1" | grep -E 'Status|Error' || true; sleep 2; }
-# Goes down until a text is on the screen.
-goes_down_to() {
-  for _ in 1 2 3 4 5; do
-    look "$1"
-    # What is further down can be in the list too, without a place.
-    ! grep -oP "<node[^>]* text=\"[^\"]*$2[^>]*" "build/phone/$1.xml" | grep -qvF 'bounds="[0,0][0,0]"' || break
-    "$adb" shell input swipe 500 1500 500 800 500
-    sleep 1
-  done
-  shows "$1" "$2"
-}
 
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 echo "Off, there is nobody to call"
