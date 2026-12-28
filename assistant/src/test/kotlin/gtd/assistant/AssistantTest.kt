@@ -10,7 +10,6 @@ import gtd.core.Entity
 import gtd.core.Goal
 import gtd.core.Period
 import gtd.core.Project
-import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.Record
 import gtd.core.RecordType
@@ -335,7 +334,7 @@ class SessionTest {
     private fun session(home: File, open: (Account) -> RemoteFolder = { folder }, now: () -> Long = System::currentTimeMillis) =
         Session(home, open, now) { files -> DataKey(files) { FileKey(files, "data-system.key") } }
 
-    private fun connected(home: File) = session(home).also { session ->
+    private fun connected(home: File, session: Session = session(home)) = session.also { session ->
         assertNull(phoneSync.create(account, "una clave larga de prueba").problem)
         session.use { _, sync -> assertNull(sync.join(account, "una clave larga de prueba").problem) }
     }
@@ -461,60 +460,6 @@ class SessionTest {
         home.deleteRecursively()
     }
 
-    /** What the versions until 0.3.23 kept: the same, without encryption and with another name for the secrets. */
-    private fun oldHome(): File {
-        val home = Files.createTempDirectory("gtd").toFile()
-        val secretFile = File(home, "secret.json")
-        assertNull(phoneSync.create(account, "una clave larga de prueba").problem)
-        Database(BundledSQLiteDriver(), File(home, "gtd.db").path, System::currentTimeMillis).use { db ->
-            val secrets = object : SecretStore {
-                override fun load() = if (secretFile.exists()) secretFile.readText() else null
-                override fun save(secret: String?) = secretFile.writeText(secret!!)
-            }
-            assertNull(Sync(db, secrets, open = { folder }).join(account, "una clave larga de prueba").problem)
-            db.write { put(Proposal("old", day, name = "Comprar pintura")) }
-        }
-        File(home, "settings.json").writeText("""{"privatePlaces":["health"],"token":"t"}""")
-        return home
-    }
-
-    private fun filesThatSay(home: File, text: String) = home.walk().filter { it.isFile && text in it.readText(Charsets.ISO_8859_1) }.map { it.name }.toList()
-
-    @Test
-    fun `what an earlier version kept is encrypted, and it goes on connected`() {
-        val home = oldHome()
-        val secrets = File(home, "secret.json").readText()
-        assertTrue(filesThatSay(home, "Pintar").isNotEmpty())
-        assertEquals(listOf("secret.json"), filesThatSay(home, secrets))
-        val session = session(home)
-        assertTrue(session.isConnected)
-        val all = session.call("list_actions", json("""{"status":"all"}"""), "").toString()
-        assertTrue("Pintar" in all)
-        assertFalse("médico" in all, "What was hidden is still hidden")
-        assertEquals(1, (session.call("list_proposals", json("{}"), "").getValue("proposals") as JsonArray).size)
-        assertFalse("warning" in session.call("propose_action", json("""{"name":"Otra"}"""), ""))
-        phoneSync.sync()
-        assertEquals(2, phone.snapshot.proposals.size, "What had not been sent is not lost")
-        for (text in listOf("Pintar", "Comprar pintura", secrets)) assertEquals(emptyList(), filesThatSay(home, text), text)
-        assertFalse(File(home, "secret.json").exists())
-        home.deleteRecursively()
-    }
-
-    @Test
-    fun `cut off between the data and the secrets, it goes on the next time`() {
-        val home = oldHome()
-        val kept = File(home, "secret.json").readText()
-        session(home).use { _, _ -> }
-        // As if the light had gone just before deleting it, and before writing the new one.
-        for (isWritten in listOf(true, false)) {
-            File(home, "secret.json").writeText(kept)
-            if (!isWritten) File(home, "sync.secret").delete()
-            assertFalse("warning" in session(home).call("propose_action", json("""{"name":"$isWritten"}"""), ""))
-            assertFalse(File(home, "secret.json").exists())
-        }
-        home.deleteRecursively()
-    }
-
     @Test
     fun `without the key it says what to do, and connecting again is enough`() {
         val home = Files.createTempDirectory("gtd").toFile()
@@ -533,6 +478,7 @@ class SessionTest {
     @Test
     fun `leaves an example for the test with real programs`() {
         val home = File(System.getProperty("example") ?: return)
-        connected(home)
+        // With the key where the program itself will look for it.
+        connected(home, Session(home, { folder }))
     }
 }

@@ -91,3 +91,14 @@ at_text() {
   if [ -n "${3:-}" ]; then "$adb" shell input swipe $place $place 1200; else "$adb" shell input tap $place; fi
   sleep 2
 }
+# Goes down until a text is on the screen.
+goes_down_to() {
+  for _ in 1 2 3 4 5; do
+    look "$1"
+    # What is further down can be in the list too, without a place.
+    ! grep -oP "<node[^>]* text=\"[^\"]*$2[^>]*" "build/phone/$1.xml" | grep -qvF 'bounds="[0,0][0,0]"' || break
+    "$adb" shell input swipe 500 1500 500 800 500
+    sleep 1
+  done
+  shows "$1" "$2"
+}

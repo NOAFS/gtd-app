@@ -41,15 +41,13 @@ Nobody can recover a password. The **recovery key**, 14 groups of 4 letters and 
 key of the data: it opens them without the password and without the system, also in another computer. Without either,
 "Start again" sets the data aside, encrypted, in `aside-<time>`, and opens the program empty, to connect it again.
 
-### Coming from a version that did not encrypt
+### Coming from a version before 0.3.22
 
-The first time, the program encrypts what there is, copies included. The earlier file is the good one until everything
-has been copied and compared, and then a single transaction empties it, so whatever moment it is cut off, the next
-opening goes on. The emptied `data/gtd.db` stays, so that an earlier version says that the data are newer instead of
-opening an empty program: to go back, that version needs an empty folder and to connect again.
+Those did not encrypt the data, and since 0.3.27 the program does not look at what they left. Open
+[0.3.26](https://github.com/NOAFS/gtd-app/releases/tag/v0.3.26) once first, which encrypts it. Without that, the
+program opens empty, `data/gtd.db` stays as it was, and connecting again brings what is in the server.
 
-What it cannot do is erase what the disk kept of the earlier files, above all in an SSD, nor the folders `damaged-*`
-that earlier versions put aside. For that, encrypt the whole disk.
+### The assistant
 
 The assistant (`assistant`) is another program, with a copy of the data and a key of its own, encrypted in the same way. A password
 on opening does not cover it, because nobody is there to write it.

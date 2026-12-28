@@ -1,0 +1,1 @@
+• More tasks fit in the widget: the time, the duration and the rest can go beside the name, appear without the duration, or not appear. It is in Settings, Look and language, Look of the widget. With “Closer rows” it takes the least space.

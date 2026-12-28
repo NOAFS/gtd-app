@@ -4,7 +4,6 @@
 
 Needs `pip install mcp`. Before it:
   ./gradlew :assistant:installDist :assistant:test --tests '*SessionTest*' -Pexample=<an empty folder>
-The example can also be from the tests of an earlier version, which did not encrypt it.
 Usage: assistant-test.py <that folder>"""
 import asyncio
 import sys
@@ -45,7 +44,6 @@ async def main():
     for file in home.rglob("*"):
         if file.is_file() and file.name != "lock":
             assert not any(word in file.read_bytes() for word in (b"Pintar", b"Propuesta")), file
-    assert not (home / "secret.json").exists()
     where = "a file" if (home / "data-system.key").exists() else "the keyring"
     if WINDOWS:
         assert (home / "data-system.key").stat().st_size > 32, "Windows does not protect the key"

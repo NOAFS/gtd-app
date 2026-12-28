@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.desktop
 
+import gtd.data.Copies
 import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.RemoteFolder
@@ -65,10 +66,9 @@ class Program(
     notices: Notices = systemNotices(),
     open: (Account) -> RemoteFolder = { WebDavFolder(it) },
 ) {
-    private val files = EncryptedFiles(home.data, key)
-    private val copies = files.copies
-    private val opened = files.open(home.installation())
-    private val kept: SecretStore = secrets ?: DesktopSecrets(home, DerivedKey(key)).also { it.adopt(DesktopSecrets(home)) }
+    private val copies = Copies(EncryptedDriver(key), home.data, EncryptedFiles.NAME, System::currentTimeMillis)
+    private val opened = copies.open(home.installation())
+    private val kept: SecretStore = secrets ?: DesktopSecrets(home, DerivedKey(key))
     private val db: Database = opened.db
 
     /** The day of the copy in use, if the file was damaged. */
@@ -94,7 +94,6 @@ class Program(
     val reminders = DesktopReminders(store, notices, bring = { background.bring(BRING_LIMIT) })
 
     init {
-        if (sync.status.isOn) store.keepOwn()
         store.remindAndShowAppointmentsByDefault()
         store.onRemindersChanged = reminders::update
         db.listen {

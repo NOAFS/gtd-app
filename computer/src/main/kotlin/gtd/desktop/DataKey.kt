@@ -70,7 +70,7 @@ class DataKey @JvmOverloads constructor(private val home: Home, private val keep
         }
     }
 
-    /** For data that are not there yet, or that an earlier version left without encryption. */
+    /** For data that may not be there yet. */
     fun openOrCreate(): ByteArray? = when {
         exists -> open()
         File(home.data, EncryptedFiles.NAME).exists() -> throw KeyLost()

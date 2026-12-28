@@ -1,0 +1,1 @@
+• En el widget caben más tareas: la hora, la duración y lo demás pueden ir al lado del nombre, salir sin la duración o no salir. Está en Ajustes, Aspecto e idioma, Aspecto del widget. Con «Filas más juntas» es como menos ocupa.

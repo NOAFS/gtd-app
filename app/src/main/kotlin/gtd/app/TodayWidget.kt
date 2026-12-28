@@ -58,10 +58,12 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import gtd.ui.PhoneColors
@@ -103,6 +105,9 @@ internal class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
     val line = of { line }
 }
 
+/** Of the circle, which is what makes a line high. */
+private val WidgetLook.rowHeight: Int get() = if (isSmallest) 30 else if (isTight) 36 else 48
+
 /**
  * Today on the home screen. A touch on the circle completes, and another one takes it back. What is
  * completed stays in its place for a moment, because Android moves the lines of a widget at once.
@@ -132,11 +137,11 @@ class TodayWidget : GlanceAppWidget() {
             val left = groups.filter { it.isAsked }.sumOf { it.count }
             Letters(
                 context, colors, if (left == 0) t("Hoy", "Today") else t("Hoy · $left", "Today · $left"), { ink }, 16, isBold = true,
-                modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isTight) 6.dp else 12.dp).clickable(openApp),
+                modifier = GlanceModifier.defaultWeight().padding(horizontal = 12.dp, vertical = if (look.isSmallest) 2.dp else if (look.isTight) 6.dp else 12.dp).clickable(openApp),
             )
             Icon(
                 R.drawable.ic_plus, R.drawable.ic_plus_shadow, t("Capturar", "Capture"), colors,
-                actionStartActivity(Intent(context, MainActivity::class.java).setAction(MainActivity.CAPTURE)),
+                actionStartActivity(Intent(context, MainActivity::class.java).setAction(MainActivity.CAPTURE)), if (look.isSmallest) 36 else 48,
             )
         }
         if (groups.isEmpty()) {
@@ -158,7 +163,7 @@ class TodayWidget : GlanceAppWidget() {
     @Composable
     private fun Title(context: Context, group: WidgetGroup, isOpen: Boolean, look: WidgetLook, colors: Palette) = Row(
         GlanceModifier.fillMaxWidth().clickable(actionRunCallback<Fold>(actionParametersOf(GROUP to group.name)))
-            .padding(start = 12.dp, end = 12.dp, top = if (look.isTight) 6.dp else 12.dp, bottom = if (look.isTight) 4.dp else 8.dp)
+            .padding(start = 12.dp, end = 12.dp, top = if (look.isSmallest) 3.dp else if (look.isTight) 6.dp else 12.dp, bottom = if (look.isSmallest) 1.dp else if (look.isTight) 4.dp else 8.dp)
             .semantics { contentDescription = if (isOpen) t("${group.title}, abierto", "${group.title}, open") else t("${group.title}, cerrado", "${group.title}, closed") },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -173,17 +178,20 @@ class TodayWidget : GlanceAppWidget() {
     @Composable
     private fun Part(context: Context, title: String, rows: List<WidgetRow>, look: WidgetLook, colors: Palette, openApp: Action) = Letters(
         context, colors, "$title · ${rows.count { !it.isDone }}", { quiet }, 12,
-        modifier = GlanceModifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (look.isTight) 4.dp else 8.dp, bottom = if (look.isTight) 0.dp else 2.dp).clickable(openApp),
+        modifier = GlanceModifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (look.isSmallest) 1.dp else if (look.isTight) 4.dp else 8.dp, bottom = if (look.isTight) 0.dp else 2.dp).clickable(openApp),
     )
 
     @Composable
     private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, openApp, look.isTight)
+            if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, openApp, look.rowHeight)
             else if (row.asks) Ask(context, row, look, colors)
             else Check(row, look, colors)
-            Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(openApp)) {
-                Letters(context, colors, row.title, { if (row.isDone) quiet else ink }, 15, isCrossedOut = row.isDone, maxLines = if (look.isTight) 1 else 2, note = row.note)
+            val ink: Palette.() -> ColorProvider = { if (row.isDone) quiet else ink }
+            if (look.isOneLine) Row(GlanceModifier.defaultWeight().padding(end = 12.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
+                Letters(context, colors, row.title, ink, 15, isCrossedOut = row.isDone, note = look.noteOf(row), isNoteBeside = true, modifier = GlanceModifier.defaultWeight())
+            } else Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(openApp)) {
+                Letters(context, colors, row.title, ink, 15, isCrossedOut = row.isDone, maxLines = if (look.isTight) 1 else 2, note = look.noteOf(row))
             }
         }
         Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.line)) {}
@@ -198,8 +206,8 @@ class TodayWidget : GlanceAppWidget() {
         val description = if (row.isDone) t("Hecho: ${row.title}. Deshacer", "Done: ${row.title}. Undo") else t("Completar ${row.title}", "Complete ${row.title}")
         val onTouch = actionRunCallback<Touch>(actionParametersOf(ACTION to row.actionId, WAS_DONE to row.isDone))
         val shadow = if (row.isDone) R.drawable.ic_circle_done_shadow else R.drawable.ic_circle_shadow
-        if (SDK_INT < S) return Icon(if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, shadow, description, colors, onTouch, look.isTight)
-        Box(GlanceModifier.size(width = 48.dp, height = if (look.isTight) 36.dp else 48.dp), contentAlignment = Alignment.Center) {
+        if (SDK_INT < S) return Icon(if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, shadow, description, colors, onTouch, look.rowHeight)
+        Box(GlanceModifier.size(width = 48.dp, height = look.rowHeight.dp), contentAlignment = Alignment.Center) {
             Shadow(shadow, colors, GlanceModifier.size(24.dp))
             CheckBox(
                 row.isDone, onTouch, GlanceModifier.semantics { contentDescription = description },
@@ -216,12 +224,12 @@ class TodayWidget : GlanceAppWidget() {
     private fun Ask(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette) = Icon(
         if (row.isDone) R.drawable.ic_circle_done else R.drawable.ic_circle, if (row.isDone) R.drawable.ic_circle_done_shadow else R.drawable.ic_circle_shadow,
         if (row.isDone) t("Hecho: ${row.title}. Cambiar lo anotado", "Done: ${row.title}. Change what was noted") else t("Completar ${row.title}", "Complete ${row.title}"),
-        colors, actionStartActivity(NotingActivity.intent(context, row.actionId)), look.isTight,
+        colors, actionStartActivity(NotingActivity.intent(context, row.actionId)), look.rowHeight,
     )
 
     @Composable
-    private fun Icon(image: Int, shadow: Int, description: String, colors: Palette, onClick: Action, isTight: Boolean = false) = Box(
-        GlanceModifier.size(width = 48.dp, height = if (isTight) 36.dp else 48.dp).clickable(onClick), contentAlignment = Alignment.Center,
+    private fun Icon(image: Int, shadow: Int, description: String, colors: Palette, onClick: Action, height: Int) = Box(
+        GlanceModifier.size(width = 48.dp, height = height.dp).clickable(onClick), contentAlignment = Alignment.Center,
     ) { Drawing(image, shadow, description, colors, { accent }, GlanceModifier.size(24.dp)) }
 
     @Composable
@@ -248,16 +256,20 @@ class TodayWidget : GlanceAppWidget() {
         isCrossedOut: Boolean = false,
         maxLines: Int = 1,
         note: String? = null,
+        /** After the text, at the end of its line, instead of below. It has to be in a row. */
+        isNoteBeside: Boolean = false,
         modifier: GlanceModifier = GlanceModifier,
     ) {
         val halo = colors.halo
         if (halo == null) {
             Text(text, modifier, TextStyle(colors.color(), size.sp, if (isBold) FontWeight.Bold else null, textDecoration = if (isCrossedOut) TextDecoration.LineThrough else null), maxLines = maxLines)
-            note?.let { Text(it, modifier, TextStyle(colors.quiet, NOTE_SIZE.sp), maxLines = 1) }
+            // A long note leaves most of the line to the name.
+            val beside = GlanceModifier.padding(start = 8.dp).let { if (note != null && note.length > LONG_NOTE) it.width(NOTE_WIDTH.dp) else it }
+            note?.let { Text(it, if (isNoteBeside) beside else modifier, TextStyle(colors.quiet, NOTE_SIZE.sp, textAlign = if (isNoteBeside) TextAlign.End else null), maxLines = 1) }
             return
         }
         val shadow = shadowOf(context, halo, colors.shadow)
-        val views = RemoteViews(context.packageName, R.layout.widget_text_shadow).apply {
+        val views = RemoteViews(context.packageName, if (isNoteBeside) R.layout.widget_line_shadow else R.layout.widget_text_shadow).apply {
             setTextViewText(
                 R.id.widget_text,
                 SpannableString(text).apply {
@@ -317,6 +329,10 @@ class TodayWidget : GlanceAppWidget() {
 
     companion object {
         private const val NOTE_SIZE = 12
+        /** In letters. From here on, a note beside the name takes [NOTE_WIDTH] and is cut. */
+        private const val LONG_NOTE = 20
+        /** The same as in widget_line_shadow. */
+        private const val NOTE_WIDTH = 130
         private val oneAtATime = Mutex()
 
         /** The only shadow that can be sent to the home screen, which has to come from a style. */

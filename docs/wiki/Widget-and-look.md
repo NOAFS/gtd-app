@@ -12,7 +12,7 @@ When you put it there, its look opens, to choose it at once.
 - Touch **+** to note something.
 - If the action notes values, it asks for them over the home screen, without opening the app.
 
-In Settings, **Look and language**, **Look of the widget**, choose whether it has groups, how close the rows are, the colours, the shadow of the letters
+In Settings, **Look and language**, **Look of the widget**, choose whether it has groups, how close the rows are, whether the time and the duration go below the name, beside it or nowhere, the colours, the shadow of the letters
 and how much the wallpaper shows through. Each widget has its own look.
 
 ## The look of the app

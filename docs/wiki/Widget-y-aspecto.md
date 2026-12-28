@@ -12,7 +12,7 @@ Al colocarlo se abre su aspecto, para elegirlo en el momento.
 - Toca **+** para apuntar algo.
 - Si la acción anota valores, te los pregunta sobre la pantalla de inicio, sin abrir la app.
 
-En Ajustes, **Aspecto e idioma**, **Aspecto del widget**, elige si lleva grupos, lo juntas que van las filas, los colores, la sombra de la letra
+En Ajustes, **Aspecto e idioma**, **Aspecto del widget**, elige si lleva grupos, lo juntas que van las filas, si la hora y la duración van debajo del nombre, al lado o no salen, los colores, la sombra de la letra
 y cuánto se ve el fondo de pantalla. Cada widget tiene su propio aspecto.
 
 ## El aspecto de la app

@@ -126,30 +126,31 @@ class DesktopTest {
     @Test
     fun `secrets are kept with what this system offers`() {
         val home = home("a")
-        val secrets = DesktopSecrets(home)
+        val keeper = { systemKeeper(home, "sync.key", home.folder.path) }
+        val secrets = DesktopSecrets(home, keeper())
         assertNull(secrets.load())
         secrets.save("contraseña")
         secrets.save("contraseña 2")
         assertFalse("contraseña" in home.file("sync.secret").readText())
-        assertEquals("contraseña 2", DesktopSecrets(home).load())
+        assertEquals("contraseña 2", DesktopSecrets(home, keeper()).load())
         println("The key is " + if (isWindows) "protected by Windows" else if (home.file("sync.key").exists()) "in a file" else "in the keyring")
         if (System.getenv("GTD_EXPECT_KEYRING") != null) assertFalse(home.file("sync.key").exists())
         secrets.save(null)
-        assertNull(DesktopSecrets(home).load())
+        assertNull(DesktopSecrets(home, keeper()).load())
         assertFalse(home.file("sync.key").exists())
         // Without any keyring, asking for it fails.
-        assertNull(runCatching { systemKeeper(home).load() }.getOrNull())
+        assertNull(runCatching { keeper().load() }.getOrNull())
     }
 
     @Test
     fun `losing the key is said, and connecting again works`() {
         val home = home("a")
-        DesktopSecrets(home, FileKey(home)).save("uno")
+        DesktopSecrets(home, FileKey(home, "sync.key")).save("uno")
         home.file("sync.key").delete()
-        val secrets = DesktopSecrets(home, FileKey(home))
+        val secrets = DesktopSecrets(home, FileKey(home, "sync.key"))
         assertFailsWith<UnreadableSecrets> { secrets.load() }
         secrets.save("dos")
-        assertEquals("dos", DesktopSecrets(home, FileKey(home)).load())
+        assertEquals("dos", DesktopSecrets(home, FileKey(home, "sync.key")).load())
     }
 
     @Test
@@ -162,8 +163,8 @@ class DesktopTest {
                 override fun delete() = error("locked")
             }
             val key = ByteArray(32) { it.toByte() }
-            KeyringOrFile(broken, FileKey(home)).save(key)
-            assertContentEquals(key, KeyringOrFile(broken, FileKey(home)).load())
+            KeyringOrFile(broken, FileKey(home, "sync.key")).save(key)
+            assertContentEquals(key, KeyringOrFile(broken, FileKey(home, "sync.key")).load())
         }
     }
 
@@ -211,7 +212,7 @@ class DesktopTest {
         val phone = Program(home("phone"), MemorySecrets()) { server }
         assertNull(phone.sync.create(account, password).problem)
         val here = home("computer")
-        fun open() = Program(here, DesktopSecrets(here, FileKey(here))) { server }
+        fun open() = Program(here, DesktopSecrets(here, FileKey(here, "sync.key"))) { server }
         open().run {
             assertNull(sync.join(account, password).problem)
             store.capture("Antes", due = store.today)
@@ -240,7 +241,7 @@ class DesktopTest {
     @Test
     fun `coming back to the window does not ask for the keyring again`() {
         val home = home("a")
-        DesktopSecrets(home, FileKey(home)).save("algo")
+        DesktopSecrets(home, FileKey(home, "sync.key")).save("algo")
         var asked = 0
         val locked = object : KeyKeeper {
             override fun load(): ByteArray? { asked++; error("locked") }
@@ -349,7 +350,7 @@ class DesktopTest {
         assertNull(phone.sync.moveTo("Datos/Mis cosas/Urdimbre").problem)
 
         val here = home("computer")
-        fun secrets() = DesktopSecrets(here, FileKey(here))
+        fun secrets() = DesktopSecrets(here, FileKey(here, "sync.key"))
         var computer = Program(here, secrets(), open = open)
         var control = ServerSync(computer.sync, computer.tasks, computer.connection)
         control.connect(account.url, account.user, account.password, "Urdimbre")
@@ -504,7 +505,7 @@ class DesktopTest {
         val account = Account(url, user, key, "prueba-${System.nanoTime()}")
         val open = { it: Account -> WebDavFolder(it, requireHttps = false) }
         val phone = Program(home("phone"), MemorySecrets(), open = open)
-        val computer = Program(home("computer"), DesktopSecrets(home("computer")), open = open)
+        val computer = Program(home("computer"), open = open)
         phone.store.capture("Regar las plantas")
         assertNull(phone.sync.create(account, password).problem)
         assertEquals(Problem.WrongPassword, computer.sync.join(account, "otra que no es").problem)

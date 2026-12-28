@@ -293,7 +293,7 @@ internal const val MANY_TASKS = 40
 
 fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
 
-internal fun noteOf(p: Pending, day: LocalDate): String? {
+internal fun noteOf(p: Pending, day: LocalDate, withDuration: Boolean = true): String? {
     val times = p.occasion?.times ?: 1
     val steps = p.action.steps.values
     return listOfNotNull(
@@ -304,6 +304,6 @@ internal fun noteOf(p: Pending, day: LocalDate): String? {
         usualText(p.action),
         t("${steps.count { it.done }} de ${steps.size} pasos", "${steps.count { it.done }} of ${steps.size} steps")
             .takeIf { steps.isNotEmpty() },
-        p.action.minutes?.let(::duration),
+        p.action.minutes?.takeIf { withDuration }?.let(::duration),
     ).joinToString(" · ").ifEmpty { null }
 }
