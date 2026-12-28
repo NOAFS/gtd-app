@@ -1,0 +1,2 @@
+• Minimum day: what is not essential stays in “Paused”, as in a rest. It gives no reminders, takes no points away and you can mark it.
+• When you connect a phone, it looks for the folder with your data if you had moved it.
