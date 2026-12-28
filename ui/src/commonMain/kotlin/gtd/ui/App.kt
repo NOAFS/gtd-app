@@ -203,6 +203,7 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     Route.Trash -> TrashScreen(ui)
     Route.Import -> ImportScreen(ui)
     Route.Sync -> SyncScreen(ui)
+    Route.Copies -> CopiesScreen(ui)
     Route.Tasks -> TasksScreen(ui)
     Route.Days -> DaysScreen(ui)
     Route.Game -> GameScreen(ui)

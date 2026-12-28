@@ -5,17 +5,21 @@ import gtd.data.Database
 import gtd.sync.Account
 import gtd.sync.RemoteFolder
 import gtd.sync.Connection
+import gtd.sync.PeriodicCopies
 import gtd.sync.SecretStore
 import gtd.sync.Sync
 import gtd.sync.WebDavFolder
 import gtd.tasks.ServerCalendars
 import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
+import gtd.ui.CopiesControl
+import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
 import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toKotlinLocalDateTime
 
@@ -74,7 +78,19 @@ class Program(
     val connection = Connection((kept as? DesktopSecrets)?.connecting ?: NotKept)
     val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
     val calendars = ServerCalendars({ sync.account })
-    val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopy, afterwards = tasks::update)
+    val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopies, afterwards = tasks::update)
+
+    /** The copies that go out of the program. */
+    val outside = CopiesControl(
+        sync.periodicCopies(
+            object : PeriodicCopies.Memory {
+                override var text
+                    get() = db.local("copies")
+                    set(value) = db.setLocal("copies", value)
+            },
+        ) { ComputerFolder(File(it.id)) },
+        Dispatchers.IO,
+    )
     val reminders = DesktopReminders(store, notices, bring = { background.bring(BRING_LIMIT) })
 
     init {
@@ -91,6 +107,11 @@ class Program(
 
     private fun makeCopy() {
         runCatching { copies.tidy(db, store.today) }.onFailure { println("The daily copy failed: $it") }
+    }
+
+    private fun makeCopies() {
+        makeCopy()
+        outside.update()
     }
 
     fun close() {

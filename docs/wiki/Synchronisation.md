@@ -5,7 +5,7 @@ server keeps files that it cannot read. The app works the same without it.
 
 ## The first device
 
-1. In Settings, **Data and copies**, **Synchronisation and copies**, write the address of your Nextcloud and touch **Connect**.
+1. In Settings, **Data and copies**, **Synchronisation**, write the address of your Nextcloud and touch **Connect**.
 2. The browser opens. Log in, accept, and come back to the app.
 3. Choose the folder, if you do not like the one it offers.
 4. Write the **encryption password** down on paper. The app suggests six random words.

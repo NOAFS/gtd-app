@@ -39,8 +39,16 @@ import gtd.core.GameVillage
 import gtd.core.Goal
 import gtd.core.Settings
 import gtd.core.Tag
+import gtd.sync.CopyLock
+import gtd.sync.CopyPlace
+import gtd.sync.CopyPlan
+import gtd.sync.CopyRate
+import gtd.sync.CopyServer
+import gtd.sync.PeriodicCopies
 import gtd.sync.PostQuantum
 import gtd.sync.Problem
+import gtd.sync.RemoteFile
+import gtd.sync.RemoteFolder
 import gtd.sync.SyncException
 import gtd.sync.SyncResult
 import kotlin.test.Test
@@ -49,8 +57,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 
 /** What each person sets, and what the app shares with the phone and with other places. */
 @OptIn(ExperimentalTestApi::class)
@@ -67,7 +77,7 @@ class SettingsTest : PhoneTest() {
         override suspend fun resume() = Unit
         override fun openBrowserAgain(openBrowser: (String) -> Unit) = Unit
         override fun cancelConnecting() { view = view.copy(connecting = null) }
-        override suspend fun folders(path: String) = if (path.isEmpty()) listOf("Datos", "Fotos") else emptyList()
+        override suspend fun folders(path: String) = if (path.isEmpty()) listOfNotNull("Datos", "Fotos", "Urdimbre".takeIf { view.place != null }) else emptyList()
         private fun inside(path: String) = if (path.isEmpty()) "Urdimbre" else "$path/Urdimbre"
         override suspend fun chooseFolder(path: String) { view = view.copy(connecting = view.connecting?.copy(folder = inside(path))) }
         override suspend fun moveTo(path: String): SyncResult {
@@ -251,6 +261,112 @@ class SettingsTest : PhoneTest() {
                 store.keepOwn()
             }
             assertEquals(Look.LIGHT to "DARK", store.look to store.data.settings.look)
+        }
+    }
+
+    /** A folder that can be taken away, as a card. */
+    private class Card : RemoteFolder {
+        val files = sortedMapOf<String, ByteArray>()
+        var isIn = true
+        override val serverTime = null
+        override fun list(path: String): List<RemoteFile> = if (isIn) files.map { RemoteFile(it.key, false, it.value.size.toLong(), null) } else throw SyncException(Problem.AccessDenied)
+        override fun get(path: String) = files[path]
+        override fun create(path: String, bytes: ByteArray) = files.put(path, bytes) == null
+        override fun delete(path: String) { files.remove(path) }
+        override fun makeFolder(path: String) { list() }
+        override fun deleteIfEmpty() = Unit
+    }
+
+    @Test fun copiesGoWhereThePersonSays() {
+        sample()
+        val card = Card()
+        val server = Card()
+        var now = 1_773_219_600_000
+        var plan: CopyPlan? = null
+        val passwords = ArrayList<String>()
+        val memory = object : PeriodicCopies.Memory { override var text: String? = null }
+        val copies = CopiesControl(
+            PeriodicCopies(
+                memory, { CopyServer("ana", "Urdimbre") { server } }, { card }, { passwords += it; CopyLock("public", "locked") },
+                { ByteArray(9) }, { "abc${now % 997}" }, { now }, { TimeZone.UTC },
+            ),
+            Dispatchers.Unconfined,
+        ) { plan = it }
+        val sync = FakeSync(folderHasData = true)
+        phone(platform = object : Platform.Bare() {
+            override val sync = sync
+            override val copies = copies
+            @Composable override fun rememberFolderPicker(onPicked: (CopyPlace.Device?) -> Unit): () -> Unit = { onPicked(CopyPlace.Device("card", "Documentos")) }
+        }) {
+            nav.open(Route.SettingsOf(SettingsPart.DATA))
+            waitForIdle()
+            onNodeWithText("Periódicas: apagadas").performScrollTo()
+            shot("data")
+            touch("Copias de seguridad")
+            onNodeWithText("Empezar a hacer copias").assertDoesNotExist()
+            shot("copies-off")
+            touch("Dónde")
+            onNodeWithText("conéctalo antes", substring = true).assertExists()
+            onNodeWithText("Tu servidor").assertDoesNotExist()
+            shot("copies-where")
+            touch("Una carpeta de este teléfono")
+            onNodeWithText("Este teléfono: Documentos").assertExists()
+            touch("Cada cuánto")
+            touch("Cada día")
+            onNodeWithText("La he apuntado en papel").performScrollTo().performClick()
+            shot("copies-password")
+            onNodeWithText("Empezar a hacer copias").performScrollTo().performClick()
+            waitForIdle()
+            onNodeWithText("Encendidas").assertExists()
+            shot("copies-on")
+            runOnIdle {
+                assertEquals(CopyPlan(CopyPlace.Device("card", "Documentos"), CopyRate.DAILY), plan)
+                assertEquals(listOf("uno dos tres cuatro cinco seis"), passwords)
+                assertEquals(1, card.files.size)
+                // Once it synchronises, it can go to the server, with the same password.
+                sync.view = SyncView("ana en nube.example.org", lastSuccess = 0, folder = "Urdimbre")
+            }
+            touch("Dónde")
+            touch("Tu servidor")
+            touch("Urdimbre")
+            onNodeWithText("Elegir esta").assertIsNotEnabled()
+            onNodeWithText("Aquí están los datos sincronizados", substring = true).assertExists()
+            touch("↑ Subir un nivel")
+            touch("Datos")
+            onNodeWithText("Estará en: Datos / Urdimbre-copias").assertExists()
+            shot("copies-server")
+            touch("Elegir esta")
+            onNodeWithText("Tu servidor: Datos/Urdimbre-copias").assertExists()
+            touch("Copias que se guardan")
+            onNode(hasSetTextAction()).performTextReplacement("0")
+            onNodeWithText("Aceptar").assertIsNotEnabled()
+            onNode(hasSetTextAction()).performTextReplacement("7")
+            touch("Aceptar")
+            runOnIdle {
+                assertEquals(CopyPlan(CopyPlace.Server("Datos/Urdimbre-copias"), CopyRate.DAILY, 7), plan)
+                assertEquals(1 to 1, card.files.size to server.files.size)
+                assertEquals(1, passwords.size)
+            }
+            touch("Dónde")
+            touch("Una carpeta de este teléfono")
+            runOnIdle { card.isIn = false }
+            onNodeWithText("Hacer una copia ahora").performScrollTo().performClick()
+            onNodeWithText("No se puede escribir en la carpeta «Documentos»", substring = true).assertExists()
+            shot("copies-failed")
+            // Today says it only if it lasts.
+            runOnIdle { nav.open(Tab.TODAY) }
+            onNodeWithText("Sin copia de seguridad desde", substring = true).assertDoesNotExist()
+            runOnIdle {
+                now += 5 * 24 * 60 * 60_000L
+                copies.update()
+            }
+            shot("copies-late")
+            onNodeWithText("Sin copia de seguridad desde", substring = true).performClick()
+            onNodeWithText("Dejar de hacer copias").performScrollTo().performClick()
+            touch("Dejar de hacerlas")
+            waitForIdle()
+            onNodeWithText("Apagadas").assertExists()
+            runOnIdle { assertNull(plan) }
         }
     }
 

@@ -17,8 +17,20 @@ te gusta el resultado, **Quitar lo que importé** lo lleva a la papelera.
 | Copia | Cómo |
 | --- | --- |
 | **Diaria, semanal y mensual, en el aparato** | Sola, por si los datos se dañan: la app abre la más nueva que esté bien. Se va si desinstalas la app |
-| **Cifrada, en un archivo** | **Sincronización y copias**, **Guardar una copia cifrada**. Pide una contraseña: sin ella, la copia no se puede abrir |
+| **Periódica, fuera de la app** | **Copias de seguridad**, **Periódicas**. Cada día, semana o mes, en una carpeta del aparato o en tu servidor. Sigue ahí si desinstalas la app |
+| **En un archivo, a mano** | **Copias de seguridad**, **Guardar una copia cifrada** |
 | **En tu servidor** | La [sincronización](Sincronizacion) |
+
+Las dos que salen de la app van cifradas con una contraseña que eliges: sin ella no se pueden abrir, y nadie puede recuperarla.
+
+Para las periódicas:
+
+1. En **Dónde**, elige una carpeta del teléfono, de una tarjeta o de un disco. No hace falta Nextcloud. Si sincronizas, también puede ser
+   una carpeta de tu servidor.
+2. Di cada cuánto y cuántas se guardan. Al hacer una nueva se borra la más antigua de las que hizo ese aparato, y nada más.
+3. Apunta la contraseña y toca **Empezar a hacer copias**.
+
+Cada aparato tiene las suyas. Si dejan de poder hacerse durante varios días, lo dice en Hoy.
 
 Para traer una de vuelta, **Recuperar una copia**. Se suma a lo que hay: no se borra nada.
 
@@ -40,4 +52,4 @@ Si no sincronizas, guarda antes una copia cifrada: es lo único que te quedaría
 ## Borrar
 
 Lo que borras se queda 30 días en la **Papelera**. Después se elimina de verdad, también de las copias diarias y de tu servidor.
-**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).
+**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Lo que sale de la app, periódico o a mano, no se cambia: lo borrado sigue en esas copias mientras existan. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).

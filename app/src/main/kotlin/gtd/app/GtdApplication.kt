@@ -15,12 +15,16 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.effectiveDay
 import gtd.core.forGame
 import gtd.data.Copies
 import gtd.sync.Connection
+import gtd.sync.CopyPlace
+import gtd.sync.CopyPlan
+import gtd.sync.PeriodicCopies
 import gtd.sync.Sync
 import gtd.sync.android.Background
 import gtd.sync.android.KeystoreSecrets
@@ -28,6 +32,7 @@ import gtd.sync.android.SyncHost
 import gtd.tasks.SharedDays
 import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
+import gtd.ui.CopiesControl
 import gtd.ui.Language
 import gtd.ui.Platform
 import gtd.ui.WidgetHeld
@@ -55,7 +60,7 @@ class GtdApplication : Application(), SyncHost {
         private set
 
     class Opened(
-        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val game: GameLink, val platform: Platform,
+        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val copies: CopiesControl, val game: GameLink, val platform: Platform,
         val reminders: AndroidReminders, val recoveredFrom: LocalDate?,
     )
 
@@ -108,6 +113,17 @@ class GtdApplication : Application(), SyncHost {
         if (sync.status.isOn) store.keepOwn()
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
         val days = ServerDays(SharedDays(db, { sync.account }))
+        val outside = CopiesControl(
+            sync.periodicCopies(
+                object : PeriodicCopies.Memory {
+                    override var text
+                        get() = db.local("copies")
+                        set(value) = db.setLocal("copies", value)
+                },
+            ) { PhoneFolder(this, it.id.toUri()) },
+            Dispatchers.IO, onChange = ::keepCopies,
+        )
+        outside.view.plan?.let(::keepCopies)
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         store.onAccentChanged = ::updateWidget
@@ -125,7 +141,7 @@ class GtdApplication : Application(), SyncHost {
         )
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, days, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, game, reminders, language, widgets, lock), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, days, outside, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, outside, game, reminders, language, widgets, lock), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
@@ -145,6 +161,14 @@ class GtdApplication : Application(), SyncHost {
     override fun afterSync() = await().run {
         tasks.update()
         days.update()
+        copies.update()
+    }
+
+    override fun makeCopy() = await().copies.update()
+
+    private fun keepCopies(plan: CopyPlan?) {
+        if (plan == null) Background.stopCopies(this) else Background.keepCopies(this, isOnServer = plan.place is CopyPlace.Server)
+        PhoneFolder.keepOnly(this, (plan?.place as? CopyPlace.Device)?.id)
     }
 
     /** The person opens the app or comes back to it. */
@@ -158,8 +182,11 @@ class GtdApplication : Application(), SyncHost {
     }
 
     fun leave() {
-        val store = opened?.getOrNull()?.store ?: return
-        scope.launch { runCatching { copies.tidy(store.db, store.today) }.onFailure { Log.e("gtd", "The daily copy failed", it) } }
+        val now = opened?.getOrNull() ?: return
+        scope.launch {
+            runCatching { copies.tidy(now.store.db, now.store.today) }.onFailure { Log.e("gtd", "The daily copy failed", it) }
+            now.copies.update()
+        }
     }
 
     private var widgetUpdate: Job? = null

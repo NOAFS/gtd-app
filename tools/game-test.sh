@@ -55,7 +55,7 @@ look game-back
 ! grep -q 'Hold it to delete it' build/phone/game-back.xml || "$adb" shell input keyevent KEYCODE_BACK
 sleep 1
 look game-back
-! grep -q 'Synchronisation and copies' build/phone/game-back.xml || "$adb" shell input keyevent KEYCODE_BACK
+! grep -q 'text="Synchronisation"' build/phone/game-back.xml || "$adb" shell input keyevent KEYCODE_BACK
 shows game-settings 'Features'
 touch_text game-settings 'Features'
 goes_down_to game-features 'Connection with a game'

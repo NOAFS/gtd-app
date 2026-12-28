@@ -1,6 +1,6 @@
 # Privacy policy of Urdimbre
 
-*[En español](PRIVACIDAD.md). Last changed on 27 December 2026.*
+*[En español](PRIVACIDAD.md). Last changed on 28 December 2026.*
 
 Urdimbre is a personal-management app, free software, published by [NOAFS](https://github.com/NOAFS).
 **Whoever publishes the app receives none of your data.** There is no account, server of our own, advertising,
@@ -20,6 +20,7 @@ If the app closes by itself, it keeps the reason on the device for you to read. 
 | What | Where to | How |
 | --- | --- | --- |
 | Synchronisation | The Nextcloud or WebDAV server that you choose | Encrypted on the device before leaving. The server cannot read it, and neither can we |
+| Periodic copies | The folder of the device or of your server that you choose | Encrypted on the device with a password of yours, which the app does not keep |
 | Tasks in Nextcloud | Your Nextcloud | Without encryption beyond the connection: whoever runs the server can read the tasks that you share |
 | Record for other programs | Your server | Encrypted with a key that you give to the other program, unless you turn that off. Notes and numbers stay out unless you turn them on |
 | Connection with a game | A game on the same phone that you accept | Encrypted, without internet. Only how many things there were to do and were done each day by level and by the tags that you choose one by one, the names of those levels and tags, whether you were resting and when it changed |
@@ -53,7 +54,8 @@ erased between 30 and 40 days later. What stays is that something was done on a 
 for the statistics. «Erase for good» also lets you leave nothing in the statistics, or keep only its name.
 
 A device that does not open the app, or does not synchronise, keeps what it had until it does. The files that you export
-are yours to delete. To remove everything, uninstall the app and delete the encrypted folder. In your server, turning off «Tasks in Nextcloud» or the «Record for other programs» deletes their files.
+are yours to delete. Of the periodic copies, the app removes the oldest and leaves as many as you say; what was erased stays in
+them while they exist, and if you turn the copies off or uninstall the app they stay where they are until you delete them. To remove everything, uninstall the app and delete the encrypted folder. In your server, turning off «Tasks in Nextcloud» or the «Record for other programs» deletes their files.
 Your server may keep copies of its own.
 
 ## Questions

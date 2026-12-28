@@ -21,6 +21,12 @@ interface Crypto {
     /** Opens what [seal] made. Everything is authenticated before the first line is returned. */
     fun open(key: String, sealed: ByteArray): Sequence<String>
 
+    /** What is enough to encrypt for whoever has [key], and opens nothing. */
+    fun publicHalf(key: String): String
+
+    /** The same as [seal], for whoever has the key of [publicHalf]. */
+    fun sealFor(publicHalf: String, lines: Sequence<String>): ByteArray
+
     /** The same as [seal] and [open], but with a password instead of a key. */
     fun sealWithPassword(password: String, lines: Sequence<String>): ByteArray
 

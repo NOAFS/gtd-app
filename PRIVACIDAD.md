@@ -1,6 +1,6 @@
 # Política de privacidad de Urdimbre
 
-*[In English](PRIVACY.md). Último cambio: 27 de diciembre de 2026.*
+*[In English](PRIVACY.md). Último cambio: 28 de diciembre de 2026.*
 
 Urdimbre es una app de gestión personal, de software libre, que publica [NOAFS](https://github.com/NOAFS).
 **Quien publica la app no recibe ningún dato tuyo.** No hay cuenta, ni servidor propio, ni publicidad, ni
@@ -21,6 +21,7 @@ Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo.
 | Qué | Adónde | Cómo |
 | --- | --- | --- |
 | Sincronización | El servidor Nextcloud o WebDAV que elijas | Cifrada en el aparato antes de salir. Ni el servidor ni nosotros podemos leerla |
+| Copias periódicas | La carpeta del aparato o de tu servidor que elijas | Cifradas en el aparato con una contraseña tuya, que la app no guarda |
 | Tareas de Nextcloud | Tu Nextcloud | Sin más cifrado que el de la conexión: quien lleva el servidor puede leer las tareas que compartas |
 | Registro para otros programas | Tu servidor | Cifrado con una clave que tú das al otro programa, si no lo apagas. Las notas y los números quedan fuera si no los activas |
 | Conexión con un juego | Un juego del mismo teléfono que tú aceptes | Cifrada y sin internet. Solo cuántas cosas tocaban y se hicieron cada día por nivel y por las etiquetas que elijas una a una, el nombre de esos niveles y etiquetas, si descansabas y cuándo cambió |
@@ -54,7 +55,8 @@ se eliminan entre 30 y 40 días después. Queda que ese día se hizo algo, sin s
 «Eliminar para siempre» también permite no dejar nada en las estadísticas, o conservar solo su nombre.
 
 Un aparato que no abre la app, o que no se sincroniza, conserva lo que tenía hasta que lo haga. Los archivos que exportas
-los borras tú. Para quitarlo todo, desinstala la app y borra la carpeta cifrada. En tu servidor, desactivar «Tareas de Nextcloud» o el «Registro para otros programas» borra sus archivos.
+los borras tú. De las copias periódicas la app quita las más antiguas y deja tantas como digas; lo eliminado sigue en ellas
+mientras existan, y si apagas las copias o desinstalas la app se quedan donde están hasta que las borres. Para quitarlo todo, desinstala la app y borra la carpeta cifrada. En tu servidor, desactivar «Tareas de Nextcloud» o el «Registro para otros programas» borra sus archivos.
 Tu servidor puede guardar copias propias.
 
 ## Preguntas

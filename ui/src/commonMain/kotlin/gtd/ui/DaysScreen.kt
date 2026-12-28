@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import gtd.core.DaySharing
 import gtd.sync.Problem
+import gtd.sync.isApart
 
 data class DaysView(
     /** Whether the app synchronises with a server. */
@@ -149,11 +150,11 @@ fun DaysScreen(ui: Ui) {
         accept = { (it.toIntOrNull() ?: 0) in 2..90 }, onClose = { isCounting = false },
     ) { days = it.toInt() }
     if (isNaming) {
-        val encrypted = ui.platform.sync?.view?.folder.orEmpty().trim('/')
+        val encrypted = ui.platform.sync?.view?.folder.orEmpty()
         AskDialog(
             t("Carpeta", "Folder"), folder,
             help = t("Dentro de tus archivos del servidor. No puede ser la de los datos cifrados.", "Inside your files in the server. It cannot be the one with the encrypted data."),
-            accept = { it.trim('/').let { path -> path.isNotEmpty() && path.split('/').none { part -> part.trim() in setOf("", ".", "..") } && (encrypted.isEmpty() || "$path/".startsWith("$encrypted/").not()) } },
+            accept = { isApart(it, encrypted) },
             onClose = { isNaming = false },
         ) { folder = it.trim('/') }
     }

@@ -12,11 +12,12 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import phone
-from phone import ADB, APP, OUT, fail, fill, find, open_tab, run, shell, scroll_to, start, capture, tap, work
+from phone import ADB, APP, OUT, fail, fill, find, open_tab, run, shell, scroll_to, start, capture, tap, tap_to_see, work
 
 PORT = 8443
 NEXTCLOUD = 8444
@@ -217,7 +218,7 @@ try:
     tap("^More options$")
     tap("^Settings$")
     tap("^Data and copies$")
-    tap("Synchronisation and copies")
+    tap("^Synchronisation$")
     connect()
     password = find(r"^[a-z]+( [a-z]+){5}$").get("text")
     scroll_to("I have written it on paper")
@@ -276,6 +277,25 @@ try:
     else:
         fail("the files of the days are still there")
     print("ok: a file for each day, and none after turning it off")
+
+    # The periodic copies can go to the server too, beside the synchronised data.
+    shell("input keyevent BACK")
+    find("^Record for other programs$")
+    tap_to_see("^Backups$", "^How often$")
+    tap("^Where$")
+    tap("^Your server$")
+    find("^It will be in: Urdimbre-backups$")
+    tap("^Choose this one$")
+    find("^Your server: Urdimbre-backups$")
+    scroll_to("I have written it on paper")
+    tap("I have written it on paper")
+    scroll_to("^Start making copies$")
+    tap("^Start making copies$")
+    find("^Last copy: ", 60)
+    copies = list((files / "Urdimbre-backups").iterdir())
+    if len(copies) != 1 or zipfile.ZipFile(copies[0]).namelist() != ["key.age", "copy.age"] or b"Plants" in copies[0].read_bytes():
+        fail(f"the copies are {copies}")
+    print("ok: an encrypted copy in another folder of the server")
 
     run(ADB, "uninstall", APP)
     # As after taking the data to another place: the phone looks for them by itself.

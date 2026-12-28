@@ -1,0 +1,2 @@
+• Periodic backups outside the app: every day, week or month, in a folder of the device or on your server. Nextcloud is not needed.
+• They are encrypted with a password that you choose, and stay there if you uninstall the app. They are in Settings, Data and copies, Backups.

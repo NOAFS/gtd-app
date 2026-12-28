@@ -96,13 +96,16 @@ internal fun DateHeader(ui: Ui) {
             QuietButton(t("Toca la revisión semanal", "It is time for the weekly review")) { ui.nav.open(Tab.REVIEW) }
         }
         ui.platform.calendar?.takeIf { store.showsAppointments }?.let { AppointmentsLine(ui, it) }
-        ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { status ->
-            Text(
-                status,
-                Modifier.fillMaxWidth().clickable { ui.nav.open(Route.Sync) }.padding(horizontal = 20.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = quiet,
-            )
-        }
+        ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { Warning(it) { ui.nav.open(Route.Sync) } }
+        ui.platform.copies?.let { copiesWarning(it.view) }?.let { Warning(it) { ui.nav.open(Route.Copies) } }
     }
 }
+
+/** Something of the app itself that needs the person, without taking the place of what there is to do. */
+@Composable
+private fun Warning(text: String, onClick: () -> Unit) = Text(
+    text,
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)

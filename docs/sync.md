@@ -81,6 +81,20 @@ The newest `f-` or `r-` file of each device, plus the `c-` files that follow it,
 everything. A copy exported to a file opens in one step: `age -d copy.age | gunzip`. Delete
 `key.txt` afterwards: whoever has it can read the folder.
 
+The periodic copies are made without asking for the password, so each one is a zip with the key that opens it, locked
+with that password:
+
+```sh
+unzip urdimbre-2026-12-28-1609-k3x9ab.urdimbre   # key.age and copy.age
+age -d -o key.txt key.age                        # asks for the password
+age -d -i key.txt copy.age | gunzip
+```
+
+The app keeps `key.age` and the public half of the key, which only serves to encrypt. The key is new each time the
+password is chosen, and has nothing to do with the one of the folder that is synchronised. Whoever has a copy can try
+passwords on it, as with `key.age` in the folder. Each device deletes only the copies that it remembers having made. After writing one it reads it
+back, and only if it is the same does it delete the oldest.
+
 ## What it protects from
 
 | Who | What they can do |
@@ -108,7 +122,7 @@ Somebody can keep today what they will be able to open in some years. This is wh
 | What | How |
 | --- | --- |
 | The files of the folder | Their key is ML-KEM-768 with X25519: both would have to be broken |
-| `key.age`, copies in a file | They depend only on a password, through scrypt and ChaCha20-Poly1305. There is no public key to break, and trying passwords is not faster in practice. What matters is that the password is good |
+| `key.age`, copies in a file (the periodic ones, besides, as the files of the folder) | They depend only on a password, through scrypt and ChaCha20-Poly1305. There is no public key to break, and trying passwords is not faster in practice. What matters is that the password is good |
 | What each device keeps | AES with 256 bits, which a quantum computer does not open either |
 | Connections: this folder, Nextcloud Tasks, the daily files and Todoist | TLS 1.3 with X25519MLKEM768 whenever the server can. The programs carry Conscrypt for it, because Android before 18 and Java 21 do not offer it. With «Require post-quantum connections», nothing is sent to a server that cannot. Each device has its own setting |
 

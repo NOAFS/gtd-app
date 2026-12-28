@@ -282,10 +282,15 @@ private fun DataSettings(ui: Ui) {
     }
     Page(ui, nameOf(SettingsPart.DATA)) {
         if (ui.platform.sync != null) GroupHeader(t("Tu servidor", "Your server"), null)
-        if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
+        if (ui.platform.sync != null) OptionRow(t("Sincronización", "Synchronisation")) { ui.nav.open(Route.Sync) }
         fun state(isOn: Boolean) = if (isOn) t("Encendido", "On") else t("Apagado", "Off")
         ui.platform.tasks?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud"), state(it.isOn)) { ui.nav.open(Route.Tasks) } }
         ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.sharing != null)) { ui.nav.open(Route.Days) } }
+
+        ui.platform.copies?.let { copies ->
+            GroupHeader(t("Copias", "Copies"), null)
+            OptionRow(t("Copias de seguridad", "Backups"), t("Periódicas: ", "Periodic: ") + if (copies.view.plan != null) t("encendidas", "on") else t("apagadas", "off")) { ui.nav.open(Route.Copies) }
+        }
 
         ui.platform.lock?.let { lock ->
             GroupHeader(t("Protección", "Protection"), null)

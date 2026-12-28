@@ -1,0 +1,2 @@
+• Copias de seguridad periódicas fuera de la app: cada día, semana o mes, en una carpeta del aparato o en tu servidor. No hace falta Nextcloud.
+• Van cifradas con una contraseña que eliges y siguen ahí si desinstalas la app. Están en Ajustes, Datos y copias, Copias de seguridad.

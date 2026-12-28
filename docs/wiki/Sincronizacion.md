@@ -5,7 +5,7 @@ el servidor guarda archivos que no puede leer. Sin ella, la app funciona igual.
 
 ## El primer aparato
 
-1. En Ajustes, **Datos y copias**, **Sincronización y copias**, escribe la dirección de tu Nextcloud y toca **Conectar**.
+1. En Ajustes, **Datos y copias**, **Sincronización**, escribe la dirección de tu Nextcloud y toca **Conectar**.
 2. Se abre el navegador. Entra, acepta y vuelve a la app.
 3. Elige la carpeta, si no te gusta la que propone.
 4. Apunta en papel la **contraseña de cifrado**. La app propone seis palabras al azar.

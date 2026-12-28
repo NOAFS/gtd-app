@@ -223,6 +223,9 @@ if ! "$adb" logcat -d | grep -E 'AndroidRuntime.*(gtd|urdimbre)' | grep -q FATAL
 # shellcheck source=tools/game-test.sh
 . tools/game-test.sh
 
+# shellcheck source=tools/copies-test.sh
+. tools/copies-test.sh
+
 echo "== What Android would take to another phone"
 # Changing to root restarts what adb talks to, and the answer can get lost on the way.
 for _ in 1 2 3 4 5; do

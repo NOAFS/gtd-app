@@ -10,6 +10,7 @@ import gtd.sync.Problem
 import gtd.sync.RemoteFolder
 import gtd.sync.UPLOADING
 import gtd.sync.WebDavFolder
+import gtd.sync.isApart
 import java.time.ZoneId
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -77,9 +78,8 @@ class SharedDays(
     fun share(sharing: DaySharing, folder: String, days: Int, publicHalf: String?): Problem? = synchronized(lock) {
         require(days in DAYS_ALLOWED)
         val server = account() ?: return Problem.NothingToJoin
-        val path = pathOf(folder)
-        if (!isAcceptable(path, pathOf(server.folder))) return Problem.NotWebDav
-        val clean = path.joinToString("/")
+        if (!isApart(folder, server.folder)) return Problem.NotWebDav
+        val clean = pathOf(folder).joinToString("/")
         val before = load()?.takeIf { it.place == placeOf(server) }
         if (before != null && before.folder != clean) stop()?.let { return it }
         if (before != null && before.folder == clean) {
@@ -180,9 +180,5 @@ class SharedDays(
         val DAYS_ALLOWED = 2..90
 
         private fun pathOf(folder: String) = folder.split('/').map { it.trim() }.filter { it.isNotEmpty() }
-
-        /** Not among the encrypted files, where they would be in the way. If those are at the top, any folder is beside them. */
-        private fun isAcceptable(path: List<String>, encrypted: List<String>) =
-            path.isNotEmpty() && path.none { it == "." || it == ".." } && (encrypted.isEmpty() || path.take(encrypted.size) != encrypted)
     }
 }

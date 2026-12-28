@@ -53,6 +53,7 @@ sealed interface Route {
     @Serializable data object Trash : Route
     @Serializable data object Import : Route
     @Serializable data object Sync : Route
+    @Serializable data object Copies : Route
     @Serializable data object Tasks : Route
     @Serializable data object Days : Route
     @Serializable data object Game : Route

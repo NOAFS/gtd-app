@@ -3,8 +3,10 @@ package gtd.desktop
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import gtd.sync.CopyPlace
 import gtd.sync.SyncException
 import gtd.sync.ask
+import gtd.ui.CopiesControl
 import gtd.ui.FetchException
 import gtd.ui.LanguageControl
 import gtd.ui.Platform
@@ -19,7 +21,9 @@ import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
+import javax.swing.UIManager
 import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,6 +37,7 @@ val appVersion: String by lazy { resource("version.txt").trim() }
 class DesktopPlatform(
     override val sync: SyncControl?,
     override val tasks: TasksControl,
+    override val copies: CopiesControl,
     override val calendar: PhoneCalendar,
     override val reminders: Reminders,
     override val language: LanguageControl,
@@ -72,6 +77,28 @@ class DesktopPlatform(
             scope.launch {
                 val file = choose(t("Guardar", "Save"), FileDialog.SAVE, name)
                 if (file != null) onSaved(withContext(Dispatchers.IO) { runCatching { file.writeBytes(content()) }.isSuccess })
+            }
+        }
+    }
+
+    /** The dialog of the system for files does not choose folders. */
+    @Composable
+    override fun rememberFolderPicker(onPicked: (CopyPlace.Device?) -> Unit): () -> Unit {
+        val scope = rememberCoroutineScope()
+        return {
+            scope.launch {
+                val folder = suspendCoroutine<File?> { waiting ->
+                    SwingUtilities.invokeLater {
+                        waiting.resumeWith(runCatching {
+                            runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
+                            val dialog = JFileChooser()
+                            dialog.dialogTitle = t("Elegir una carpeta", "Choose a folder")
+                            dialog.fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                            if (dialog.showOpenDialog(window()) == JFileChooser.APPROVE_OPTION) dialog.selectedFile else null
+                        })
+                    }
+                }
+                if (folder != null) onPicked(CopyPlace.Device(folder.absolutePath, folder.path).takeIf { folder.isDirectory })
             }
         }
     }

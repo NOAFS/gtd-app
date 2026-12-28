@@ -249,7 +249,7 @@ private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: D
     val browser = remember { Browser { address = it } }
     val platform = remember(program) {
         val sync = ServerSync(program.sync, program.tasks, program.connection)
-        DesktopPlatform(sync, program.tasks, NextcloudCalendar(program.calendars, browser::openUri), program.reminders, language, updates, lock, frame)
+        DesktopPlatform(sync, program.tasks, program.outside, NextcloudCalendar(program.calendars, browser::openUri), program.reminders, language, updates, lock, frame)
     }
     program.reminders.noting?.let { NotingInWidget(it) { program.reminders.noting = null } }
     LaunchedEffect(updates.isOn) {

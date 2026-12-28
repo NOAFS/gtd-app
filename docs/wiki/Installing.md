@@ -27,7 +27,7 @@ Version 0.3.17 is signed with a new key, so Android does not install it over an 
    Keep the file outside the app, for example in Downloads.
 2. If you synchronise, wait until it says **Up to date** and have the encryption password at hand.
 3. Uninstall the app and install the new one.
-4. Connect to the same folder, or choose **Restore a copy** in the same screen.
+4. Connect to the same folder, or choose **Restore a copy** in Settings, **Data and copies**, **Backups**.
 
 ## Checking the file
 

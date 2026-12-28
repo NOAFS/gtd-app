@@ -717,17 +717,27 @@ internal class SyncEngine(
 
     // ---- Copy in a file ---------------------------------------------------------------------
 
-    fun writeCopy(password: String): ByteArray {
-        val heads = log.heads().filterValues { it > 0 }
-        return crypto.sealWithPassword(password, format.lines(COPY, COPY, heads, allChanges(heads)))
-    }
+    fun writeCopy(password: String): ByteArray = crypto.sealWithPassword(password, everything(log.heads().filterValues { it > 0 }))
+
+    /** The same for whoever has the key of [publicHalf], or null if there is nothing yet. */
+    fun writeCopyFor(publicHalf: String): ByteArray? =
+        log.heads().filterValues { it > 0 }.takeIf { it.isNotEmpty() }?.let { crypto.sealFor(publicHalf, everything(it)) }
+
+    private fun everything(heads: Heads) = format.lines(COPY, COPY, heads, allChanges(heads))
 
     /** Adds what is in the copy to what is on the phone. Returns how many changes were new. */
-    fun readCopy(password: String, bytes: ByteArray): Int {
+    fun readCopy(password: String, bytes: ByteArray): Int = restore { crypto.openWithPassword(password, bytes) }
+
+    /** The same with one of [writeCopyFor], whose key comes [locked] with the password. */
+    fun readCopy(password: String, locked: ByteArray, bytes: ByteArray): Int =
+        restore { crypto.unlockKey(locked, password)?.let { crypto.open(it, bytes) } }
+
+    /** [open] gives null if the password is not the right one. */
+    private fun restore(open: () -> Sequence<String>?): Int {
         received = 0
         updateNeeded = false
         try {
-            val lines = crypto.openWithPassword(password, bytes) ?: throw SyncException(Problem.WrongPassword)
+            val lines = open() ?: throw SyncException(Problem.WrongPassword)
             val (header, changes) = format.parse(lines, COPY, COPY)
             val head = ownHead()
             if ((header.heads[log.device] ?: 0) > head) log.renewDevice(head)

@@ -2,6 +2,7 @@
 package gtd.ui
 
 import androidx.compose.runtime.Composable
+import gtd.sync.CopyPlace
 
 /** What each system does in its own way. */
 interface Platform {
@@ -15,6 +16,9 @@ interface Platform {
 
     /** Null where it is not possible. */
     val days: DaysControl? get() = null
+
+    /** Null where it is not possible. */
+    val copies: CopiesControl? get() = null
 
     /** Null where it is not possible. */
     val game: GameControl? get() = null
@@ -45,6 +49,9 @@ interface Platform {
 
     /** Lets the person choose where to save, and calls [content] only then. */
     @Composable fun rememberFileSaver(onSaved: (Boolean) -> Unit): (name: String, content: () -> ByteArray) -> Unit
+
+    /** Lets the person choose a folder where the app will be able to write from then on. Gives null if it cannot, and nothing if none was chosen. */
+    @Composable fun rememberFolderPicker(onPicked: (CopyPlace.Device?) -> Unit): () -> Unit = {}
 
     /** Whether it is known when the app closed by itself. */
     val keepsClosings: Boolean get() = false
