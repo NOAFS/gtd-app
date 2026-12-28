@@ -178,15 +178,24 @@ class EncryptionTest {
             "with everything" to { has("urdimbre.db-wal") },
         )
         for ((name, isReached) in stages) for (later in 0L..4 step 2) {
-            folder.deleteRecursively()
-            original.copyRecursively(folder)
-            child().run {
-                inputStream.read()
-                val end = System.nanoTime() + 20_000_000_000
-                while (!isReached()) check(System.nanoTime() < end) { "It never gets to: $name" }
-                Thread.sleep(later)
-                destroyForcibly().waitFor()
-            }
+            val end = System.nanoTime() + 20_000_000_000
+            do {
+                folder.deleteRecursively()
+                original.copyRecursively(folder)
+                val seen = child().run {
+                    inputStream.read()
+                    var seen = isReached()
+                    // Some moments are so short that a busy computer can miss them: then, once more.
+                    while (!seen && !has("urdimbre.db-wal")) {
+                        check(System.nanoTime() < end) { "It never gets to: $name" }
+                        seen = isReached()
+                    }
+                    if (seen) Thread.sleep(later)
+                    destroyForcibly().waitFor()
+                    seen
+                }
+                check(seen || System.nanoTime() < end) { "It never gets to: $name" }
+            } while (!seen)
             val moment = "$name + $later ms: ${folder.list()!!.sorted()}, readable: ${filesThatSay("secreto")}"
             println("cut $moment")
             now(ByteArray(32)).run {
