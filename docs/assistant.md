@@ -48,7 +48,7 @@ curl -H "Authorization: Bearer $TOKEN" -d '{"status":"waiting"}' http://127.0.0.
   conditions. Hide what should not go before connecting it. What is hidden does not exist for the
   assistant, but the same thing said in the name of an action of another area does.
 - What has no area cannot be hidden by area. The inbox is hidden apart.
-- **The computer keeps a copy of the data and the key of the folder**, encrypted since 0.3.24 with a key that Windows or
+- **The computer keeps a copy of the data and the key of the folder**, encrypted since 28 December 2026 with a key that Windows or
   the keyring of Linux keeps. So whoever takes the disk cannot read them. In a system without a keyring, and on a Mac, that key is
   next to them: encrypt the whole disk. What an earlier version left is encrypted the first time.
 - **A program of yours can still ask the system for that key**, as this one does. The limit of
