@@ -334,7 +334,7 @@ class SessionTest {
     private fun session(home: File, open: (Account) -> RemoteFolder = { folder }, now: () -> Long = System::currentTimeMillis) =
         Session(home, open, now) { files -> DataKey(files) { FileKey(files, "data-system.key") } }
 
-    private fun connected(home: File) = session(home).also { session ->
+    private fun connected(home: File, session: Session = session(home)) = session.also { session ->
         assertNull(phoneSync.create(account, "una clave larga de prueba").problem)
         session.use { _, sync -> assertNull(sync.join(account, "una clave larga de prueba").problem) }
     }
@@ -478,6 +478,7 @@ class SessionTest {
     @Test
     fun `leaves an example for the test with real programs`() {
         val home = File(System.getProperty("example") ?: return)
-        connected(home)
+        // With the key where the program itself will look for it.
+        connected(home, Session(home, { folder }))
     }
 }
