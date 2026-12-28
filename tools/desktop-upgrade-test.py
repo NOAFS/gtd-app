@@ -31,6 +31,8 @@ class Released(Program):
         mark = self.home / "data/urdimbre.db"
         mark.parent.mkdir(parents=True, exist_ok=True)
         mark.touch()
+        # It would tell that there is a later version, with buttons that move the places that the keys of the test go to.
+        (self.home / "updates").write_text("off")
         super().start()
         mark.unlink()
 
