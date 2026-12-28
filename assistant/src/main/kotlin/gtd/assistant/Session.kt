@@ -46,9 +46,6 @@ class Session(
     private val secretFile = File(home, "sync.secret")
     private val settingsFile = File(home, "settings.json")
 
-    /** The secrets of the versions that did not encrypt anything here. */
-    private val oldSecretFile = File(home, "secret.json")
-
     init {
         // In turn too: Windows does not let anyone replace a file while it is being read, nor read it while it is replaced.
         alone { }
@@ -61,7 +58,7 @@ class Session(
     /** Reads and writes in one turn, or two programs at once would undo what the other has hidden. Not inside [use]. */
     fun change(how: (Settings) -> Settings) = alone { settings = how(settings) }
 
-    val isConnected: Boolean get() = secretFile.exists() || oldSecretFile.exists()
+    val isConnected: Boolean get() = secretFile.exists()
 
     /** There is no keyring, so whoever copies the folder takes the key too. */
     val isKeyNextToTheData: Boolean get() = dataKey.isNextToTheData
@@ -82,17 +79,7 @@ class Session(
             )
         }
         val secrets = DesktopSecrets(files, DerivedKey(key))
-        encryptOld(key, secrets)
         Database(EncryptedDriver(key), File(home, EncryptedFiles.NAME).path, now).use { db -> work(db, Sync(db, secrets, open = open, now = now)) }
-    }
-
-    /** What the versions until 0.3.23 left. Cut off at any point, the next time it goes on. */
-    private fun encryptOld(key: ByteArray, secrets: DesktopSecrets) {
-        EncryptedFiles(home, key, now).encrypt { plain -> Database(plain, File(home, "gtd.db").path, now).close() }
-        if (oldSecretFile.exists()) {
-            secrets.save(oldSecretFile.readText())
-            oldSecretFile.delete()
-        }
     }
 
     /** Every way of using the server goes through here, and another program may have changed it. */

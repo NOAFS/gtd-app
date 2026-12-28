@@ -13,16 +13,15 @@ import java.io.File
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.ResultSet
-import org.sqlite.SQLiteConfig
 import org.sqlite.mc.SQLiteMCChacha20Config
 
 /**
  * SQLite with every page of the file, and of its log, encrypted and authenticated with [key]: 32 random
- * bytes, for ChaCha20-Poly1305. Without a key it reads what the versions before 0.3.22 wrote.
+ * bytes, for ChaCha20-Poly1305.
  */
-class EncryptedDriver(private val key: ByteArray?) : SQLiteDriver {
+class EncryptedDriver(private val key: ByteArray) : SQLiteDriver {
     override fun open(fileName: String): SQLiteConnection {
-        val config = if (key == null) SQLiteConfig() else SQLiteMCChacha20Config.getDefault().withRawUnsaltedKey(key).build()
+        val config = SQLiteMCChacha20Config.getDefault().withRawUnsaltedKey(key).build()
         // As an address, because after a question mark it would read options.
         return Open(config.createConnection("jdbc:sqlite:" + File(fileName).absoluteFile.toURI()))
     }
