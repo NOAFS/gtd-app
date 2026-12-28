@@ -30,5 +30,10 @@ Con el tiempo, la app te dice cuántos resultados sueles planear, cuántos salen
 En **Revisión**, **Estadísticas**, por semana, mes o año: lo que has hecho, el tiempo según tus estimaciones, cómo se reparte entre las
 áreas y cómo va cada hábito. Toca un área para ver qué le suma.
 
+Cada periodo sale junto a los tres anteriores, con cuánto hubo de cada importancia. Toca uno para ver qué hiciste. Si el periodo no ha
+terminado, los demás cuentan solo hasta el mismo día. También dice qué áreas tienen más o menos que en todos los anteriores, y si tienes
+encendidos los atributos o las monedas, los compara. Los días de descanso se indican, y un periodo en el que descansaste la mitad de los
+días o más no sirve para decir si un área tiene más o menos. La importancia es la que tiene ahora cada acción.
+
 El **Historial** de una rutina enseña cada día. Si es algo que quieres evitar, dice cuántos de los últimos 30 días has superado. Toca uno para ir a él y corregirlo. Lo que saltaste, aplazaste o tenías en pausa no
 cuenta en contra.
