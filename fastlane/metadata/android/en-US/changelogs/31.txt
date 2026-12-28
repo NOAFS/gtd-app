@@ -1,0 +1,1 @@
+• In the widget, touching the name of a task opens that task, to see it or change it. The circle still completes it.

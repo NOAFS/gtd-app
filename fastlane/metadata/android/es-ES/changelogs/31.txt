@@ -1,0 +1,1 @@
+• En el widget, tocar el nombre de una tarea abre esa tarea, para verla o cambiarla. El círculo la sigue completando.

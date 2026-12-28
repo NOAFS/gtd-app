@@ -9,6 +9,7 @@ When you put it there, its look opens, to choose it at once.
 
 - Touch the circle to complete something. It stays there, crossed out, for about three seconds: touch it again to take it back.
   Afterwards it is in **Done**.
+- Touch the name to open the action, to see it or change it.
 - Touch **+** to note something.
 - If the action notes values, it asks for them over the home screen, without opening the app.
 

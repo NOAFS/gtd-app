@@ -610,6 +610,28 @@ class AppTest : PhoneTest() {
         assertEquals(Tab.REVIEW to null, nav.tab to nav.route)
     }
 
+    @Test fun whatTheWidgetOpensHasOnlyTodayBehind() {
+        sample()
+        phone {
+            touch("Áreas")
+            touch("Reformar el baño")
+            runOnIdle { nav.openOverToday(Route.EditAction("Leer")) }
+            onNodeWithText("Rutina").assertExists()
+            runOnIdle { nav.openOverToday(Route.EditAction("Cita")) }
+            onNodeWithText("Pedir cita en la peluquería").assertExists()
+            touchIcon("Volver")
+            runOnIdle { assertEquals(Tab.TODAY to null, nav.tab to nav.route) }
+            // It may have been deleted since the widget was drawn.
+            runOnIdle { nav.openOverToday(Route.EditAction("no")) }
+            runOnIdle { assertEquals(Tab.TODAY to null, nav.tab to nav.route) }
+            // What has not been saved stays.
+            runOnIdle { nav.open(Route.EditRoutine("Leer")) }
+            touch("Varias veces por semana o mes")
+            runOnIdle { nav.openOverToday(Route.EditAction("Cita")) }
+            runOnIdle { assertEquals(Route.EditRoutine("Leer"), nav.route) }
+        }
+    }
+
     @Test fun saysWhenItCannotSave() {
         sample()
         phone {

@@ -56,6 +56,18 @@ done
 "$adb" shell appwidget grantbind --package $app.test --user 0
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows widget 'Complete Walk'
+# The name of each one opens it, and behind there is only Today, not the one opened before.
+for task in Swim Walk; do
+  touch_text widget $task
+  shows opened-$task 'Repeats'
+  shows opened-$task "text=\"$task\""
+  [ $task = Walk ] || { "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true; shows widget 'Complete Walk'; }
+done
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 1
+shows opened-back 'Areas'
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows widget 'Complete Walk'
 touch_text widget 'Complete Walk'
 shows widget-done 'Done, closed'
 if grep -q 'Walk' build/phone/widget-done.xml; then

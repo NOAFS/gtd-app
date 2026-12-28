@@ -9,6 +9,7 @@ Al colocarlo se abre su aspecto, para elegirlo en el momento.
 
 - Toca el círculo para completar algo. Se queda ahí, tachado, unos tres segundos: tócalo otra vez para deshacerlo. Después está en
   **Hechas**.
+- Toca el nombre para abrir la acción, verla o cambiarla.
 - Toca **+** para apuntar algo.
 - Si la acción anota valores, te los pregunta sobre la pantalla de inicio, sin abrir la app.
 

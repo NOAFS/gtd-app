@@ -100,6 +100,14 @@ class Navigator {
         place = Place(tab)
     }
 
+    /**
+     * Opens [route] from outside, with only Today behind it, so that what was opened before in the same
+     * way does not pile up. What is being changed and has not been saved stays in front.
+     */
+    fun openOverToday(route: Route) {
+        if (askBeforeLeaving == null) place = Place(stack = listOf(route))
+    }
+
     fun back() = askBeforeLeaving?.invoke() ?: leave()
 
     /** Goes back without asking, when the changes are saved or the person gives them up. */

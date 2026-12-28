@@ -171,6 +171,15 @@ class MainActivity : ComponentActivity() {
             shared = link.takeIf { it.host == "capture" }?.getQueryParameter("text")?.take(MAX_SHARED)
             return nav.follow(link.host, link.lastPathSegment, link::getQueryParameter)
         }
+        if (intent.action == SHOW) {
+            // Steps and marks are those of the day in view, and the widget only has the present one.
+            app.opened?.getOrNull()?.store?.run {
+                refreshDay()
+                show(today)
+            }
+            intent.getStringExtra(ID)?.let { nav.openOverToday(Route.EditAction(it)) }
+            return
+        }
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
         if (text != null) shared = text.take(MAX_SHARED)
         if (text != null || intent.action == CAPTURE) nav.open(Route.Capture(fromOutside = true))
@@ -178,9 +187,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val CAPTURE = "gtd.app.CAPTURE"
+        private const val SHOW = "gtd.app.SHOW"
+        private const val ID = "id"
         private const val PLACE = "place"
 
         // Another app could send any amount of text.
         private const val MAX_SHARED = 100_000
+
+        /** Opens the action with this id, from the widget. If it is gone, its screen goes back to Today by itself. */
+        fun intent(context: Context, actionId: String): Intent = Intent(context, MainActivity::class.java).setAction(SHOW).putExtra(ID, actionId)
     }
 }

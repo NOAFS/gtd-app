@@ -109,8 +109,9 @@ internal class Palette(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
 private val WidgetLook.rowHeight: Int get() = if (isSmallest) 30 else if (isTight) 36 else 48
 
 /**
- * Today on the home screen. A touch on the circle completes, and another one takes it back. What is
- * completed stays in its place for a moment, because Android moves the lines of a widget at once.
+ * Today on the home screen. A touch on the circle completes, and another one takes it back. A touch on
+ * the name opens the action. What is completed stays in its place for a moment, because Android moves
+ * the lines of a widget at once.
  */
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -153,7 +154,7 @@ class TodayWidget : GlanceAppWidget() {
                     if (look.hasTitle(group)) item(group.name.hashCode().toLong()) { Title(context, group, isOpen, look, colors) }
                     if (isOpen) for ((part, rows) in if (look.groups) group.parts else mapOf(null to group.rows)) {
                         if (part != null) item("part ${group.name} $part".hashCode().toLong()) { Part(context, part, rows, look, colors, openApp) }
-                        items(rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(context, it, look, colors, openApp) }
+                        items(rows, { "row ${it.actionId}".hashCode().toLong() }) { Line(context, it, look, colors) }
                     }
                 }
             }
@@ -182,15 +183,16 @@ class TodayWidget : GlanceAppWidget() {
     )
 
     @Composable
-    private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette, openApp: Action) = Column(GlanceModifier.fillMaxWidth()) {
+    private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette) = Column(GlanceModifier.fillMaxWidth()) {
+        val open = actionStartActivity(MainActivity.intent(context, row.actionId))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, openApp, look.rowHeight)
+            if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, open, look.rowHeight)
             else if (row.asks) Ask(context, row, look, colors)
             else Check(row, look, colors)
             val ink: Palette.() -> ColorProvider = { if (row.isDone) quiet else ink }
-            if (look.isOneLine) Row(GlanceModifier.defaultWeight().padding(end = 12.dp).clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
+            if (look.isOneLine) Row(GlanceModifier.defaultWeight().padding(end = 12.dp).clickable(open), verticalAlignment = Alignment.CenterVertically) {
                 Letters(context, colors, row.title, ink, 15, isCrossedOut = row.isDone, note = look.noteOf(row), isNoteBeside = true, modifier = GlanceModifier.defaultWeight())
-            } else Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(openApp)) {
+            } else Column(GlanceModifier.defaultWeight().padding(vertical = if (look.isTight) 2.dp else 6.dp).clickable(open)) {
                 Letters(context, colors, row.title, ink, 15, isCrossedOut = row.isDone, maxLines = if (look.isTight) 1 else 2, note = look.noteOf(row))
             }
         }
