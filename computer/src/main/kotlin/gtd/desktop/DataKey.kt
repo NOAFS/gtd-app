@@ -92,6 +92,12 @@ class DataKey @JvmOverloads constructor(private val home: Home, private val keep
         return aside
     }
 
+    /** For when nothing is kept any more. */
+    fun forget() {
+        kept()?.let { attempt { keeper(it.id).delete() } }
+        file.delete()
+    }
+
     /** A new key for new data. */
     private fun create(): ByteArray = ByteArray(KEY_BYTES).also(random::nextBytes).also { keep(it, null) }
 

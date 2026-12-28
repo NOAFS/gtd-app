@@ -51,7 +51,8 @@ opening an empty program: to go back, that version needs an empty folder and to 
 What it cannot do is erase what the disk kept of the earlier files, above all in an SSD, nor the folders `damaged-*`
 that earlier versions put aside. For that, encrypt the whole disk.
 
-The assistant (`assistant`) is another program, with a copy of the data of its own, that is not encrypted.
+The assistant (`assistant`) is another program, with a copy of the data and a key of its own, encrypted in the same way. A password
+on opening does not cover it, because nobody is there to write it.
 
 It trusts the certificates that the system trusts, for servers at home.
 

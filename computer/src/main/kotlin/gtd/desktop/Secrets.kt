@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.desktop
 
+import com.sun.jna.Function
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -9,6 +10,7 @@ import com.sun.jna.platform.win32.Crypt32Util
 import com.sun.jna.ptr.PointerByReference
 import gtd.sync.SecretStore
 import gtd.sync.UnreadableSecrets
+import java.io.File
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
@@ -100,7 +102,7 @@ private const val IV_BYTES = 12
 private const val TAG_BITS = 128
 
 /** [plain] encrypted with [key]. [about] is not kept, but has to be the same to open it. */
-internal fun sealed(key: ByteArray, plain: ByteArray, about: String = ""): ByteArray {
+fun sealed(key: ByteArray, plain: ByteArray, about: String = ""): ByteArray {
     val cipher = Cipher.getInstance(ALGORITHM)
     cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
     cipher.updateAAD(about.encodeToByteArray())
@@ -108,7 +110,7 @@ internal fun sealed(key: ByteArray, plain: ByteArray, about: String = ""): ByteA
 }
 
 /** Throws [java.security.GeneralSecurityException] if the key is another one or anything has changed. */
-internal fun unsealed(key: ByteArray, sealed: ByteArray, about: String = ""): ByteArray {
+fun unsealed(key: ByteArray, sealed: ByteArray, about: String = ""): ByteArray {
     val cipher = Cipher.getInstance(ALGORITHM)
     cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
     cipher.updateAAD(about.encodeToByteArray())
@@ -116,7 +118,7 @@ internal fun unsealed(key: ByteArray, sealed: ByteArray, about: String = ""): By
 }
 
 /** What [work] gives, or null if this system cannot do it. */
-internal fun <T> attempt(work: () -> T): T? = try {
+fun <T> attempt(work: () -> T): T? = try {
     work()
 } catch (e: Exception) {
     println("Not possible here: $e")
@@ -217,10 +219,23 @@ private interface LibSecret : Library {
         private const val RTLD_NODELETE = 0x1000
 
         val library: LibSecret by lazy {
+            findTheSession()
             Native.load(
                 "libsecret-1.so.0", LibSecret::class.java,
                 mapOf(Library.OPTION_STRING_ENCODING to "UTF-8", Library.OPTION_OPEN_FLAGS to (RTLD_LAZY or RTLD_NODELETE)),
             )
+        }
+
+        /**
+         * Those that start the assistant may not tell it where the session of the person is, and then the
+         * keyring is not found. This is where it has always been since there is systemd.
+         */
+        private fun findTheSession() {
+            if (System.getenv("DBUS_SESSION_BUS_ADDRESS") != null || System.getenv("XDG_RUNTIME_DIR") != null) return
+            attempt {
+                val bus = "/run/user/${Function.getFunction("c", "getuid").invokeInt(emptyArray())}/bus"
+                if (File(bus).exists()) Function.getFunction("c", "setenv").invokeInt(arrayOf<Any>("DBUS_SESSION_BUS_ADDRESS", "unix:path=$bus", 1))
+            }
         }
 
         private fun text(value: String) = Memory(value.length + 1L).apply { setString(0, value) }
