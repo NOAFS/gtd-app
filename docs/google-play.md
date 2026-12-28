@@ -11,8 +11,8 @@ December 2026: the forms change, so read them again when filling them in.
    later, not rooted, for the Play Console app.
 4. The app is created with the package name `io.github.noafs.urdimbre`, which can never be changed.
 5. The listing and the forms, below. A closed test needs them all, internal tests do not.
-6. The bundle, which "Sign a version" leaves in the release as `urdimbre-<version>-google-play.aab`, goes into a draft
-   of the closed test. **Before sending it**, our key: «Protected with Play», «Manage Play app signing», «Change key»,
+6. The bundle. The workflow "Bundle for Google Play", from `main` and with the number of a published version, leaves it
+   in that release as `urdimbre-<version>-google-play.aab`. It goes into a draft of the closed test. **Before sending it**, our key: «Protected with Play», «Manage Play app signing», «Change key»,
    and a copy of ours. Google offers its tool, PEPK, and its own public key. In the folder of the key:
 
    ```
