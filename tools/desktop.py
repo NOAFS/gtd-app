@@ -52,7 +52,7 @@ class Program:
         time.sleep(1)
         self.key("shift+Tab", "Return")
         time.sleep(1)
-        for tabs in (5, 3, 2):
+        for tabs in (5, 4, 2):
             self.tab(tabs)
             self.key("Return")
             time.sleep(1)
