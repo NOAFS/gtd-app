@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -54,6 +55,7 @@ import gtd.ui.Language
 import gtd.ui.Look
 import gtd.ui.Navigator
 import gtd.ui.Notice
+import gtd.ui.NotingInWidget
 import gtd.ui.Route
 import gtd.ui.StartLock
 import gtd.ui.Tab
@@ -145,6 +147,25 @@ fun main(arguments: Array<String>) {
                 frame?.toFront()
             }
         }
+        LaunchedEffect(program) {
+            val open = program?.getOrNull() ?: return@LaunchedEffect
+            snapshotFlow { open.reminders.wanted }.collect { wanted ->
+                if (wanted == null) return@collect
+                open.reminders.wanted = null
+                open.store.refreshDay()
+                // What is being changed and has not been saved stays in front.
+                if (nav.askBeforeLeaving == null) when (wanted) {
+                    is DesktopReminders.Wanted.Action -> nav.open(Route.EditAction(wanted.id))
+                    DesktopReminders.Wanted.Today -> {
+                        nav.open(Tab.TODAY)
+                        open.store.show(open.store.today)
+                    }
+                    DesktopReminders.Wanted.Window -> Unit
+                }
+                state.isMinimized = false
+                frame?.toFront()
+            }
+        }
 
         Window(
             onCloseRequest = { isClosing = true },
@@ -224,9 +245,13 @@ private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
 
 @Composable
 private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: DesktopLanguage, updates: Updates, frame: () -> Frame?) {
-    val platform = remember(program) { DesktopPlatform(ServerSync(program.sync, program.connection), language, updates, lock, frame) }
     var address by remember { mutableStateOf<String?>(null) }
     val browser = remember { Browser { address = it } }
+    val platform = remember(program) {
+        val sync = ServerSync(program.sync, program.tasks, program.connection)
+        DesktopPlatform(sync, program.tasks, NextcloudCalendar(program.calendars, browser::openUri), program.reminders, language, updates, lock, frame)
+    }
+    program.reminders.noting?.let { NotingInWidget(it) { program.reminders.noting = null } }
     LaunchedEffect(updates.isOn) {
         while (updates.isOn) {
             withContext(Dispatchers.IO) { updates.look() }

@@ -14,10 +14,12 @@ class Background(
     /** The last change made on this computer. */
     private val lastOwn: () -> Long?,
     private val now: () -> Long = System::currentTimeMillis,
-    private val afterChange: Long = 20_000,
+    private val afterChange: Long = 5_000,
     private val retry: Long = 60_000,
     private val periodic: Long = 10 * 60_000,
     private val always: () -> Unit = {},
+    /** After synchronising without problems, on the same thread. */
+    private val afterwards: () -> Unit = {},
 ) {
     private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "sync").apply { isDaemon = true } }
     private var next: ScheduledFuture<*>? = null
@@ -77,8 +79,25 @@ class Background(
         if (!sync.status.isOn) return null
         val own = lastOwn()
         val problem = sync.sync().problem
-        if (problem == null) sent = own
+        if (problem == null) {
+            sent = own
+            afterwards()
+        }
         return problem
+    }
+
+    /** Brings what the other devices have done, but without waiting more than [limit] milliseconds. */
+    fun bring(limit: Long) {
+        if (!sync.status.isOn) return
+        try {
+            thread.submit { synchronise() }.get(limit, MILLISECONDS)
+        } catch (_: TimeoutException) {
+            // It goes on by itself, and what it brings is seen later.
+        } catch (e: java.util.concurrent.ExecutionException) {
+            println("Synchronising failed: ${e.cause}")
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            // The program is closing.
+        }
     }
 
     /** Sends what is left, but without making the person wait more than [limit] milliseconds. */

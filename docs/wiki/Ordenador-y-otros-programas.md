@@ -2,10 +2,14 @@
 
 ## El programa para Windows y Linux
 
-La misma app en una ventana. Se une a tu carpeta cifrada como un aparato más, así que necesita la [sincronización](Sincronizacion). No tiene avisos
-ni calendario. De momento no está entre las versiones publicadas: se [construye desde el código](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md) (en inglés).
+La misma app en una ventana. Se une a tu carpeta cifrada como un aparato más, así que necesita la [sincronización](Sincronizacion). De momento no está entre las versiones publicadas: se [construye desde el código](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md) (en inglés).
 
 Tus datos se guardan cifrados en el ordenador, y puedes pedir además una [contraseña al abrir](Datos-y-copias#contraseña-o-pin-al-abrir).
+
+Se pone al día cinco segundos después de cada cambio. Esto viene encendido, y se apaga en Ajustes, **Funciones**:
+
+- **Avisos**, mientras el programa está abierto, aunque esté minimizado. Si también avisa tu teléfono, llegarán los dos, salvo que ya lo hayas hecho.
+- **Citas del día**, leídas de los calendarios de tu Nextcloud. No cambia nada en ellos ni las guarda.
 
 | Teclas | Qué hacen |
 | --- | --- |
@@ -27,7 +31,7 @@ Deja un archivo por día en tu servidor, para que lo lea un resumen o un panel t
 
 > [!IMPORTANT]
 > Estas dos opciones van **sin cifrar**, porque si no los otros programas no podrían leerlas. Están apagadas, eliges qué áreas se quedan
-> fuera, y se encienden en un solo teléfono.
+> fuera, y cada una se enciende en un solo aparato. El registro solo está en el teléfono.
 
 ## Conexión con un juego
 

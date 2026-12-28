@@ -26,8 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Joins the screens with [sync] and [connection], whose calls block. As the one of Android, without the list of tasks. */
-class ServerSync(private val sync: Sync, private val connection: Connection, private val requireHttps: Boolean = true) : SyncControl {
+/** Joins the screens with [sync] and [connection], whose calls block. As the one of Android, without the record for other programs. */
+class ServerSync(private val sync: Sync, private val tasks: NextcloudTasks, private val connection: Connection, private val requireHttps: Boolean = true) : SyncControl {
     override var view by mutableStateOf(viewOf(sync.status, halfway()))
         private set
 
@@ -180,6 +180,7 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
         val account = checkNotNull(connection.account) { "Nothing has been connected" }
         val result = if (view.connecting?.hasData == true) sync.join(account, password) else sync.create(account, password)
         if (result.problem == null || sync.account == account) connection.end()
+        tasks.refresh()
         result
     }.also { show(halfway()?.copy(hasData = view.connecting?.hasData)) }
 
@@ -189,14 +190,17 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
     }
 
     override suspend fun deleteOldFolder() = trying { sync.deleteOldFolders() }
-    override suspend fun sync() = trying { sync.sync() }
+    override suspend fun sync() = trying { sync.sync().also { tasks.update() } }
     override suspend fun isPassword(password: String) = blocking { sync.isPassword(password) }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
 
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
         connection.end()
+        // Without the account, nobody could take away the list that is there without encryption.
+        if (leavingTheTasks) tasks.forget() else tasks.stopNow()?.let { return@blocking it }
         sync.disconnect()
+        tasks.refresh()
         null
     }
 

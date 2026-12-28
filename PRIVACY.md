@@ -29,6 +29,9 @@ The program for the computer does one more thing, and this one is on until you t
 it asks GitHub which is the latest version. It sends nothing of yours, but GitHub sees the address of your connection,
 as when you visit its page. The app for Android does not do it.
 
+The program for the computer also reads the appointments in the calendars of your Nextcloud, if you synchronise with one, to show them in Today. It only
+reads them, does not keep them, and it can be turned off in Settings, Features.
+
 All the connections with a server are https. Each server has its own privacy policy, and what it keeps is between it and you.
 What you share or export yourself goes where you send it.
 

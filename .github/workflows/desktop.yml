@@ -2,7 +2,7 @@ name: Program for the computer
 # Only on request, or when the program or this file changes, to spare the free minutes: those of Windows count double.
 on:
   push:
-    paths: [".github/workflows/desktop.yml", "desktop/src/main/**"]
+    paths: [".github/workflows/desktop.yml", "desktop/src/main/**", "tools/WindowsNotice.java"]
   workflow_dispatch:
     inputs:
       release:
@@ -72,9 +72,17 @@ jobs:
           gh release download v0.3.21 -p "*-windows.zip" -D released
           powershell -Command "Expand-Archive released/*-windows.zip released"
           PYTHONIOENCODING=utf-8 python -u tools/desktop-upgrade-test.py released/Urdimbre/Urdimbre.exe program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee upgrade.txt
+      - name: A notification of Windows
+        run: |
+          java -cp "program/Urdimbre/app/*" tools/WindowsNotice.java 2>&1 | tee notice.txt
+          test "${PIPESTATUS[0]}" = 0
       - name: Say the result where it can be read without downloading anything
         if: always()
-        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt upgrade.txt failed.png desktop.png
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py result.txt upgrade.txt notice.txt failed.png desktop.png
+      - if: always()
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py windows-notice.png
+      - if: always()
+        run: PYTHONIOENCODING=utf-8 python tools/notice.py windows-list.png
 
   # What the tests of the program say on the files and the keys of Windows.
   windows-tests:

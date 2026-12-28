@@ -2,10 +2,14 @@
 
 ## The program for Windows and Linux
 
-The same app in a window. It joins your encrypted folder as one more device, so it needs [synchronisation](Synchronisation). It has no reminders or
-calendar. For now it is not among the releases: it is [built from the code](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md).
+The same app in a window. It joins your encrypted folder as one more device, so it needs [synchronisation](Synchronisation). For now it is not among the releases: it is [built from the code](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md).
 
 Your data are kept encrypted on the computer, and you can also ask for a [password on opening](Data-and-copies#password-or-pin-on-opening).
+
+It is up to date five seconds after each change. These come turned on, and are turned off in Settings, **Features**:
+
+- **Reminders**, while the program is open, even if it is minimised. If your phone also reminds you, both will come, unless you have already done it.
+- **Appointments of the day**, read from the calendars of your Nextcloud. It never changes anything in them or keeps them.
 
 | Keys | What they do |
 | --- | --- |
@@ -27,7 +31,7 @@ It leaves a file for each day in your server, so that a summary or a dashboard o
 
 > [!IMPORTANT]
 > These two options are **not encrypted**, because otherwise other programs could not read them. They are off, you choose which areas stay out,
-> and they are turned on in only one phone.
+> and each is turned on in only one device. The record is only on the phone.
 
 ## Connection with a game
 

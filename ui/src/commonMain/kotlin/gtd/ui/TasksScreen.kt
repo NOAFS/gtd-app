@@ -67,7 +67,8 @@ fun TasksScreen(ui: Ui) {
         SwitchRow(t("Incluir las notas", "Include the notes"), t("También sin cifrar.", "Also without encryption."), withNotes) { withNotes = it }
         if (server.isWorking) WorkingBar()
         if (!view.isOn) {
-            Hint(t("Enciéndelo en un solo teléfono.", "Turn it on in only one phone."))
+            Hint(if (Language.isOnComputer) t("Enciéndelo en un solo aparato. Si ya lo está en tu teléfono, déjalo allí.", "Turn it on in only one device. If it already is on your phone, leave it there.")
+                else t("Enciéndelo en un solo aparato, sea teléfono u ordenador.", "Turn it on in only one device, be it a phone or a computer."))
             MainButton(shareText(), !server.isWorking) { server.run(ui) { control.share(hidden, withNotes) } }
         } else {
             if (isChanged) MainButton(saveChangesText(), !server.isWorking) { server.run(ui) { control.share(hidden, withNotes) } }

@@ -96,14 +96,14 @@ open class PhoneSettings(val db: Database) {
     }
 
     /** Each phone decides, because each has its own calendars. */
-    var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) != null)
+    var showsAppointments by mutableStateOf(db.local(APPOINTMENTS) == "yes")
         private set
 
     fun showAppointments(on: Boolean) {
-        setLocal(APPOINTMENTS, "yes".takeIf { on })
+        setLocal(APPOINTMENTS, if (on) "yes" else "no")
         showsAppointments = on
         if (offersAppointments) answerAppointments()
-        share { copy(appointments = on) }
+        if (!Language.isOnComputer) share { copy(appointments = on) }
     }
 
     /** The calendars whose appointments are not wanted on this phone. */
@@ -121,13 +121,34 @@ open class PhoneSettings(val db: Database) {
         setLocal(HIDDEN_CALENDARS, ids.joinToString("\n").ifEmpty { null })
     }
 
-    internal fun shareCalendars(all: List<CalendarName>) =
+    /** A computer has those of the server, which are not all that a phone can have, so it does not speak for the others. */
+    private fun shareCalendars(all: List<CalendarName>) {
+        if (Language.isOnComputer) return
         share { copy(hiddenCalendars = all.filter { it.id in this@PhoneSettings.hiddenCalendars }.mapTo(LinkedHashSet()) { it.shared }) }
+    }
+
+    /** The first time that the calendars of this device are shown. A phone says which it hides, and a computer hides the same. */
+    suspend fun meetCalendars(read: suspend () -> List<CalendarName>) {
+        val others = db.snapshot.settings.hiddenCalendars
+        if (!Language.isOnComputer) {
+            if (others == null) shareCalendars(read())
+            return
+        }
+        if (others == null || db.local(HAS_MET_CALENDARS) != null) return
+        val all = read()
+        // Without connection it is left for another time.
+        if (all.isEmpty()) return
+        hideAsOthers(all)
+        setLocal(HAS_MET_CALENDARS, "yes")
+    }
 
     /** Hides here the calendars that are hidden on the other devices, if nothing has been chosen on this one. */
     internal fun hideAsOthers(all: List<CalendarName>) {
         val names = db.snapshot.settings.hiddenCalendars
-        if (hiddenCalendars.isEmpty() && names != null) hide(all.filter { it.shared in names }.mapTo(LinkedHashSet()) { it.id })
+        if (hiddenCalendars.isNotEmpty() || names == null) return
+        // The account has another name on a computer.
+        val bare = names.map { it.substringBefore('\n') }.takeIf { Language.isOnComputer }.orEmpty()
+        hide(all.filter { it.shared in names || it.name in bare }.mapTo(LinkedHashSet()) { it.id })
     }
 
     private val CalendarName.shared get() = "$name\n$account"
@@ -180,7 +201,7 @@ open class PhoneSettings(val db: Database) {
         share {
             copy(
                 look = look ?: db.local(LOOK), accent = accent ?: db.local(ACCENT),
-                appointments = appointments ?: true.takeIf { showsAppointments },
+                appointments = appointments ?: true.takeIf { showsAppointments && !Language.isOnComputer },
             )
         }
     }
@@ -196,6 +217,12 @@ open class PhoneSettings(val db: Database) {
         setLocal(REMINDERS, if (on) "yes" else "no")
         remindsHere = on
         onRemindersChanged()
+    }
+
+    /** Where no permission is needed they are on, unless the person has turned them off. */
+    fun remindAndShowAppointmentsByDefault() {
+        if (remindsHere == null) remindHere(true)
+        if (db.local(APPOINTMENTS) == null) showAppointments(true)
     }
 
     /** Whether the list of recent apps shows an empty screen instead of the last one. */
@@ -241,6 +268,7 @@ open class PhoneSettings(val db: Database) {
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val OFFERS_APPOINTMENTS = "offersAppointments"
         const val IS_KNOWN = "isKnown"
+        const val HAS_MET_CALENDARS = "hasMetCalendars"
         const val REMINDERS = "reminders"
         const val HIDDEN_IN_RECENTS = "hiddenInRecents"
         const val DRAFT = "draft"

@@ -63,8 +63,38 @@ Once connected it follows the folder if it is moved, as the phones do ([sync.md]
 
 ## When it synchronises
 
-When it opens, when one comes back to the window, 20 seconds after a change, every 10 minutes while it is
+When it opens, when one comes back to the window, 5 seconds after a change, every 10 minutes while it is
 open, and on closing, for 8 seconds at most. Closed, it does nothing.
+
+## Reminders
+
+On from the start; they are turned off in Settings, Features. They come at each time that an action has, while the program is
+open, also if its window is minimised. Closed, it does nothing. What came before it was opened is not repeated: it is in Today.
+What came while the computer slept comes when it wakes, on the same day.
+
+- Before giving one it synchronises, for 5 seconds at most, so that what was already done on the phone does not come. If nobody has
+  done it, both the phone and the computer remind.
+- On Linux they go through the notification service of the desktop (`org.freedesktop.Notifications`), with the buttons to open
+  and complete, and they go away if the action is done on another device. Without such a service there are none, and Settings says so.
+- On Windows they come from an icon beside the clock, which appears with the first one. They have no button to complete, they cannot
+  be taken away, and touching one opens Today, or the last action if it has steps. Windows does not keep them in its list, so the
+  button of the window in the taskbar also calls for attention until the person comes back.
+
+## Appointments
+
+On from the start too. A computer has no calendar that all the programs share, so they are read from the calendars of the Nextcloud
+where the data are, with the access that the program already has: nothing else is asked for or connected. They include the
+shared ones and the subscriptions, and leave out those hidden in Nextcloud, what was called off and what the person declined. With another
+WebDAV server there are none.
+
+They are only read, never written, and only kept in memory. The server is asked at most every 5 minutes, while they are on the screen,
+and works out the repetitions itself (`expand`, RFC 4791). Appointments without a time zone are taken as Nextcloud takes them.
+`ServerCalendars.kt`, in `:nextcloud-tasks`, reads them.
+
+## Tasks in Nextcloud
+
+As on the phone ([nextcloud-tasks.md](nextcloud-tasks.md)), and off until the person turns it on, because it is not encrypted and
+has to be on in only one device.
 
 ## New versions
 
@@ -78,7 +108,7 @@ The files go to a release with the workflow "Program for the computer", on reque
 
 ## What it does not have
 
-Reminders, the calendar and the list of Nextcloud Tasks, which the phone does. It is not signed, and is only for 64-bit Intel and AMD computers.
+The record for other programs and the connection with a game, which the phone does. It is not signed, and is only for 64-bit Intel and AMD computers.
 
 ## Making and testing it
 

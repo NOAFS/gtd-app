@@ -178,7 +178,7 @@ private fun TimeOfDay(
     }
     QuietButton(t("Añadir otro aviso", "Add another reminder")) { onChangeOther(null) }
     if (turnOnReminders != null && store.remindsHere == false) {
-        Hint(t("Los avisos están apagados en este teléfono.", "Reminders are off on this phone."))
+        Hint(here("Los avisos están apagados en este teléfono.", "Reminders are off on this phone."))
         QuietButton(t("Encender los avisos", "Turn on the reminders"), turnOnReminders)
     }
 }

@@ -8,6 +8,8 @@ import gtd.sync.Connection
 import gtd.sync.SecretStore
 import gtd.sync.Sync
 import gtd.sync.WebDavFolder
+import gtd.tasks.ServerCalendars
+import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -56,6 +58,7 @@ class Program(
     secrets: SecretStore? = null,
     /** What opens the data. Without it, they have to be of those that open by themselves. */
     val key: ByteArray = DataKey(home).openOrCreate() ?: error("It asks for a password"),
+    notices: Notices = systemNotices(),
     open: (Account) -> RemoteFolder = { WebDavFolder(it) },
 ) {
     private val files = EncryptedFiles(home.data, key)
@@ -69,12 +72,21 @@ class Program(
     val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
     val sync = Sync(db, kept, open = open)
     val connection = Connection((kept as? DesktopSecrets)?.connecting ?: NotKept)
-    val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopy)
+    val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
+    val calendars = ServerCalendars({ sync.account })
+    val background = Background(sync, { db.heads()[db.device] }, always = ::makeCopy, afterwards = tasks::update)
+    val reminders = DesktopReminders(store, notices, bring = { background.bring(BRING_LIMIT) })
 
     init {
         if (sync.status.isOn) store.keepOwn()
-        db.listen { background.changed() }
+        store.remindAndShowAppointmentsByDefault()
+        store.onRemindersChanged = reminders::update
+        db.listen {
+            background.changed()
+            reminders.update()
+        }
         background.start()
+        reminders.update()
     }
 
     private fun makeCopy() {
@@ -82,9 +94,15 @@ class Program(
     }
 
     fun close() {
+        reminders.close()
         makeCopy()
         background.finish(limit = 8_000)
         db.close()
+    }
+
+    private companion object {
+        /** A reminder is not held back longer than this to know whether another device has done it. */
+        const val BRING_LIMIT = 5_000L
     }
 }
 

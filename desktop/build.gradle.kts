@@ -12,6 +12,7 @@ java { targetCompatibility = JavaVersion.VERSION_17 }
 
 dependencies {
     implementation(project(":ui"))
+    implementation(project(":nextcloud-tasks"))
     implementation(libs.sqlite.encrypted)
     implementation(libs.bouncycastle)
     implementation(libs.jna.platform)

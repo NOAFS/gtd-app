@@ -88,7 +88,7 @@ internal object ICalendar {
     }
 
     /** A day, a moment in UTC or one in a time zone, which without its name is taken as [zone]. */
-    private fun moment(field: Pair<String, String>, zone: ZoneId): Instant? = try {
+    fun moment(field: Pair<String, String>, zone: ZoneId): Instant? = try {
         val value = field.second.trim()
         when {
             value.length == 8 -> LocalDate.parse(value, DAY).atStartOfDay(zone).toInstant()
@@ -105,7 +105,7 @@ internal object ICalendar {
     }
 
     /** The first one that is not inside quotes, as in `ATTENDEE;CN="a:b":mailto:x`. */
-    private fun colonOf(line: String): Int {
+    fun colonOf(line: String): Int {
         var isQuoted = false
         for ((i, c) in line.withIndex()) {
             if (c == '"') isQuoted = !isQuoted
@@ -114,7 +114,7 @@ internal object ICalendar {
         return -1
     }
 
-    private fun unfold(text: String): List<String> =
+    fun unfold(text: String): List<String> =
         text.replace("\r\n", "\n").replace("\n ", "").replace("\n\t", "").split('\n')
 
     /** Lines hold at most 75 bytes, and a character is never cut in half. */
@@ -146,7 +146,7 @@ internal object ICalendar {
         }
     }
 
-    private fun unescape(text: String): String = buildString {
+    fun unescape(text: String): String = buildString {
         var i = 0
         while (i < text.length) {
             val c = text[i++]
