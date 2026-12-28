@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.TIRAMISU
+import android.os.PersistableBundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -94,6 +95,13 @@ class AndroidPlatform(
 
     override fun copy(text: String) =
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text))
+
+    override fun copySecret(text: String) {
+        val clip = ClipData.newPlainText(null, text)
+        // The name of ClipDescription.EXTRA_IS_SENSITIVE, which older versions do not have and do not mind.
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+    }
 
     override suspend fun fetch(url: String, token: String): String = withContext(Dispatchers.IO) {
         val answer = try {

@@ -21,7 +21,7 @@ If the app closes by itself, it keeps the reason on the device for you to read. 
 | --- | --- | --- |
 | Synchronisation | The Nextcloud or WebDAV server that you choose | Encrypted on the device before leaving. The server cannot read it, and neither can we |
 | Tasks in Nextcloud | Your Nextcloud | Without encryption beyond the connection: whoever runs the server can read the tasks that you share |
-| Record for other programs | Your server | The same. Notes and numbers stay out unless you turn them on |
+| Record for other programs | Your server | Encrypted with a key that you give to the other program, unless you turn that off. Notes and numbers stay out unless you turn them on |
 | Connection with a game | A game on the same phone that you accept | Encrypted, without internet. Only how many things there were to do and were done each day by level and by the tags that you choose one by one, the names of those levels and tags, whether you were resting and when it changed |
 | Import from Todoist | Todoist | The app only reads, with the token that you give it. It is not kept |
 

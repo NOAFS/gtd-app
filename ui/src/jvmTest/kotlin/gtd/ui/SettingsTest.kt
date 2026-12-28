@@ -258,18 +258,26 @@ class SettingsTest : PhoneTest() {
         sample()
         val days = object : DaysControl {
             override var view by mutableStateOf(DaysView(isPossible = true))
-            override suspend fun share(sharing: DaySharing, folder: String): Problem? {
-                view = view.copy(sharing = sharing, folder = folder)
+            var keys = 0
+            var used: String? = null
+            override suspend fun newKey() = "KEY-${++keys}"
+            override suspend fun share(sharing: DaySharing, folder: String, days: Int, encryption: DaysEncryption): Problem? {
+                if (encryption is DaysEncryption.NewKey) used = encryption.key
+                view = view.copy(sharing = sharing, folder = folder, days = days, isEncrypted = encryption != DaysEncryption.None)
                 return null
             }
             override suspend fun stop(): Problem? = Problem.Offline
         }
-        phone(platform = object : Platform.Bare() { override val days = days }) {
+        var copied = ""
+        phone(platform = object : Platform.Bare() {
+            override val days = days
+            override fun copySecret(text: String) { copied = text }
+        }) {
             touchIcon("Más opciones")
             touch("Ajustes")
             touch("Datos y copias")
             onNodeWithText("Registro para otros programas").performScrollTo().performClick()
-            onNodeWithText("no van cifrados", substring = true).assertExists()
+            onNodeWithText("no van cifrados", substring = true).assertDoesNotExist()
             onNodeWithText("Apagado").assertExists()
             shot("days")
             touch("Lo que anotas con números")
@@ -284,8 +292,29 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Aceptar").assertIsNotEnabled()
             onNode(hasSetTextAction()).performTextReplacement("Datos/días")
             touch("Aceptar")
+            onNodeWithText("Días que se guardan").performScrollTo().performClick()
+            onNode(hasSetTextAction()).performTextReplacement("91")
+            onNodeWithText("Aceptar").assertIsNotEnabled()
+            onNode(hasSetTextAction()).performTextReplacement("10")
+            touch("Aceptar")
+            onNodeWithText("Compartir cifrado").performScrollTo().performClick()
+            touch("Copiar la clave")
+            shot("days-key")
+            touch("Cancelar")
+            runOnIdle { assertEquals("KEY-1" to null, copied to days.view.sharing) }
+            onNodeWithText("Cifrar los archivos").performScrollTo().performClick()
+            onNodeWithText("no van cifrados", substring = true).assertExists()
+            shot("days-plain")
             onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
-            runOnIdle { assertEquals(DaysView(true, DaySharing(setOf("salud"), withMeasures = true), "Datos/días"), days.view) }
+            val sharing = DaySharing(setOf("salud"), withMeasures = true)
+            runOnIdle { assertEquals(DaysView(true, sharing, "Datos/días", days = 10), days.view) }
+            onNodeWithText("Cifrar los archivos").performScrollTo().performClick()
+            onNodeWithText("Guardar los cambios").performScrollTo().performClick()
+            touch("Ya la he guardado")
+            runOnIdle { assertEquals(DaysView(true, sharing, "Datos/días", days = 10, isEncrypted = true) to "KEY-1", days.view to days.used) }
+            onNodeWithText("Crear otra clave").performScrollTo().performClick()
+            touch("Ya la he guardado")
+            runOnIdle { assertEquals("KEY-2", days.used) }
             onNodeWithText("Guardar los cambios").assertDoesNotExist()
             runOnIdle { days.view = days.view.copy(written = 1_773_219_600_000) }
             onNodeWithText("Encendido").performScrollTo()

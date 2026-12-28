@@ -107,6 +107,22 @@ class AgeCryptoTest {
         }
     }
 
+    /** What docs/days.md says, and what a program of the person does. */
+    @Test
+    fun `the age command opens what is encrypted for another key`() {
+        if (runCatching { ProcessBuilder("age", "--version").start().waitFor() }.getOrNull() != 0) return
+        val folder = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            val key = crypto.newKey()
+            val file = File(folder, "f.json.age").apply { writeBytes(crypto.sealFor(crypto.publicHalf(key), "{ñ}".toByteArray())) }
+            val keyFile = File(folder, "key.txt").apply { writeText("$key\n") }
+            assertEquals("{ñ}", ProcessBuilder("age", "-d", "-i", keyFile.path, file.path).start().inputStream.reader().readText())
+            assertFalse(key in crypto.publicHalf(key))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test
     fun `suggested passwords are good and different`() {
         val some = List(200) { Passwords.suggest(if (it % 2 == 0) "es" else "en") }

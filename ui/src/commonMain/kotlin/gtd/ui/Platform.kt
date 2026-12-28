@@ -58,6 +58,9 @@ interface Platform {
     /** Leaves [text] ready to be pasted. */
     fun copy(text: String)
 
+    /** The same, asking the system not to show it. */
+    fun copySecret(text: String) = copy(text)
+
     /** What the web address answers, using [token] to identify oneself. Throws [FetchException]. */
     suspend fun fetch(url: String, token: String): String
 

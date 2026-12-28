@@ -25,7 +25,7 @@ December 2026: the forms change, so read them again when filling them in.
 ## Draft of the forms
 
 **Data safety.** Google calls «collecting» anything that leaves the phone, even if we never receive it. What is
-encrypted from end to end does not count, but the two options without encryption do. So, to be on the safe side:
+encrypted from end to end does not count, but tasks in Nextcloud and the record for other programs, which can go without it, do. So, to be on the safe side:
 
 - Does it collect or share data? Yes, collects. Shares, no: it only goes where the person says, when they say it.
 - Which: «Other user-generated content» and «Other actions» in «App activity». And «Health info» and «Fitness info»,
