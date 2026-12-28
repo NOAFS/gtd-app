@@ -3,6 +3,8 @@ package gtd.converter
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.data.Database
+import gtd.desktop.Home
+import gtd.desktop.trustWhatTheSystemTrusts
 import gtd.sync.Account
 import gtd.sync.NextcloudLogin
 import gtd.sync.Problem
@@ -14,6 +16,7 @@ import gtd.sync.WebDavFolder
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
+import java.nio.file.Files
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.system.exitProcess
@@ -50,6 +53,10 @@ fun main(arguments: Array<String>) {
                 "Before that, update Urdimbre on all your devices and synchronise them. It is used only once.\n",
         ),
     )
+    // Those of a home server, which Java does not look at. They are public, and go away at the end.
+    val certificates = Files.createTempDirectory("urdimbre-converter").toFile()
+    Runtime.getRuntime().addShutdownHook(Thread { certificates.deleteRecursively() })
+    trustWhatTheSystemTrusts(Home(certificates, data = certificates))
     try {
         Visit().use { run(it, arguments.toList()) }
     } catch (e: SyncException) {

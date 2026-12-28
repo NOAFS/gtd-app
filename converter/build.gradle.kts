@@ -17,8 +17,8 @@ application {
 }
 
 dependencies {
-    implementation(project(":data"))
-    implementation(project(":sync"))
+    // Only for the certificates of the system.
+    implementation(project(":computer"))
     implementation(libs.conscrypt.desktop)
     implementation(libs.serialization.json)
     implementation(libs.sqlite.bundled)

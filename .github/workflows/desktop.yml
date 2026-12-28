@@ -32,7 +32,9 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: pip install --quiet pillow
       - run: tools/desktop-package.sh
+      - run: tools/converter-package.sh
       - run: echo "::notice title=packages::$(cd desktop/build/packages && sha256sum -- * | tr '\n' ' ')"
+      - run: mv converter/build/packages desktop/build/packages/converter
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: desktop, path: desktop/build/packages, retention-days: 7, compression-level: 0 }
 
@@ -65,6 +67,12 @@ jobs:
           python -m wsgidav.server.server_cli --config dav.yaml > dav.log 2>&1 &
           sleep 5
           PYTHONIOENCODING=utf-8 python -u tools/desktop-test.py program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee result.txt
+      - name: The converter of amounts, with the data that the program has just left
+        run: |
+          powershell -Command "Expand-Archive package/converter/*-windows.zip converted"
+          printf '%s\n' server-pass "$(sed -n 's/^ENCRYPTION = "\(.*\)"XX)" "" |
+            cmd //c "converted\\urdimbre-converter\\urdimbre-converter.bat --webdav https://localhost:8443/ ana" 2>&1 | tee converter.txt
+          grep -q "your data are already fine" converter.txt
       - name: Bring data that a version without encryption left, also cutting it off halfway
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -152,4 +160,4 @@ jobs:
           RELEASE: ${{ inputs.release }}
         run: |
           ls "package/urdimbre-${RELEASE#v}-linux.tar.gz" "package/urdimbre-${RELEASE#v}-windows.zip"
-          gh release upload "$RELEASE" package/urdimbre-*
+          gh release upload "$RELEASE" package/urdimbre-* package/converter/*

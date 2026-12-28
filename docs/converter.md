@@ -25,7 +25,7 @@ Between the first step and the third, the app opens and works, but without showi
 - What is in the trash is left as it is. If it is recovered, the program can be used again: it does not repeat what is done.
 
 It joins the encrypted folder as one more device and only adds changes, so nobody has to install or connect anything again. It keeps
-everything in memory and leaves only a copy of how the data were, encrypted with the same password, in the folder where it is run.
+the data in memory and leaves only a copy of how the data were, encrypted with the same password, in the folder where it is run.
 A device that has not been updated stops receiving at the first number with decimals, and goes on after updating.
 
 ## For whoever changes the code
