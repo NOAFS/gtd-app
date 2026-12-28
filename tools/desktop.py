@@ -57,8 +57,14 @@ class Program:
             self.key("Return")
             time.sleep(1)
         self.type(password)
+        is_set = lambda: "salt" in (self.home / "data.key").read_text()
         self.key("Return")
-        self.wait("the key asks for the password", lambda: "salt" in (self.home / "data.key").read_text(), 30)
+        time.sleep(5)
+        if not is_set():
+            # With a busy computer, the key can come before the window has seen the last letter, and then it does nothing.
+            print("the first Return did nothing", flush=True)
+            self.key("Return")
+        self.wait("the key asks for the password", is_set, 30)
         self.password = password
 
     def unlock(self, password):
