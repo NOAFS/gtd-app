@@ -8,7 +8,7 @@ Un sistema de gestión personal pensado para acompañarte durante años: profund
 * <b>Revisión</b> semanal, mensual y anual, para aprender a planear mejor.
 * <b>Atributos y monedas</b> opcionales. Vienen apagados y la app funciona igual sin ellos.
 
-Tus datos son tuyos: se guardan en el teléfono, sin cuenta ni publicidad ni rastreo. Si quieres, tus teléfonos se sincronizan a través de una carpeta de tu Nextcloud u otro servidor WebDAV, siempre cifrada antes de salir. La única excepción la eliges tú: enseñar tus tareas en la app Tareas de Nextcloud, que solo puede leerlas sin cifrar. Viene apagado. Se pueden exportar en un archivo legible.
+Tus datos son tuyos: se guardan en el teléfono, sin cuenta ni publicidad ni rastreo. Si quieres, tus teléfonos se sincronizan a través de una carpeta de tu Nextcloud u otro servidor WebDAV, siempre cifrada antes de salir. Nada sale sin cifrar si no lo eliges tú, por ejemplo para ver tus tareas en la app Tareas de Nextcloud, que solo puede leerlas así. Viene apagado. Se pueden exportar en un archivo legible.
 
 No necesita los servicios de Google. Internet solo se usa para tu servidor y para importar de Todoist, si lo pides. El calendario solo se lee si activas las citas del día.
 
