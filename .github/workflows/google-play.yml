@@ -1,0 +1,74 @@
+name: Bundle for Google Play
+# Google Play asks for a bundle (AAB) instead of the APK. This builds it from a version that is already
+# published, signs it with the key of the app and leaves it in the same release. See docs/google-play.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version, such as 0.3.25
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "refs/tags/v${{ inputs.version }}", persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 21 }
+      - run: ./gradlew :app:bundleRelease --console=plain
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: bundle, path: app/build/outputs/bundle/release/app-release.aab, retention-days: 7 }
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    steps:
+      # Nothing of the repository is run here, so that nothing else sees the key.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: bundle, path: bundle }
+      - id: sign
+        env:
+          KEY: ${{ secrets.SIGNING_KEY }}
+          PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key.p12"' EXIT
+          printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+          mkdir signed
+          # It comes with the signature of tests, and Google Play wants only one.
+          zip -qd bundle/app-release.aab META-INF/MANIFEST.MF 'META-INF/*.SF' 'META-INF/*.RSA'
+          jarsigner -keystore "$RUNNER_TEMP/key.p12" -storetype PKCS12 -storepass:env PASSWORD -sigalg SHA256withRSA \
+            -digestalg SHA-256 -signedjar signed/urdimbre.aab bundle/app-release.aab urdimbre > /dev/null
+          jarsigner -verify signed/urdimbre.aab > verified.txt
+          grep '^jar verified' verified.txt
+          keytool -printcert -jarfile signed/urdimbre.aab > certificate.txt
+          [ "$(grep -c '^Signer #' certificate.txt)" = 1 ]
+          grep 'SHA256:' certificate.txt
+          sha256sum signed/urdimbre.aab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: signed, path: signed/urdimbre.aab, retention-days: 30 }
+
+  # Apart, so that what can write in the repository never has the key.
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: signed, path: signed }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          mv signed/urdimbre.aab "urdimbre-$VERSION-google-play.aab"
+          gh release upload "v$VERSION" "urdimbre-$VERSION-google-play.aab"

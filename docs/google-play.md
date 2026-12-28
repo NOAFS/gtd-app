@@ -9,18 +9,32 @@ December 2026: the forms change, so read them again when filling them in.
 2. The key of the app. See [signing.md](signing.md).
 3. A personal developer account: 25 dollars once, an identity document, and a physical phone with Android 10 or
    later, not rooted, for the Play Console app.
-4. The app is created with a first bundle: `./gradlew :app:bundleRelease`, signed with the key. In «App signing»,
-   **«Change key» and give ours, before any open test or production**. Afterwards it cannot be changed, and the app
-   from Google Play and the one from F-Droid or GitHub could not update each other.
-5. The listing and the forms, below.
-6. A closed test: 12 people, 14 days in a row without leaving. Then, ask for production.
+4. The app is created with the package name `io.github.noafs.urdimbre`, which can never be changed.
+5. The listing and the forms, below. A closed test needs them all, internal tests do not.
+6. The bundle. The workflow "Bundle for Google Play", from `main` and with the number of a published version, leaves it
+   in that release as `urdimbre-<version>-google-play.aab`. It goes into a draft of the closed test. **Before sending it**, our key: «Protected with Play», «Manage Play app signing», «Change key»,
+   and a copy of ours. Google offers its tool, PEPK, and its own public key. In the folder of the key:
+
+   ```
+   java -jar pepk.jar --keystore=urdimbre.p12 --alias=urdimbre --output=for-google.zip --include-cert \
+     --rsa-aes-encryption --encryption-key-path=encryption_public_key.pem
+   ```
+
+   It asks for the same password twice. What Google shows afterwards has to be the SHA-256 of `fingerprint.txt`. After
+   an open test or production it cannot be changed, and whoever installed before the change would have to reinstall.
+   The bundle is signed with the same key, which Google allows, though it recommends another one.
+   On Android 17 or later, Google may add keys of its own for new apps. Look at what it says when changing ours.
+7. In GitHub, «Required reviewers» again. See [signing.md](signing.md).
+8. The closed test: 12 people who do not leave in 14 days in a row. Then, ask for production.
 
 ## The listing
 
-- Texts and pictures: `fastlane/metadata/android`, in Spanish and English.
-- Missing: the final icon at 512 × 512, and the feature graphic of 1024 × 500, which depends on it.
+- Texts and screenshots: `fastlane/metadata/android`. English (en-US) is the default language, and Spanish a translation.
+- The icon of 512 × 512 and the feature graphic of 1024 × 500 are needed too. Both can be changed later, so the test
+  can start with the present icon.
 - Category: Productivity. Free, without purchases or advertising.
-- Privacy policy: `https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md`
+- Privacy policy: `https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md`. It has to say in `main` what the version
+  that is sent does.
 
 ## Draft of the forms
 
@@ -38,7 +52,7 @@ encrypted from end to end does not count, but tasks in Nextcloud and the record 
 
 - Access: everything works without an account. Synchronising is optional and needs a server of one's own.
 - Advertising: none. Content rating: a utility, without content of others or conversations between people.
-- Audience: 18 or over, or 13 or over. Not for children.
-- Health: it is not a health app, although one can note habits.
+- Audience: 18 or over. Not for children.
+- Health: «My app doesn't provide any health features», although one can note habits.
 - Exact alarms: `SCHEDULE_EXACT_ALARM`, for the reminders with an hour that the person sets.
 - Calendar: read on the phone to show the appointments of the day, if the person turns it on.
