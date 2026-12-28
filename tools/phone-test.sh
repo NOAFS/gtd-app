@@ -8,6 +8,20 @@ apks=app/build/outputs/apk
 # shellcheck source=tools/phone.sh
 . tools/phone.sh
 
+echo "== The main flows, with the debug build"
+"$adb" install -r "$apks/debug/app-debug.apk"
+"$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+# These tests cannot close a warning of the system, and with one on top the app never has the focus.
+for _ in 1 2 3; do
+  look before
+  close_warning before
+done
+"$adb" shell am instrument -w $app.test/androidx.test.runner.AndroidJUnitRunner | tee build/phone/tests.txt
+"$adb" pull /sdcard/Download/widget.png build/phone/widget.png || true
+grep -q '^OK (' build/phone/tests.txt || status=1
+"$adb" uninstall $app.test
+"$adb" uninstall $app
+
 # The release build is shrunk, so check that it opens, saves something and keeps it after an update.
 echo "== The release build"
 apk=$apks/release/app-release.apk
@@ -21,8 +35,6 @@ touch_text opened-spanish English
 shows opened-english 'Start'
 touch_text opened-english Start
 shows today 'Today'
-. tools/copies-test.sh
-exit $status
 start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Plants
 shows shared 'Plants'
 touch_text shared Save

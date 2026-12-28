@@ -25,15 +25,15 @@ shows copies-where 'A folder of this phone'
 touch_text copies-where 'A folder of this phone'
 shows copies-folders 'Documents'
 touch_text copies-folders 'Documents'
-# The button is also in the folder before, where it does nothing, so the touch can come too early.
-sleep 5; look dbg; grep -oE '<node[^>]*>' build/phone/dbg.xml | grep -oE '(text|class|enabled|clickable|bounds|resource-id)="[^"]*"' | paste -sd' ' | sed 's/text=/\n&/g'
-for p in "$(tools/place-of.py build/phone/dbg.xml 'USE THIS FOLDER')" "540 2200" "540 2230" "540 2150" "540 2330"; do
-  echo "TOUCH $p"; "$adb" shell input tap $p; sleep 4; look dbg; grep -oE 'text="[^"]+"' build/phone/dbg.xml | paste -sd' '
-  "$adb" shell dumpsys window | grep mCurrentFocus
-  ! grep -qi 'text="allow"' build/phone/dbg.xml || break
-done
-button=$(false && grep -oi 'text="use this folder"' build/phone/copies-use.xml | head -1 | cut -d'"' -f2 || true)
-shows copies-allow 'Allow\|ALLOW' copies-use "${button:-Use this folder}"
+shows copies-inside 'Files in Documents\|No items'
+look copies-use
+# Android 13 leaves the lowest strip of the screen out of what it says, so the button has no place there.
+if grep -q 'text="USE THIS FOLDER"[^>]*bounds="\[0,0\]\[0,0\]"' build/phone/copies-use.xml; then
+  "$adb" shell input tap 540 2200
+  sleep 2
+else
+  touch_either copies-use 'Use this folder' 'USE THIS FOLDER'
+fi
 touch_either copies-allow 'Allow' 'ALLOW'
 shows copies-chosen 'This phone: Documents'
 goes_down_to copies-password 'I have written it on paper'
