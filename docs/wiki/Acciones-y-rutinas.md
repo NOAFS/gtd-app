@@ -11,8 +11,7 @@ Todo es opcional: sitio, fecha, importancia y tiempo estimado, y en **Más opcio
 - **Pasos**, para marcarlos dentro.
 - **Etiquetas**, como *recados* o *en casa*.
 - **No enseñar hasta**, para ocultarla hasta un día.
-- **Cantidad y unidad**, como 20 páginas.
-- **Qué anotar al hacerla**, como la energía de 1 a 5.
+- **Qué anotar al hacerla**, como páginas, peso en kg o la energía de 1 a 5.
 
 En su menú se puede dejar **a la espera** de alguien o para **algún día**.
 
@@ -48,5 +47,13 @@ Si cambias cómo se repite algo, vale desde ese día. Lo anterior se queda como 
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/measure.png" alt="Anotar la energía al completar algo" width="260">
 
-En **Qué anotar al hacerla**, añade una medida y su escala. Si quieres, di qué significa cada valor. Al completar la acción, toca
-cada valor. Hacen falta todos: si uno no te sirve, quítalo de la acción. La nota es opcional. El historial enseña la media.
+En **Qué anotar al hacerla**, añade todo lo que quieras y elige cómo se anota cada cosa:
+
+- **Una escala**, como la energía de 1 a 5. Si quieres, di qué significa cada valor.
+- **Un número**, con decimales si hace falta y con su unidad, como 5,5 km. Puede tener un valor normal y sumarse en el historial.
+
+Al completar la acción, una ventana los pide todos. Hacen falta todos: si uno no te sirve, quítalo de la acción. La nota es
+opcional. Si todos tienen un valor normal, basta con un toque y no pregunta. Para anotar otro, mantén pulsada la acción y toca
+**Hecho, con otros valores**. También puedes corregirlo después tocando la acción en **Hechas**. El historial enseña el total de lo que se suma y la media de lo demás.
+
+Si usabas **Cantidad**, que iba aparte hasta la versión 0.3.24, [un programa para el ordenador](https://github.com/NOAFS/gtd-app/blob/main/docs/converter.md) la trae aquí.

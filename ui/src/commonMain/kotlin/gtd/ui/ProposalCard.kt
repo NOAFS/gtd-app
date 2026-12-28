@@ -53,14 +53,14 @@ fun ProposalCard(ui: Ui, proposal: Proposal) {
         }
         if (proposal.reason.isNotBlank()) Hint(t("Por qué: ", "Why: ") + proposal.reason)
         if (isPossible) {
-            fun accept(measures: Map<String, Int> = emptyMap(), note: String = "") {
+            fun accept(measures: Map<String, Double>? = null, note: String = "") {
                 val (_, undo) = store.accept(proposal, measures, note)
                 ui.offerUndo(t("Aceptada", "Accepted"), undo)
             }
             MainButton(t("Aceptar", "Accept"), isSeen) {
                 when {
                     store.hides(proposal) -> isWarning = true
-                    proposal.kind == ProposalKind.DONE && action!!.measuresAsked.isNotEmpty() -> ui.noting = Noting(action, onSave = ::accept)
+                    proposal.kind == ProposalKind.DONE && action!!.asks -> ui.noting = Noting(action, onSave = ::accept)
                     else -> accept()
                 }
             }

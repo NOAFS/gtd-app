@@ -30,6 +30,7 @@ import gtd.core.Direction
 import gtd.core.Horizon
 import gtd.core.IfMissed
 import gtd.core.Importance
+import gtd.core.Measure
 import gtd.core.Outcome
 import gtd.core.Period
 import gtd.core.Plan
@@ -84,7 +85,7 @@ abstract class PhoneTest {
                 copy(minutes = 40, place = "salud", variants = Variants(listOf("piernas", "brazos"), VariantRule.InOrder))
             },
         )
-        put(daily("Leer", Importance.IMPORTANT) { copy(quantity = 20.0, unit = "páginas") })
+        put(daily("Leer", Importance.IMPORTANT) { copy(measures = mapOf("p" to Measure("Páginas", isNumber = true, unit = "páginas", usual = 20.0, addsUp = true))) })
         put(daily("Caligrafía", Importance.IMPROVEMENT))
         put(
             daily("Bebidas azucaradas", Importance.IMPORTANT) {

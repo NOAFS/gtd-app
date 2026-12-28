@@ -91,8 +91,9 @@ missing or still say `"complete": false`: read it as "not known yet", not as "no
   - Without `from` and `to`, it is something done that day that belongs to another one, or that is
     counted from the last time it was done.
 - `marks`: `day` is the day it counts for and `at` when it was marked, in universal time. They can
-  also have `variant`, `quantity` with its `unit`, `measures` and `note`. The name of a
-  measure is one line of 40 characters at most.
+  also have `variant`, `measures` and `note`. The name of a
+  measure is one line of 40 characters at most. One of a scale has `from` and `to`. Any other number, such as
+  72.5 kg, has neither, and can have a `unit`. Until version 0.3.24 there was one number at most, in `quantity`, with its `unit`, next to `measures`.
 - `done`: one-off actions done that day.
 - `avoid`: what the person wants to avoid, and how many times it happened.
 - What has no value is left out. The `id` stays the same if the name changes.

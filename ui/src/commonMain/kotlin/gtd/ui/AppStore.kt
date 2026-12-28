@@ -105,12 +105,11 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     fun complete(
         pending: Pending,
         variant: String? = pending.variant,
-        quantity: Double? = pending.action.quantity,
         day: LocalDate = shownDay,
-        measures: Map<String, Int> = emptyMap(),
+        measures: Map<String, Double> = pending.action.usualValues,
         note: String = "",
     ): Undo {
-        val record = record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant, quantity = quantity)
+        val record = record(pending.action, RecordType.DONE, pending.occasion?.start, day, variant)
             .copy(measures = measures, note = note)
         val action = data.actions[pending.action.id]
         if (action != null && !action.isRoutine && choice(day).task == action.id) return markDay(day, record)
@@ -130,7 +129,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     }
 
     /** Does a review of something that had been forgotten: the waits begin again from the shortest one. */
-    fun startReviewsAgain(pending: Pending, measures: Map<String, Int> = emptyMap(), note: String = ""): Undo {
+    fun startReviewsAgain(pending: Pending, measures: Map<String, Double> = pending.action.usualValues, note: String = ""): Undo {
         val day = shownDay
         val takeBack = complete(pending, day = day, measures = measures, note = note)
         val action = data.actions[pending.action.id] ?: return takeBack
@@ -145,7 +144,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     }
 
     /** Changes what was noted when [done] was. Records never change, so another one takes its place. */
-    fun note(done: Done, measures: Map<String, Int>, note: String) {
+    fun note(done: Done, measures: Map<String, Double>, note: String) {
         val old = data.records.of(done.action.id).lastOrNull { it.id in done.records } ?: return
         if (old.measures == measures && old.note == note) return
         val new = old.copy(id = Database.newId(), measures = measures, note = note)
@@ -161,7 +160,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
     private fun routineMark(day: LocalDate): Record? {
         val routine = data.settings.taskRoutine?.ifEmpty { null } ?: return null
         val pending = data.agenda.today(day).toDo(routine) ?: return null
-        return record(pending.action, RecordType.DONE, pending.occasion?.start, day, pending.variant, quantity = pending.action.quantity)
+        return record(pending.action, RecordType.DONE, pending.occasion?.start, day, pending.variant).copy(measures = pending.action.usualValues)
     }
 
     /** Adds [record], if any, and does the routine of the task of the day with it. */
@@ -268,8 +267,7 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
         day: LocalDate = shownDay,
         variant: String? = null,
         postponedTo: LocalDate? = null,
-        quantity: Double? = null,
-    ) = Record(Database.newId(), action.id, type, day, 0, occasion, postponedTo, variant, quantity)
+    ) = Record(Database.newId(), action.id, type, day, 0, occasion, postponedTo, variant)
 
     // Asking about the days before
 

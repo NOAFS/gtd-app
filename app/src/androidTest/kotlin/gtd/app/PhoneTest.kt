@@ -285,7 +285,7 @@ class PhoneTest {
             // Behind it, Today has a group with the same name.
             compose.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()
             waitFor(10) { done() != null && shown() == null }
-            assertEquals(mapOf("energy" to 4), done()!!.measures)
+            assertEquals(mapOf("energy" to 4.0), done()!!.measures)
         }
         store.remindHere(false)
     }

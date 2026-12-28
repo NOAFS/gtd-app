@@ -130,9 +130,6 @@ data class Action(
     val steps: Map<String, Step> = emptyMap(),
     /** Goals it helps, besides the place it lives in. */
     val goals: Members = emptyMap(),
-    /** What one time amounts to, such as 20 pages. */
-    val quantity: Double? = null,
-    val unit: String = "",
     /** What it gives when it is done, if the person uses attributes or coins. */
     val gains: Timeline<Gain> = emptyMap(),
     val order: Double = 0.0,
@@ -162,6 +159,13 @@ data class Action(
     /** Those that are asked for, in order. */
     val measuresAsked: List<Pair<String, Measure>>
         get() = measures.entries.filter { !it.value.retired }.sortedWith(compareBy({ it.value.order }, { it.key })).map { it.key to it.value }
+
+    /** What is noted if the person says nothing. */
+    val usualValues: Map<String, Double>
+        get() = measuresAsked.mapNotNull { (key, m) -> m.usualValue?.let { key to it } }.toMap()
+
+    /** Whether something has to be said when it is done. If all there is to note has a usual value, a touch is enough. */
+    val asks: Boolean get() = measures.values.any { !it.retired && it.usualValue == null }
 
     fun statusAt(day: LocalDate): Status = status.at(day) ?: Status.ACTIVE
     val isRoutine: Boolean get() = routine.isNotEmpty()
@@ -218,10 +222,11 @@ data class Record(
     val occasion: LocalDate? = null,
     val postponedTo: LocalDate? = null,
     val variant: String? = null,
+    /** Only until version 0.3.24, and nothing uses it. Without it those records could not be read. See docs/converter.md. */
     val quantity: Double? = null,
     val cancels: Set<String> = emptySet(),
     /** What was noted, by the key of its [Measure]. What was left blank is missing, not zero. */
-    val measures: Map<String, Int> = emptyMap(),
+    val measures: Map<String, @Serializable(with = NumberSerializer::class) Double> = emptyMap(),
     val note: String = "",
 )
 

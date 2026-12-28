@@ -1,0 +1,3 @@
+• “Amount” and “What to note when doing it” are now the same: note several numbers per action, with decimals and their unit, next to the scales. All can be corrected later.
+• If a number has a usual value, one touch is enough.
+• If you used “Amount”, bring it over with “urdimbre-converter”, a program for the computer that comes with this version. Update all your devices first.

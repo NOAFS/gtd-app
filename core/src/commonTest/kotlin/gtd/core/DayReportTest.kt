@@ -73,16 +73,25 @@ class DayReportTest {
         val it = of(
             Area("vida", "Vida"), Area("salud", "Salud"), Area("dentro", "Dentro", parent = "salud"), mood, routine("Oculta", place = "dentro"),
             Action("tarea", "Tarea", start, place = "dentro"), DayChoice(march(3).toString(), "tarea"),
-            records = listOf(done("Ánimo", march(3)).copy(measures = mapOf("s" to 0, "e" to 4, "gone" to 1), note = "Bien")),
+            records = listOf(done("Ánimo", march(3)).copy(measures = mapOf("s" to 0.0, "e" to 4.0, "gone" to 1.0), note = "Bien")),
         )
         val all = it.seen(3, sharing = everything.copy(privateAreas = setOf("salud")))
-        assertEquals(listOf(DayMeasure("Energía", 4, 1, 5), DayMeasure("Estrés", 0, 0, 10)), all.routines.single().marks.single().measures)
+        assertEquals(listOf(DayMeasure("Energía", 4.0, 1, 5), DayMeasure("Estrés", 0.0, 0, 10)), all.routines.single().marks.single().measures)
         assertEquals("Bien", all.routines.single().marks.single().note)
         assertEquals("Vida", all.routines.single().area)
         assertNull(all.taskOfTheDay)
         val text = it.seen(3, sharing = DaySharing(setOf("salud"))).text()
         for (word in listOf("Bien", "Energía", "Oculta", "Tarea", "Salud", "null")) assertFalse(word in text, word)
         assertTrue("\"task_of_the_day\"" in it.seen(3).text())
+    }
+
+    @Test
+    fun `a number has a unit and no scale`() {
+        val run = routine("Correr").copy(measures = mapOf("d" to Measure("Distancia", order = 1.0, isNumber = true, unit = "km"), "p" to Measure("Pulso", order = 2.0, isNumber = true)))
+        val it = of(run, records = listOf(done("Correr", march(3)).copy(measures = mapOf("d" to 5.5, "p" to 140.0))))
+        assertEquals(listOf(DayMeasure("Distancia", 5.5, unit = "km"), DayMeasure("Pulso", 140.0)), it.seen(3).routines.single().marks.single().measures)
+        val text = it.seen(3).text().replace(Regex("\\s"), "")
+        assertTrue("""{"name":"Distancia","value":5.5,"unit":"km"},{"name":"Pulso","value":140}""" in text, text)
     }
 
     @Test

@@ -77,29 +77,27 @@ private fun AppStore.groupsNow(): List<WidgetGroup> {
         .map { (group, pending) -> WidgetGroup(group.name, titleOf(group), pending.map(::row)) }
     val paused = WidgetGroup(WidgetGroup.PAUSED, pausedText(), now.paused.sortedBy { groupOf(it, today) }.map { row(it).copy(part = titleOf(groupOf(it, today))) })
     val finished = now.done.filter { d -> now.pending.none { it.action.id == d.action.id } }
-        .map { WidgetRow(it.action.id, titleOf(it.action, it.variant), null, isDone = true, needsApp = false, asks = it.action.asks) }
+        .map { WidgetRow(it.action.id, titleOf(it.action, it.variant), null, isDone = true, needsApp = false, asks = it.action.measuresAsked.isNotEmpty()) }
     val advanced = now.advanced.map { WidgetRow(it.id, it.name, hasAdvancedText(), isDone = true, needsApp = false) }
     val done = WidgetGroup(WidgetGroup.DONE, t("Hechas", "Done"), advanced + finished)
     return (left + paused + done).filter { it.rows.isNotEmpty() }
 }
 
-private val Action.asks get() = measuresAsked.isNotEmpty()
-
 /** Completes a line of the widget, to be [held] with those that already are. Null if there is nothing to do. */
-fun AppStore.completeInWidget(actionId: String, held: List<WidgetHeld>, measures: Map<String, Int> = emptyMap(), note: String = ""): WidgetHeld? {
+fun AppStore.completeInWidget(actionId: String, held: List<WidgetHeld>, measures: Map<String, Double>? = null, note: String = ""): WidgetHeld? {
     refreshDay()
     val group = widgetGroups(held).firstOrNull { g -> g.name != WidgetGroup.DONE && g.rows.any { it.actionId == actionId && !it.isDone } } ?: return null
     val pending = data.agenda.today(today).toDo(actionId) ?: return null
     // For that moment another touch only takes it back.
     val row = group.rows.first { it.actionId == actionId }.copy(isDone = true, asks = false)
-    return WidgetHeld(row, group, complete(pending, day = today, measures = measures, note = note))
+    return WidgetHeld(row, group, complete(pending, day = today, measures = measures ?: pending.action.usualValues, note = note))
 }
 
 /**
  * What a line of the widget asks for, alone, over the home screen: to complete it, with [onComplete], or
  * to change what was noted if it is already done. Null if it is neither, because the widget showed something old.
  */
-fun AppStore.notingInWidget(actionId: String, onComplete: (Map<String, Int>, String) -> Unit): Noting? {
+fun AppStore.notingInWidget(actionId: String, onComplete: (Map<String, Double>, String) -> Unit): Noting? {
     refreshDay()
     val now = data.agenda.today(today)
     now.toDo(actionId)?.let { return Noting(it.action, onSave = onComplete) }
@@ -114,16 +112,16 @@ fun NotingInWidget(noting: Noting, onClose: () -> Unit) = NotingDialog(noting, o
 fun AppStore.widgetRows(): List<WidgetRow> = widgetGroups().flatMap { it.rows }
 
 /** Completes what was asked for on [day], from a reminder that may have been there since then. */
-fun AppStore.completeFor(day: LocalDate, actionId: String, measures: Map<String, Int> = emptyMap(), note: String = "") {
+fun AppStore.completeFor(day: LocalDate, actionId: String, measures: Map<String, Double>? = null, note: String = "") {
     refreshDay()
-    data.agenda.toDo(day, actionId)?.let { complete(it, day = day, measures = measures, note = note) }
+    data.agenda.toDo(day, actionId)?.let { complete(it, day = day, measures = measures ?: it.action.usualValues, note = note) }
 }
 
 /**
  * What the button of a reminder asks for before completing something on [day], alone, over whatever there is.
  * Null if there is nothing to do any more.
  */
-fun AppStore.notingFor(day: LocalDate, actionId: String, onComplete: (Map<String, Int>, String) -> Unit): Noting? {
+fun AppStore.notingFor(day: LocalDate, actionId: String, onComplete: (Map<String, Double>, String) -> Unit): Noting? {
     refreshDay()
     return data.agenda.toDo(day, actionId)?.let { Noting(it.action, onSave = onComplete) }
 }

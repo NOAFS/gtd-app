@@ -27,8 +27,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 
-private enum class Asking { DATE, QUANTITY }
-
 /** The options that appear when holding a row. They only change this occasion. What a rest pauses, [isPaused], needs no postponing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,7 +34,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, isPaused: Boolean = false, onClose: (
     val store = ui.store
     val action = pending.action
     val today = store.today
-    var asking by remember { mutableStateOf<Asking?>(null) }
+    var isAskingDate by remember { mutableStateOf(false) }
 
     fun postpone(to: LocalDate) {
         val undo = store.postpone(pending, to)
@@ -44,17 +42,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, isPaused: Boolean = false, onClose: (
         onClose()
     }
 
-    when (asking) {
-        Asking.DATE -> return DateDialog(null, today.plus(1, DateTimeUnit.DAY), onClose = onClose, onPick = ::postpone)
-        Asking.QUANTITY -> return AskDialog(
-            t("¿Cuánto has hecho?", "How much did you do?"),
-            action.quantity?.let(::number).orEmpty(), isNumber = true, unit = action.unit, onClose = onClose,
-        ) { answer ->
-            val quantity = readNumber(answer) ?: return@AskDialog
-            ui.complete(pending, quantity = quantity, message = "${action.name}: ${amount(quantity, action.unit)}")
-        }
-        null -> Unit
-    }
+    if (isAskingDate) return DateDialog(null, today.plus(1, DateTimeUnit.DAY), onClose = onClose, onPick = ::postpone)
 
     // Whole from the start: with large text, half a sheet would hide most options.
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -75,7 +63,7 @@ fun OptionsSheet(ui: Ui, pending: Pending, isPaused: Boolean = false, onClose: (
                 if (toSaturday > 1) {
                     OptionRow(t("El sábado", "On Saturday")) { postpone(today.plus(toSaturday, DateTimeUnit.DAY)) }
                 }
-                OptionRow(t("Otra fecha", "Another date")) { asking = Asking.DATE }
+                OptionRow(t("Otra fecha", "Another date")) { isAskingDate = true }
             }
             if (action.isRoutine && !isPaused) {
                 // Something for several times a week is left as a whole, so it says so.
@@ -106,8 +94,11 @@ fun OptionsSheet(ui: Ui, pending: Pending, isPaused: Boolean = false, onClose: (
                     onClose()
                 }
             }
-            if (action.quantity != null) {
-                OptionRow(t("Hecho, con otra cantidad", "Done, with another amount")) { asking = Asking.QUANTITY }
+            if (!action.asks && action.measuresAsked.isNotEmpty()) {
+                OptionRow(t("Hecho, con otros valores", "Done, with other values")) {
+                    ui.complete(pending, notes = true)
+                    onClose()
+                }
             }
             if (store.data.settings.taskOfTheDay || pending.isTaskOfTheDay) OptionRow(
                 if (pending.isTaskOfTheDay) t("Quitar como tarea del día", "Remove as task of the day")

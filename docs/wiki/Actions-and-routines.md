@@ -11,8 +11,7 @@ All of it is optional: place, date, importance and estimated time, and in **More
 - **Steps**, to tick inside.
 - **Tags**, such as *errands* or *at home*.
 - **Do not show until**, to hide it until a day.
-- **Amount and unit**, such as 20 pages.
-- **What to note when doing it**, such as energy from 1 to 5.
+- **What to note when doing it**, such as pages, weight in kg or energy from 1 to 5.
 
 In its menu it can be left **waiting** for somebody or for **someday**.
 
@@ -48,5 +47,13 @@ If you change how something repeats, it holds from that day. What came before st
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/measure.png" alt="Noting the energy when completing something" width="260">
 
-In **What to note when doing it**, add a measure and its scale. If you want, say what each value means. When you complete the
-action, touch each value. All of them are needed: if one is of no use to you, take it out of the action. The note is optional. The history shows the average.
+In **What to note when doing it**, add as many things as you want, and choose how each one is noted:
+
+- **A scale**, such as energy from 1 to 5. If you want, say what each value means.
+- **A number**, with decimals if needed and with its unit, such as 5.5 km. It can have a usual value, and be added up in the history.
+
+When you complete the action, a window asks for all of them. All are needed: if one is of no use to you, take it out of the action. The
+note is optional. If all of them have a usual value, one touch notes it without asking. To note another one, hold the action and touch
+**Done, with other values**. You can also correct it afterwards by touching the action in **Done**. The history shows the total of what is added up, and the average of the rest.
+
+If you used **Amount**, which was apart until version 0.3.24, [a program for the computer](https://github.com/NOAFS/gtd-app/blob/main/docs/converter.md) brings it here.

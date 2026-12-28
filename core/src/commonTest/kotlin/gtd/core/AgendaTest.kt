@@ -42,11 +42,11 @@ private fun record(
     occasion: LocalDate? = day,
     to: LocalDate? = null,
     variant: String? = null,
-    quantity: Double? = null,
+    measures: Map<String, Double> = emptyMap(),
     cancels: Set<String> = emptySet(),
 ): Record {
     sequence++
-    return Record("r$sequence", "a", type, day, sequence, occasion, to, variant, quantity, cancels)
+    return Record("r$sequence", "a", type, day, sequence, occasion, to, variant, cancels = cancels, measures = measures)
 }
 
 private fun done(day: LocalDate, occasion: LocalDate? = day, variant: String? = null) =
@@ -318,7 +318,7 @@ class AgendaTest {
                 val type = RecordType.entries.random(random)
                 records += record(
                     type, day, occasion, to = day.plusDays(2).takeIf { type == RecordType.POSTPONED },
-                    variant = listOf("A", "B").random(random), quantity = random.nextDouble(),
+                    variant = listOf("A", "B").random(random), measures = mapOf("m" to random.nextDouble()),
                     cancels = if (type == RecordType.UNDONE) records.take(2).map { it.id }.toSet() else emptySet(),
                 )
             }
@@ -327,7 +327,6 @@ class AgendaTest {
             for (n in 0..15) {
                 val day = MON.plusDays(n)
                 assertEquals(one.today(day), other.today(day))
-                assertEquals(one.quantity(a, day), other.quantity(a, day))
             }
         }
     }

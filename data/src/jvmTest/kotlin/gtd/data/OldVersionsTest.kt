@@ -35,6 +35,13 @@ class OldVersionsTest {
         folder.deleteRecursively()
     }
 
+    /** The amounts that it had are not used any more, but nothing else changes. See docs/converter.md. */
+    @Test fun version0324() = left("0.3.24") { db ->
+        assertEquals(setOf("read", "run", "before", "never"), db.snapshot.actions.keys)
+        assertEquals(listOf(mapOf("e" to 4.0)), db.snapshot.records.of("run").map { it.measures })
+        assertEquals(listOf("", "Late"), db.snapshot.records.of("read").map { it.note })
+    }
+
     @Test fun version035() = left("0.3.5") { db ->
         val today = db.snapshot.agenda.today(day)
         assertEquals(listOf("task") to listOf("daily"), today.advanced.map { it.id } to today.done.map { it.action.id })

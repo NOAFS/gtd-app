@@ -58,6 +58,7 @@ import gtd.core.log.Snapshot
 import gtd.core.startOf
 import gtd.core.stretch
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -516,14 +517,15 @@ private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>, ove
     val store = ui.store
     val inYear = counted.filter { it.first.day.year == store.today.year }
     fun sum(list: List<Pair<Record, Int>>) = timesOf(list.sumOf { if (it.first.type == RecordType.HAPPENED) it.second else 1 }) +
-        list.sumOf { it.first.quantity ?: 0.0 }.takeIf { it > 0 }?.let { " · " + amount(it, action.unit) }.orEmpty()
+        totalsOf(action, list.map { it.first }).joinToString("") { " · $it" }
     // Next to the days that were overcome, a plain total could be taken for more of them.
     if (!isAvoid) Figure(t("En total", "In all"), sum(counted)) else if (counted.isNotEmpty()) Figure(t("Ocurrió, en total", "It happened, in all"), sum(counted))
     if (inYear.size < counted.size) Figure(if (isAvoid) t("Ocurrió este año", "It happened this year") else t("Este año", "This year"), sum(inYear))
     val lately = counted.map { it.first }.filter { it.day > store.today.minus(MEASURED_DAYS, DateTimeUnit.DAY) }
     for ((key, measure) in action.measuresAsked) {
+        if (measure.isNumber && measure.addsUp) continue
         val values = lately.mapNotNull { it.measures[key] }
-        if (values.isNotEmpty()) Figure(t("${measure.title}, media de $MEASURED_DAYS días", "${measure.title}, average of $MEASURED_DAYS days"), number((values.average() * 10).roundToInt() / 10.0))
+        if (values.isNotEmpty()) Figure(t("${measure.title}, media de $MEASURED_DAYS días", "${measure.title}, average of $MEASURED_DAYS days"), amount((values.average() * 10).roundToInt() / 10.0, measure.unit.takeIf { measure.isNumber }.orEmpty()))
     }
     if (action.isRoutine) {
         val c = remember(store.data, store.today) {
@@ -539,8 +541,16 @@ private fun Totals(ui: Ui, action: Action, counted: List<Pair<Record, Int>>, ove
     }
 }
 
+/** The sums of the numbers that add up. With a single one, its unit says what it is. */
+private fun totalsOf(action: Action, records: List<Record>): List<String> {
+    val sums = action.measures.entries.filter { it.value.isNumber && it.value.addsUp }.sortedWith(compareBy({ it.value.order }, { it.key }))
+        // Adding decimals leaves others that nobody wrote.
+        .map { (key, m) -> m to (records.sumOf { it.measures[key] ?: 0.0 } * 100).roundToLong() / 100.0 }.filter { it.second > 0 }
+    return sums.map { (m, sum) -> if (sums.size == 1 && m.unit.isNotBlank()) amount(sum, m.unit) else "${m.title} ${amount(sum, m.unit)}" }
+}
+
 private fun noteOf(record: Record, times: Int, action: Action): String = when (record.type) {
     RecordType.SKIPPED -> t("no tocaba", "left out")
     RecordType.HAPPENED -> if (times == 1) t("ocurrió", "it happened") else t("ocurrió $times veces", "it happened $times times")
-    else -> listOfNotNull(record.variant, record.quantity?.let { amount(it, action.unit) }, noted(action, record.measures, record.note)).joinToString(" · ").ifEmpty { t("hecho", "done") }
+    else -> listOfNotNull(record.variant, noted(action, record.measures, record.note)).joinToString(" · ").ifEmpty { t("hecho", "done") }
 }

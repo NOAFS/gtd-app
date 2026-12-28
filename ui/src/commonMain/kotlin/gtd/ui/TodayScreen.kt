@@ -301,7 +301,7 @@ internal fun noteOf(p: Pending, day: LocalDate): String? {
         (p.occasion?.start ?: p.action.due)?.takeIf { p.late }?.let { since(it, day) },
         t("último día", "last day").takeIf { p.lastChance },
         t("${p.doneTimes} de $times veces", "${p.doneTimes} of $times times").takeIf { times > 1 },
-        p.action.quantity?.let { amount(it, p.action.unit) },
+        usualText(p.action),
         t("${steps.count { it.done }} de ${steps.size} pasos", "${steps.count { it.done }} of ${steps.size} steps")
             .takeIf { steps.isNotEmpty() },
         p.action.minutes?.let(::duration),

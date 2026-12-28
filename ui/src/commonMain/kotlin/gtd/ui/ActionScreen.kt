@@ -40,7 +40,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
-private enum class Question { PLACE, DATE, TIME, ANOTHER_TIME, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
+private enum class Question { PLACE, DATE, TIME, ANOTHER_TIME, FROM, IMPORTANCE, MINUTES, WAITING, GOALS, GAINS }
 
 /** Everything about an action. Each change is saved as it is made. */
 @Composable
@@ -230,13 +230,6 @@ private fun MoreOptions(ui: Ui, action: Action, routine: Routine?, change: (Acti
     if (data.settings.attributes || data.settings.coins) {
         ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { ask(Question.GAINS) }
     }
-    ValueRow(
-        t("Cantidad", "Amount"),
-        action.quantity?.let { amount(it, action.unit) } ?: t("Ninguna", "None"),
-    ) { ask(Question.QUANTITY) }
-    if (action.quantity != null) {
-        ValueRow(t("Unidad", "Unit"), action.unit.ifBlank { t("Ninguna", "None") }) { ask(Question.UNIT) }
-    }
     if (!action.isRoutine) {
         ValueRow(
             t("No enseñar hasta", "Do not show until"),
@@ -279,13 +272,6 @@ private fun Answer(
             }
         }
         Question.MINUTES -> TimeDialog(t("¿Cuánto se tarda?", "How long does it take?"), action.minutes, onClose = close) { change { copy(minutes = it) } }
-        Question.QUANTITY -> AskDialog(
-            t("Cantidad cada vez", "Amount each time"), action.quantity?.let(::number).orEmpty(),
-            isNumber = true, canBeEmpty = true, unit = action.unit, onClose = close,
-        ) { change { copy(quantity = readNumber(it)) } }
-        Question.UNIT -> AskDialog(
-            t("Unidad, como páginas o km", "Unit, such as pages or km"), action.unit, canBeEmpty = true, onClose = close,
-        ) { change { copy(unit = it) } }
         Question.WAITING -> AskDialog(
             t("¿A quién o qué esperas?", "Who or what are you waiting for?"), action.waitingFor, canBeEmpty = true, onClose = close,
         ) { store.setStatus(action, Status.WAITING, it) }

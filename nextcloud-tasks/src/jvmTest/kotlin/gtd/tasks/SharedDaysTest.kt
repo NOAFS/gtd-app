@@ -8,6 +8,7 @@ import gtd.core.Cadence
 import gtd.core.DaySharing
 import gtd.core.Entity
 import gtd.core.Period
+import gtd.core.Measure
 import gtd.core.Record
 import gtd.core.RecordType
 import gtd.core.Routine
@@ -248,13 +249,13 @@ class SharedDaysTest {
     }
 
     @Test
-    fun `a quantity is a number too`() {
-        save(db.snapshot.actions.getValue("a").copy(unit = "kg"))
-        db.write { add(Record(Database.newId(), "a", RecordType.DONE, day, 0, day, quantity = 82.5)) }
+    fun `numbers go out only if asked, with their unit`() {
+        save(db.snapshot.actions.getValue("a").copy(measures = mapOf("w" to Measure("Peso", isNumber = true, unit = "kg"))))
+        db.write { add(Record(Database.newId(), "a", RecordType.DONE, day, 0, day, measures = mapOf("w" to 82.5))) }
         days.share(DaySharing(), "d")
         assertTrue(files.values.none { "82.5" in it || "kg" in it })
         days.share(DaySharing(withMeasures = true), "d")
-        assertTrue("82.5" in files.values.last())
+        assertTrue("82.5" in files.values.last() && "\"kg\"" in files.values.last() && "\"from\": 1" !in files.values.last())
     }
 
     @Test

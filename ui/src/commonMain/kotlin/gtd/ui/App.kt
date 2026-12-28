@@ -69,15 +69,15 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     /** The date and time chosen for what is being captured, while one looks at something else that is similar. */
     var dateAside: Pair<LocalDate?, LocalTime?> = null to null
 
-    /** Completes [pending]. If it has something to note, it asks first. */
-    fun complete(pending: Pending, variant: String? = pending.variant, quantity: Double? = pending.action.quantity, message: String? = null, startsAgain: Boolean = false) {
+    /** Completes [pending]. If it has something to note without a usual value, or with [notes], it asks first. */
+    fun complete(pending: Pending, variant: String? = pending.variant, notes: Boolean = pending.action.asks, message: String? = null, startsAgain: Boolean = false) {
         val name = pending.action.name
-        fun done(measures: Map<String, Int>, note: String) {
+        fun done(measures: Map<String, Double>, note: String) {
             val gain = store.gainOf(pending, store.shownDay).ifEmpty { null }?.let { ". $it" }.orEmpty()
-            val undo = if (startsAgain) store.startReviewsAgain(pending, measures, note) else store.complete(pending, variant, quantity, measures = measures, note = note)
+            val undo = if (startsAgain) store.startReviewsAgain(pending, measures, note) else store.complete(pending, variant, measures = measures, note = note)
             offerUndo((message ?: t("$name, hecho", "$name, done")) + gain + nextReview(pending.action.id), undo)
         }
-        if (pending.action.measuresAsked.isEmpty()) done(emptyMap(), "")
+        if (!notes) done(pending.action.usualValues, "")
         else noting = Noting(pending.action, onSave = ::done)
     }
 

@@ -95,7 +95,7 @@ jobs:
         with: { ref: "${{ inputs.release || github.sha }}" }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: ./gradlew :desktop:test :assistant:test :assistant:installDist --console=plain
+      - run: ./gradlew :desktop:test :assistant:test :converter:test :assistant:installDist --console=plain
       - name: The assistant, with what a version without encryption left, from the official client
         run: |
           git fetch -q --depth 1 origin tag v0.3.23

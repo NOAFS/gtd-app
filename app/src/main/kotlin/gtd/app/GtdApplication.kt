@@ -179,7 +179,7 @@ class GtdApplication : Application(), SyncHost {
     }
 
     /** Completes a line of the widget and leaves it marked in its place for a moment. */
-    fun completeInWidget(actionId: String, measures: Map<String, Int> = emptyMap(), note: String = "") {
+    fun completeInWidget(actionId: String, measures: Map<String, Double>? = null, note: String = "") {
         val line = await().store.completeInWidget(actionId, widgets.held, measures, note) ?: return
         widgets.hold(line)
         releaseLater(line)

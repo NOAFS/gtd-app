@@ -121,7 +121,7 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             .addExtras(Bundle().apply { putString(DAY, "${store.today}") })
         if (!hasSteps) {
             // What has something to note asks for it first, as in Today and in the widget.
-            val done = if (action.measuresAsked.isNotEmpty()) {
+            val done = if (action.asks) {
                 PendingIntent.getActivity(context, 0, NotingActivity.intent(context, action.id, store.today), FLAGS)
             } else {
                 val intent = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
@@ -133,7 +133,7 @@ class AndroidReminders(private val context: Context, private val store: AppStore
     }
 
     /** From the button of a reminder, with what was noted if it asked for something. */
-    fun complete(actionId: String, day: LocalDate, measures: Map<String, Int> = emptyMap(), note: String = "") {
+    fun complete(actionId: String, day: LocalDate, measures: Map<String, Double>? = null, note: String = "") {
         remove(actionId)
         store.completeFor(day, actionId, measures, note)
     }

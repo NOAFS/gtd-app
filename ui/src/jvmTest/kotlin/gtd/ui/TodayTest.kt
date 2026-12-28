@@ -193,7 +193,7 @@ class TodayTest : PhoneTest() {
             touch("Maletín")
             runOnIdle {
                 val yesterday = store.data.agenda.today(LocalDate(2026, 3, 10))
-                assertEquals(mapOf("m" to 4), yesterday.done.first { it.action.id == "Correr" }.measures)
+                assertEquals(mapOf("m" to 4.0), yesterday.done.first { it.action.id == "Correr" }.measures)
                 assertEquals(2, yesterday.done.size)
                 assertTrue(store.data.actions.getValue("Maletín").steps.getValue("1").done)
             }
@@ -238,7 +238,7 @@ class TodayTest : PhoneTest() {
             runOnIdle { done("Meditar", 11) }
             // Noting something later moves nothing.
             at(22, 15)
-            runOnIdle { store.note(store.data.agenda.today(store.today).done[1], mapOf("e" to 4), "") }
+            runOnIdle { store.note(store.data.agenda.today(store.today).done[1], mapOf("e" to 4.0), "") }
             runOnIdle {
                 assertEquals(listOf("Caligrafía", "Noche", "Meditar"), done())
                 assertEquals(done(), store.widgetGroups().single { it.name == WidgetGroup.DONE }.rows.map { it.actionId })
@@ -705,7 +705,7 @@ class TodayTest : PhoneTest() {
             touchIcon("Energía: 4")
             touch("Hecho")
             waitForIdle()
-            assertEquals(mapOf("energy" to 4), done().single().measures)
+            assertEquals(mapOf("energy" to 4.0), done().single().measures)
             // While it stays in its place, a touch only takes it back.
             assertTrue(row().run { isDone && !asks })
             held.single().undo()
@@ -719,13 +719,13 @@ class TodayTest : PhoneTest() {
             touch("Hecho")
             waitForIdle()
             held = emptyList()
-            assertEquals(mapOf("energy" to 3), done().single().measures)
+            assertEquals(mapOf("energy" to 3.0), done().single().measures)
             assertTrue(row().run { isDone && asks })
             ask()
             touchIcon("Energía: 2")
             touch("Guardar")
             waitForIdle()
-            assertEquals(mapOf("energy" to 2), done().single().measures)
+            assertEquals(mapOf("energy" to 2.0), done().single().measures)
             ask()
             touch("Quitar de hechas")
             waitForIdle()
@@ -1126,8 +1126,8 @@ class TodayTest : PhoneTest() {
             touch("Ver detalle")
             touch("Más opciones")
             write("Añadir algo que anotar", "Energía")
+            touch("Guardar")
             write("Añadir algo que anotar", "Pasos")
-            onNodeWithText("Pasos").performScrollTo().performClick()
             onNode(hasText("Hasta") and hasSetTextAction()).performTextReplacement("30000")
             onNode(hasText("Desde") and hasSetTextAction()).performTextReplacement("40000")
             onNodeWithText("Guardar").assertIsNotEnabled()
@@ -1165,7 +1165,7 @@ class TodayTest : PhoneTest() {
             val (energy, steps) = store.data.actions["Mañana"]!!.measuresAsked.map { it.first }
             runOnIdle {
                 val mark = marks("Mañana").single()
-                assertEquals(mapOf(energy to 4, steps to 8000), mark.measures)
+                assertEquals(mapOf(energy to 4.0, steps to 8000.0), mark.measures)
                 assertEquals("He dormido bien", mark.note)
             }
 
@@ -1178,13 +1178,13 @@ class TodayTest : PhoneTest() {
             touchIcon("Energía: 2")
             touch("Guardar")
             onNodeWithText("Deshacer").assertDoesNotExist()
-            runOnIdle { assertEquals(mapOf(energy to 2, steps to 8000), marks("Mañana").single().measures) }
+            runOnIdle { assertEquals(mapOf(energy to 2.0, steps to 8000.0), marks("Mañana").single().measures) }
             // With another scale since then, the note can still be changed, and the value stays.
             runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 3, to = 9) })) } }
             touch("Mañana")
             onNodeWithText("Guardar").assertIsEnabled()
             touch("Guardar")
-            runOnIdle { assertEquals(mapOf(energy to 2, steps to 8000), marks("Mañana").single().measures) }
+            runOnIdle { assertEquals(mapOf(energy to 2.0, steps to 8000.0), marks("Mañana").single().measures) }
             runOnIdle { store.data.actions["Mañana"]!!.let { store.save(it.copy(measures = it.measures.mapValues { (_, m) -> m.copy(from = 1, to = 5) })) } }
             runOnIdle { nav.open(Route.History("Mañana")) }
             onNodeWithText("Energía, media de 28 días").assertExists()
@@ -1208,6 +1208,69 @@ class TodayTest : PhoneTest() {
         assertEquals(2, db.snapshot.actions["Mañana"]!!.measures.size)
     }
 
+    @Test fun numbersAreNotedWithTheirUnitAndDecimals() {
+        db.write { put(daily("Entrenar", Importance.ESSENTIAL)) }
+        fun marks() = store.data.records.of("Entrenar")
+        fun measures() = store.data.actions.getValue("Entrenar").measuresAsked
+        phone {
+            runOnIdle { nav.open(Route.EditAction("Entrenar")) }
+            touch("Más opciones")
+            write("Añadir algo que anotar", "Nada")
+            touch("Cancelar")
+            runOnIdle { assertEquals(emptyList(), measures()) }
+            write("Añadir algo que anotar", "Distancia")
+            touch("Un número")
+            onNode(hasText("Unidad, como páginas, km o kg") and hasSetTextAction()).performTextInput("km")
+            onNode(hasText("Lo normal, si quieres") and hasSetTextAction()).performTextInput("x")
+            onNodeWithText("Guardar").assertIsNotEnabled()
+            onNode(hasText("Lo normal, si quieres") and hasSetTextAction()).performTextReplacement("5,5")
+            touch("Sumarlo en el historial")
+            shot("number-dialog")
+            touch("Guardar")
+            onNodeWithText("número, km, normalmente 5,5").assertExists()
+            runOnIdle { nav.back() }
+
+            // With a usual value a touch is enough, and it can be put right afterwards.
+            onNodeWithText("5,5 km").assertExists()
+            touch("Entrenar")
+            val distance = measures().single().first
+            runOnIdle { assertEquals(mapOf(distance to 5.5), marks().single().measures) }
+            openDone()
+            touch("Entrenar")
+            onNode(hasText("Distancia, km") and hasSetTextAction()).performTextReplacement("7,25")
+            touch("Guardar")
+            onNodeWithText("Distancia 7,25 km").assertExists()
+            runOnIdle { assertEquals(mapOf(distance to 7.25), marks().single().measures) }
+            touch("Entrenar")
+            touch("Quitar de hechas")
+            hold("Entrenar")
+            touch("Hecho, con otros valores")
+            onNode(hasText("Distancia, km") and hasSetTextAction()).performTextReplacement("6")
+            touch("Hecho")
+            runOnIdle { assertEquals(mapOf(distance to 6.0), marks().single().measures) }
+
+            // Several at once, and one without a usual value is asked for.
+            runOnIdle {
+                store.save(store.data.actions.getValue("Entrenar").run { copy(measures = measures + ("w" to Measure("Peso", order = 5.0, isNumber = true, unit = "kg")) + ("e" to Measure("Energía", order = 6.0))) })
+                store.undo(store.data.agenda.today(store.today).done.single())
+            }
+            touch("Entrenar")
+            onNodeWithText("Hecho").assertIsNotEnabled()
+            onNode(hasText("Peso, kg") and hasSetTextAction()).performTextInput("72.5")
+            touchIcon("Energía: 4")
+            shot("noting-numbers")
+            touch("Hecho")
+            onNodeWithText("Distancia 5,5 km · Peso 72,5 kg · Energía 4").assertExists()
+            runOnIdle { nav.open(Route.History("Entrenar")) }
+            onNodeWithText("1 vez · 5,5 km").assertExists()
+            onNodeWithText("72,5 kg").assertExists()
+            onNodeWithText("Distancia, media de 28 días").assertDoesNotExist()
+            shot("numbers-history")
+        }
+        reopen()
+        assertEquals(setOf(5.5, 72.5, 4.0), db.snapshot.records.of("Entrenar").single().measures.values.toSet())
+    }
+
     @Test fun changingWhatWasNotedKeepsTheMarkOfTheTaskOfTheDay() {
         db.write {
             put(daily("Diaria", Importance.ESSENTIAL) { copy(measures = mapOf("e" to Measure("Energía"))) })
@@ -1218,8 +1281,8 @@ class TodayTest : PhoneTest() {
         val report = store.data.actions["Informe"]!!
         store.chooseTaskOfTheDay(report)
         store.advance(report)
-        store.note(store.data.agenda.today(store.today).done.single(), mapOf("e" to 3), "")
-        assertEquals(mapOf("e" to 3), store.data.records.of("Diaria").single().measures)
+        store.note(store.data.agenda.today(store.today).done.single(), mapOf("e" to 3.0), "")
+        assertEquals(mapOf("e" to 3.0), store.data.records.of("Diaria").single().measures)
         store.takeBackAdvance(report)
         assertEquals(0, store.data.records.of("Diaria").size)
     }
@@ -1261,9 +1324,9 @@ class TodayTest : PhoneTest() {
         time = LocalDateTime(2026, 3, 12, 9, 0)
         val yesterday = LocalDate(2026, 3, 11)
         fun ask() = store.notingFor(yesterday, "Correr") { measures, note -> store.completeFor(yesterday, "Correr", measures, note) }
-        ask()!!.onSave(mapOf("energy" to 4), "Con lluvia")
+        ask()!!.onSave(mapOf("energy" to 4.0), "Con lluvia")
         val done = store.data.agenda.today(yesterday).done.single()
-        assertEquals(mapOf("energy" to 4) to "Con lluvia", done.measures to done.note)
+        assertEquals(mapOf("energy" to 4.0) to "Con lluvia", done.measures to done.note)
         assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Correr" })
         // It was already done, here or on another phone.
         assertNull(ask())
@@ -1417,7 +1480,7 @@ class TodayTest : PhoneTest() {
             assertEquals("Alta: se nota", saved().measures.getValue("f").meanings[4])
             assertEquals("Baja: menos de lo habitual", saved().measures.getValue("e").meanings[2])
             assertEquals("Fatiga / agujetas", saved().note)
-            assertEquals(mapOf("e" to 2, "f" to 4), store.data.records.of("Mañana").single().measures)
+            assertEquals(mapOf("e" to 2.0, "f" to 4.0), store.data.records.of("Mañana").single().measures)
 
             write("Añadir algo que anotar", "Ánimo\n0 = fatal\n3 = genial")
             onNode(hasText("fatal") and hasSetTextAction()).assertExists()

@@ -124,7 +124,7 @@ class GameDaysTest {
         val it = of(
             Action("a", secret, start, note = secret, tags = membersOf("t"), measures = mapOf("m" to Measure(secret, 1, 5)), place = "p", routine = mapOf(start to Routine(Cadence.Every(1, Period.DAY, start)))),
             Tag("t", secret), Area("p", secret), Settings(rests = mapOf(march(3) to Rest.EVERYTHING), restReasons = mapOf(march(3) to secret)),
-            records = listOf(record(march(3)).copy(note = secret, measures = mapOf("m" to 4))),
+            records = listOf(record(march(3)).copy(note = secret, measures = mapOf("m" to 4.0))),
         )
         val text = GameDays(today = march(4), levels = listOf(GameLevel("essential", "Esencial")), days = it.gameDays(march(4), 2)).text()
         assertEquals(

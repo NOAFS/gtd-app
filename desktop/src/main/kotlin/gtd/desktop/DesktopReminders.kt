@@ -148,7 +148,7 @@ class DesktopReminders(
     private fun complete(id: String) {
         val day = shown[id] ?: return
         hide(id)
-        if (store.data.actions[id]?.measuresAsked.isNullOrEmpty()) return store.completeFor(day, id)
+        if (store.data.actions[id]?.asks != true) return store.completeFor(day, id)
         // What has something to note asks for it first, as in Today.
         noting = store.notingFor(day, id) { measures, note -> store.completeFor(day, id, measures, note) } ?: return
         wanted = Wanted.Window

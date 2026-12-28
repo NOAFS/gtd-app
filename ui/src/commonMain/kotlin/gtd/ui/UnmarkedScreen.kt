@@ -45,7 +45,7 @@ internal fun UnmarkedScreen(ui: Ui) {
     }
 
     fun mark(item: Unmarked, day: LocalDate) {
-        fun done(measures: Map<String, Int>, note: String) {
+        fun done(measures: Map<String, Double>, note: String) {
             val gain = store.gainOf(item.pending, day)
             val undo = store.complete(item.pending, day = day, measures = measures, note = note)
             ui.withdrawUndo()
@@ -56,7 +56,7 @@ internal fun UnmarkedScreen(ui: Ui) {
                 before?.invoke()
             }
         }
-        if (item.pending.action.measuresAsked.isEmpty()) done(emptyMap(), "")
+        if (!item.pending.action.asks) done(item.pending.action.usualValues, "")
         else ui.noting = Noting(item.pending.action, onSave = ::done)
     }
 
@@ -122,7 +122,7 @@ private fun noteOf(item: Unmarked, isDone: Boolean, isStillOpen: Boolean): Strin
     return listOfNotNull(
         first?.let { t("del ${shortDate(it)} al ${shortDate(item.last)}", "from ${shortDate(it)} to ${shortDate(item.last)}") },
         t("${p.doneTimes} de $times veces", "${p.doneTimes} of $times times").takeIf { times > 1 && !isDone },
-        p.action.quantity?.let { amount(it, p.action.unit) },
+        usualText(p.action),
         t("sigue en Hoy", "still in Today").takeIf { isStillOpen && !isDone },
     ).joinToString(" · ").ifEmpty { null }
 }

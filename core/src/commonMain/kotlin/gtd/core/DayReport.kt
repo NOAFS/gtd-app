@@ -94,14 +94,19 @@ data class DayMark(
     val day: LocalDate,
     val at: String? = null,
     val variant: String? = null,
-    val quantity: Double? = null,
-    val unit: String? = null,
     val measures: List<DayMeasure> = emptyList(),
     val note: String? = null,
 )
 
+/** [from] and [to] are those of a scale. Any other number has none, and may have a [unit]. */
 @Serializable
-data class DayMeasure(val name: String, val value: Int, val from: Int, val to: Int)
+data class DayMeasure(
+    val name: String,
+    @Serializable(with = NumberSerializer::class) val value: Double,
+    val from: Int? = null,
+    val to: Int? = null,
+    val unit: String? = null,
+)
 
 @Serializable
 data class DayAvoided(val id: String, val name: String, val times: Int)
@@ -120,11 +125,11 @@ fun Snapshot.reportOf(day: LocalDate, today: LocalDate, sharing: DaySharing): Da
         day = record.day,
         at = record.sequence.takeIf { it > 0 }?.let { Instant.fromEpochSeconds(it / 1000).toString() },
         variant = record.variant,
-        quantity = record.quantity.takeIf { sharing.withMeasures },
-        unit = action.unit.takeIf { sharing.withMeasures && record.quantity != null && it.isNotBlank() },
         measures = if (!sharing.withMeasures) emptyList() else action.measures.entries
             .sortedWith(compareBy({ it.value.order }, { it.key }))
-            .mapNotNull { (key, m) -> record.measures[key]?.let { DayMeasure(m.title, it, m.from, m.to) } },
+            .mapNotNull { (key, m) -> record.measures[key]?.let { value ->
+                    if (m.isNumber) DayMeasure(m.title, value, unit = m.unit.ifBlank { null }) else DayMeasure(m.title, value, m.from, m.to)
+                } },
         note = record.note.takeIf { sharing.withNotes && it.isNotBlank() },
     )
 

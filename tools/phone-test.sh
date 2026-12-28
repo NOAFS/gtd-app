@@ -105,6 +105,10 @@ touch_text asking 'Add something to note'
 "$adb" shell input text Energy
 "$adb" shell input keyevent KEYCODE_ENTER
 sleep 2
+# From 1 to 5, as it is offered.
+shows kind 'A scale'
+touch_text kind Save
+sleep 1
 # The keyboard, and then back to Today.
 "$adb" shell input keyevent KEYCODE_BACK
 sleep 1

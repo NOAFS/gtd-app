@@ -37,7 +37,7 @@ data class Done(
     val isTaskOfTheDay: Boolean,
     /** Whether it had no margin left before it was done. */
     val wasPressing: Boolean = false,
-    val measures: Map<String, Int> = emptyMap(),
+    val measures: Map<String, Double> = emptyMap(),
     val note: String = "",
     /** The [Record.sequence] of its first mark. */
     val sequence: Long = 0,
@@ -308,9 +308,6 @@ class Agenda(
         return Consistency(count(Result.FULFILLED), count(Result.MISSED), count(Result.NEUTRAL))
     }
 
-    /** The quantity noted that day. If two phones noted different ones, the last wins. */
-    fun quantity(action: Action, day: LocalDate): Double? =
-        of(action).lastOrNull { it.type == RecordType.DONE && it.day == day && it.quantity != null }?.quantity
 
     private fun of(action: Action) = records.of(action.id)
 
