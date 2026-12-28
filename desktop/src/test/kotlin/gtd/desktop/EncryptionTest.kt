@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.desktop
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Capture
 import gtd.data.Copies
 import gtd.data.Database
@@ -15,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
@@ -34,178 +32,51 @@ class EncryptionTest {
     private fun Database.note(text: String) = write { put(Capture(text, "$text secreto", day)) }
     private fun Database.notes() = snapshot.captures.keys
 
-    /** As a version without encryption. */
-    private fun before() = Copies(BundledSQLiteDriver(), folder, { time++ })
-    private fun now(key: ByteArray = this.key) = EncryptedFiles(folder, key) { time++ }.open("a")
-
-    /** Two notes, one of them also in a daily copy. Gives the name of the device. */
-    private fun oldData(): String {
-        val copies = before()
-        return copies.open("a").db.run {
-            note("uno")
-            copies.makeDaily(this, day)
-            note("dos")
-            setLocal("look", "DARK")
-            close()
-            device
-        }
-    }
-
-    /** Also the weekly and the monthly ones, which are daily ones with another name. */
-    @Test
-    fun `every kind of copy is encrypted, and goes on being good`() {
-        oldData()
-        val copies = File(folder, "copies")
-        for (name in listOf("week-2026-03-02.db", "month-2026-02-01.db")) File(copies, "$day.db").copyTo(File(copies, name))
-        File(copies, "unfinished").writeText("SQLite format 3\u0000 uno secreto")
-        assertEquals(5, filesThatSay("secreto").size)
-        now().db.close()
-        assertEquals(emptyList(), filesThatSay("secreto"))
-        assertEquals(setOf("$day.db", "week-2026-03-02.db", "month-2026-02-01.db"), copies.list()!!.toSet())
-        for (copy in copies.listFiles()!!) Database(EncryptedDriver(key), copy.path) { time++ }.run {
-            assertEquals(setOf("uno"), notes())
-            close()
-        }
-        // Those made from now on are encrypted too, whatever their name ends up being.
-        val files = EncryptedFiles(folder, key) { time++ }
-        files.open("a").db.run {
-            for (i in 1..45) {
-                note("n$i")
-                files.copies.makeDaily(this, day.plus(i, DateTimeUnit.DAY))
-            }
-            close()
-        }
-        assertEquals(9, copies.list()!!.size)
-        assertEquals(emptyList(), filesThatSay("secreto"))
-        assertTrue(EncryptedFiles.opens(folder, key))
-    }
+    private fun copies() = Copies(EncryptedDriver(key), folder, EncryptedFiles.NAME) { time++ }
+    private fun now() = copies().open("a")
 
     private fun filesThatSay(text: String) = folder.walk().filter { it.isFile && text in it.readText(Charsets.UTF_8) }.map { it.name }.toList()
 
     @Test
-    fun `what was not encrypted is encrypted, and nothing is lost`() {
-        val device = oldData()
-        assertEquals(setOf("gtd.db", "$day.db"), filesThatSay("secreto").toSet())
-        now().run {
-            assertNull(recoveredFrom)
-            assertEquals(setOf("uno", "dos"), db.notes())
-            assertEquals("DARK", db.local("look"))
-            assertEquals(device, db.device)
-            db.note("tres")
-            assertEquals(emptyList(), filesThatSay("secreto"), "while it is open, with its log")
-            assertEquals(emptyList(), filesThatSay("SQLite format 3").filter { it != "gtd.db" })
-            db.close()
-        }
-        now().db.run {
-            assertEquals(setOf("uno", "dos", "tres"), notes())
+    fun `nothing can be read, neither the data, nor their log, nor any kind of copy`() {
+        val copies = copies()
+        copies.open("a").db.run {
+            for (i in 0..45) {
+                note("n$i")
+                copies.makeDaily(this, day.plus(i, DateTimeUnit.DAY))
+            }
+            assertTrue(File(folder, "urdimbre.db-wal").length() > 0)
+            for (text in listOf("secreto", "SQLite format 3")) assertEquals(emptyList(), filesThatSay(text), "while it is open")
             close()
         }
-        // An earlier version stops, without starting anew nor touching anything.
-        assertTrue("newer version" in assertFailsWith<IllegalStateException> { before().open("a") }.message!!)
-        now().db.run {
-            assertEquals(setOf("uno", "dos", "tres"), notes())
+        assertEquals(setOf("copies", "urdimbre.db"), folder.list()!!.toSet())
+        val files = File(folder, "copies").listFiles()!!
+        assertEquals(9, files.size)
+        assertEquals(1 to 1, files.count { it.name.startsWith("week-") } to files.count { it.name.startsWith("month-") })
+        for (text in listOf("secreto", "SQLite format 3")) assertEquals(emptyList(), filesThatSay(text))
+        for (file in files) Database(EncryptedDriver(key), file.path) { time++ }.run {
+            assertTrue("n0" in notes())
             close()
         }
-        assertEquals(setOf("copies", "gtd.db", "urdimbre.db"), folder.list()!!.toSet())
+        assertTrue(EncryptedFiles.opens(folder, key))
     }
 
     @Test
-    fun `an earlier version also stops where there has never been anything without encryption`() {
-        now().db.run { note("uno"); close() }
-        assertFailsWith<IllegalStateException> { before().open("a") }
-        now().db.run { assertEquals(setOf("uno"), notes()); close() }
-    }
-
-    @Test
-    fun `the copies are good to go back to, also those from before`() {
-        oldData()
-        now().db.close()
+    fun `the copies are good to go back to`() {
+        val copies = copies()
+        copies.open("a").db.run {
+            note("uno")
+            copies.makeDaily(this, day)
+            note("dos")
+            close()
+        }
         RandomAccessFile(File(folder, "urdimbre.db"), "rw").use { f -> for (at in 4096L until f.length() step 512) { f.seek(at); f.write(ByteArray(300) { 0x5A }) } }
         now().run {
             assertEquals(day, recoveredFrom)
             assertEquals(setOf("uno"), db.notes())
             db.close()
         }
-    }
-
-    @Test
-    fun `old data that were damaged go on from their copy`() {
-        oldData()
-        File(folder, "gtd.db").writeText("This is not a database. ".repeat(500))
-        now().run {
-            assertEquals(day, recoveredFrom)
-            assertEquals(setOf("uno"), db.notes())
-            db.close()
-        }
         now().run { assertNull(recoveredFrom); assertEquals(setOf("uno"), db.notes()); db.close() }
-    }
-
-    @Test
-    fun `an old file that is put back is used, and what there was stays aside`() {
-        oldData()
-        val backup = File(root, "backup.db")
-        File(folder, "gtd.db").copyTo(backup)
-        now().db.run { note("tres"); close() }
-        backup.copyTo(File(folder, "gtd.db"), overwrite = true)
-        now().db.run { assertEquals(setOf("uno", "dos"), notes()); close() }
-        val aside = folder.listFiles()!!.single { it.name.startsWith("replaced-") }
-        EncryptedDriver(key).open(File(aside, "urdimbre.db").path).close()
-    }
-
-    /** The program can be closed, or the light go, at any moment of the change. */
-    @Test
-    fun `being killed at any moment of the change loses nothing`() {
-        val all = (1..400).map { "n$it" }.toSet()
-        val copies = before()
-        copies.open("a").db.run {
-            write { for (id in all) put(Capture(id, "$id secreto", day)) }
-            copies.makeDaily(this, day)
-            close()
-        }
-        val original = File(root, "original")
-        folder.copyRecursively(original)
-        fun child() = ProcessBuilder(
-            File(System.getProperty("java.home"), "bin/java").path, "-cp", System.getProperty("java.class.path"), ChangingProgram::class.java.name, folder.path,
-        ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-        fun has(name: String) = File(folder, name).exists()
-        val stages = mapOf(
-            "opening the old file" to { has("gtd.db-wal") },
-            "writing the new one" to { has("unfinished.db") },
-            "it has its name" to { has("urdimbre.db") },
-            "emptying the old one" to { has("urdimbre.db") && File(folder, "gtd.db-wal").length() > 0 },
-            "it is empty" to { has("urdimbre.db") && File(folder, "gtd.db").length() < 10_000 },
-            "encrypting the copy" to { File(folder, "gtd.db").length() < 10_000 && has("unfinished.db") },
-            "with everything" to { has("urdimbre.db-wal") },
-        )
-        for ((name, isReached) in stages) for (later in 0L..4 step 2) {
-            val end = System.nanoTime() + 20_000_000_000
-            do {
-                folder.deleteRecursively()
-                original.copyRecursively(folder)
-                val seen = child().run {
-                    inputStream.read()
-                    var seen = isReached()
-                    // Some moments are so short that a busy computer can miss them: then, once more.
-                    while (!seen && !has("urdimbre.db-wal")) {
-                        check(System.nanoTime() < end) { "It never gets to: $name" }
-                        seen = isReached()
-                    }
-                    if (seen) Thread.sleep(later)
-                    destroyForcibly().waitFor()
-                    seen
-                }
-                check(seen || System.nanoTime() < end) { "It never gets to: $name" }
-            } while (!seen)
-            val moment = "$name + $later ms: ${folder.list()!!.sorted()}, readable: ${filesThatSay("secreto")}"
-            println("cut $moment")
-            now(ByteArray(32)).run {
-                assertNull(recoveredFrom, moment)
-                assertEquals(all, db.notes(), moment)
-                db.close()
-            }
-            assertEquals(emptyList(), filesThatSay("secreto"), moment)
-            assertFalse(has("unfinished.db"), moment)
-        }
     }
 
     private val home get() = Home(File(root, "home"))
@@ -265,26 +136,8 @@ class EncryptionTest {
 
     @Test
     fun `the secrets of the server go with the key of the data`() {
-        val old = DesktopSecrets(home, FileKey(home))
-        old.save("contraseña")
-        old.connecting.save("a medias")
-        val new = DesktopSecrets(home, DerivedKey(key))
-        new.adopt(DesktopSecrets(home, FileKey(home)))
-        assertEquals("contraseña" to "a medias", new.load() to new.connecting.load())
-        assertFalse(home.file("sync.key").exists())
-        assertNotNull(DesktopSecrets(home, DerivedKey(key)).load())
+        DesktopSecrets(home, DerivedKey(key)).run { save("contraseña"); connecting.save("a medias") }
+        DesktopSecrets(home, DerivedKey(key)).run { assertEquals("contraseña" to "a medias", load() to connecting.load()) }
         assertFailsWith<gtd.sync.UnreadableSecrets> { DesktopSecrets(home, DerivedKey(ByteArray(32))).load() }
-    }
-}
-
-/** Opens old data for the first time, until it is killed. */
-object ChangingProgram {
-    @JvmStatic
-    fun main(arguments: Array<String>) {
-        EncryptedDriver(null).open(File(arguments[0], "../warm.db").path).close()
-        print("x")
-        System.out.flush()
-        EncryptedFiles(File(arguments[0]), ByteArray(32)).open("a").db.close()
-        Thread.sleep(60_000)
     }
 }

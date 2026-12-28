@@ -28,10 +28,9 @@ interface KeyKeeper {
 
 /**
  * The password of the server and the key of the folder, in a file encrypted with a key that comes from
- * the one of the data: whoever could open them would get the data from the server. Before 0.3.22, the
- * system kept that key.
+ * the one of the data: whoever could open them would get the data from the server.
  */
-class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = systemKeeper(home)) : SecretStore {
+class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper) : SecretStore {
     private var key: ByteArray? = null
 
     /** The connection that is halfway, in a file of its own with the same key. */
@@ -71,17 +70,6 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
         // If there is something but it cannot be opened, another key takes its place.
         val good = attempt(::knownKey) ?: newKey()
         home.write(name, sealed(good, secret.encodeToByteArray()))
-    }
-
-    /** Takes what [old] opens, unless this one can already read it. What cannot be read stays as it is. */
-    fun adopt(old: DesktopSecrets) {
-        var isMoved = false
-        for (name in listOf(FILE, CONNECTING)) {
-            if (!home.file(name).exists() || attempt { opened(name) } != null) continue
-            write(name, attempt { old.opened(name) } ?: return)
-            isMoved = true
-        }
-        if (isMoved) attempt { old.keeper.delete() }
     }
 
     private fun knownKey(): ByteArray? = key ?: keeper.load()?.also { key = it }
@@ -130,10 +118,8 @@ fun <T> attempt(work: () -> T): T? = try {
 }
 
 /** Keeps a key in [file], protected by Windows, or in the keyring of Linux with this [name]. */
-fun systemKeeper(home: Home, file: String = SYNC_KEY, name: String = home.folder.absolutePath): KeyKeeper =
+fun systemKeeper(home: Home, file: String, name: String): KeyKeeper =
     if (isWindows) WindowsKey(home, file) else KeyringOrFile(Keyring(name), FileKey(home, file))
-
-private const val SYNC_KEY = "sync.key"
 
 /** Only the same user of the same Windows can open it. */
 class WindowsKey(private val home: Home, name: String) : KeyKeeper {
@@ -146,7 +132,7 @@ class WindowsKey(private val home: Home, name: String) : KeyKeeper {
 }
 
 /** Without a keyring, the key is only as safe as the user's own files. */
-class FileKey(private val home: Home, name: String = SYNC_KEY) : KeyKeeper {
+class FileKey(private val home: Home, name: String) : KeyKeeper {
     private val file = home.file(name)
     val exists get() = file.exists()
     override fun load() = if (file.exists()) file.readBytes() else null
