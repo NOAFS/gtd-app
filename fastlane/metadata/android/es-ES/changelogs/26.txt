@@ -1,0 +1,3 @@
+• Estadísticas: cada periodo sale junto a los tres anteriores, por importancia. Toca uno para ver qué acciones y qué áreas hubo.
+• Ordenador: avisos mientras el programa está abierto y citas de tu Nextcloud. También Tareas de Nextcloud, si las enciendes.
+• Ordenador: envía los cambios a los 5 segundos.

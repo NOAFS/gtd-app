@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.core
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
- * Something to note with a number each time an action is done, such as energy from 1 to 5. Actions
- * with the same measure under the same key can be compared.
+ * Something to note each time an action is done: a value of a scale, such as energy from 1 to 5, or any
+ * number, such as 72.5 kg. Actions with the same measure under the same key can be compared.
  */
 @Serializable
 data class Measure(
@@ -17,11 +22,26 @@ data class Measure(
     val retired: Boolean = false,
     /** What some of its values mean, if the person wants to be told when noting them. */
     val meanings: Map<Int, String> = emptyMap(),
+    /** Any number, also with decimals, instead of a value of the scale. */
+    val isNumber: Boolean = false,
+    /** What the number counts, such as pages or km. */
+    val unit: String = "",
+    /** The number that is noted if the person does not say another one. */
+    val usual: Double? = null,
+    /** Whether the numbers add up, as pages do. The average is what matters of a weight. */
+    val addsUp: Boolean = false,
 ) {
     /** Its name in one short line, whoever wrote it. */
     val title: String get() = shortName(name)
     val scale: IntRange get() = from..to
+    val usualValue: Double? get() = usual.takeIf { isNumber }
+}
 
+/** Writes 4 and not 4.0, which is what a version that only knew whole numbers can read. */
+object NumberSerializer : KSerializer<Double> {
+    override val descriptor = PrimitiveSerialDescriptor("gtd.core.Number", PrimitiveKind.DOUBLE)
+    override fun serialize(encoder: Encoder, value: Double) = if (value % 1.0 == 0.0) encoder.encodeLong(value.toLong()) else encoder.encodeDouble(value)
+    override fun deserialize(decoder: Decoder) = decoder.decodeDouble()
 }
 
 const val LONGEST_MEASURE = 40

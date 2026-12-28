@@ -1,26 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.assistant
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.effectiveDay
 import gtd.data.Database
+import gtd.desktop.DataKey
+import gtd.desktop.DerivedKey
+import gtd.desktop.DesktopSecrets
+import gtd.desktop.EncryptedDriver
+import gtd.desktop.EncryptedFiles
+import gtd.desktop.Home
+import gtd.desktop.KeyLost
 import gtd.sync.Account
 import gtd.sync.PostQuantum
 import gtd.sync.Problem
 import gtd.sync.RemoteFolder
-import gtd.sync.SecretStore
 import gtd.sync.Sync
 import gtd.sync.WebDavFolder
 import java.io.File
-import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE
-import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
 import java.nio.file.StandardOpenOption.WRITE
-import java.nio.file.attribute.PosixFilePermissions
 import java.time.LocalDateTime
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toKotlinLocalDateTime
@@ -30,58 +29,42 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * What this computer keeps, in a folder that only its user can read. Each call opens it and closes
- * it, one at a time, because several assistants can be open at once.
+ * What this computer keeps, in a folder that only its user can read, encrypted with a key that the
+ * system keeps. Each call opens it and closes it, one at a time, because several assistants can be open at once.
  */
 class Session(
     private val home: File,
     private val open: (Account) -> RemoteFolder = { WebDavFolder(it) },
     private val now: () -> Long = System::currentTimeMillis,
+    private val keyOf: (Home) -> DataKey = { DataKey(it) },
 ) {
     @Serializable
     data class Settings(val privatePlaces: Set<String> = emptySet(), val privateInbox: Boolean = false, val requiresPostQuantum: Boolean = false, val token: String? = null)
 
-    private val secretFile = File(home, "secret.json")
+    private val files = Home(home, data = home)
+    private val dataKey = keyOf(files)
+    private val secretFile = File(home, "sync.secret")
     private val settingsFile = File(home, "settings.json")
-    private val databaseFile = File(home, "gtd.db")
+
+    /** The secrets of the versions that did not encrypt anything here. */
+    private val oldSecretFile = File(home, "secret.json")
 
     init {
-        val path = home.toPath()
-        Files.createDirectories(path)
-        if (isPosix) Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"))
-        obeyPostQuantum()
-    }
-
-    private val isPosix get() = "posix" in home.toPath().fileSystem.supportedFileAttributeViews()
-
-    /** It is never half written, and nobody else can read it, not even for a moment. */
-    private fun write(file: File, text: String) {
-        val new = File(home, "${file.name}.new").toPath()
-        Files.deleteIfExists(new)
-        if (isPosix) Files.createFile(new, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-        FileChannel.open(new, CREATE, WRITE, TRUNCATE_EXISTING).use {
-            val bytes = ByteBuffer.wrap(text.encodeToByteArray())
-            while (bytes.hasRemaining()) it.write(bytes)
-            it.force(true)
-        }
-        Files.move(new, file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-    }
-
-    private val secrets = object : SecretStore {
-        override fun load() = if (secretFile.exists()) secretFile.readText() else null
-        override fun save(secret: String?) {
-            if (secret == null) secretFile.delete() else write(secretFile, secret)
-        }
+        // In turn too: Windows does not let anyone replace a file while it is being read, nor read it while it is replaced.
+        alone { }
     }
 
     var settings: Settings
         get() = if (settingsFile.exists()) json.decodeFromString(settingsFile.readText()) else Settings()
-        private set(value) = write(settingsFile, json.encodeToString(value))
+        private set(value) = files.write(settingsFile.name, json.encodeToString(value).encodeToByteArray())
 
     /** Reads and writes in one turn, or two programs at once would undo what the other has hidden. Not inside [use]. */
     fun change(how: (Settings) -> Settings) = alone { settings = how(settings) }
 
-    val isConnected: Boolean get() = secretFile.exists()
+    val isConnected: Boolean get() = secretFile.exists() || oldSecretFile.exists()
+
+    /** There is no keyring, so whoever copies the folder takes the key too. */
+    val isKeyNextToTheData: Boolean get() = dataKey.isNextToTheData
 
     /** Asks the server whether there is something that is only put right by connecting again, which keeps what is hidden. */
     val needsConnecting: Boolean
@@ -89,7 +72,27 @@ class Session(
 
     /** Runs [work] with the data, while no other program uses them. */
     fun <T> use(work: (Database, Sync) -> T): T = alone {
-        Database(BundledSQLiteDriver(), databaseFile.path, now).use { db -> work(db, Sync(db, secrets, open = open, now = now)) }
+        // It is asked for each time, because another program may have connected again with a new one.
+        val key = try {
+            dataKey.openOrCreate()!!
+        } catch (e: KeyLost) {
+            throw ToolException(
+                "The system does not give the key of the data on this computer. If its keyring is closed, open it and try again. " +
+                    "If not, run urdimbre-assistant disconnect and connect again: the data are in your server.",
+            )
+        }
+        val secrets = DesktopSecrets(files, DerivedKey(key))
+        encryptOld(key, secrets)
+        Database(EncryptedDriver(key), File(home, EncryptedFiles.NAME).path, now).use { db -> work(db, Sync(db, secrets, open = open, now = now)) }
+    }
+
+    /** What the versions until 0.3.23 left. Cut off at any point, the next time it goes on. */
+    private fun encryptOld(key: ByteArray, secrets: DesktopSecrets) {
+        EncryptedFiles(home, key, now).encrypt { plain -> Database(plain, File(home, "gtd.db").path, now).close() }
+        if (oldSecretFile.exists()) {
+            secrets.save(oldSecretFile.readText())
+            oldSecretFile.delete()
+        }
     }
 
     /** Every way of using the server goes through here, and another program may have changed it. */
@@ -107,8 +110,9 @@ class Session(
      * to connect again would not notice that the assistant sees them. The folder stays as it is.
      */
     fun forget() = alone {
+        dataKey.forget()
         val kept = if (settingsFile.exists()) setOf("lock", settingsFile.name) else setOf("lock")
-        home.listFiles().orEmpty().filter { it.name !in kept }.forEach { it.delete() }
+        home.listFiles().orEmpty().filter { it.name !in kept }.forEach { it.deleteRecursively() }
         if (settingsFile.exists()) settings = settings.copy(token = null)
     }
 
@@ -116,8 +120,12 @@ class Session(
         effectiveDay(LocalDateTime.now().toKotlinLocalDateTime(), db.snapshot.settings.changeHour)
 
     /** Brings what is new, runs [tool] and sends what it has written. */
-    fun call(tool: String, arguments: JsonObject, by: String): JsonObject = use { db, sync ->
+    fun call(tool: String, arguments: JsonObject, by: String): JsonObject {
         if (!isConnected) throw ToolException("This computer is not connected. The person has to run: urdimbre-assistant connect")
+        return use { db, sync -> call(db, sync, tool, arguments, by) }
+    }
+
+    private fun call(db: Database, sync: Sync, tool: String, arguments: JsonObject, by: String): JsonObject {
         val last = sync.status.lastSuccess
         val problem = if (last != null && now() - last in 0 until FRESH_MILLIS) null else sync.sync().problem
         val settings = settings
@@ -128,7 +136,7 @@ class Session(
             problem != null -> "This may be out of date: ${explain(problem)}"
             else -> null
         }
-        if (warning == null) result else JsonObject(result + ("warning" to JsonPrimitive(warning)))
+        return if (warning == null) result else JsonObject(result + ("warning" to JsonPrimitive(warning)))
     }
 
     private companion object {

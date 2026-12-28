@@ -20,13 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Capture
+import gtd.core.Pending
 
 /** What waits, to look at it without having to decide anything. */
 @Composable
 fun InboxScreen(ui: Ui) {
     val store = ui.store
     val notes = store.inbox
-    if (notes.isEmpty()) {
+    val dated = store.dated
+    if (notes.isEmpty() && dated.isEmpty()) {
         Page(ui, t("Bandeja", "Inbox")) { Clarify(ui) }
         return
     }
@@ -46,7 +48,14 @@ fun InboxScreen(ui: Ui) {
                     }
                 }
             }
-            if (notes.size > 1) item(key = "all") {
+            if (dated.isNotEmpty()) item(key = "dated") { GroupHeader(t("Con fecha", "With a date"), "${dated.size}") }
+            items(dated.size, key = { dated[it].id }) { i ->
+                val action = dated[i]
+                InBlock(i == 0, i == dated.lastIndex) {
+                    OptionRow(action.name, whenOf(ui, action).replaceFirstChar { it.uppercase() }) { ui.nav.open(Route.Clarify(action.id)) }
+                }
+            }
+            if (notes.size + dated.size > 1) item(key = "all") {
                 QuietButton(t("Aclararlas una tras otra", "Clarify them one after another")) { ui.nav.open(Route.Clarify()) }
             }
         }
@@ -58,6 +67,7 @@ fun InboxScreen(ui: Ui) {
 fun ClarifyScreen(ui: Ui, id: String?) = Page(ui, t("Aclarar", "Clarify")) {
     if (id == null) Clarify(ui)
     else ui.store.data.captures[id]?.let { ClarifyNote(ui, it, onAnswer = ui.nav::leave) }
+        ?: ui.store.dated.firstOrNull { it.id == id }?.let { AcceptDated(ui, it, onAnswer = ui.nav::leave) }
         ?: Empty(t("Esta nota ya no está en la bandeja", "This note is no longer in the inbox"))
 }
 
@@ -70,16 +80,46 @@ fun Clarify(ui: Ui) {
         return
     }
     val capture = store.inbox.firstOrNull()
-    if (capture == null) {
+    val dated = store.dated
+    if (capture == null && dated.isEmpty()) {
         Empty(
             t("La bandeja está vacía", "The inbox is empty"),
             t("Lo que captures esperará aquí hasta que decidas qué es.", "What you capture will wait here until you decide what it is."),
         )
         return
     }
-    val left = store.data.captures.size
+    val left = store.data.captures.size + dated.size
     Hint(if (left == 1) t("Queda 1", "1 left") else t("Quedan $left", "$left left"))
-    ClarifyNote(ui, capture)
+    if (capture != null) ClarifyNote(ui, capture) else AcceptDated(ui, dated.first())
+}
+
+private fun whenOf(ui: Ui, action: Action): String =
+    listOfNotNull(action.due?.let { relativeDate(it, ui.store.today) }, action.time?.let(::shortTime)).joinToString(" · ")
+
+/** What was noted with a date is already an action. It can stay like that or get the rest. */
+@Composable
+private fun AcceptDated(ui: Ui, action: Action, onAnswer: () -> Unit = {}) = Column {
+    val store = ui.store
+    Text(action.name, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+    if (action.note.isNotBlank()) Hint(action.note)
+    if (action.due != null) Hint(t("Fecha: ", "Date: ") + whenOf(ui, action) + t(". Sale en Hoy ese día.", ". It appears in Today on that day."))
+    AnswerButton(t("Está bien así", "It is fine like this")) {
+        ui.offerUndo(t("Aceptada", "Accepted"), store.acceptDated(action))
+        onAnswer()
+    }
+    AnswerButton(t("Darle un sitio o más detalles", "Give it a place or more details")) {
+        ui.offerUndo(t("Aceptada", "Accepted"), store.acceptDated(action))
+        onAnswer()
+        ui.nav.open(Route.EditAction(action.id))
+    }
+    if (!action.isRoutine) AnswerButton(t("Ya está hecho", "It is already done")) {
+        ui.complete(Pending(action, null))
+        onAnswer()
+    }
+    AnswerButton(t("Tirar", "Throw away")) {
+        ui.offerUndo(t("Tirado: ", "Thrown away: ") + action.name, store.delete(action))
+        onAnswer()
+    }
 }
 
 /** Asks what [capture] is. [onAnswer] is called before opening what it has become. */

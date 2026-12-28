@@ -30,7 +30,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import gtd.sync.Problem
 import gtd.sync.SyncException
-import gtd.sync.SyncResult
+import gtd.sync.isApart
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -59,8 +59,8 @@ fun explain(problem: Problem): String = when (problem) {
     Problem.NotSecure -> t("La dirección tiene que empezar por https.", "The address has to start with https.")
     Problem.BadCertificate -> here("El certificado del servidor no es de confianza para este teléfono.", "This phone does not trust the server's certificate.")
     Problem.NotPostQuantum -> here(
-        "El servidor no admite conexiones poscuánticas y este teléfono las exige. Puedes dejar de exigirlas en «Sincronización y copias».",
-        "The server does not support post-quantum connections and this phone requires them. You can stop requiring them in “Synchronisation and copies”.",
+        "El servidor no admite conexiones poscuánticas y este teléfono las exige. Puedes dejar de exigirlas en «Sincronización».",
+        "The server does not support post-quantum connections and this phone requires them. You can stop requiring them in “Synchronisation”.",
     )
     is Problem.ServerError -> t("El servidor ha respondido con un error (${problem.code}).", "The server answered with an error (${problem.code}).")
     Problem.WrongPassword -> t("Esa contraseña no abre los datos.", "That password does not open the data.")
@@ -90,7 +90,7 @@ fun SyncScreen(ui: Ui) {
     // It may have been left halfway, here or with the app closed.
     LaunchedEffect(Unit) { control.resume() }
 
-    Page(ui, t("Sincronización y copias", "Synchronisation and copies")) {
+    Page(ui, t("Sincronización", "Synchronisation")) {
         val view = control.view
         val connecting = view.connecting
         LaunchedEffect(connecting == null) { if (connecting != null) isReconnecting = false }
@@ -109,7 +109,10 @@ fun SyncScreen(ui: Ui) {
             else -> Connected(ui, control) { isReconnecting = true }
         }
         PostQuantumRows(ui, control)
-        if (connecting == null) FileCopies(ui, control)
+        if (connecting == null) {
+            NewBlock()
+            OptionRow(t("Copias de seguridad", "Backups"), t("Periódicas o en un archivo, y recuperar una.", "Periodic or in a file, and restoring one.")) { ui.nav.open(Route.Copies) }
+        }
     }
 }
 
@@ -194,29 +197,39 @@ private fun Halfway(ui: Ui, control: SyncControl, connecting: Connecting) {
         connecting.hasData -> JoinWithPassword(ui, control)
         else -> {
             Hint(t("¿Ya usas la app en otro aparato? Elige la misma carpeta que allí.", "Do you already use the app on another device? Choose the same folder as there."))
-            CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { control.start(it) }
+            CreatePassword(t("Empezar a sincronizar", "Start synchronising"), control) { password -> control.start(password).problem.also { if (it == null) ui.store.keepOwn() } }
         }
     }
     QuietButton(t("Cancelar", "Cancel"), control::cancelConnecting)
     if (isChoosing) {
-        FolderDialog(control, connecting.folder, { isChoosing = false }) { path ->
+        FolderDialog(control, connecting.folder, onClose = { isChoosing = false }) { path ->
             isChoosing = false
             ui.launch { control.chooseFolder(path) }
         }
     }
 }
 
-private fun shownFolder(folder: String) = folder.ifEmpty { "/" }.replace("/", " / ").trim()
+internal fun shownFolder(folder: String) = folder.ifEmpty { "/" }.replace("/", " / ").trim()
 
 private fun parentOf(folder: String) = folder.substringBeforeLast('/', "")
 
-/** Where the data end up if [path] is chosen: the app makes a folder of its own. */
-private fun insideOf(path: String) = if (path.substringAfterLast('/').equals("Urdimbre", ignoreCase = true)) path else listOf(path, "Urdimbre").filter { it.isNotEmpty() }.joinToString("/")
+/** Where things end up if [path] is chosen: the app makes a folder of its own, called [own]. */
+internal fun insideOf(path: String, own: String = "Urdimbre") =
+    if (path.substringAfterLast('/').equals(own, ignoreCase = true)) path else listOf(path, own).filter { it.isNotEmpty() }.joinToString("/")
 
-/** Walks through the folders of the server, from the one that contains [now]. */
+/**
+ * Walks through the folders of the server, from the one that contains [now]. What is kept goes [insideOf] the chosen one,
+ * in a folder called [own]. With [apartFrom], neither in that other folder nor inside it. See [isApart].
+ * [onWrite] is for whoever prefers to write the path.
+ */
 @Composable
-private fun FolderDialog(control: SyncControl, now: String, onClose: () -> Unit, onChoose: (String) -> Unit) {
+internal fun FolderDialog(
+    control: SyncControl, now: String, onClose: () -> Unit,
+    own: String = "Urdimbre", apartFrom: String? = null, onWrite: (() -> Unit)? = null,
+    onChoose: (String) -> Unit,
+) {
     var path by remember { mutableStateOf(parentOf(now)) }
+    val isAllowed = apartFrom == null || isApart(insideOf(path, own), apartFrom)
     var attempt by remember { mutableStateOf(0) }
     var folders by remember { mutableStateOf<List<String>?>(null) }
     var problem by remember { mutableStateOf<Problem?>(null) }
@@ -234,7 +247,8 @@ private fun FolderDialog(control: SyncControl, now: String, onClose: () -> Unit,
         title = { Text(t("¿Dónde guardarlo?", "Where to keep it?")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(t("Estará en: ", "It will be in: ") + shownFolder(insideOf(path)), color = MaterialTheme.colorScheme.primary)
+                Text(t("Estará en: ", "It will be in: ") + shownFolder(insideOf(path, own)), color = MaterialTheme.colorScheme.primary)
+                if (!isAllowed) Text(t("Aquí están los datos sincronizados. Elige otra carpeta.", "The synchronised data are here. Choose another folder."), color = MaterialTheme.colorScheme.error)
                 if (path.isNotEmpty()) OptionRow(t("↑ Subir un nivel", "↑ Up one level")) { path = parentOf(path) }
                 problem?.let {
                     Text(explain(it), color = MaterialTheme.colorScheme.error)
@@ -244,9 +258,10 @@ private fun FolderDialog(control: SyncControl, now: String, onClose: () -> Unit,
                 if (inside == null && problem == null) WorkingBar()
                 if (inside?.isEmpty() == true) Hint(t("No hay más carpetas dentro.", "There are no more folders inside."))
                 for (name in inside.orEmpty()) OptionRow(name) { path = listOf(path, name).filter { it.isNotEmpty() }.joinToString("/") }
+                onWrite?.let { TextButton(it) { Text(t("Escribir la ruta", "Write the path")) } }
             }
         },
-        confirmButton = { TextButton({ onChoose(path) }, enabled = folders != null) { Text(t("Elegir esta", "Choose this one")) } },
+        confirmButton = { TextButton({ onChoose(path) }, enabled = folders != null && isAllowed) { Text(t("Elegir esta", "Choose this one")) } },
         dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
     )
 }
@@ -269,14 +284,20 @@ private fun JoinWithPassword(ui: Ui, control: SyncControl) {
         isWorking = true
         ui.launch {
             problem = control.start(password).problem
+            if (problem == null) ui.store.beginLikeOthers()
             isWorking = false
         }
     }
 }
 
+private fun whatThePasswordDoes() = here(
+    "Esta contraseña cifra tus datos. Hará falta para añadir otro teléfono o para recuperarlos si pierdes este.",
+    "This password encrypts your data. You will need it to add another phone, or to get them back if you lose this one.",
+)
+
 /** Proposes a password and makes sure that it is written down, because nobody can recover it. */
 @Composable
-private fun CreatePassword(action: String, control: SyncControl, use: suspend (String) -> SyncResult) {
+internal fun CreatePassword(action: String, control: SyncControl, hint: String = whatThePasswordDoes(), use: suspend (String) -> Problem?) {
     var isOwn by remember { mutableStateOf(false) }
     var suggested by remember { mutableStateOf(control.suggestPassword()) }
     var own by remember { mutableStateOf("") }
@@ -285,12 +306,7 @@ private fun CreatePassword(action: String, control: SyncControl, use: suspend (S
     var isWorking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    Hint(
-        here(
-            "Esta contraseña cifra tus datos. Hará falta para añadir otro teléfono o para recuperarlos si pierdes este.",
-            "This password encrypts your data. You will need it to add another phone, or to get them back if you lose this one.",
-        ),
-    )
+    Hint(hint)
     if (isOwn) {
         Field(t("Contraseña de cifrado", "Encryption password"), own, KeyboardType.Password) { own = it }
         if (own.isNotEmpty() && !control.isAcceptable(own)) Hint(t("Muy corta: usa al menos 12 letras variadas.", "Too short: use at least 12 varied characters."))
@@ -315,7 +331,7 @@ private fun CreatePassword(action: String, control: SyncControl, use: suspend (S
     MainButton(action, isWritten && !isWorking && control.isAcceptable(password)) {
         isWorking = true
         scope.launch {
-            problem = use(password).problem
+            problem = use(password)
             isWorking = false
         }
     }
@@ -325,12 +341,13 @@ private fun CreatePassword(action: String, control: SyncControl, use: suspend (S
 private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     val view = control.view
     var isChanging by remember { mutableStateOf(false) }
+    var isAskingFirst by remember { mutableStateOf(false) }
     var isEntering by remember { mutableStateOf(false) }
     var isMoving by remember { mutableStateOf(false) }
 
     if (isChanging) {
         CreatePassword(t("Cambiar la contraseña", "Change the password"), control) { password ->
-            control.changePassword(password).also { if (it.problem == null) isChanging = false }
+            control.changePassword(password).problem.also { if (it == null) isChanging = false }
         }
         Hint(here("Tus otros teléfonos te pedirán la nueva.", "Your other phones will ask for the new one."))
         QuietButton(t("Cancelar", "Cancel")) { isChanging = false }
@@ -352,13 +369,47 @@ private fun Connected(ui: Ui, control: SyncControl, onReconnect: () -> Unit) {
     }
     NewBlock()
     FolderRows(ui, control, isMoving) { isMoving = it }
-    OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isChanging = true }
+    OptionRow(t("Cambiar la contraseña de cifrado", "Change the encryption password")) { isAskingFirst = true }
     LeaveRow(ui, control)
 
+    if (isAskingFirst) AskBeforeChanging(ui, control, { isAskingFirst = false }) {
+        isAskingFirst = false
+        isChanging = true
+    }
     if (isEntering) {
         AskDialog(t("Contraseña de cifrado", "Encryption password"), isPassword = true, onClose = { isEntering = false }) { password ->
             ui.launch { control.enterNewPassword(password).problem?.let { ui.say(explain(it)) } }
         }
+    }
+}
+
+/**
+ * Whoever changes the encryption password has to know it. Nobody can recover it, so whoever has forgotten
+ * it can still set another, showing in some other way that the device is theirs.
+ */
+@Composable
+private fun AskBeforeChanging(ui: Ui, control: SyncControl, onClose: () -> Unit, onRight: () -> Unit) {
+    val lock = ui.platform.lock
+    var isForgotten by remember { mutableStateOf(false) }
+    if (!isForgotten) return PresentPassword(
+        ui, t("La contraseña de cifrado de ahora", "The present encryption password"), isRight = control::isPassword, onClose = onClose,
+        more = { TextButton({ isForgotten = true }) { Text(t("La he olvidado", "I have forgotten it")) } }, onRight = onRight,
+    )
+    val phone = lock?.phone
+    when {
+        phone != null -> LaunchedEffect(Unit) { if (phone.ask()) onRight() else onClose() }
+        lock?.isOn == true -> PresentPassword(ui, t("La contraseña o el PIN con que abres Urdimbre", "The password or PIN with which you open Urdimbre"), lock.isNumber, lock::isRight, onClose, onRight = onRight)
+        else -> Notice(
+            t("Falta confirmar que eres tú", "It has to be confirmed that it is you"),
+            if (Language.isOnComputer) t(
+                "Pon antes una contraseña o un PIN al abrir, en «Datos y copias», y confirma con ella. También puedes cambiar la de cifrado desde el teléfono, con la huella o su bloqueo.",
+                "First set a password or a PIN on opening, in “Data and copies”, and confirm with it. You can also change the encryption one from the phone, with the fingerprint or its lock.",
+            ) else t(
+                "Este teléfono se abre sin pedir nada. Pon antes un bloqueo de pantalla en los ajustes de Android, o una contraseña o un PIN al abrir Urdimbre, en «Datos y copias».",
+                "This phone opens without asking for anything. First set a screen lock in the settings of Android, or a password or a PIN on opening Urdimbre, in “Data and copies”.",
+            ),
+            onClose,
+        )
     }
 }
 
@@ -386,7 +437,7 @@ private fun FolderRows(ui: Ui, control: SyncControl, isMoving: Boolean, onMoving
     }
 
     if (isChoosing) {
-        FolderDialog(control, view.folder, { isChoosing = false }) { path ->
+        FolderDialog(control, view.folder, onClose = { isChoosing = false }) { path ->
             isChoosing = false
             destination = path
         }
@@ -485,36 +536,7 @@ private fun tasksStay() = t(
 )
 
 @Composable
-private fun FileCopies(ui: Ui, control: SyncControl) {
-    var isWriting by remember { mutableStateOf(false) }
-    var toRead by remember { mutableStateOf<ByteArray?>(null) }
-    val save = ui.platform.rememberFileSaver { saved ->
-        ui.say(if (saved) t("Copia guardada", "Copy saved") else t("No se ha podido guardar", "It could not be saved"))
-    }
-    val pick = ui.platform.rememberFilePicker { toRead = it }
-
-    GroupHeader(t("Copia en un archivo", "Copy in a file"), null)
-    Hint(t("Una copia cifrada con todo, para guardarla donde quieras.", "An encrypted copy of everything, to keep wherever you want."))
-    OptionRow(t("Guardar una copia cifrada", "Save an encrypted copy")) { isWriting = true }
-    OptionRow(t("Recuperar una copia", "Restore a copy"), onClick = pick)
-
-    if (isWriting) {
-        AskDialog(t("Contraseña para la copia", "Password for the copy"), help = t("Al menos 12 letras variadas. Sin ella, la copia no se puede abrir.", "At least 12 varied characters. Without it, the copy cannot be opened."), isPassword = true, startsHidden = false, accept = control::isAcceptable, onClose = { isWriting = false }) { password ->
-            save("urdimbre-${ui.store.today}.urdimbre") { control.writeCopy(password) }
-        }
-    }
-    toRead?.let { bytes ->
-        AskDialog(t("Contraseña de la copia", "Password of the copy"), help = t("Se sumará a lo que hay. No se borra nada.", "It will be added to what there is. Nothing is deleted."), isPassword = true, onClose = { toRead = null }) { password ->
-            ui.launch {
-                val result = control.readCopy(password, bytes)
-                ui.say(result.problem?.let(::explain) ?: t("Recuperados ${result.received} cambios", "${result.received} changes restored"))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Wrong(text: String) =
+internal fun Wrong(text: String) =
     Text(text, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.error)
 
 @Composable

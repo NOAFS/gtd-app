@@ -21,7 +21,7 @@ import java.util.UUID
 val isWindows = System.getProperty("os.name").startsWith("Windows")
 
 /** The folder with everything that this computer keeps. Only its user can read it. */
-class Home(val folder: File) {
+class Home @JvmOverloads constructor(val folder: File, /** Where the database is. */ val data: File = File(folder, "data")) {
     private val isPosix = "posix" in folder.toPath().fileSystem.supportedFileAttributeViews()
 
     init {
@@ -29,7 +29,6 @@ class Home(val folder: File) {
         if (isPosix) Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("rwx------"))
     }
 
-    val data = File(folder, "data")
     fun file(name: String) = File(folder, name)
 
     /** It is never half written, and nobody else can read it, not even for a moment. */

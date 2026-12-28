@@ -309,7 +309,7 @@ fun AskDialog(
     LaunchedEffect(Unit) { focus.requestFocus() }
     val isValid = when {
         text.text.isBlank() -> canBeEmpty
-        isNumber -> readNumber(text.text) != null
+        isNumber -> readNumber(text.text) != null && accept(text.text.trim())
         else -> accept(text.text.trim())
     }
     fun answer() {
@@ -439,13 +439,14 @@ fun ConfirmDialog(title: String, text: String, action: String, onClose: () -> Un
 
 /** In a screen that keeps nothing until its button [save] is touched, asks whoever goes back with something changed. */
 @Composable
-internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, save: String) = AskBeforeLosing(
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, save: String, onLeave: () -> Unit = {}) = AskBeforeLosing(
     ui, isChanged, t("Los cambios no se han guardado", "The changes have not been saved"),
-    t("Se guardan con el botón «$save», al final de la pantalla.", "They are saved with the button “$save”, at the end of the screen."),
+    t("Se guardan con el botón «$save», al final de la pantalla.", "They are saved with the button “$save”, at the end of the screen."), onLeave,
 )
 
+/** [onLeave] is for whoever keeps what is not saved, to forget it. */
 @Composable
-internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, title: String, text: String) {
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, title: String, text: String, onLeave: () -> Unit = {}) {
     var isAsking by remember { mutableStateOf(false) }
     DisposableEffect(isChanged) {
         if (isChanged) ui.nav.askBeforeLeaving = { isAsking = true }
@@ -459,6 +460,7 @@ internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, title: String, text: St
         dismissButton = {
             TextButton({
                 isAsking = false
+                onLeave()
                 ui.nav.leave()
             }) { Text(t("Salir sin guardar", "Leave without saving")) }
         },

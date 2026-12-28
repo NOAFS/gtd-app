@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Capture
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import java.io.File
 import java.io.RandomAccessFile
@@ -71,8 +72,42 @@ class CopiesTest {
             copies.makeDaily(db, day.plus(i, DateTimeUnit.DAY))
         }
         copies.makeDaily(db, day.plus(10, DateTimeUnit.DAY))
-        assertEquals((3 until 10).map { "${day.plus(it, DateTimeUnit.DAY)}.db" }.toSet(), File(folder, "copies").list()!!.toSet())
+        assertEquals((3 until 10).map { "${day.plus(it, DateTimeUnit.DAY)}.db" }.toSet() + "week-$day.db", File(folder, "copies").list()!!.toSet())
         db.close()
+    }
+
+    @Test fun anOlderWeeklyAndMonthlyCopyAreKept() {
+        val db = copies.open("a").db
+        fun names() = File(folder, "copies").list()!!.toSet()
+        fun age(prefix: String, today: LocalDate) = names().filter { it.startsWith(prefix) }.map { LocalDate.parse(it.removePrefix(prefix).removeSuffix(".db")).daysUntil(today) }
+        for (i in 0 until 120) {
+            val today = day.plus(i, DateTimeUnit.DAY)
+            db.note("n$i")
+            copies.tidy(db, today)
+            if (i >= 7) assertTrue(age("week-", today).single() in 7..14, "$i: ${names()}")
+            if (i >= 60) assertTrue(age("month-", today).single() in 14..60, "$i: ${names()}")
+        }
+        assertEquals(9, names().size)
+
+        // Nothing changes any more, but what was erased does not stay in them for ever.
+        for (i in 120 until 190) copies.tidy(db, day.plus(i, DateTimeUnit.DAY))
+        assertEquals(7, names().size)
+        db.close()
+    }
+
+    @Test fun ifTheDailyOnesAreDamagedTooTheWeeklyOneServes() {
+        val db = copies.open("a").db
+        for (i in 0 until 10) {
+            db.note("n$i")
+            copies.makeDaily(db, day.plus(i, DateTimeUnit.DAY))
+        }
+        db.close()
+        for (file in listOf(File(folder, "gtd.db")) + File(folder, "copies").listFiles()!!.filter { it.name.startsWith("2026") }) file.writeText("This is not a database. ".repeat(500))
+        copies.open("a").run {
+            assertEquals(day, recoveredFrom)
+            assertEquals(setOf("n0"), this.db.snapshot.captures.keys)
+            this.db.close()
+        }
     }
 
     @Test fun filesFromAnotherPhoneGetANewName() {

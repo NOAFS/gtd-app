@@ -16,9 +16,21 @@ like the result, **Remove what I imported** takes it to the trash.
 
 | Copy | How |
 | --- | --- |
-| **Daily, on the device** | By itself, in case the data get damaged. It goes away if you uninstall the app |
-| **Encrypted, in a file** | **Synchronisation and copies**, **Save an encrypted copy**. It asks for a password: without it, the copy cannot be opened |
+| **Daily, weekly and monthly, on the device** | By itself, in case the data get damaged: the app opens the newest one that is well. It goes away if you uninstall the app |
+| **Periodic, outside the app** | **Backups**, **Periodic**. Every day, week or month, in a folder of the device or on your server. It stays there if you uninstall the app |
+| **In a file, by hand** | **Backups**, **Save an encrypted copy** |
 | **On your server** | The [synchronisation](Synchronisation) |
+
+The two that leave the app are encrypted with a password that you choose: without it they cannot be opened, and nobody can recover it.
+
+For the periodic ones:
+
+1. In **Where**, choose a folder of the phone, of a card or of a disk. Nextcloud is not needed. If you synchronise, it can also be a folder
+   of your server.
+2. Say how often and how many are kept. Making a new one deletes the oldest of those that this device made, and nothing else.
+3. Write the password down and touch **Start making copies**.
+
+Each device has its own. If they cannot be made for several days, Today says so.
 
 To bring one back, **Restore a copy**. It is added to what there is: nothing is deleted.
 
@@ -26,7 +38,18 @@ To bring one back, **Restore a copy**. It is added to what there is: nothing is 
 
 **Export without encryption** leaves a readable file with everything, for other programs. Whoever opens it can read it.
 
+## Password or PIN on opening
+
+It is off. It is set in **Password or PIN on opening**, with at least 4 letters or numbers.
+
+| | What it does | If you forget it |
+| --- | --- | --- |
+| **Phone** | It is a door: it stops whoever picks up your unlocked phone from entering the app. The widget and the reminders still show tasks | You get in with the fingerprint or the lock of the phone, if you left that on. If not, the app has to be installed again and connected |
+| **Computer** | Your data are always encrypted. With the password, besides, they do not open without it | You get in with the **recovery key**, if you kept it. If not, you start again and connect again |
+
+If you do not synchronise, save an encrypted copy first: it is all you would have left. On the computer, write the recovery key on paper.
+
 ## Deleting
 
 What you delete stays in the **Trash** for 30 days. Then it is erased for good, also from the daily copies and from your server. **Erase for
-good** does it without waiting. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).
+good** does it without waiting, and asks what to leave in the statistics: nothing, that something was done without saying what, or only the name. It stays in the weekly and the monthly copy of the device until others take their place, two months at most. What leaves the app, periodic or by hand, is not changed: what was deleted stays in those copies while they exist. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.desktop
 
+import com.sun.jna.Function
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -9,6 +10,7 @@ import com.sun.jna.platform.win32.Crypt32Util
 import com.sun.jna.ptr.PointerByReference
 import gtd.sync.SecretStore
 import gtd.sync.UnreadableSecrets
+import java.io.File
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.util.Base64
@@ -25,8 +27,9 @@ interface KeyKeeper {
 }
 
 /**
- * The password of the server and the key of the folder, in a file encrypted with a key that the
- * system keeps: Windows ties it to the user's account, and Linux puts it in the user's keyring.
+ * The password of the server and the key of the folder, in a file encrypted with a key that comes from
+ * the one of the data: whoever could open them would get the data from the server. Before 0.3.22, the
+ * system kept that key.
  */
 class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = systemKeeper(home)) : SecretStore {
     private var key: ByteArray? = null
@@ -42,13 +45,9 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
 
     @Synchronized
     private fun read(name: String): String? {
-        val file = home.file(name)
-        if (!file.exists()) return null
+        if (!home.file(name).exists()) return null
         return try {
-            val bytes = file.readBytes()
-            val cipher = Cipher.getInstance(ALGORITHM)
-            cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(knownKey() ?: error("The key is gone"), "AES"), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-            cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
+            opened(name)
         } catch (e: Exception) {
             println("The secrets cannot be read: $e")
             throw UnreadableSecrets(e)
@@ -56,6 +55,9 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
             throw UnreadableSecrets(e)
         }
     }
+
+    private fun opened(name: String): String =
+        unsealed(knownKey() ?: error("The key is gone"), home.file(name).readBytes()).decodeToString()
 
     @Synchronized
     private fun write(name: String, secret: String?) {
@@ -68,8 +70,18 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
         }
         // If there is something but it cannot be opened, another key takes its place.
         val good = attempt(::knownKey) ?: newKey()
-        val cipher = Cipher.getInstance(ALGORITHM).apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(good, "AES")) }
-        home.write(name, cipher.iv + cipher.doFinal(secret.encodeToByteArray()))
+        home.write(name, sealed(good, secret.encodeToByteArray()))
+    }
+
+    /** Takes what [old] opens, unless this one can already read it. What cannot be read stays as it is. */
+    fun adopt(old: DesktopSecrets) {
+        var isMoved = false
+        for (name in listOf(FILE, CONNECTING)) {
+            if (!home.file(name).exists() || attempt { opened(name) } != null) continue
+            write(name, attempt { old.opened(name) } ?: return)
+            isMoved = true
+        }
+        if (isMoved) attempt { old.keeper.delete() }
     }
 
     private fun knownKey(): ByteArray? = key ?: keeper.load()?.also { key = it }
@@ -82,14 +94,31 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper = sys
     private companion object {
         const val FILE = "sync.secret"
         const val CONNECTING = "connecting.secret"
-        const val ALGORITHM = "AES/GCM/NoPadding"
-        const val IV_BYTES = 12
-        const val TAG_BITS = 128
     }
 }
 
+private const val ALGORITHM = "AES/GCM/NoPadding"
+private const val IV_BYTES = 12
+private const val TAG_BITS = 128
+
+/** [plain] encrypted with [key]. [about] is not kept, but has to be the same to open it. */
+fun sealed(key: ByteArray, plain: ByteArray, about: String = ""): ByteArray {
+    val cipher = Cipher.getInstance(ALGORITHM)
+    cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+    cipher.updateAAD(about.encodeToByteArray())
+    return cipher.iv + cipher.doFinal(plain)
+}
+
+/** Throws [java.security.GeneralSecurityException] if the key is another one or anything has changed. */
+fun unsealed(key: ByteArray, sealed: ByteArray, about: String = ""): ByteArray {
+    val cipher = Cipher.getInstance(ALGORITHM)
+    cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
+    cipher.updateAAD(about.encodeToByteArray())
+    return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+}
+
 /** What [work] gives, or null if this system cannot do it. */
-private fun <T> attempt(work: () -> T): T? = try {
+fun <T> attempt(work: () -> T): T? = try {
     work()
 } catch (e: Exception) {
     println("Not possible here: $e")
@@ -100,11 +129,15 @@ private fun <T> attempt(work: () -> T): T? = try {
     null
 }
 
-fun systemKeeper(home: Home): KeyKeeper = if (isWindows) WindowsKey(home) else KeyringOrFile(Keyring(home.folder.absolutePath), FileKey(home))
+/** Keeps a key in [file], protected by Windows, or in the keyring of Linux with this [name]. */
+fun systemKeeper(home: Home, file: String = SYNC_KEY, name: String = home.folder.absolutePath): KeyKeeper =
+    if (isWindows) WindowsKey(home, file) else KeyringOrFile(Keyring(name), FileKey(home, file))
+
+private const val SYNC_KEY = "sync.key"
 
 /** Only the same user of the same Windows can open it. */
-class WindowsKey(private val home: Home) : KeyKeeper {
-    private val file = home.file("sync.key")
+class WindowsKey(private val home: Home, name: String) : KeyKeeper {
+    private val file = home.file(name)
     override fun load() = if (file.exists()) Crypt32Util.cryptUnprotectData(file.readBytes()) else null
     override fun save(key: ByteArray) = home.write(file.name, Crypt32Util.cryptProtectData(key))
     override fun delete() {
@@ -113,8 +146,8 @@ class WindowsKey(private val home: Home) : KeyKeeper {
 }
 
 /** Without a keyring, the key is only as safe as the user's own files. */
-class FileKey(private val home: Home) : KeyKeeper {
-    private val file = home.file("sync.key")
+class FileKey(private val home: Home, name: String = SYNC_KEY) : KeyKeeper {
+    private val file = home.file(name)
     val exists get() = file.exists()
     override fun load() = if (file.exists()) file.readBytes() else null
     override fun save(key: ByteArray) = home.write(file.name, key)
@@ -124,6 +157,8 @@ class FileKey(private val home: Home) : KeyKeeper {
 }
 
 class KeyringOrFile(private val keyring: KeyKeeper, private val file: FileKey) : KeyKeeper {
+    val isInFile get() = file.exists
+
     override fun load(): ByteArray? = file.load() ?: keyring.load()
 
     override fun save(key: ByteArray) {
@@ -184,10 +219,23 @@ private interface LibSecret : Library {
         private const val RTLD_NODELETE = 0x1000
 
         val library: LibSecret by lazy {
+            findTheSession()
             Native.load(
                 "libsecret-1.so.0", LibSecret::class.java,
                 mapOf(Library.OPTION_STRING_ENCODING to "UTF-8", Library.OPTION_OPEN_FLAGS to (RTLD_LAZY or RTLD_NODELETE)),
             )
+        }
+
+        /**
+         * Those that start the assistant may not tell it where the session of the person is, and then the
+         * keyring is not found. This is where it has always been since there is systemd.
+         */
+        private fun findTheSession() {
+            if (System.getenv("DBUS_SESSION_BUS_ADDRESS") != null || System.getenv("XDG_RUNTIME_DIR") != null) return
+            attempt {
+                val bus = "/run/user/${Function.getFunction("c", "getuid").invokeInt(emptyArray())}/bus"
+                if (File(bus).exists()) Function.getFunction("c", "setenv").invokeInt(arrayOf<Any>("DBUS_SESSION_BUS_ADDRESS", "unix:path=$bus", 1))
+            }
         }
 
         private fun text(value: String) = Memory(value.length + 1L).apply { setString(0, value) }

@@ -1,0 +1,3 @@
+• Al borrar un proyecto con acciones abiertas, la app pregunta si las conservas o las borras también.
+• El historial de lo que quieres evitar dice cuántos de los últimos 30 días has superado.
+• El programa de ordenador avisa cuando hay una versión nueva. Se puede apagar en Ajustes, Acerca de.

@@ -44,6 +44,9 @@ class ServerSync(
     /** Only one at a time asks the server whether the person has accepted. */
     private var isAsking = false
 
+    /** The folder is the one that the person said, even if there is nothing in it. */
+    private var isChosen = false
+
     init {
         sync.onStatus = { view = viewOf(it, view.connecting) }
     }
@@ -95,6 +98,7 @@ class ServerSync(
 
     override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
         val login = blocking { NextcloudLogin.start(address, "Urdimbre (${Build.MANUFACTURER} ${Build.MODEL})").also(connection::begin) }
+        isChosen = false
         show(halfway())
         open(login.browserUrl, openBrowser)
         waitForBrowser()
@@ -134,20 +138,26 @@ class ServerSync(
 
     override suspend fun connect(address: String, user: String, password: String, folder: String) {
         val account = Account(address.trim(), user.trim(), password, folder.trim().trim('/'))
-        val hasData = blocking { sync.hasData(account).getOrThrow() }
+        // What is wrong with what was typed is said before going on.
+        blocking { sync.hasData(account).getOrThrow() }
         blocking { connection.begin(account) }
-        found(account, hasData)
+        isChosen = account.folder != Sync.OWN_FOLDER
+        look()
     }
 
     override suspend fun resume() = if (connection.isWaiting) waitForBrowser() else look()
 
-    /** Looks at what there is in the folder just connected. */
+    /** Looks at what there is in the folder just connected, or for the one to which the data were taken. */
     private suspend fun look() {
         val account = connection.account ?: return show(null)
         val before = Connecting(isWaiting = false, folder = account.folder)
         show(before)
         try {
-            found(account, blocking { sync.hasData(account).getOrThrow() })
+            val folder = blocking { sync.folderWithData(account, isChosen).getOrThrow() }
+            // The person may have chosen or cancelled meanwhile.
+            if (connection.account != account) return
+            if (folder != null && folder != account.folder) blocking { connection.choose(folder) }
+            found(account.copy(folder = folder ?: account.folder), hasData = folder != null)
         } catch (e: SyncException) {
             show(before.copy(problem = e.problem))
         }
@@ -173,6 +183,7 @@ class ServerSync(
 
     override suspend fun chooseFolder(path: String) {
         val account = connection.account ?: return
+        isChosen = true
         try {
             blocking { connection.choose(sync.locate(account, path).getOrThrow()) }
         } catch (e: SyncException) {
@@ -201,6 +212,7 @@ class ServerSync(
     override suspend fun deleteOldFolder() = trying { sync.deleteOldFolders() }
 
     override suspend fun sync() = trying { sync.sync().also { tasks.update(); days.update() } }
+    override suspend fun isPassword(password: String) = blocking { sync.isPassword(password) }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {

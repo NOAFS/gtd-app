@@ -25,6 +25,7 @@ import gtd.ui.AppStore
 import gtd.ui.LINK_SCHEME
 import gtd.ui.Reminders
 import gtd.ui.completeFor
+import gtd.ui.shortTime
 import gtd.ui.t
 import gtd.ui.titleOf
 import java.time.LocalDateTime
@@ -80,12 +81,11 @@ class AndroidReminders(private val context: Context, private val store: AppStore
         val expected = state.getString(NEXT, null)?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
         // One that is about to come must not be lost.
         if (expected == null || expected > now || store.remindsHere != true) schedule(now)
-        // What has been done somewhere else needs no reminder.
-        val left = store.data.agenda.today(store.today).pending.mapTo(HashSet()) { it.action.id }
-        // One of another day would only weigh: if it is still to be done, it is in Today.
+        // What has been done somewhere else needs no reminder, and what has begun again has its own.
         for (shown in notifications.activeNotifications) {
-            val isOld = shown.notification.extras.getString(DAY) != "${store.today}"
-            if (shown.id == ID && (isOld || shown.tag !in left)) notifications.cancel(shown.tag, ID)
+            if (shown.id != ID) continue
+            val day = shown.notification.extras.getString(DAY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            if (day == null || !store.data.agenda.isStillRecalled(day, store.today, shown.tag)) notifications.cancel(shown.tag, ID)
         }
     }
 
@@ -106,29 +106,39 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             NotificationChannel(CHANNEL, t("Avisos", "Reminders"), NotificationManager.IMPORTANCE_HIGH),
         )
         val hasSteps = action.steps.values.any { !it.done }
-        val link = Uri.parse(if (hasSteps) "$LINK_SCHEME://action/${action.id}" else "$LINK_SCHEME://today")
+        val isInToday = store.data.agenda.today(store.today).toDo(action.id) != null
+        val link = Uri.parse(if (hasSteps || !isInToday) "$LINK_SCHEME://action/${action.id}" else "$LINK_SCHEME://today")
         val open = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java), FLAGS)
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_reminder)
             .setColor(context.getColor(R.color.icon_background))
             .setContentTitle(titleOf(action, pending.variant))
+            // It can come before or after its time, so it says which one it is.
+            .setContentText(action.time?.takeIf { action.otherTimes.isNotEmpty() }?.let { t("Hora: ${shortTime(it)}", "Time: ${shortTime(it)}") })
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open)
             .addExtras(Bundle().apply { putString(DAY, "${store.today}") })
         if (!hasSteps) {
-            val done = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
-                .putExtra(DAY, "${store.today}")
-            builder.addAction(Notification.Action.Builder(null, t("Hecho", "Done"), PendingIntent.getBroadcast(context, 0, done, FLAGS)).build())
+            // What has something to note asks for it first, as in Today and in the widget.
+            val done = if (action.asks) {
+                PendingIntent.getActivity(context, 0, NotingActivity.intent(context, action.id, store.today), FLAGS)
+            } else {
+                val intent = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
+                PendingIntent.getBroadcast(context, 0, intent.putExtra(DAY, "${store.today}"), FLAGS)
+            }
+            builder.addAction(Notification.Action.Builder(null, t("Hecho", "Done"), done).build())
         }
         notifications.notify(action.id, ID, builder.build())
     }
 
-    /** From the button of a reminder. */
-    fun complete(actionId: String, day: LocalDate) {
-        notifications.cancel(actionId, ID)
-        store.completeFor(day, actionId)
+    /** From the button of a reminder, with what was noted if it asked for something. */
+    fun complete(actionId: String, day: LocalDate, measures: Map<String, Double>? = null, note: String = "") {
+        remove(actionId)
+        store.completeFor(day, actionId, measures, note)
     }
+
+    fun remove(actionId: String) = notifications.cancel(actionId, ID)
 
     companion object {
         const val TIME = "gtd.app.REMINDER"

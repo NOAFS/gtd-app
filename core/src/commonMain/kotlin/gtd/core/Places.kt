@@ -104,9 +104,26 @@ data class Settings(
     val taskNever: Set<String> = emptySet(),
     /** What the person calls each [Importance], by its name in the code. */
     val importanceNames: Map<String, String> = emptyMap(),
+    /** Whether to ask, on opening the app, about what ended the days before without being marked. */
+    val asksUnmarked: Boolean = false,
+    /** The last day about which that was asked, on any device, so that nothing is asked twice. */
+    val askedUntil: LocalDate? = null,
+    /** Whether what has margin goes up with the rest some days before its last chance, and not only then. */
+    val risesEarly: Boolean = false,
+    /** Whether the order of the person goes before the last task that advanced. */
+    val orderComesFirst: Boolean = false,
+    /** What was last chosen on any device about how the app looks and its calendars. A new device begins with it. */
+    val look: String? = null,
+    val accent: String? = null,
+    val appointments: Boolean? = null,
+    /** By their name and account, because each device has its own ids. */
+    val hiddenCalendars: Set<String>? = null,
 ) : Entity {
     companion object { const val ID = "app" }
 }
+
+/** How many days before with [Settings.risesEarly]: what ends on Sunday, on Friday. */
+const val DAYS_EARLY = 2
 
 /** What a rest pauses. Versions before 0.3.9 do not know [CHOSEN], and pause nothing with it. */
 @Serializable

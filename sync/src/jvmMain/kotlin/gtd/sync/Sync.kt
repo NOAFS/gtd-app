@@ -3,6 +3,7 @@ package gtd.sync
 
 import gtd.core.log.ChangeLog
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.io.encoding.Base64
 import kotlin.concurrent.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
@@ -162,6 +163,17 @@ class Sync(
         Result.failure(e)
     }
 
+    /**
+     * The folder with the data for whoever connects [account]: its own or, if it is not one that the person chose ([isChosen]),
+     * the one to which another device took them. Null if there are none.
+     */
+    fun folderWithData(account: Account, isChosen: Boolean): Result<String?> {
+        val hasData = hasData(account).getOrElse { return Result.failure(it) }
+        if (hasData) return Result.success(account.folder)
+        val mayBeElsewhere = !isChosen && (account.folder == OWN_FOLDER || status.problem == Problem.Moved)
+        return if (mayBeElsewhere) find(account) else Result.success(null)
+    }
+
     /** The folders inside [path], to choose where to keep the data. Without those that the app makes. */
     fun folders(account: Account, path: String): Result<List<String>> = try {
         val names = open(account.copy(folder = path)).list().orEmpty().filter { it.isFolder && !Epoch.isName(it.name) }.map { it.name }
@@ -228,6 +240,16 @@ class Sync(
 
     fun sync(): SyncResult = run(null) { it.sync() }
 
+    /** Whether [password] is the one in use, as far as this device knows. */
+    fun isPassword(password: String): Boolean = lock.withLock {
+        val state = load()?.state ?: return false
+        try {
+            crypto.unlockKey(Base64.decode(state.keyFile), password) != null
+        } catch (_: DamagedFileException) {
+            false
+        }
+    }
+
     fun changePassword(password: String): SyncResult = run(null) { it.changePassword(password) }
 
     /** Forgets the folder. What is on the phone and what is in the folder stay as they are. */
@@ -239,10 +261,28 @@ class Sync(
     /** Everything, in one encrypted file that [readCopy] can restore on any phone. */
     fun writeCopy(password: String): ByteArray = lock.withLock { engine(null, NoFolder).writeCopy(password) }
 
+    /** What [writeCopyFor] needs so that [password] opens the copies. Slow on purpose. */
+    internal fun lockForCopies(password: String): CopyLock =
+        crypto.newKey().let { CopyLock(crypto.publicHalf(it), Base64.encode(crypto.lockKey(it, password))) }
+
+    /** As [writeCopy], but without the password. Null if there is nothing to copy yet. */
+    internal fun writeCopyFor(key: CopyLock): ByteArray? = lock.withLock {
+        engine(null, NoFolder).writeCopyFor(key.publicHalf)?.let { CopyFile(Base64.decode(key.locked), it).pack() }
+    }
+
+    /** The copies that are made without asking, in the server of [account] or in a folder of the device. */
+    fun periodicCopies(memory: PeriodicCopies.Memory, onDevice: (CopyPlace.Device) -> RemoteFolder) = PeriodicCopies(
+        memory,
+        server = { account?.let { CopyServer("${it.user} ${it.url}", it.folder) { folder -> open(it.copy(folder = folder)) } } },
+        onDevice, ::lockForCopies, ::writeCopyFor, crypto::randomSuffix, now,
+    )
+
     /** Adds what is in a copy to what is on the phone. */
     fun readCopy(password: String, bytes: ByteArray): SyncResult = lock.withLock {
         try {
-            SyncResult(engine(null, NoFolder).readCopy(password, bytes), 0)
+            val file = CopyFile.unpack(bytes)
+            val engine = engine(null, NoFolder)
+            SyncResult(if (file == null) engine.readCopy(password, bytes) else engine.readCopy(password, file.key, file.data), 0)
         } catch (e: SyncException) {
             SyncResult(0, 0, e.problem)
         }

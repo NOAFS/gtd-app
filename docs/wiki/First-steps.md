@@ -22,7 +22,7 @@ few: they can be changed at any time. If you come from Todoist or already have d
 Touch **+**, write and save. You can also do it from the widget, by holding the icon of the app, or by sharing text from
 another app. If you already have something similar, it appears below.
 
-What has no date goes to the **Inbox**, inside **Next**. When you have a moment, touch each note and say what it is: an
+Everything goes to the **Inbox**, inside **Next**. What has a date appears in **Today** on its day as well, and you can accept it as it is. When you have a moment, touch each note and say what it is: an
 action, a project, a goal, something for someday, or nothing at all.
 
 ## The four tabs

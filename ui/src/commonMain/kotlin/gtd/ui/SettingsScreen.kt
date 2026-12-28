@@ -33,6 +33,7 @@ private fun summaryOf(part: SettingsPart, ui: Ui): String {
         SettingsPart.LOOK -> listOfNotNull(nameOf(store.look), nameOf(store.accent).takeIf { store.look != Look.INK }, ui.platform.language?.chosen?.takeIf { it != LanguageChoice.SYSTEM }?.let(::nameOf)).joinToString(" · ")
         SettingsPart.FEATURES -> listOfNotNull(
             t("Tarea del día", "Task of the day").takeIf { settings.taskOfTheDay },
+            t("Pregunta al día siguiente", "Asks the next day").takeIf { settings.asksUnmarked },
             t("Avisos", "Reminders").takeIf { ui.platform.reminders != null && store.remindsHere == true },
             t("Citas", "Appointments").takeIf { ui.platform.calendar != null && store.showsAppointments },
             t("Objetivos", "Goals").takeIf { settings.goals },
@@ -206,14 +207,29 @@ private fun FeatureSettings(ui: Ui) {
                 if (settings.taskOrder.isEmpty()) t("No", "No") else t("Sí", "Yes"),
             ) { ui.nav.open(Route.TaskOrder) }
         }
+        SwitchRow(
+            t("Subir antes lo que tiene margen", "Raise what has time left earlier"),
+            t(
+                "Lo que vale para varios días sale de «Con más margen» dos días antes de acabar: si acaba el domingo, el viernes. Apagado, sube el último día.",
+                "What can be done on several days leaves “With more time” two days before it ends: if it ends on Sunday, on Friday. When it is off, it goes up on the last day.",
+            ),
+            settings.risesEarly,
+        ) { save(settings.copy(risesEarly = it)) }
+        SwitchRow(
+            t("Preguntar por lo que quedó sin marcar", "Ask about what was not marked"),
+            t(
+                "Al abrir la app al día siguiente, pregunta si hiciste lo que terminaba ese día. Vale para todos tus dispositivos.",
+                "On opening the app the next day, it asks whether you did what ended that day. It holds for all your devices.",
+            ),
+            settings.asksUnmarked, store::askUnmarked,
+        )
         ui.platform.calendar?.let { calendar ->
             val ask = calendar.rememberPermission { isAllowed ->
-                store.showAppointments(isAllowed)
-                if (!isAllowed) ui.say(t("Falta el permiso de calendario. Se da en los ajustes de Android.", "The calendar permission is missing. It is in the settings of Android."))
+                ui.showAppointments(calendar, isAllowed)
             }
             SwitchRow(
                 t("Citas del día", "Appointments of the day"),
-                t("Se leen del calendario de este teléfono y salen en Hoy. No se guardan ni se envían.", "They are read from the calendar of this phone and appear in Today. They are not stored or sent."),
+                calendar.source,
                 store.showsAppointments,
             ) { if (it) ask() else store.showAppointments(false) }
             if (store.showsAppointments) ValueRow(t("Calendarios", "Calendars"), t("Elegir", "Choose")) { isChoosingCalendars = true }
@@ -244,6 +260,12 @@ private fun FeatureSettings(ui: Ui) {
                 settings.penalties,
             ) { save(settings.copy(penalties = it)) }
         }
+        ui.platform.game?.let { game ->
+            OptionRow(
+                t("Conexión con un juego", "Connection with a game"),
+                if (game.view.step == GameStep.CONNECTED) game.view.name ?: t("Conectado", "Connected") else t("Apagada", "Off"),
+            ) { ui.nav.open(Route.Game) }
+        }
     }
 
     if (isChoosingRoutine) {
@@ -260,10 +282,20 @@ private fun DataSettings(ui: Ui) {
     }
     Page(ui, nameOf(SettingsPart.DATA)) {
         if (ui.platform.sync != null) GroupHeader(t("Tu servidor", "Your server"), null)
-        if (ui.platform.sync != null) OptionRow(t("Sincronización y copias", "Synchronisation and copies")) { ui.nav.open(Route.Sync) }
+        if (ui.platform.sync != null) OptionRow(t("Sincronización", "Synchronisation")) { ui.nav.open(Route.Sync) }
         fun state(isOn: Boolean) = if (isOn) t("Encendido", "On") else t("Apagado", "Off")
         ui.platform.tasks?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud"), state(it.isOn)) { ui.nav.open(Route.Tasks) } }
-        ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.sharing != null)) { ui.nav.open(Route.Days) } }
+        ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.isOn)) { ui.nav.open(Route.Days) } }
+
+        ui.platform.copies?.let { copies ->
+            GroupHeader(t("Copias", "Copies"), null)
+            OptionRow(t("Copias de seguridad", "Backups"), t("Periódicas: ", "Periodic: ") + if (copies.view.plan != null) t("encendidas", "on") else t("apagadas", "off")) { ui.nav.open(Route.Copies) }
+        }
+
+        ui.platform.lock?.let { lock ->
+            GroupHeader(t("Protección", "Protection"), null)
+            OptionRow(lockName(), state(lock.isOn)) { ui.nav.open(Route.StartLock) }
+        }
 
         GroupHeader(t("Traer y llevar", "Bring and take"), null)
         OptionRow(t("Importar de Todoist", "Import from Todoist")) { ui.nav.open(Route.Import) }
@@ -290,6 +322,15 @@ private fun About(ui: Ui) = Page(ui, nameOf(SettingsPart.ABOUT)) {
     val browser = LocalUriHandler.current
     OptionRow(t("Política de privacidad", "Privacy policy"), t("Se abre en el navegador.", "It opens in the browser.")) {
         browser.openUri("https://github.com/NOAFS/gtd-app/blob/main/" + t("PRIVACIDAD.md", "PRIVACY.md"))
+    }
+    ui.platform.updates?.let { updates ->
+        GroupHeader(t("Versiones nuevas", "New versions"), null)
+        updates.newer?.let { new -> OptionRow(t("Descargar la $new", "Download $new"), t("Se abre en el navegador.", "It opens in the browser.")) { browser.openUri(updates.page) } }
+        SwitchRow(
+            t("Avisar de las versiones nuevas", "Tell about new versions"),
+            t("Una vez al día pregunta a GitHub cuál es la última. No envía nada tuyo.", "Once a day it asks GitHub which is the latest. It sends nothing of yours."),
+            updates.isOn, updates::turn,
+        )
     }
     if (ui.platform.keepsClosings) {
         GroupHeader(t("Si algo falla", "If something fails"), null)

@@ -5,7 +5,7 @@ el servidor guarda archivos que no puede leer. Sin ella, la app funciona igual.
 
 ## El primer aparato
 
-1. En Ajustes, **Datos y copias**, **Sincronización y copias**, escribe la dirección de tu Nextcloud y toca **Conectar**.
+1. En Ajustes, **Datos y copias**, **Sincronización**, escribe la dirección de tu Nextcloud y toca **Conectar**.
 2. Se abre el navegador. Entra, acepta y vuelve a la app.
 3. Elige la carpeta, si no te gusta la que propone.
 4. Apunta en papel la **contraseña de cifrado**. La app propone seis palabras al azar.
@@ -18,7 +18,8 @@ Para otro servidor WebDAV, toca **Usar otro servidor WebDAV** y da su dirección
 
 ## Los demás
 
-Haz lo mismo con **la misma carpeta** y la misma contraseña. Lo que hubiera en ese aparato se suma al resto.
+Haz lo mismo con **la misma carpeta** y la misma contraseña. Lo que hubiera en ese aparato se suma al resto. La primera vez
+copia el aspecto de los demás y ofrece sus calendarios; después, cada uno tiene lo suyo.
 
 ## Cuándo sincroniza
 
@@ -27,8 +28,8 @@ usar a la vez sin conexión: sus cambios se juntan después, sin preguntar.
 
 ## Cambiar cosas
 
-- **La carpeta** se puede mover desde la app, con los datos dentro. Los demás aparatos la siguen solos. No la muevas a mano en Nextcloud.
-- **La contraseña de cifrado** se puede cambiar. Los demás aparatos pedirán la nueva.
+- **La carpeta** se puede mover desde la app, con los datos dentro. Los demás aparatos la siguen solos, y uno nuevo la busca al conectarlo. No la muevas a mano en Nextcloud.
+- **La contraseña de cifrado** se puede cambiar, escribiendo la de ahora o confirmando que eres tú. Los demás aparatos pedirán la nueva.
 - **Si pierdes un aparato**, cambia la contraseña de cifrado desde otro y retira el perdido en Nextcloud, en Seguridad.
 
 ## Cifrado poscuántico

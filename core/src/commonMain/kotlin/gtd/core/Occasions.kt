@@ -33,7 +33,7 @@ internal val Cadence.isFrequent: Boolean
     get() = this is Cadence.Quota || this is Cadence.Weekdays && days.size > 3 || this is Cadence.Every && unit == Period.DAY && n < 3
 
 /** When [time] comes in a day that lasts until [changeHour] of the next date. */
-internal fun momentOf(day: LocalDate, time: LocalTime, changeHour: Int): LocalDateTime =
+fun momentOf(day: LocalDate, time: LocalTime, changeHour: Int): LocalDateTime =
     LocalDateTime(if (time.hour < changeHour) day.plusDays(1) else day, time)
 
 internal fun LocalDate.plusDays(n: Int) = plus(n, DateTimeUnit.DAY)
@@ -97,12 +97,19 @@ fun Action.occasions(from: LocalDate, to: LocalDate): List<Occasion> {
             if (start <= to && end >= from && start !in found) {
                 val length = start.daysUntil(end) + 1
                 val active = (0 until length).count { val d = start.plusDays(it); d >= first && statusAt(d) == Status.ACTIVE }
-                if (active > 0 || rule.outlastsAPause && start >= first) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length)
+                if (active > 0 || rule.outlastsAPause && start >= first) found[start] = Occasion(start, end, quota?.times ?: 1, excused = startsHalfway || active < length || changesWithin(rule, start, end))
             }
         }
         day = day.plusDays(1)
     }
     return found.values.sortedBy { it.start }
+}
+
+/** Whether from [start] to [end] something else than [rule] was asked for, for example fewer times. What was done goes on counting. */
+private fun Action.changesWithin(rule: Routine, start: LocalDate, end: LocalDate): Boolean {
+    if (routine.size == 1 || start == end) return false
+    fun isOther(one: Routine) = one.cadence != rule.cadence || one.window != rule.window || one.direction != rule.direction
+    return routineFor(start)?.let(::isOther) == true || routine.any { (day, one) -> day > start && day <= end && isOther(one) }
 }
 
 /**

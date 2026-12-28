@@ -14,8 +14,8 @@ android {
         // connection as if there were none. It has to be asked for only if the address of the server
         // is a local one. With 36 it comes with INTERNET, and Android says not to ask for it.
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.3.19"
+        versionCode = 29
+        versionName = "0.3.26"
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         // With -Pabi=arm64-v8a, an app for one kind only, which takes up a quarter less.
         ndk { abiFilters += providers.gradleProperty("abi").orNull?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -43,6 +43,8 @@ android {
         // Only for reflection, for debuggers and for certificates that are not used. The licences stay.
         resources { excludes += listOf("**/*.kotlin_builtins", "DebugProbesKt.bin", "org/bouncycastle/x509/*.properties", "META-INF/*.version") }
     }
+    // The game that connects in the tests, both without a phone and on a virtual one.
+    for (tests in listOf("test", "androidTest")) sourceSets.getByName(tests).java.directories += "src/shared-test/java"
     testOptions { unitTests { isIncludeAndroidResources = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -17,12 +17,12 @@ application {
 }
 
 dependencies {
-    implementation(project(":data"))
-    implementation(project(":sync"))
-    implementation(libs.sqlite.bundled)
+    implementation(project(":computer"))
     implementation(libs.conscrypt.desktop)
     implementation(libs.serialization.json)
     testImplementation(kotlin("test"))
+    // What the versions before the encryption used, to make data like theirs.
+    testImplementation(libs.sqlite.bundled)
 }
 
 tasks.withType<Test>().configureEach {

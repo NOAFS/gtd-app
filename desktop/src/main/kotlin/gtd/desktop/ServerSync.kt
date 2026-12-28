@@ -26,8 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Joins the screens with [sync] and [connection], whose calls block. As the one of Android, without the list of tasks. */
-class ServerSync(private val sync: Sync, private val connection: Connection, private val requireHttps: Boolean = true) : SyncControl {
+/** Joins the screens with [sync] and [connection], whose calls block. As the one of Android, without the record for other programs. */
+class ServerSync(private val sync: Sync, private val tasks: NextcloudTasks, private val connection: Connection, private val requireHttps: Boolean = true) : SyncControl {
     override var view by mutableStateOf(viewOf(sync.status, halfway()))
         private set
 
@@ -126,26 +126,21 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
 
     override suspend fun resume() = if (connection.isWaiting) waitForBrowser() else look()
 
-    /** Looks at what there is in the folder just connected. */
+    /** Looks at what there is in the folder just connected, or for the one to which the data were taken. */
     private suspend fun look() {
         val account = connection.account ?: return show(null)
         val before = Connecting(isWaiting = false, folder = account.folder)
         show(before)
         try {
-            if (blocking { sync.hasData(account).getOrThrow() }) return found(account, hasData = true)
-            val other = if (mayBeElsewhere(account)) blocking { sync.find(account).getOrThrow() } else null
+            val folder = blocking { sync.folderWithData(account, isChosen).getOrThrow() }
             // The person may have chosen or cancelled meanwhile.
             if (connection.account != account) return
-            if (other == null) return found(account, hasData = false)
-            blocking { connection.choose(other) }
-            found(account.copy(folder = other), hasData = true)
+            if (folder != null && folder != account.folder) blocking { connection.choose(folder) }
+            found(account.copy(folder = folder ?: account.folder), hasData = folder != null)
         } catch (e: SyncException) {
             show(before.copy(problem = e.problem))
         }
     }
-
-    /** Whoever moved the data on the phone does not have to look for them here. */
-    private fun mayBeElsewhere(account: Account) = !isChosen && (account.folder == Sync.OWN_FOLDER || sync.status.problem == Problem.Moved)
 
     private suspend fun found(account: Account, hasData: Boolean) {
         // Only the password of the server had changed.
@@ -180,6 +175,7 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
         val account = checkNotNull(connection.account) { "Nothing has been connected" }
         val result = if (view.connecting?.hasData == true) sync.join(account, password) else sync.create(account, password)
         if (result.problem == null || sync.account == account) connection.end()
+        tasks.refresh()
         result
     }.also { show(halfway()?.copy(hasData = view.connecting?.hasData)) }
 
@@ -189,13 +185,17 @@ class ServerSync(private val sync: Sync, private val connection: Connection, pri
     }
 
     override suspend fun deleteOldFolder() = trying { sync.deleteOldFolders() }
-    override suspend fun sync() = trying { sync.sync() }
+    override suspend fun sync() = trying { sync.sync().also { tasks.update() } }
+    override suspend fun isPassword(password: String) = blocking { sync.isPassword(password) }
     override suspend fun changePassword(password: String) = trying { sync.changePassword(password) }
     override suspend fun enterNewPassword(password: String) = trying { sync.enterNewPassword(password) }
 
     override suspend fun disconnect(leavingTheTasks: Boolean): Problem? = blocking {
         connection.end()
+        // Without the account, nobody could take away the list that is there without encryption.
+        if (leavingTheTasks) tasks.forget() else tasks.stopNow()?.let { return@blocking it }
         sync.disconnect()
+        tasks.refresh()
         null
     }
 

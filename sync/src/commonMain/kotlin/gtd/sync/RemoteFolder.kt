@@ -42,3 +42,14 @@ interface RemoteFolder {
 
 /** Ending of a file that is still being uploaded. */
 const val UPLOADING = ".tmp"
+
+/**
+ * Whether [folder] can hold something that is not the data synchronised in [data]: neither that one nor inside it, where
+ * it would be in the way. If those are at the top, any folder is beside them.
+ */
+fun isApart(folder: String, data: String): Boolean {
+    fun names(path: String) = path.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+    val path = names(folder)
+    val synchronised = names(data)
+    return path.isNotEmpty() && path.none { it == "." || it == ".." } && (synchronised.isEmpty() || path.take(synchronised.size) != synchronised)
+}

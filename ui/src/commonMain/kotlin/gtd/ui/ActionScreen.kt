@@ -31,14 +31,16 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.Step
 import gtd.core.at
+import gtd.core.isInInbox
 import gtd.core.orderAfter
 import gtd.core.ordersToMove
 import gtd.data.Database
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
-private enum class Question { PLACE, DATE, TIME, FROM, IMPORTANCE, MINUTES, QUANTITY, UNIT, WAITING, GOALS, GAINS }
+private enum class Question { PLACE, DATE, TIME, ANOTHER_TIME, FROM, IMPORTANCE, MINUTES, WAITING, GOALS, GAINS }
 
 /** Everything about an action. Each change is saved as it is made. */
 @Composable
@@ -49,6 +51,8 @@ fun ActionScreen(ui: Ui, id: String) {
     LaunchedEffect(action == null) { if (action == null) ui.nav.back() }
     if (action == null) return
     var asking by remember { mutableStateOf<Question?>(null) }
+    // For ANOTHER_TIME: the reminder that is being changed, or null for a new one.
+    var otherTime by remember { mutableStateOf<LocalTime?>(null) }
     var showMore by rememberSaveable {
         mutableStateOf(action.note.isNotBlank() || action.tags.isNotEmpty() || action.steps.isNotEmpty() || action.measuresAsked.isNotEmpty())
     }
@@ -79,6 +83,10 @@ fun ActionScreen(ui: Ui, id: String) {
             )
         }
 
+        if (data.isInInbox(action, today)) {
+            Hint(t("Está también en la bandeja, por si quieres darle un sitio o algo más.", "It is also in the inbox, in case you want to give it a place or something else."))
+            QuietButton(t("Está bien así", "It is fine like this")) { ui.offerUndo(t("Aceptada", "Accepted"), store.acceptDated(action)) }
+        }
         NewBlock()
         ValueRow(t("Sitio", "Place"), nameOfPlace(data.place(action.place))) { asking = Question.PLACE }
         ValueRow(
@@ -94,7 +102,10 @@ fun ActionScreen(ui: Ui, id: String) {
                 asking = Question.DATE
             }
         }
-        TimeOfDay(store, action, routine) { asking = Question.TIME }
+        TimeOfDay(ui, action, routine, turnOnReminders, { asking = Question.TIME }) {
+            otherTime = it
+            asking = Question.ANOTHER_TIME
+        }
         ValueRow(t("Importancia", "Importance"), store.nameOf(action.importance)) { asking = Question.IMPORTANCE }
         ValueRow(t("Tiempo", "Time"), action.minutes?.let(::duration) ?: t("Sin estimar", "Not estimated")) { asking = Question.MINUTES }
         if (action.minutes != null) {
@@ -125,7 +136,7 @@ fun ActionScreen(ui: Ui, id: String) {
     }
 
     asking?.let { question ->
-        Answer(ui, action, question, { asking = null }, ::change) { if (store.remindsHere == null) turnOnReminders?.invoke() }
+        Answer(ui, action, question, otherTime, { asking = null }, ::change) { if (store.remindsHere == null) turnOnReminders?.invoke() }
     }
 }
 
@@ -148,16 +159,27 @@ private fun MenuScope.ItemsOf(ui: Ui, action: Action, isDone: Boolean, onWait: (
 }
 
 @Composable
-private fun TimeOfDay(store: AppStore, action: Action, routine: Routine?, onChange: () -> Unit) {
+private fun TimeOfDay(
+    ui: Ui, action: Action, routine: Routine?, turnOnReminders: (() -> Unit)?,
+    onChange: () -> Unit, onChangeOther: (LocalTime?) -> Unit,
+) {
+    val store = ui.store
     val isAsked = action.isRoutine && routine?.direction != Direction.AVOID || action.due != null || action.time != null
     if (!isAsked) return
     ValueRow(t("Hora", "Time of day"), action.time?.let(::shortTime) ?: t("Sin hora", "None"), onChange)
-    if (action.time.let { it != null && it.hour < store.data.settings.changeHour }) {
+    val time = action.time ?: return
+    for (other in action.otherTimes) ValueRow(t("Otro aviso", "Another reminder"), shortTime(other)) { onChangeOther(other) }
+    if ((action.otherTimes + time).any { it.hour < store.data.settings.changeHour }) {
         val due = action.due.takeIf { !action.isRoutine }
         Hint(
             if (due == null) t("De madrugada, al final del día que toca.", "In the small hours, at the end of its day.")
             else t("La madrugada del ${shortDate(due)} al ${shortDate(due.plus(1, DateTimeUnit.DAY))}.", "In the small hours, from ${shortDate(due)} to ${shortDate(due.plus(1, DateTimeUnit.DAY))}."),
         )
+    }
+    QuietButton(t("Añadir otro aviso", "Add another reminder")) { onChangeOther(null) }
+    if (turnOnReminders != null && store.remindsHere == false) {
+        Hint(here("Los avisos están apagados en este teléfono.", "Reminders are off on this phone."))
+        QuietButton(t("Encender los avisos", "Turn on the reminders"), turnOnReminders)
     }
 }
 
@@ -208,13 +230,6 @@ private fun MoreOptions(ui: Ui, action: Action, routine: Routine?, change: (Acti
     if (data.settings.attributes || data.settings.coins) {
         ValueRow(t("Al hacerlo suma", "Doing it gives"), describe(action.gains.at(today), store)) { ask(Question.GAINS) }
     }
-    ValueRow(
-        t("Cantidad", "Amount"),
-        action.quantity?.let { amount(it, action.unit) } ?: t("Ninguna", "None"),
-    ) { ask(Question.QUANTITY) }
-    if (action.quantity != null) {
-        ValueRow(t("Unidad", "Unit"), action.unit.ifBlank { t("Ninguna", "None") }) { ask(Question.UNIT) }
-    }
     if (!action.isRoutine) {
         ValueRow(
             t("No enseñar hasta", "Do not show until"),
@@ -225,15 +240,25 @@ private fun MoreOptions(ui: Ui, action: Action, routine: Routine?, change: (Acti
 
 /** Asks for one of the values and changes it. */
 @Composable
-private fun Answer(ui: Ui, action: Action, question: Question, close: () -> Unit, change: (Action.() -> Action) -> Unit, onTimeSet: () -> Unit) {
+private fun Answer(
+    ui: Ui, action: Action, question: Question, otherTime: LocalTime?,
+    close: () -> Unit, change: (Action.() -> Action) -> Unit, onTimeSet: () -> Unit,
+) {
     val store = ui.store
     val today = store.today
     when (question) {
-        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }) } }
+        Question.PLACE -> PlaceDialog(ui, onClose = close) { change { copy(place = it, order = store.nextOrder(it), gains = gains.ifEmpty { store.gainsIn(it) }, inInbox = inInbox && it == null) } }
         Question.DATE -> DateDialog(action.due, onClose = close, onClear = { store.reschedule(action, due = null) }) { store.reschedule(action, due = it) }
         Question.TIME -> TimeDialog(action.time, close) { time ->
-            change { copy(time = time) }
+            change { at(time) }
             if (time != null) onTimeSet()
+        }
+        Question.ANOTHER_TIME -> {
+            val last = (action.otherTimes + (action.time ?: LocalTime(9, 0))).max()
+            TimeDialog(otherTime, close, t("Otro aviso", "Another reminder"), LocalTime((last.hour + 1) % 24, last.minute)) { time ->
+                change { alsoAt(otherTime, time) }
+                if (time != null) onTimeSet()
+            }
         }
         Question.FROM -> DateDialog(action.visibleFrom, onClose = close, onClear = { store.reschedule(action, visibleFrom = null) }) {
             store.reschedule(action, visibleFrom = it)
@@ -247,13 +272,6 @@ private fun Answer(ui: Ui, action: Action, question: Question, close: () -> Unit
             }
         }
         Question.MINUTES -> TimeDialog(t("¿Cuánto se tarda?", "How long does it take?"), action.minutes, onClose = close) { change { copy(minutes = it) } }
-        Question.QUANTITY -> AskDialog(
-            t("Cantidad cada vez", "Amount each time"), action.quantity?.let(::number).orEmpty(),
-            isNumber = true, canBeEmpty = true, unit = action.unit, onClose = close,
-        ) { change { copy(quantity = readNumber(it)) } }
-        Question.UNIT -> AskDialog(
-            t("Unidad, como páginas o km", "Unit, such as pages or km"), action.unit, canBeEmpty = true, onClose = close,
-        ) { change { copy(unit = it) } }
         Question.WAITING -> AskDialog(
             t("¿A quién o qué esperas?", "Who or what are you waiting for?"), action.waitingFor, canBeEmpty = true, onClose = close,
         ) { store.setStatus(action, Status.WAITING, it) }

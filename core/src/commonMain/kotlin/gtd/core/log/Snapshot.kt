@@ -6,6 +6,7 @@ import gtd.core.Agenda
 import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.Capture
+import gtd.core.DAYS_EARLY
 import gtd.core.DayChoice
 import gtd.core.Entity
 import gtd.core.Goal
@@ -97,7 +98,7 @@ class Snapshot(
             actionsInPlace.filter { it.place == project.id && !it.isRoutine && Agenda.isOpen(it, records) }
                 .sortedWith(compareBy({ it.order }, { it.created }, { it.id })).drop(1).map { it.id }
         }
-        Agenda(actionsInPlace, records, days, held, placing.value.withoutRests)
+        Agenda(actionsInPlace, records, days, held, placing.value.withoutRests, daysBefore = if (settings.risesEarly) DAYS_EARLY else 0)
     }
 
     @Suppress("UNCHECKED_CAST")

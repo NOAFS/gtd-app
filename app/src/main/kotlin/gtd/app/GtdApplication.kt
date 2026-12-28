@@ -15,10 +15,16 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import gtd.core.effectiveDay
+import gtd.core.forGame
 import gtd.data.Copies
 import gtd.sync.Connection
+import gtd.sync.CopyPlace
+import gtd.sync.CopyPlan
+import gtd.sync.PeriodicCopies
 import gtd.sync.Sync
 import gtd.sync.android.Background
 import gtd.sync.android.KeystoreSecrets
@@ -26,6 +32,7 @@ import gtd.sync.android.SyncHost
 import gtd.tasks.SharedDays
 import gtd.tasks.SharedTasks
 import gtd.ui.AppStore
+import gtd.ui.CopiesControl
 import gtd.ui.Language
 import gtd.ui.Platform
 import gtd.ui.WidgetHeld
@@ -43,6 +50,9 @@ import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class GtdApplication : Application(), SyncHost {
     /** What there is to show: null while the data are being read. */
@@ -50,13 +60,15 @@ class GtdApplication : Application(), SyncHost {
         private set
 
     class Opened(
-        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val platform: Platform,
+        val store: AppStore, val sync: Sync, val tasks: NextcloudTasks, val days: ServerDays, val copies: CopiesControl, val game: GameLink, val platform: Platform,
         val reminders: AndroidReminders, val recoveredFrom: LocalDate?,
     )
 
     var hasToldAboutRecovery = false
 
     val language = AppLanguage(this, ::updateWidget)
+
+    val lock by lazy { AndroidLock(this) }
 
     val widgets by lazy { Widgets(this, ::updateWidget) }
 
@@ -98,24 +110,65 @@ class GtdApplication : Application(), SyncHost {
         }
         if (sync.status.isOn) Background.start(this)
         val store = AppStore(db) { LocalDateTime.now().toKotlinLocalDateTime() }
+        if (sync.status.isOn) store.keepOwn()
         val tasks = NextcloudTasks(SharedTasks(db, { sync.account }))
         val days = ServerDays(SharedDays(db, { sync.account }))
+        val outside = CopiesControl(
+            sync.periodicCopies(
+                object : PeriodicCopies.Memory {
+                    override var text
+                        get() = db.local("copies")
+                        set(value) = db.setLocal("copies", value)
+                },
+            ) { PhoneFolder(this, it.id.toUri()) },
+            Dispatchers.IO, onChange = ::keepCopies,
+        )
+        outside.view.plan?.let(::keepCopies)
         val reminders = AndroidReminders(this, store)
         store.onRemindersChanged = { scope.launch { reminders.update() } }
         store.onAccentChanged = ::updateWidget
+        val game = GameLink(
+            this, KeystoreSecrets(this, "game"), scope,
+            read = { tags -> db.snapshot.run { forGame(effectiveDay(LocalDateTime.now().toKotlinLocalDateTime(), settings.changeHour), tags, store::nameOf) } },
+            memory = object : GameLink.Memory {
+                override var text
+                    get() = db.local("game.days")
+                    set(value) = db.setLocal("game.days", value)
+                override var tags
+                    get() = db.local("game.tags").orEmpty().lines().filter { it.isNotEmpty() }.toSet()
+                    set(value) = db.setLocal("game.tags", value.joinToString("\n").ifEmpty { null })
+            },
+        )
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, days, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, reminders, language, widgets), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, days, outside, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, outside, game, reminders, language, widgets, lock), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
     fun await(): Opened = opening.get()
+
+    /** As [await], but null if it takes more than [seconds] or cannot be done. */
+    fun await(seconds: Long): Opened? = try {
+        opening.get(seconds, TimeUnit.SECONDS)
+    } catch (_: TimeoutException) {
+        null
+    } catch (_: ExecutionException) {
+        null
+    }
 
     override val sync: Sync get() = await().sync
 
     override fun afterSync() = await().run {
         tasks.update()
         days.update()
+        copies.update()
+    }
+
+    override fun makeCopy() = await().copies.update()
+
+    private fun keepCopies(plan: CopyPlan?) {
+        if (plan == null) Background.stopCopies(this) else Background.keepCopies(this, isOnServer = plan.place is CopyPlace.Server)
+        PhoneFolder.keepOnly(this, (plan?.place as? CopyPlace.Device)?.id)
     }
 
     /** The person opens the app or comes back to it. */
@@ -129,8 +182,11 @@ class GtdApplication : Application(), SyncHost {
     }
 
     fun leave() {
-        val store = opened?.getOrNull()?.store ?: return
-        scope.launch { runCatching { copies.tidy(store.db, store.today) }.onFailure { Log.e("gtd", "The daily copy failed", it) } }
+        val now = opened?.getOrNull() ?: return
+        scope.launch {
+            runCatching { copies.tidy(now.store.db, now.store.today) }.onFailure { Log.e("gtd", "The daily copy failed", it) }
+            now.copies.update()
+        }
     }
 
     private var widgetUpdate: Job? = null
@@ -145,11 +201,12 @@ class GtdApplication : Application(), SyncHost {
             widgets.refresh()
             TodayWidget().updateAll(this@GtdApplication)
             opened?.getOrNull()?.reminders?.update()
+            opened?.getOrNull()?.game?.note()
         }
     }
 
     /** Completes a line of the widget and leaves it marked in its place for a moment. */
-    fun completeInWidget(actionId: String, measures: Map<String, Int> = emptyMap(), note: String = "") {
+    fun completeInWidget(actionId: String, measures: Map<String, Double>? = null, note: String = "") {
         val line = await().store.completeInWidget(actionId, widgets.held, measures, note) ?: return
         widgets.hold(line)
         releaseLater(line)

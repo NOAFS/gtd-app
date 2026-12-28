@@ -27,7 +27,7 @@ La 0.3.17 está firmada con una clave nueva, así que Android no la instala enci
    el archivo fuera de la app, por ejemplo en Descargas.
 2. Si sincronizas, espera a que diga **Al día** y ten a mano la contraseña de cifrado.
 3. Desinstala la app e instala la nueva.
-4. Conecta la misma carpeta, o elige **Recuperar una copia** en la misma pantalla.
+4. Conecta la misma carpeta, o elige **Recuperar una copia** en Ajustes, **Datos y copias**, **Copias de seguridad**.
 
 ## Comprobar el archivo
 

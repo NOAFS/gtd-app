@@ -42,7 +42,14 @@ as private as before.
 - «Erase for good» writes a change of its own, `erase`, which acts as `delete` and makes every device
   erase it as soon as it arrives, also in what arrives later. Versions before 0.3.15 do not
   know it: they stop, and go on after updating.
+- «Erase for good» also asks what stays of what was done. By default a `kept` without a name; with only the name,
+  its `named` stops the devices from erasing it later (versions before 0.3.22 do not know it, and erase it); with
+  nothing, the `kept` is deleted and the records are cancelled, so only their dates and an id are left in the changes.
 - The daily copies on the device are erased too, and the free parts of the files are written over.
+- A weekly and a monthly copy are kept as they were, because going back to them is going back to that day. A daily
+  copy that is no longer needed becomes the weekly one if the last is a week older, and that one the monthly one in
+  the same way. None is kept for more than 60 days. They only open if the file and the newer copies are damaged.
+  Synchronising then brings what came later, with the orders to erase, so nothing odd reaches the other devices.
 - Editing beats deleting, as always. The device that was editing without knowing says the whole thing
   again, because the others may have erased the rest.
 - A phone that has given up its place, or is never opened again, leaves its files until the 90 days
@@ -74,12 +81,27 @@ The newest `f-` or `r-` file of each device, plus the `c-` files that follow it,
 everything. A copy exported to a file opens in one step: `age -d copy.age | gunzip`. Delete
 `key.txt` afterwards: whoever has it can read the folder.
 
+The periodic copies are made without asking for the password, so each one is a zip with the key that opens it, locked
+with that password:
+
+```sh
+unzip urdimbre-2026-12-28-1609-k3x9ab.urdimbre   # key.age and copy.age
+age -d -o key.txt key.age                        # asks for the password
+age -d -i key.txt copy.age | gunzip
+```
+
+The app keeps `key.age` and the public half of the key, which only serves to encrypt. The key is new each time the
+password is chosen, and has nothing to do with the one of the folder that is synchronised. Whoever has a copy can try
+passwords on it, as with `key.age` in the folder. Each device deletes only the copies that it remembers having made. After writing one it reads it
+back, and only if it is the same does it delete the oldest.
+
 ## What it protects from
 
 | Who | What they can do |
 | --- | --- |
 | Whoever runs the server, or steals its disk | See how many devices there are, and the number, size and dates of the files. Not read them, nor create or alter one without it being noticed |
 | Somebody with a stolen phone | Read what is on it if they unlock it. Changing the password on another phone makes a new key, so they can no longer read anything new. Their access to the server has to be withdrawn too, in Nextcloud's security settings |
+| Somebody with an open phone or computer in their hands | Not change the encryption password, which would leave the owner out: the app asks for the present one. Whoever forgot it confirms with the fingerprint or the lock of the phone, or with the password on opening Urdimbre |
 | Somebody listening to the connection | Nothing: only https is accepted |
 
 What it does not protect from:
@@ -100,7 +122,7 @@ Somebody can keep today what they will be able to open in some years. This is wh
 | What | How |
 | --- | --- |
 | The files of the folder | Their key is ML-KEM-768 with X25519: both would have to be broken |
-| `key.age`, copies in a file | They depend only on a password, through scrypt and ChaCha20-Poly1305. There is no public key to break, and trying passwords is not faster in practice. What matters is that the password is good |
+| `key.age`, copies in a file (the periodic ones, besides, as the files of the folder) | They depend only on a password, through scrypt and ChaCha20-Poly1305. There is no public key to break, and trying passwords is not faster in practice. What matters is that the password is good |
 | What each device keeps | AES with 256 bits, which a quantum computer does not open either |
 | Connections: this folder, Nextcloud Tasks, the daily files and Todoist | TLS 1.3 with X25519MLKEM768 whenever the server can. The programs carry Conscrypt for it, because Android before 18 and Java 21 do not offer it. With «Require post-quantum connections», nothing is sent to a server that cannot. Each device has its own setting |
 

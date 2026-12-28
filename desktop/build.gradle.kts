@@ -12,10 +12,13 @@ java { targetCompatibility = JavaVersion.VERSION_17 }
 
 dependencies {
     implementation(project(":ui"))
-    implementation(libs.sqlite.bundled)
+    implementation(project(":nextcloud-tasks"))
+    implementation(project(":computer"))
     implementation(libs.jna.platform)
     implementation(libs.conscrypt.desktop)
     testImplementation(kotlin("test"))
+    // What the versions before the encryption used, to make data like theirs.
+    testImplementation(libs.sqlite.bundled)
 }
 
 application {
@@ -37,10 +40,21 @@ for ((name, skiko) in listOf("Linux" to libs.skiko.linux, "Windows" to libs.skik
     val native = configurations.detachedConfiguration(dependencies.create(skiko.get())).apply { isTransitive = false }
     val common = configurations.runtimeClasspath.get().incoming.artifacts
     val version = skiko.get().version
+    // SQLite brings the library of every system inside. The others are not needed.
+    val ownFolder = "org/sqlite/native/$name/x86_64/"
+    val sqlite = tasks.register<Jar>("sqlite$name") {
+        val whole = provider { common.artifacts.single { it.file.name.startsWith("sqlite-jdbc-") }.file }
+        inputs.files(common.artifactFiles)
+        archiveBaseName = "sqlite-jdbc-${name.lowercase()}"
+        isPreserveFileTimestamps = false
+        isReproducibleFileOrder = true
+        from(zipTree(whole)) { exclude { !it.isDirectory && it.path.startsWith("org/sqlite/native/") && !it.path.startsWith(ownFolder) } }
+        includeEmptyDirs = false
+    }
     tasks.register<Sync>("jars$name") {
-        from(tasks.jar, native)
+        from(tasks.jar, native, sqlite)
         // Two libraries can have files with the same name, so each one takes its number.
-        val wanted = provider { common.artifacts.filter { "skiko-awt-runtime" !in it.file.name }.map { it.file } }
+        val wanted = provider { common.artifacts.filter { "skiko-awt-runtime" !in it.file.name && !it.file.name.startsWith("sqlite-jdbc-") }.map { it.file } }
         inputs.files(common.artifactFiles)
         wanted.get().forEachIndexed { i, file -> from(file) { rename { "%02d-%s".format(i, it) } } }
         into(layout.buildDirectory.dir("jars-${name.lowercase()}"))

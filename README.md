@@ -54,8 +54,8 @@ up and trivial to use**: open, touch, done.
 - They live on your phone. There is **no account, no advertising, no tracking and no server of ours**.
 - If you want, your devices synchronise through a folder in **your Nextcloud or any WebDAV server**, always
   encrypted before leaving, with [post-quantum encryption](docs/sync.md#post-quantum-encryption). The server cannot read it.
-- Two options leave something without encryption in your server, for other programs: [tasks in Nextcloud](docs/nextcloud-tasks.md)
-  and [a record of each day](docs/days.md). Both are off until you turn them on, and the app tells you.
+- Two options leave something in your server for other programs: [tasks in Nextcloud](docs/nextcloud-tasks.md), without encryption,
+  and [a record of each day](docs/days.md), encrypted with a password of its own unless you say otherwise. Both are off until you turn them on.
 - Everything can be exported to a readable file.
 
 More in the [privacy policy](PRIVACY.md) and in [how synchronisation works](docs/sync.md).
@@ -91,7 +91,7 @@ It is written in Kotlin Multiplatform, with Compose. With Java 21 and the Androi
 | `core` | The rules (repetitions, what is due today, records, reviews, goals) and the log of changes. No Android code |
 | `data` | The database, which keeps that log in SQLite, and its daily copies |
 | `sync`, `sync-android` | Encrypted synchronisation through a WebDAV folder. See [sync.md](docs/sync.md) |
-| `nextcloud-tasks` | The two options without encryption: [tasks in Nextcloud](docs/nextcloud-tasks.md) and [a file for each day](docs/days.md) |
+| `nextcloud-tasks` | The two options for other programs: [tasks in Nextcloud](docs/nextcloud-tasks.md) and [a file for each day](docs/days.md) |
 | `ui` | The screens, in Compose Multiplatform. They are tested without a phone and leave pictures in `ui/build/screens` |
 | `app` | What only Android has: the widget, the calendar, the reminders and the files |
 | `desktop` | The same app in a window, for Windows and Linux. See [desktop.md](docs/desktop.md) |

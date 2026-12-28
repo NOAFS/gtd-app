@@ -38,6 +38,18 @@ interface TaskList {
     fun deleteAll()
 }
 
+/** Another place of the Nextcloud where [account] is, with the user that its addresses have. Null if it is not a Nextcloud. */
+internal fun nextcloudUrl(account: Account, path: (user: String) -> List<String>): HttpUrl? {
+    val files = account.url.toHttpUrlOrNull() ?: return null
+    val now = files.pathSegments.filter { it.isNotEmpty() }
+    val at = now.size - 4
+    // …/remote.php/dav/files/<user>
+    if (at < 0 || now.subList(at, at + 3) != listOf("remote.php", "dav", "files")) return null
+    val builder = files.newBuilder().encodedPath("/").query(null).fragment(null)
+    (now.take(at) + path(now.last())).forEach { builder.addPathSegment(it) }
+    return builder.build()
+}
+
 class CalDavList(account: Account, private val requireHttps: Boolean = true) : TaskList {
     private val url: HttpUrl = (urlOf(account) ?: throw SyncException(Problem.NotWebDav))
         .also { if (requireHttps && !it.isHttps) throw SyncException(Problem.NotSecure) }
@@ -125,15 +137,6 @@ class CalDavList(account: Account, private val requireHttps: Boolean = true) : T
         /** Whether the server of [account] is a Nextcloud, which is where the lists are. */
         fun isPossible(account: Account): Boolean = urlOf(account) != null
 
-        private fun urlOf(account: Account): HttpUrl? {
-            val files = account.url.toHttpUrlOrNull() ?: return null
-            val path = files.pathSegments.filter { it.isNotEmpty() }
-            val at = path.size - 4
-            // …/remote.php/dav/files/<user>
-            if (at < 0 || path.subList(at, at + 3) != listOf("remote.php", "dav", "files")) return null
-            val builder = files.newBuilder().encodedPath("/").query(null).fragment(null)
-            (path.take(at + 2) + listOf("calendars", path.last(), NAME, "")).forEach { builder.addPathSegment(it) }
-            return builder.build()
-        }
+        private fun urlOf(account: Account): HttpUrl? = nextcloudUrl(account) { user -> listOf("remote.php", "dav", "calendars", user, NAME, "") }
     }
 }

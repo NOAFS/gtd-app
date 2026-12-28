@@ -23,6 +23,9 @@ interface SyncHost {
 
     /** What else goes to the server, in the background and after synchronising without problems. */
     fun afterSync() = Unit
+
+    /** Makes the copy that goes out of the app now and then, if it is time. In the background. */
+    fun makeCopy() = Unit
 }
 
 /**
@@ -32,6 +35,7 @@ interface SyncHost {
 object Background {
     private const val CHANGE = "sync-change"
     private const val PERIODIC = "sync-periodic"
+    private const val COPIES = "copies"
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     /** After connecting the folder, and each time the app starts with it connected. */
@@ -41,7 +45,7 @@ object Background {
     }
 
     /** After a change. It waits a little, so that several in a row go up together. */
-    fun changed(context: Context) = once(context, delaySeconds = 20, ExistingWorkPolicy.REPLACE)
+    fun changed(context: Context) = once(context, delaySeconds = 5, ExistingWorkPolicy.REPLACE)
 
     /**
      * When opening the app, to see what the other phone has done. It replaces a retry that could
@@ -53,6 +57,20 @@ object Background {
     fun stop(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(CHANGE)
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
+    }
+
+    /**
+     * Looks every day whether it is time to make a copy, for whoever does not open the app and uses only the widget.
+     * It counts on a connection if they go to the server ([isOnServer]).
+     */
+    fun keepCopies(context: Context, isOnServer: Boolean) {
+        val request = PeriodicWorkRequestBuilder<CopyWorker>(1, TimeUnit.DAYS)
+        if (isOnServer) request.setConstraints(online)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(COPIES, ExistingPeriodicWorkPolicy.UPDATE, request.build())
+    }
+
+    fun stopCopies(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(COPIES)
     }
 
     private fun once(context: Context, delaySeconds: Long, policy: ExistingWorkPolicy) {
@@ -86,5 +104,16 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : Worker(contex
             Log.e("gtd-sync", "Synchronising needs too much memory", e)
             Result.failure()
         }
+    }
+}
+
+class CopyWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
+    /** What goes wrong is remembered with the copies and shown in the app. */
+    override fun doWork(): Result = try {
+        (applicationContext as SyncHost).makeCopy()
+        Result.success()
+    } catch (e: Exception) {
+        Log.e("gtd-sync", "The copy could not be made", e)
+        Result.failure()
     }
 }

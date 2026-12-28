@@ -8,6 +8,7 @@ import android.os.Build.VERSION.SDK_INT
 import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.Bundle
 import android.util.Log
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -66,9 +67,12 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
             }
             if (SDK_INT >= TIRAMISU) {
-                val isHidden = app.opened?.getOrNull()?.store?.hidesInRecents == true
+                val isHidden = app.opened?.getOrNull()?.store?.hidesInRecents == true || app.lock.isOn
                 LaunchedEffect(isHidden) { setRecentsScreenshotEnabled(!isHidden) }
             } else {
+                // Older ones cannot leave out only that picture, so nothing can be photographed either.
+                val isSecret = app.lock.isOn
+                LaunchedEffect(isSecret) { if (isSecret) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE) }
                 val language = app.language.chosen
                 val atFirst = remember { language }
                 LaunchedEffect(language) { if (language != atFirst) recreate() }
@@ -76,7 +80,7 @@ class MainActivity : ComponentActivity() {
             AppTheme(look, app.opened?.getOrNull()?.store?.accent ?: Accent.TERRACOTTA) {
                 when (val opened = app.opened) {
                     null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
-                    else -> opened.fold({ Ready(it) }) { Failed(it) }
+                    else -> opened.fold({ Guarded(app.lock) { Ready(it) } }) { Failed(it) }
                 }
             }
         }
@@ -128,6 +132,11 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        app.lock.comeBack()
+    }
+
     override fun onResume() {
         super.onResume()
         app.language.read(app.resources.configuration)
@@ -136,6 +145,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!isChangingConfigurations) app.lock.leave()
         app.leave()
     }
 
@@ -159,7 +169,7 @@ class MainActivity : ComponentActivity() {
         val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.isHierarchical && it.scheme == LINK_SCHEME }
         if (link != null) {
             shared = link.takeIf { it.host == "capture" }?.getQueryParameter("text")?.take(MAX_SHARED)
-            return nav.follow(link.host, link.lastPathSegment)
+            return nav.follow(link.host, link.lastPathSegment, link::getQueryParameter)
         }
         val text = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
         if (text != null) shared = text.take(MAX_SHARED)

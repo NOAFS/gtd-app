@@ -105,6 +105,10 @@ touch_text asking 'Add something to note'
 "$adb" shell input text Energy
 "$adb" shell input keyevent KEYCODE_ENTER
 sleep 2
+# From 1 to 5, as it is offered.
+shows kind 'A scale'
+touch_text kind Save
+sleep 1
 # The keyboard, and then back to Today.
 "$adb" shell input keyevent KEYCODE_BACK
 sleep 1
@@ -162,6 +166,7 @@ shows paused-open 'Complete Swim'
 touch_text paused-open 'Complete Swim'
 # It has something to note.
 shows paused-questions 'Energy: 4'
+touch_text paused-questions 'Energy: 4'
 touch_text paused-questions Done
 # It stays marked for a moment, and then it goes with what is done.
 sleep 6
@@ -215,6 +220,12 @@ fi
 if ! "$adb" logcat -d | grep -E 'AndroidRuntime.*(gtd|urdimbre)' | grep -q FATAL; then echo "look: ok"; else status=1; echo "It closed by itself" >&2; fi
 "$adb" uninstall $app.test
 
+# shellcheck source=tools/game-test.sh
+. tools/game-test.sh
+
+# shellcheck source=tools/copies-test.sh
+. tools/copies-test.sh
+
 echo "== What Android would take to another phone"
 # Changing to root restarts what adb talks to, and the answer can get lost on the way.
 for _ in 1 2 3 4 5; do
@@ -258,6 +269,47 @@ if [ "$api" -ge 31 ]; then
   shows closings 'SIGSEGV'
   { grep -oP 'text="\K[^"]+' build/phone/closings.xml || true; } | head -20
 fi
+
+echo "== A PIN on opening"
+"$adb" shell am force-stop $app
+start
+shows open 'More options'
+touch_text open 'More options'
+shows pin-menu 'Settings'
+touch_text pin-menu 'Settings'
+shows pin-settings 'Data and copies'
+touch_text pin-settings 'Data and copies'
+shows pin-data 'Password or PIN on opening'
+touch_text pin-data 'Password or PIN on opening'
+shows pin-off 'Set a password or a PIN'
+touch_text pin-off 'Set a password or a PIN'
+shows pin-new 'New password or PIN'
+"$adb" shell input text 2468
+sleep 1
+"$adb" shell input keyevent KEYCODE_ENTER
+shows pin-on 'Take away'
+"$adb" shell am force-stop $app
+start
+shows locked 'I have forgotten it'
+"$adb" shell input text 1357
+"$adb" shell input keyevent KEYCODE_ENTER
+shows not-it 'That is not it'
+"$adb" shell input text 2468
+"$adb" shell input keyevent KEYCODE_ENTER
+shows unlocked 'More options'
+# What another app shares does not get around it.
+"$adb" shell am force-stop $app
+start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Secret
+shows shared-locked 'I have forgotten it'
+# With a lock on the phone, that one serves too, for whoever forgot the PIN.
+"$adb" shell locksettings set-pin 1111
+"$adb" shell am force-stop $app
+start
+"$adb" shell input text 1111
+"$adb" shell input keyevent KEYCODE_ENTER
+sleep 3
+shows by-phone 'More options'
+"$adb" shell locksettings clear --old 1111
 
 echo "== Coming back from the list of recent apps"
 "$adb" uninstall $app

@@ -19,6 +19,10 @@ data class Gain(
     val penalty: Boolean = false,
 ) {
     val isEmpty: Boolean get() = attributes.values.all { it == 0 } && coins == 0
+
+    /** Whether both give the same, also if one of them says that it gives nothing of something. */
+    fun isLike(other: Gain) =
+        coins == other.coins && penalty == other.penalty && attributes.filterValues { it != 0 } == other.attributes.filterValues { it != 0 }
 }
 
 /** Something the person gives themselves in exchange for coins. */
@@ -52,6 +56,10 @@ data class Kept(
     val minutes: Int? = null,
     /** The nearest one it was in. */
     val area: String? = null,
+    /** Null in what was deleted before version 0.3.23, which did not keep it. */
+    val importance: Importance? = null,
+    /** The person wants its name to stay, also after the action is erased. */
+    val named: Boolean = false,
 ) : Entity
 
 /** What an action gave, or took away if [times] is negative, by one day. */
@@ -68,13 +76,16 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
                 .flatMap { k -> k.earned.map { (day, gain) -> Earned(k.id, k.name, day, gain, 1) } }
     }
 
+    /** The coins that were earned from one day to another, both included, whatever they were spent on. */
+    fun coins(from: LocalDate, to: LocalDate): Int = earned.sumOf { if (it.day in from..to) it.gain.coins * it.times else 0 }
+
     val balance: Int by lazy { earned.sumOf { it.gain.coins * it.times } - now.purchases.values.sumOf { it.price } }
 
-    /** The total of each attribute from [from] on, by its id. */
-    fun totals(from: LocalDate? = null): Map<String, Int> {
+    /** The total of each attribute from [from] on and until [to], by its id. */
+    fun totals(from: LocalDate? = null, to: LocalDate? = null): Map<String, Int> {
         val totals = HashMap<String, Int>()
         for (e in earned) {
-            if (from != null && e.day < from) continue
+            if (from != null && e.day < from || to != null && e.day > to) continue
             for ((id, n) in e.gain.attributes) totals[id] = (totals[id] ?: 0) + n * e.times
         }
         return totals
@@ -98,7 +109,7 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
         }.filterValues { !it.isEmpty }
         if (byDay.isEmpty() && !wasDone) return null
         val area = now.placesAbove(action.place).firstOrNull { it is Area }
-        return Kept(action.id, if (byDay.isEmpty()) "" else action.name, byDay, !action.isRoutine, action.minutes, area?.id)
+        return Kept(action.id, if (byDay.isEmpty()) "" else action.name, byDay, !action.isRoutine, action.minutes, area?.id, action.importance)
     }
 
     private fun earnedBy(action: Action): List<Earned> {
@@ -128,7 +139,8 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
         if (!action.isRoutine) {
             val due = action.due ?: return emptyList()
             val excused = records.any { it.type == RecordType.POSTPONED && it.day <= due || it.type == RecordType.SKIPPED && it.day <= due } ||
-                action.statusAt(due) != Status.ACTIVE || now.days[due.toString()]?.advanced?.get(action.id) == true
+                action.statusAt(due) != Status.ACTIVE || now.days[due.toString()]?.advanced?.get(action.id) == true ||
+                action.importance != Importance.ESSENTIAL && now.days[due.toString()]?.minimum == true
             return if (due < today && !excused && done.none { it.day <= due }) listOf(due) else emptyList()
         }
         val waits = action.routineFor(today)?.ifMissed == IfMissed.WAITS

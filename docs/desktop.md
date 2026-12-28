@@ -16,34 +16,100 @@ Checked on 2026-12-24 with Nextcloud 35.0.4:
 
 ## Where the secrets are
 
-| | Password of the server and key of the folder | Tasks |
+| | Password of the server and key of the folder | Tasks, and the copies that the program makes |
 | --- | --- | --- |
-| Windows | `sync.secret`, encrypted with a key that Windows (DPAPI) ties to the user's account | `data/gtd.db`, readable by who can read the user's files |
-| Linux, with a keyring | The same, with the key in the keyring (GNOME, KDE and others, through libsecret) | The same |
-| Linux, without one | The key is in `sync.key`, that only the user can read | The same |
+| Windows | `sync.secret`, encrypted with a key that comes from the one of the tasks | `data/urdimbre.db` and `copies`, encrypted (ChaCha20-Poly1305, by SQLite3 Multiple Ciphers) with a random key. That one is in `data.key`, wrapped with another that Windows (DPAPI) ties to the user's account, in `data-system.key` |
+| Linux, with a keyring | The same | The same, with the second key in the keyring (GNOME, KDE and others, through libsecret) |
+| Linux, without one | The same | The second key is in `data-system.key`, that only the user can read: the disk is where the key is, so only a password on opening protects them. The settings say so |
 
 They are in `%LOCALAPPDATA%\urdimbre` and `~/.local/share/urdimbre`, or where `URDIMBRE_HOME` says. The encryption
-password itself is never kept. Whoever gets a disk that is not encrypted can read the tasks, so on a laptop
-it is worth encrypting the whole disk. If a computer is lost, change the encryption password from a phone
+password itself is never kept. If a computer is lost, change the encryption password from a phone
 and remove the device in Nextcloud, in Security.
+
+### A password or a PIN on opening
+
+It is optional, and off. It is not only a door: `data.key` is then wrapped with what comes from the system **and** from
+the password (scrypt, 64 MB), so without both nothing opens.
+
+| Who | Without a password | With one |
+| --- | --- | --- |
+| Whoever takes the disk, or copies the folder | Nothing can be read, except in a Linux without a keyring | Nothing can be read. In a Linux without a keyring they can try passwords, so a short PIN does not last |
+| Whoever sits at the computer with the session open | Can open the program | Cannot |
+| A program that runs with the account of the user | Can ask the system for the key, as this one does | Has to wait until the password is written, and then can take it |
+
+Nobody can recover a password. The **recovery key**, 14 groups of 4 letters and numbers that the settings show, is the
+key of the data: it opens them without the password and without the system, also in another computer. Without either,
+"Start again" sets the data aside, encrypted, in `aside-<time>`, and opens the program empty, to connect it again.
+
+### Coming from a version that did not encrypt
+
+The first time, the program encrypts what there is, copies included. The earlier file is the good one until everything
+has been copied and compared, and then a single transaction empties it, so whatever moment it is cut off, the next
+opening goes on. The emptied `data/gtd.db` stays, so that an earlier version says that the data are newer instead of
+opening an empty program: to go back, that version needs an empty folder and to connect again.
+
+What it cannot do is erase what the disk kept of the earlier files, above all in an SSD, nor the folders `damaged-*`
+that earlier versions put aside. For that, encrypt the whole disk.
+
+The assistant (`assistant`) is another program, with a copy of the data and a key of its own, encrypted in the same way. A password
+on opening does not cover it, because nobody is there to write it.
 
 It trusts the certificates that the system trusts, for servers at home.
 
 ## Which folder it uses
 
 When connecting, it looks for the folder that already has the data, wherever the phone took it: up to four
-folders deep, 150 folders and 20 seconds. If it finds none, it proposes `Urdimbre`, and one can choose another.
+folders deep, 150 folders and 20 seconds. The phone does the same since 0.3.24. If it finds none, it proposes `Urdimbre`, and one can choose another.
 Once connected it follows the folder if it is moved, as the phones do ([sync.md](sync.md)).
 
 ## When it synchronises
 
-When it opens, when one comes back to the window, 20 seconds after a change, every 10 minutes while it is
+When it opens, when one comes back to the window, 5 seconds after a change, every 10 minutes while it is
 open, and on closing, for 8 seconds at most. Closed, it does nothing.
+
+## Reminders
+
+On from the start; they are turned off in Settings, Features. They come at each time that an action has, while the program is
+open, also if its window is minimised. Closed, it does nothing. What came before it was opened is not repeated: it is in Today.
+What came while the computer slept comes when it wakes, on the same day.
+
+- Before giving one it synchronises, for 5 seconds at most, so that what was already done on the phone does not come. If nobody has
+  done it, both the phone and the computer remind.
+- On Linux they go through the notification service of the desktop (`org.freedesktop.Notifications`), with the buttons to open
+  and complete, and they go away if the action is done on another device. Without such a service there are none, and Settings says so.
+- On Windows they come from an icon beside the clock, which appears with the first one. They have no button to complete, they cannot
+  be taken away, and touching one opens Today, or the last action if it has steps. Windows does not keep them in its list, so the
+  button of the window in the taskbar also calls for attention until the person comes back.
+
+## Appointments
+
+On from the start too. A computer has no calendar that all the programs share, so they are read from the calendars of the Nextcloud
+where the data are, with the access that the program already has: nothing else is asked for or connected. They include the
+shared ones and the subscriptions, and leave out those hidden in Nextcloud, what was called off and what the person declined. With another
+WebDAV server there are none.
+
+They are only read, never written, and only kept in memory. The server is asked at most every 5 minutes, while they are on the screen,
+and works out the repetitions itself (`expand`, RFC 4791). Appointments without a time zone are taken as Nextcloud takes them.
+`ServerCalendars.kt`, in `:nextcloud-tasks`, reads them.
+
+## Tasks in Nextcloud
+
+As on the phone ([nextcloud-tasks.md](nextcloud-tasks.md)), and off until the person turns it on, because it is not encrypted and
+has to be on in only one device.
+
+## New versions
+
+It is a folder that is copied, without an installer, and it does not update itself. When it opens, and once a day
+while it is open, it asks GitHub for the list of releases, and says so above everything if there is a later one with
+a file for its system. It opens the page in the browser, and the person downloads it and copies the folder. It sends
+nothing about the person, but GitHub sees the address of the connection, like any web page. It can be turned off in
+Settings, About.
+
+The files go to a release with the workflow "Program for the computer", on request, with the name of the release.
 
 ## What it does not have
 
-Reminders, the calendar and the list of Nextcloud Tasks, which the phone does. It does not update itself,
-is not signed, and is only for 64-bit Intel and AMD computers.
+The record for other programs and the connection with a game, which the phone does. It is not signed, and is only for 64-bit Intel and AMD computers.
 
 ## Making and testing it
 

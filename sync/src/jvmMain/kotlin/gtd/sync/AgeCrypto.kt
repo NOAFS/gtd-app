@@ -13,6 +13,7 @@ import kage.Age
 import kage.Identity
 import kage.Recipient
 import kage.crypto.mlkem.MlKem768X25519Identity
+import kage.crypto.mlkem.MlKem768X25519Recipient
 import kage.crypto.scrypt.ScryptIdentity
 import kage.crypto.scrypt.ScryptRecipient
 import kage.crypto.x25519.X25519Identity
@@ -64,6 +65,14 @@ class AgeCrypto(
 
     override fun openWithPassword(password: String, sealed: ByteArray): Sequence<String>? =
         decryptWithPassword(password, sealed)?.let(::decompress)
+
+    /** [key] has to be one of [newKey], and not of those of the first folders. */
+    override fun publicHalf(key: String): String = decoded { MlKem768X25519Identity.decode(key).recipient().encodeToString() }
+
+    /** Encrypts [plain] as it is, for whoever has the key of [publicHalf]. */
+    fun sealFor(publicHalf: String, plain: ByteArray): ByteArray = encrypt(decoded { MlKem768X25519Recipient.decode(publicHalf) }, plain)
+
+    override fun sealFor(publicHalf: String, lines: Sequence<String>): ByteArray = sealFor(publicHalf, compress(lines))
 
     override fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

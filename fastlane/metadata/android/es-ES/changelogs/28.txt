@@ -1,0 +1,3 @@
+• «Cantidad» y «Qué anotar al hacerla» ahora son lo mismo: anota varios números por acción, con decimales y su unidad, junto a las escalas. Todo se corrige después.
+• Si un número tiene un valor normal, basta con un toque.
+• Si usabas «Cantidad», pásala con «urdimbre-converter», un programa para el ordenador que va con esta versión. Antes, actualiza todos tus aparatos.

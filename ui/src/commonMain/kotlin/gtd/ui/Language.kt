@@ -95,7 +95,7 @@ fun duration(minutes: Int): String = when {
     else -> "${minutes / 60} h ${minutes % 60} min"
 }
 
-fun number(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+fun number(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else value.toString().replace('.', if (Language.isSpanish) ',' else '.')
 
 fun amount(value: Double, unit: String) = if (unit.isBlank()) number(value) else "${number(value)} $unit"
 

@@ -7,16 +7,24 @@ Urdimbre para Windows (prueba)
    la contraseña de cifrado que apuntaste en el teléfono.
    Encuentra sola la carpeta con tus datos, aunque la hayas movido.
 
-El teléfono debe tener la 0.3.12. Si pasa a otra más nueva, este programa puede
-pedirte que lo actualices para seguir sincronizando.
+Lleva la misma versión en el teléfono y en el ordenador: si uno se queda atrás,
+puede pedirte que lo actualices para seguir sincronizando. Cuando haya una versión
+nueva para el ordenador, el programa te avisa al abrirlo. No se actualiza solo.
 
 Necesita Windows 10 u 11 de 64 bits.
 
 Teclas: Ctrl+N captura, Ctrl+Intro guarda lo capturado, Ctrl+F busca,
 Ctrl+1 a Ctrl+4 cambian de pestaña y Esc vuelve atrás.
 
+Te avisa de lo que tenga hora mientras está abierto, aunque esté minimizado, y enseña en
+Hoy las citas de tu Nextcloud. Las dos cosas se apagan en Ajustes, «Funciones».
+
 Para actualizar, cierra el programa y cambia esta carpeta por la nueva.
 Tus datos no están aquí, sino en %LOCALAPPDATA%\urdimbre
+Van cifrados. La primera vez tarda un poco más, porque cifra lo que ya tenías, y después
+una versión anterior ya no puede abrirlos.
+En Ajustes, «Datos y copias», puedes pedir una contraseña o un PIN al abrir y ver la clave
+de recuperación, que conviene apuntar en papel.
 Si dejas de usar este ordenador, borra esa carpeta y retira el dispositivo en
 Nextcloud, en Seguridad.
 

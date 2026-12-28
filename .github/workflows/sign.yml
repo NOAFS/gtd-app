@@ -69,10 +69,9 @@ jobs:
           version=$(sed -E "s/.*versionName='([0-9.]+)'.*/\1/" <<< "$about")
           code=$(sed -E "s/.*versionCode='([0-9]+)'.*/\1/" <<< "$about")
           commit=$(gh api "repos/$GH_REPO/actions/runs/$BUILT" --jq .head_sha)
-          for language in es-ES en-US; do
-            gh api -H 'Accept: application/vnd.github.raw' "repos/$GH_REPO/contents/fastlane/metadata/android/$language/changelogs/$code.txt?ref=$commit"
-            echo
-          done > notes.md
+          notes() { gh api -H 'Accept: application/vnd.github.raw' "repos/$GH_REPO/contents/fastlane/metadata/android/$1/changelogs/$code.txt?ref=$commit"; }
+          # English always goes first. The empty line keeps the hyphens from making a title of the line before.
+          { notes en-US; printf '\n\n---\n\n'; notes es-ES; printf '\n\n'; } > notes.md
           mv signed/urdimbre.apk "urdimbre-$version.apk"
           echo "SHA-256: \`$(sha256sum "urdimbre-$version.apk" | cut -d' ' -f1)\`" >> notes.md
           gh release create "v$version" "urdimbre-$version.apk" --target "$commit" --prerelease --title "Urdimbre $version" --notes-file notes.md

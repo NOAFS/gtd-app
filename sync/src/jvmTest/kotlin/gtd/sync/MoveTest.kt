@@ -377,6 +377,20 @@ class MoveTest {
     }
 
     @Test
+    fun whoConnectsGoesToTheDataUnlessTheyChoseTheFolder() {
+        fun look(folder: String = account.folder, isChosen: Boolean = false) =
+            Phone().sync.folderWithData(account.copy(folder = folder), isChosen).getOrThrow()
+        assertNull(look())
+        val phone = Phone().apply { write(2); create() }
+        assertEquals(account.folder, look())
+        assertNull(phone.sync.moveTo("Datos/Mis cosas/Urdimbre").problem)
+        assertEquals("Datos/Mis cosas/Urdimbre", look())
+        assertNull(look(isChosen = true))
+        assertNull(look(folder = "Otra"))
+        assertEquals("Datos/Mis cosas/Urdimbre", look(folder = "Datos/Mis cosas/Urdimbre", isChosen = true))
+    }
+
+    @Test
     fun aNewDeviceIsNotStoppedByWhatIsLeftOfTheOldFolder() {
         val phone = Phone().apply { write(2); create() }
         val late = Phone().join()

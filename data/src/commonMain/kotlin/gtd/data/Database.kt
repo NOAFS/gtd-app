@@ -71,6 +71,16 @@ class Database(
         private set
 
     init {
+        try {
+            begin()
+        } catch (e: Throwable) {
+            // Windows does not let a damaged file be put aside while it is open.
+            runCatching { db.close() }
+            throw e
+        }
+    }
+
+    private fun begin() {
         db.execSQL("PRAGMA journal_mode = WAL")
         // What is erased is written over, and does not stay in the free parts of the file.
         db.execSQL("PRAGMA secure_delete = ON")
@@ -310,8 +320,8 @@ class Database(
         val gone = synchronized(lock) {
             states.filterValues { it.isErased || (it.deletedAt ?: Long.MAX_VALUE) < limit }.keys.toHashSet()
         }
-        // The name that the statistics keep of an action goes with it.
-        val named = synchronized(lock) { snapshot.kept.values.filter { it.name.isNotEmpty() && Kinds.ACTION.name to it.id in gone } }
+        // The name that the statistics keep of an action goes with it, unless the person wants it to stay.
+        val named = synchronized(lock) { snapshot.kept.values.filter { it.name.isNotEmpty() && !it.named && Kinds.ACTION.name to it.id in gone } }
         if (named.isNotEmpty()) write { named.forEach { put(it.copy(name = "")) } }
 
         val replaced = HashSet<Stamp>()

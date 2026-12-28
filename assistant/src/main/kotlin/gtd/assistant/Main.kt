@@ -109,7 +109,7 @@ private fun connect(session: Session, arguments: List<String>) {
     }
     session.use { _, sync ->
         val found = whereTheDataAre(sync, account, isSure = folder != null)
-            ?: stop(if (folder == null) "There are no data of the app in that server. Connect the phone first, or say the folder." else "That folder has no data. The app says which one it is, in Synchronisation and copies.")
+            ?: stop(if (folder == null) "There are no data of the app in that server. Connect the phone first, or say the folder." else "That folder has no data. The app says which one it is, in Synchronisation.")
         println("The data are in the folder ${found.folder}.")
         val problem = sync.join(found, askSecret("Encryption password, the one of the app")).problem
         if (sync.status.account == null) stop("It did not work: ${problem?.let(::explain)}.")
@@ -180,4 +180,5 @@ private fun status(session: Session) {
         println("Post-quantum connections: ${if (session.settings.requiresPostQuantum) "required" else "optional"}.")
         println("Hidden from the assistant: ${hidden.ifEmpty { listOf("nothing") }.joinToString()}.")
     }
+    if (session.isKeyNextToTheData) println("The data are encrypted here, but this system has no keyring, so the key is next to them: encrypt the whole disk too.")
 }

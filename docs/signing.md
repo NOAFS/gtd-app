@@ -26,6 +26,9 @@ The workflow "Sign a version", from `main`, with the number of the run of Check 
 and leaves it among the releases of the repository, marked as a version to be tested. With a reviewer, GitHub
 notifies them first, and the key is not used until they accept.
 
+If it is signed but not published, with an error 403, the commit of that run has other workflows than `main`: GitHub
+does not let a workflow make a release there. Leave those changes for a later commit and run Check again.
+
 F-Droid can offer the app with this same signature, because the build is reproducible: it builds it, checks that
 both are the same and keeps the fingerprint of the key in `AllowedAPKSigningKeys`.
 

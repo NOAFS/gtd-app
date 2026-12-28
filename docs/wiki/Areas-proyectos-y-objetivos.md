@@ -12,6 +12,9 @@
 Un área puede tener otras dentro, y una frase que dice hacia dónde quieres que vaya. Nada te obliga a usarlo todo: una acción puede
 no tener sitio.
 
+Al borrar un área con algo dentro, la app te dice cuánto hay y cuáles son, y te pregunta: moverlo a otra área, dejarlo sin sitio o borrarlo
+también. Si borras un proyecto con acciones abiertas, pregunta si las conservas.
+
 ## Proyectos
 
 Si las acciones de un proyecto van **en orden**, enciéndelo en el proyecto y solo la primera saldrá en Siguientes. Un proyecto también
@@ -41,4 +44,7 @@ Están apagados, y no se pierde nada por dejarlos así. En Ajustes, **Funciones*
 - **Atributos**: lo que haces suma un poco a cosas que eliges tú, como Fuerza o Sabiduría. La idea son números pequeños que crecen
   durante años.
 - **Monedas y recompensas**: lo que haces da monedas, para canjearlas por recompensas a las que tú pones precio.
+
+Al marcar algo, un mensaje breve dice lo que suma, como «+2 Fuerza». Un área puede proponer lo que suman sus acciones nuevas. Si lo cambias, la
+app pregunta si aplicarlo también a las que ya hay. Las que ajustaste a mano no cambian.
 - **Penalizaciones**: no hacer algo puede restar, solo en las acciones en que lo digas.

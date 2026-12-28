@@ -29,12 +29,16 @@ sealed interface Route {
     @Serializable data object Upcoming : Route
     /** What is expected on one day to come. */
     @Serializable data class ComingDay(val day: LocalDate) : Route
+    /** What ended the days before without being marked. */
+    @Serializable data object Unmarked : Route
     @Serializable data object Loose : Route
     @Serializable data class MoveSeveral(val from: String?) : Route
     @Serializable data class Arrange(val place: String?) : Route
     @Serializable data object Stats : Route
-    /** What was done in the period that begins on [start], in the main area with this [id] or in none. */
-    @Serializable data class AreaStats(val id: String?, val horizon: Horizon, val start: LocalDate) : Route
+    /** What was done from [start] to [end], which is all or the beginning of a period. */
+    @Serializable data class PeriodStats(val horizon: Horizon, val start: LocalDate, val end: LocalDate) : Route
+    /** The same only in the main area with this [id], or in none. */
+    @Serializable data class AreaStats(val id: String?, val horizon: Horizon, val start: LocalDate, val end: LocalDate = horizon.end(start)) : Route
     @Serializable data class History(val id: String) : Route
     @Serializable data object WeeklyReview : Route
     @Serializable data class WideReview(val horizon: Horizon) : Route
@@ -49,8 +53,11 @@ sealed interface Route {
     @Serializable data object Trash : Route
     @Serializable data object Import : Route
     @Serializable data object Sync : Route
+    @Serializable data object Copies : Route
     @Serializable data object Tasks : Route
     @Serializable data object Days : Route
+    @Serializable data object Game : Route
+    @Serializable data object StartLock : Route
     @Serializable data object TaskOrder : Route
     @Serializable data object Closings : Route
     @Serializable data object ExampleAreas : Route
@@ -70,6 +77,9 @@ class Navigator {
 
     /** Set by Today while it shows an earlier day: from there one goes back to the present one before leaving the app. */
     var backToPresent by mutableStateOf<(() -> Unit)?>(null)
+
+    /** What a link asks to do, until the person answers. */
+    var asked by mutableStateOf<AskedByLink?>(null)
 
     /** Set by the platform, to leave the app when something opened from outside is finished. */
     var onLeave: () -> Unit = {}
