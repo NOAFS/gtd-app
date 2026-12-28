@@ -13,6 +13,7 @@ import gtd.core.RecordType
 import gtd.core.Routine
 import gtd.data.Database
 import gtd.sync.Account
+import gtd.sync.AgeCrypto
 import gtd.sync.Problem
 import gtd.sync.RemoteFile
 import gtd.sync.RemoteFolder
@@ -52,7 +53,7 @@ class SharedDaysTest {
                 files["$root/$path.tmp"] = bytes.decodeToString()
                 throw SyncException(Problem.Offline)
             }
-            files["$root/$path"] = bytes.decodeToString()
+            files["$root/$path"] = bytes.toString(Charsets.ISO_8859_1).takeIf { path.endsWith(".age") } ?: bytes.decodeToString()
             writes++
             if (isAnswerLost) throw SyncException(Problem.Offline)
         }
@@ -68,6 +69,7 @@ class SharedDaysTest {
     private val days = newDays()
 
     private fun newDays() = SharedDays(db, { account }, { ZoneId.of("UTC") }) { Folder(it.folder) }
+    private fun SharedDays.share(sharing: DaySharing, folder: String) = share(sharing, folder, SharedDays.DAYS, null)
     private fun save(vararg entities: Entity) = db.write { entities.forEach(::put) }
     private fun done(on: LocalDate, note: String = "") =
         db.write { add(Record(Database.newId(), "a", RecordType.DONE, on, 0, on, note = note)) }
@@ -111,9 +113,71 @@ class SharedDaysTest {
     }
 
     @Test
+    fun `there are as many days as the person says`() {
+        days.share(DaySharing(), "d", 30, null)
+        assertEquals("d/2026-11-24" to 30, names().first() to files.size)
+        assertNull(days.share(DaySharing(), "d", 3, null))
+        assertEquals((21..23).map { "d/2026-12-$it" }, names())
+        now += Duration.ofDays(1)
+        newDays().update()
+        assertEquals((22..24).map { "d/2026-12-$it" }, names())
+        assertEquals(3, days.days)
+    }
+
+    private val crypto = AgeCrypto()
+    private fun opened(name: String, key: String) =
+        java.io.ByteArrayOutputStream().also {
+            kage.Age.decryptStream(
+                listOf(kage.crypto.mlkem.MlKem768X25519Identity.decode(key)), files.getValue(name).toByteArray(Charsets.ISO_8859_1).inputStream(), it,
+            )
+        }.toByteArray().decodeToString()
+
+    @Test
+    fun `encrypted they open only with their key and nothing readable is left`() {
+        days.share(DaySharing(), "d", 10, null)
+        files["d/mine.json"] = "x"
+        val key = crypto.newKey()
+        assertNull(days.share(DaySharing(), "d", 10, crypto.publicHalf(key)))
+        assertEquals((14..23).map { "d/2026-12-$it.json.age" } + "d/mine.json", files.keys.toList())
+        assertTrue(files.values.none { "Leer" in it })
+        assertTrue("Leer" in opened("d/2026-12-23.json.age", key))
+        writes = 0
+        newDays().update()
+        assertEquals(0, writes)
+
+        val other = crypto.newKey()
+        assertNull(days.share(DaySharing(), "d", 8, crypto.publicHalf(other)))
+        assertEquals(9, files.size)
+        assertTrue("Leer" in opened("d/2026-12-16.json.age", other))
+        assertTrue(runCatching { opened("d/2026-12-16.json.age", key) }.isFailure)
+
+        assertNull(days.share(DaySharing(), "d", 8, null))
+        assertEquals((16..23).map { "d/2026-12-$it" } + "d/mine", names())
+        assertNull(days.stop())
+        assertEquals(setOf("d/mine.json"), files.keys.toSet())
+    }
+
+    @Test
+    fun `a new key holds without a connection and the readable files go when there is one`() {
+        days.share(DaySharing(), "d")
+        val half = crypto.publicHalf(crypto.newKey())
+        failAfter = 3
+        assertEquals(Problem.Offline, days.share(DaySharing(), "d", 8, half))
+        assertEquals(half, days.publicHalf)
+        failAfter = Int.MAX_VALUE
+        assertNull(newDays().update())
+        assertEquals((16..23).map { "d/2026-12-$it.json.age" }, files.keys.toList())
+        failAfter = 0
+        assertEquals(Problem.Offline, days.share(DaySharing(), "d", 8, null))
+        failAfter = Int.MAX_VALUE
+        assertNull(days.stop())
+        assertTrue(files.isEmpty(), "${files.keys}")
+    }
+
+    @Test
     fun `what stops being shared does not stay in older files`() {
         done(LocalDate(2026, 12, 16), "secreto")
-        days.share(DaySharing(withNotes = true), "d")
+        days.share(DaySharing(withNotes = true), "d", 11, null)
         now += Duration.ofDays(3)
         days.update()
         assertEquals(11, files.size)
@@ -174,7 +238,7 @@ class SharedDaysTest {
     fun `what is moved to a private area goes also from the older files`() {
         save(Area("health", "Salud"), Action("b", "Terapia", LocalDate(2026, 12, 1)))
         db.write { add(Record(Database.newId(), "b", RecordType.DONE, LocalDate(2026, 12, 16), 0)) }
-        days.share(DaySharing(privateAreas = setOf("health")), "d")
+        days.share(DaySharing(privateAreas = setOf("health")), "d", 20, null)
         assertTrue("Terapia" in files.getValue("d/2026-12-16.json"))
         now += Duration.ofDays(10)
         days.update()

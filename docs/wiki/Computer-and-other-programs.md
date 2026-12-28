@@ -30,7 +30,8 @@ It leaves a file for each day in your server, so that a summary or a dashboard o
 [What is in the files](https://github.com/NOAFS/gtd-app/blob/main/docs/days.md).
 
 > [!IMPORTANT]
-> These two options are **not encrypted**, because otherwise other programs could not read them. They are off, you choose which areas stay out,
+> Tasks in Nextcloud are **not encrypted**, because otherwise other programs could not read them. The record is encrypted with a key that is
+> only for its files and that you put in the other program; you can turn that off. Both options are off, you choose which areas stay out,
 > and each is turned on in only one device. The record is only on the phone.
 
 ## Connection with a game

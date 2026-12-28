@@ -309,7 +309,7 @@ fun AskDialog(
     LaunchedEffect(Unit) { focus.requestFocus() }
     val isValid = when {
         text.text.isBlank() -> canBeEmpty
-        isNumber -> readNumber(text.text) != null
+        isNumber -> readNumber(text.text) != null && accept(text.text.trim())
         else -> accept(text.text.trim())
     }
     fun answer() {

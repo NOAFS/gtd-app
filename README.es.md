@@ -54,9 +54,9 @@ La *urdimbre* son los hilos fijos de un telar, sobre los que cada persona teje s
 - Viven en tu teléfono. **No hay cuenta, ni publicidad, ni rastreo, ni servidor nuestro.**
 - Si quieres, tus aparatos se sincronizan a través de una carpeta de **tu Nextcloud o de cualquier servidor WebDAV**,
   siempre cifrada antes de salir, con [cifrado poscuántico](https://github.com/NOAFS/gtd-app/wiki/Sincronizacion). El servidor no puede leerla.
-- Dos opciones dejan algo sin cifrar en tu servidor, para otros programas:
-  [las tareas en Nextcloud y un registro de cada día](https://github.com/NOAFS/gtd-app/wiki/Ordenador-y-otros-programas).
-  Están apagadas hasta que las enciendas, y la app te lo advierte.
+- Dos opciones dejan algo en tu servidor para [otros programas](https://github.com/NOAFS/gtd-app/wiki/Ordenador-y-otros-programas):
+  las tareas en Nextcloud, sin cifrar, y un registro de cada día, cifrado con una clave propia si no dices otra cosa.
+  Están apagadas hasta que las enciendas.
 - Todo se puede exportar en un archivo legible.
 
 Más en la [política de privacidad](PRIVACIDAD.md).

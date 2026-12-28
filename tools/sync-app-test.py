@@ -247,7 +247,7 @@ try:
             assert content.startswith(b"age-encryption.org/v1\n") and b"Plants" not in content, file
     print("ok: only encrypted files are on the server")
 
-    # The record for other programs, the only thing that goes without encryption, and only if asked.
+    # The record for other programs, which leaves only if asked, encrypted with its own key.
     days = files / "Urdimbre-days"
     assert not days.exists()
     shell(f"am force-stop {APP}")
@@ -258,13 +258,16 @@ try:
     tap("^Data and copies$")
     scroll_to("^Record for other programs$")
     tap("^Record for other programs$")
-    find("These files are not encrypted")
-    scroll_to("^Share without encryption$")
-    tap("^Share without encryption$")
+    scroll_to("^Share encrypted$")
+    tap("^Share encrypted$")
+    key = find("^AGE-SECRET-KEY-PQ-1").get("text")
+    tap("^I have kept it$")
     scroll_to("^Stop sharing and delete the files$")
-    written = sorted(days.glob("*.json"))
-    if len(written) != 8 or json.loads(written[-1].read_text())["format"] != "urdimbre day 1":
+    written = sorted(days.iterdir())
+    if len(written) != 8 or not all(f.name.endswith(".json.age") and f.read_bytes().startswith(b"age-encryption.org/v1\n") for f in written):
         fail(f"the files of the days are {written}")
+    if not key.removeprefix("AGE-SECRET-KEY-PQ-1").isalnum():
+        fail("the key of the days is not whole")
     tap("^Stop sharing and delete the files$")
     for _ in range(30):
         if not days.exists():

@@ -17,6 +17,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.sqlite.bundled)
+            implementation(project.dependencies.create(libs.kage.get()).apply { (this as ExternalModuleDependency).exclude("at.favre.lib", "hkdf") })
             implementation(libs.conscrypt.desktop)
         }
     }

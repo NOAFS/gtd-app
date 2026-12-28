@@ -5,29 +5,44 @@ person (a summary, a dashboard, a spreadsheet) can read what the day was like. I
 Settings, «Data and copies», «Record for other programs», once the app synchronises with Nextcloud
 or any WebDAV server. Turn it on in only one phone: it includes what was marked on the others.
 
-## It is not encrypted
+## Encryption
 
-Everything else that the app sends is encrypted; these files are not. Whoever runs the server, and
-whoever gets into the account, can read them.
+The files are encrypted with a key that is only for them, unless that is turned off. The app creates it, shows
+it **once** to be put in the other program, and keeps only its public half, which opens nothing. So whoever
+takes the key from that program can read these files, but none of the other data. If the key is lost,
+create another one in the same screen: the files are written again.
+
+They are called `2026-03-04.json.age` and are in the [age](https://age-encryption.org) format, with a
+[post-quantum key](sync.md#post-quantum-encryption). They open with the `age` command, 1.3 or later, or with a library for it:
+
+    age -d -i key.txt 2026-03-04.json.age
+
+The server still sees which days there are, how big their files are and when they change.
+
+**Without encryption**, for programs that cannot open them, whoever runs the server, and whoever gets
+into the account, can read them. Until version 0.3.23 they were always like that, and they stay so until
+«Encrypt the files» is turned on. The files without encryption are then deleted.
+
+## What is shared
 
 - What is noted with numbers, quantities included, the notes and the reasons for resting stay out unless each is turned
   on. Whole areas can be kept out.
 - The app asks before sending anything, for one account. If the phone is later connected to another
   server, the option turns itself off.
-- Turning it off, or changing the folder, deletes the files that the app wrote. The server may keep
+- Turning it off, or changing the folder or the encryption, deletes the files that the app wrote. The server may keep
   them in its trash and in its own copies.
-- When what is shared changes, the last 8 days are written again and the older files are deleted.
+- When what is shared changes, all the files are written again.
 - What is moved to an area that is kept out, or deleted, also goes from the files that are there.
 - If the app is uninstalled without turning it off, the files stay.
 
 ## The files
 
-They are called `2026-03-04.json` and are in the chosen folder, which cannot be the encrypted one.
+They are called `2026-03-04.json`, with `.age` at the end if they are encrypted, and are in the chosen folder, which cannot be the encrypted one.
 Use a folder only for this: a file there with one of those names would be replaced.
 
 They are brought up to date each time the app synchronises. Those that are there are written again if
-something in them changed, because a mark can be corrected or arrive late from another phone. Files
-are deleted after 30 days. Today's file is there too, with `complete` as `false`. A day ends at the
+something in them changed, because a mark can be corrected or arrive late from another phone. There are
+as many days as the person chooses, from 2 to 90 counting today, and 8 at first; older files are deleted. Today's file is there too, with `complete` as `false`. A day ends at the
 hour chosen in the app, which is not always midnight.
 
 A file only changes when the phone synchronises. If the phone has been off, yesterday's can be
