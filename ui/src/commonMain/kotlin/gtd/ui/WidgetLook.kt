@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gtd.core.Importance
@@ -53,7 +54,20 @@ data class WidgetLook(
     val closed: Set<String> = setOf(WidgetGroup.DONE),
     /** Apart from [closed], because the widgets there were before did not know that it had to begin closed. */
     val isPausedOpen: Boolean = false,
+    val note: WidgetNote = WidgetNote.BELOW,
 ) {
+    val isOneLine: Boolean get() = note != WidgetNote.BELOW
+
+    /** Without anything below the names, the rows can be closer still. */
+    val isSmallest: Boolean get() = isTight && isOneLine
+
+    /** What is said of a line, besides its name. */
+    fun noteOf(row: WidgetRow): String? = when (note) {
+        WidgetNote.BELOW, WidgetNote.BESIDE -> listOfNotNull(row.note, row.duration).joinToString(" · ").ifEmpty { null }
+        WidgetNote.BESIDE_WITHOUT_DURATION -> row.note
+        WidgetNote.NONE -> null
+    }
+
     /** What is not asked for can always be put away. */
     fun hasTitle(group: WidgetGroup): Boolean = groups || !group.isAsked
 
@@ -66,6 +80,10 @@ data class WidgetLook(
         else -> copy(closed = closed + name)
     }
 }
+
+/** Where a widget says the hour, the delay, the duration and the rest of each action. */
+@Serializable
+enum class WidgetNote { BELOW, BESIDE, BESIDE_WITHOUT_DURATION, NONE }
 
 /** With its colour when the phone is light and when it is dark. */
 @Serializable
@@ -125,6 +143,13 @@ enum class WidgetShadowColor(val light: Color?, val dark: Color?) {
     BLUE(Color(0xFFBFD9FB), Color(0xFF0F3A73)),
     PURPLE(Color(0xFFDDCDFA), Color(0xFF442375)),
     ORANGE(Color(0xFFFFD3B0), Color(0xFF6B3300)),
+}
+
+private fun nameOf(note: WidgetNote) = when (note) {
+    WidgetNote.BELOW -> t("Debajo del nombre", "Below the name")
+    WidgetNote.BESIDE -> t("Al lado del nombre", "Beside the name")
+    WidgetNote.BESIDE_WITHOUT_DURATION -> t("Al lado, sin la duración", "Beside, without the duration")
+    WidgetNote.NONE -> t("No mostrar", "Do not show")
 }
 
 private fun nameOf(shadow: WidgetShadow) = when (shadow) {
@@ -302,6 +327,12 @@ fun WidgetLookScreen(ui: Ui, id: Int, isFromOutside: Boolean) = Page(
     NewBlock()
     SwitchRow(t("Con grupos", "With groups"), t("Con los mismos títulos que Hoy. Toca un título para cerrarlo o abrirlo.", "With the same titles as Today. Touch a title to close it or open it."), look.groups) { save(look.copy(groups = it)) }
     SwitchRow(t("Filas más juntas", "Closer rows"), t("Caben más, pero cuesta más acertar con el dedo.", "More of them fit, but they are harder to touch."), look.isTight) { save(look.copy(isTight = it)) }
+    GroupHeader(t("Hora, duración y demás", "Time, duration and the rest"), null)
+    Hint(
+        if (look.note == WidgetNote.NONE) t("En el widget no verás la hora, el retraso, el último día, la cantidad, las veces ni los pasos. En la app siguen.", "In the widget you will not see the time, the delay, the last day, the amount, the times or the steps. They are still in the app.")
+        else t("Si no van debajo del nombre, cada tarea ocupa una línea. Con las filas más juntas, es como menos ocupa el widget.", "If they are not below the name, each task takes one line. With closer rows, it is how the widget takes the least space."),
+    )
+    Choices(WidgetNote.entries.map { it to nameOf(it) }, { it == look.note }) { save(look.copy(note = it)) }
     GroupHeader(t("Opacidad del fondo", "Opacity of the background"), "${look.opacity} %")
     Slider(
         look.opacity.toFloat(), { save(look.copy(opacity = (it / STEP).roundToInt() * STEP)) },
@@ -341,7 +372,7 @@ private fun Preview(look: WidgetLook, phone: PhoneColors, isDark: Boolean) {
 
 @Composable
 internal fun WidgetSample(look: WidgetLook, colors: WidgetColors) {
-    val space = if (look.isTight) 4.dp else 10.dp
+    val space = if (look.isSmallest) 2.dp else if (look.isTight) 4.dp else 10.dp
     val (strength, blur) = when (colors.shadow) {
         WidgetShadow.SOFT -> 0.55f to 1.5.dp
         WidgetShadow.STRONG -> 1f to 4.dp
@@ -356,15 +387,23 @@ internal fun WidgetSample(look: WidgetLook, colors: WidgetColors) {
         if (look.groups) {
             Text("${usualName(Importance.ESSENTIAL)} · 2", Modifier.padding(top = 6.dp), color = colors.title, fontWeight = FontWeight.Bold, fontSize = 13.sp, style = style)
         }
-        for ((name, note) in listOf(t("Regar las plantas", "Water the plants") to t("5 min", "5 min"), t("Llamar al taller", "Call the garage") to t("desde ayer", "since yesterday"))) {
+        val rows = listOf(
+            WidgetRow("1", t("Regar las plantas", "Water the plants"), null, isDone = false, needsApp = false, duration = duration(5)),
+            WidgetRow("2", t("Llamar al taller", "Call the garage"), t("desde ayer", "since yesterday"), isDone = false, needsApp = false),
+        )
+        for (row in rows) {
+            val note = look.noteOf(row)
             Row(Modifier.fillMaxWidth().padding(vertical = space), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
                     if (colors.halo != null) Box(Modifier.size(22.dp).border(4.dp, colors.halo.copy(alpha = strength / 2), CircleShape))
                     Box(Modifier.size(20.dp).border(2.dp, colors.accent, CircleShape))
                 }
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(name, color = colors.ink, fontSize = 15.sp, style = style)
-                    Text(note, color = colors.quiet, fontSize = 12.sp, style = style)
+                if (look.isOneLine) {
+                    Text(row.title, Modifier.padding(horizontal = 12.dp).weight(1f), color = colors.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
+                    if (note != null) Text(note, color = colors.quiet, fontSize = 12.sp, maxLines = 1, style = style)
+                } else Column(Modifier.padding(start = 12.dp)) {
+                    Text(row.title, color = colors.ink, fontSize = 15.sp, style = style)
+                    if (note != null) Text(note, color = colors.quiet, fontSize = 12.sp, style = style)
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))

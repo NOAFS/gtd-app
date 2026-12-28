@@ -24,6 +24,7 @@ import androidx.glance.appwidget.provideContent
 import gtd.ui.PhoneColors
 import gtd.ui.WidgetGroup
 import gtd.ui.WidgetLook
+import gtd.ui.WidgetNote
 import gtd.ui.WidgetRow
 import gtd.ui.WidgetShadow
 import gtd.ui.WidgetShadowColor
@@ -83,6 +84,36 @@ class WidgetDrawingTest {
         draw("$name-before")
         val note = all<TextView>(line("Read")).single { it.text.toString() == "30 min" }
         assertTrue(name, note.isShown && note.height > 0)
+    }
+
+    @Test fun whatIsSaidOfEachLineCanGoBesideItsNameOrBeLeftOut() = looks.forEach { (name, usual) ->
+        val long = "Prepare what is needed for the trip of the whole family"
+        val rows = listOf(
+            row("Read").copy(duration = "30 min"),
+            row("Study").copy(note = "17:00", duration = "5 min"),
+            row(long).copy(note = "17:00 · since yesterday · last day · 1 of 3 times", duration = "2 h"),
+            row("Wash"),
+        )
+        fun heights(note: WidgetNote, isTight: Boolean): List<Int> {
+            show(usual.copy(note = note, isTight = isTight), listOf(WidgetGroup("ROUTINES", "Routines", rows)))
+            draw("$name-note-$note-$isTight")
+            return rows.map { line(it.title).height }
+        }
+        fun notes(task: String) = all<TextView>(line(task)).filter { it !is CheckBox && it.isShown && it.text.toString() != task }.map { it.text.toString() }.filter { it.isNotEmpty() }
+        for (isTight in listOf(false, true)) {
+            val below = heights(WidgetNote.BELOW, isTight)
+            assertEquals(name, listOf("17:00 · 5 min"), notes("Study"))
+            val beside = heights(WidgetNote.BESIDE, isTight)
+            assertEquals(name, listOf("17:00 · 5 min"), notes("Study"))
+            assertTrue("$name $below $beside", beside.distinct().size == 1 && beside.first() < below.first())
+            // However long the note is, most of the line is for the name.
+            assertTrue(name, all<TextView>(line(long)).single { it.text.toString() == long }.width > WIDTH / 2 - 40)
+            assertEquals(name, beside, heights(WidgetNote.BESIDE_WITHOUT_DURATION, isTight))
+            assertEquals(name, listOf("17:00"), notes("Study"))
+            assertEquals(name, emptyList<String>(), notes("Read"))
+            assertEquals(name, beside, heights(WidgetNote.NONE, isTight))
+            assertEquals(name, emptyList<String>(), notes("Study"))
+        }
     }
 
     @Test fun whatIsPausedBeginsClosedAndCanBeOpened() = looks.forEach { (name, look) ->

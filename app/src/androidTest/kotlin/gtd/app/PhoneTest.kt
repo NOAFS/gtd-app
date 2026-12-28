@@ -59,6 +59,7 @@ import gtd.ui.Appointment
 import gtd.ui.WidgetAccent
 import gtd.ui.WidgetBackground
 import gtd.ui.WidgetLook
+import gtd.ui.WidgetNote
 import gtd.ui.WidgetShadow
 import gtd.ui.WidgetShadowColor
 import gtd.ui.touchWidgetRow
@@ -365,7 +366,7 @@ class PhoneTest {
             waitFor("Done · 1")
             onMain { assertFalse("Meditate" in textsIn(view)) }
             val widgets = (context.applicationContext as GtdApplication).widgets
-            widgets.change(id, WidgetLook(opacity = 30, background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, isTight = true, closed = emptySet()))
+            widgets.change(id, WidgetLook(opacity = 30, background = WidgetBackground.WALLPAPER, accent = WidgetAccent.WALLPAPER, isTight = true, note = WidgetNote.BESIDE, closed = emptySet()))
             waitFor("Meditate")
             for (color in WidgetShadowColor.entries) widgets.change(id, widgets.of(id).copy(shadow = WidgetShadow.STRONG, shadowColor = color))
             waitFor("Meditate")

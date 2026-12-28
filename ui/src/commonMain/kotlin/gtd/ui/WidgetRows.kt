@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
 data class WidgetRow(
     val actionId: String,
     val title: String,
+    /** Without its duration, which is apart because a widget can leave it out. */
     val note: String?,
     val isDone: Boolean,
     /** Something with steps left cannot be completed with a touch. */
@@ -18,6 +19,7 @@ data class WidgetRow(
     val part: String? = null,
     /** It has something to note, so a touch asks for it, as in Today, instead of completing or taking back. */
     val asks: Boolean = false,
+    val duration: String? = null,
 )
 
 /** Lines that go together, as in Today. */
@@ -72,7 +74,7 @@ fun AppStore.widgetGroups(held: List<WidgetHeld> = emptyList()): List<WidgetGrou
 
 private fun AppStore.groupsNow(): List<WidgetGroup> {
     val now = data.agenda.today(today)
-    fun row(p: Pending) = WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today), false, p.action.steps.values.any { !it.done }, asks = p.action.asks)
+    fun row(p: Pending) = WidgetRow(p.action.id, titleOf(p.action, p.variant), noteOf(p, today, withDuration = false), false, p.action.steps.values.any { !it.done }, asks = p.action.asks, duration = p.action.minutes?.let(::duration))
     val left = now.pending.groupBy { groupOf(it, today) }.entries.sortedBy { it.key }
         .map { (group, pending) -> WidgetGroup(group.name, titleOf(group), pending.map(::row)) }
     val paused = WidgetGroup(WidgetGroup.PAUSED, pausedText(), now.paused.sortedBy { groupOf(it, today) }.map { row(it).copy(part = titleOf(groupOf(it, today))) })

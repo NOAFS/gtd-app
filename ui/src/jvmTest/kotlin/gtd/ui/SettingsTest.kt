@@ -1023,6 +1023,9 @@ class SettingsTest : PhoneTest() {
             runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             onNodeWithText("Aspecto del widget 2").performScrollTo().performClick()
             touch("Filas más juntas")
+            touch("No mostrar")
+            onNodeWithText("En la app siguen.", substring = true).assertExists()
+            touch("Al lado, sin la duración")
             onNodeWithText("Oscuro").performScrollTo().performClick()
             onAllNodesWithText("Blanco")[0].performScrollTo().performClick()
             onAllNodesWithText("Naranja").onLast().performScrollTo().performClick()
@@ -1034,7 +1037,7 @@ class SettingsTest : PhoneTest() {
             waitForIdle()
             shot("widget-look")
             assertEquals(WidgetLook(), control.looks[7])
-            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, text = WidgetText.WHITE, shadow = WidgetShadow.STRONG, shadowColor = WidgetShadowColor.BLUE, isTight = true), control.looks[9])
+            assertEquals(WidgetLook(opacity = 40, background = WidgetBackground.DARK, accent = WidgetAccent.ORANGE, text = WidgetText.WHITE, shadow = WidgetShadow.STRONG, shadowColor = WidgetShadowColor.BLUE, isTight = true, note = WidgetNote.BESIDE_WITHOUT_DURATION), control.looks[9])
             assertEquals(listOf("ESSENTIAL", "IMPORTANT", "IMPROVEMENT", "WIDE"), store.widgetGroups().map { it.name })
         }
     }
