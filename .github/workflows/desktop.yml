@@ -70,7 +70,7 @@ jobs:
       - name: The converter of amounts, with the data that the program has just left
         run: |
           powershell -Command "Expand-Archive package/converter/*-windows.zip converted"
-          printf '%s\n' server-pass "$(sed -n 's/^ENCRYPTION = "\(.*\)"XX)" "" |
+          printf '%s\n' server-pass "$(sed -n 's/^ENCRYPTION = "\(.*\)"/\1/p' tools/desktop-test.py)" "" |
             cmd //c "converted\\urdimbre-converter\\urdimbre-converter.bat --webdav https://localhost:8443/ ana" 2>&1 | tee converter.txt
           grep -q "your data are already fine" converter.txt
       - name: Bring data that a version without encryption left, also cutting it off halfway

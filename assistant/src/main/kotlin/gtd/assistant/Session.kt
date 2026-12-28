@@ -50,7 +50,8 @@ class Session(
     private val oldSecretFile = File(home, "secret.json")
 
     init {
-        obeyPostQuantum()
+        // In turn too: Windows does not let anyone replace a file while it is being read, nor read it while it is replaced.
+        alone { }
     }
 
     var settings: Settings
