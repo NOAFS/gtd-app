@@ -5,6 +5,7 @@ import androidx.sqlite.SQLITE_DATA_INTEGER
 import androidx.sqlite.SQLITE_DATA_NULL
 import androidx.sqlite.SQLITE_DATA_TEXT
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 import gtd.data.Copies
@@ -13,7 +14,6 @@ import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import kotlinx.datetime.LocalDate
 
 /**
  * The data on the disk of the computer, encrypted since 0.3.22. What earlier versions left is taken to
@@ -32,12 +32,22 @@ class EncryptedFiles(private val folder: File, key: ByteArray, private val clock
     val copies = Copies(encrypted, folder, NAME, clock)
 
     fun open(installation: String): Copies.Opened {
-        folder.mkdirs()
-        val recoveredFrom = if (hasOldData()) encryptOld(installation) else null
-        if (!old.exists()) markOld()
-        encryptCopies()
+        // As the earlier version would have opened it, with what had not reached the file yet.
+        val recoveredFrom = encrypt { plain -> Copies(plain, folder, clock).open(installation).run { db.close(); recoveredFrom } }
         val opened = copies.open(installation)
         return if (opened.recoveredFrom == null && recoveredFrom != null) Copies.Opened(opened.db, recoveredFrom) else opened
+    }
+
+    /**
+     * Takes to encrypted files what there is without encryption, if there is something. [openOld] opens and
+     * closes the old file as an earlier version would, and its answer is the one of this.
+     */
+    fun <T : Any> encrypt(openOld: (SQLiteDriver) -> T?): T? {
+        folder.mkdirs()
+        val answer = if (hasOldData()) encryptOld(openOld) else null
+        if (!old.exists()) markOld()
+        encryptCopies()
+        return answer
     }
 
     private fun hasOldData(): Boolean {
@@ -47,11 +57,8 @@ class EncryptedFiles(private val folder: File, key: ByteArray, private val clock
         return version < EMPTIED
     }
 
-    /** The day of the copy that was used, if the old file was damaged. */
-    private fun encryptOld(installation: String): LocalDate? {
-        // As the earlier version would have opened it, with what had not reached the file yet.
-        val opened = Copies(plain, folder, clock).open(installation)
-        opened.db.close()
+    private fun <T : Any> encryptOld(openOld: (SQLiteDriver) -> T?): T? {
+        val answer = openOld(plain)
         encrypt(old, unfinished)
         // From an attempt that was cut off, or from a backup that has put the old file back.
         if (new.exists()) {
@@ -60,7 +67,7 @@ class EncryptedFiles(private val folder: File, key: ByteArray, private val clock
         }
         move(unfinished, new)
         markOld()
-        return opened.recoveredFrom
+        return answer
     }
 
     /** Leaves it without data, and later than what the versions without encryption can read. */

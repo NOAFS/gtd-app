@@ -180,4 +180,5 @@ private fun status(session: Session) {
         println("Post-quantum connections: ${if (session.settings.requiresPostQuantum) "required" else "optional"}.")
         println("Hidden from the assistant: ${hidden.ifEmpty { listOf("nothing") }.joinToString()}.")
     }
+    if (session.isKeyNextToTheData) println("The data are encrypted here, but this system has no keyring, so the key is next to them: encrypt the whole disk too.")
 }

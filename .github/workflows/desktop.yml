@@ -95,7 +95,15 @@ jobs:
         with: { ref: "${{ inputs.release || github.sha }}" }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: ./gradlew :desktop:test --console=plain
+      - run: ./gradlew :desktop:test :assistant:test :assistant:installDist --console=plain
+      - name: The assistant, with what a version without encryption left, from the official client
+        run: |
+          git fetch -q --depth 1 origin tag v0.3.23
+          git worktree add -q ../released v0.3.23
+          (cd ../released && ./gradlew :assistant:test --tests "*leaves an example*" "-Pexample=$(cygpath -m "$RUNNER_TEMP")/example" --console=plain)
+          ls "$RUNNER_TEMP/example/secret.json"
+          python -m pip install --quiet mcp
+          PYTHONIOENCODING=utf-8 python tools/assistant-test.py "$RUNNER_TEMP/example"
 
   phone:
     needs: package

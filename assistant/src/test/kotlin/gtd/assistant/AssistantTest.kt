@@ -10,6 +10,7 @@ import gtd.core.Entity
 import gtd.core.Goal
 import gtd.core.Period
 import gtd.core.Project
+import gtd.core.Proposal
 import gtd.core.ProposalKind
 import gtd.core.Record
 import gtd.core.RecordType
@@ -17,6 +18,9 @@ import gtd.core.Routine
 import gtd.core.Status
 import gtd.core.log.Kinds
 import gtd.data.Database
+import gtd.desktop.DataKey
+import gtd.desktop.FileKey
+import gtd.desktop.isWindows
 import gtd.sync.Account
 import gtd.sync.Problem
 import gtd.sync.RemoteFile
@@ -327,7 +331,11 @@ class SessionTest {
         override fun save(secret: String?) { this.secret = secret }
     }, open = { folder })
 
-    private fun connected(home: File) = Session(home, { folder }).also { session ->
+    /** Never with the keyring of whoever runs the tests. */
+    private fun session(home: File, open: (Account) -> RemoteFolder = { folder }, now: () -> Long = System::currentTimeMillis) =
+        Session(home, open, now) { files -> DataKey(files) { FileKey(files, "data-system.key") } }
+
+    private fun connected(home: File) = session(home).also { session ->
         assertNull(phoneSync.create(account, "una clave larga de prueba").problem)
         session.use { _, sync -> assertNull(sync.join(account, "una clave larga de prueba").problem) }
     }
@@ -351,7 +359,7 @@ class SessionTest {
 
         phone.write { delete(before.proposals.values.first()) }
         phoneSync.sync()
-        val later = Session(home, { folder }, { System.currentTimeMillis() + 120_000 })
+        val later = session(home, now = { System.currentTimeMillis() + 120_000 })
         assertEquals(1, (later.call("list_proposals", json("{}"), "").getValue("proposals") as JsonArray).size)
         home.deleteRecursively()
     }
@@ -361,9 +369,10 @@ class SessionTest {
         val home = File(Files.createTempDirectory("gtd").toFile(), "inside")
         val session = connected(home)
         session.change { it.copy(privatePlaces = setOf("health")) }
-        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(home.toPath())))
-        for (name in listOf("secret.json", "settings.json")) {
-            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(File(home, name).toPath())))
+        // Windows has the permissions of the folder of its user.
+        if (!isWindows) assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(home.toPath())))
+        for (name in listOf("sync.secret", "settings.json", "data.key", "data-system.key")) {
+            if (!isWindows) assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(File(home, name).toPath())))
         }
         assertFalse("médico" in session.call("get_today", json("{}"), "").toString())
         session.forget()
@@ -391,8 +400,8 @@ class SessionTest {
     fun `hiding two things at once hides both`() {
         val home = Files.createTempDirectory("gtd").toFile()
         val names = List(40) { "$it" }
-        names.map { name -> kotlin.concurrent.thread { Session(home, { folder }).change { it.copy(privatePlaces = it.privatePlaces + name) } } }.forEach { it.join() }
-        assertEquals(names.toSet(), Session(home, { folder }).settings.privatePlaces)
+        names.map { name -> kotlin.concurrent.thread { session(home).change { it.copy(privatePlaces = it.privatePlaces + name) } } }.forEach { it.join() }
+        assertEquals(names.toSet(), session(home).settings.privatePlaces)
         home.deleteRecursively()
     }
 
@@ -402,7 +411,7 @@ class SessionTest {
         connected(home)
         val threads = List(4) { n ->
             kotlin.concurrent.thread {
-                val own = Session(home, { folder })
+                val own = session(home)
                 repeat(5) { own.call("propose_action", json("""{"name":"$n $it"}"""), "") }
             }
         }
@@ -433,7 +442,7 @@ class SessionTest {
         assertNull(sync.create(usual, "una clave larga de prueba").problem)
         assertNull(sync.moveTo("Datos/Urdimbre").problem)
         var later = 0L
-        val session = Session(home, { at(it.folder) }) { System.currentTimeMillis() + later }
+        val session = session(home, { at(it.folder) }) { System.currentTimeMillis() + later }
         session.use { _, own ->
             assertEquals("Datos/Urdimbre", whereTheDataAre(own, usual, isSure = false)?.folder)
             // Said as the folder that was chosen on the phone, or whole.
@@ -449,6 +458,75 @@ class SessionTest {
         assertEquals("Otra/Urdimbre", session.use { _, own -> own.status.account?.folder })
         assertNull(sync.sync().problem)
         assertEquals("Comprar pintura", phone.snapshot.proposals.values.single().name)
+        home.deleteRecursively()
+    }
+
+    /** What the versions until 0.3.23 kept: the same, without encryption and with another name for the secrets. */
+    private fun oldHome(): File {
+        val home = Files.createTempDirectory("gtd").toFile()
+        val secretFile = File(home, "secret.json")
+        assertNull(phoneSync.create(account, "una clave larga de prueba").problem)
+        Database(BundledSQLiteDriver(), File(home, "gtd.db").path, System::currentTimeMillis).use { db ->
+            val secrets = object : SecretStore {
+                override fun load() = if (secretFile.exists()) secretFile.readText() else null
+                override fun save(secret: String?) = secretFile.writeText(secret!!)
+            }
+            assertNull(Sync(db, secrets, open = { folder }).join(account, "una clave larga de prueba").problem)
+            db.write { put(Proposal("old", day, name = "Comprar pintura")) }
+        }
+        File(home, "settings.json").writeText("""{"privatePlaces":["health"],"token":"t"}""")
+        return home
+    }
+
+    private fun filesThatSay(home: File, text: String) = home.walk().filter { it.isFile && text in it.readText(Charsets.ISO_8859_1) }.map { it.name }.toList()
+
+    @Test
+    fun `what an earlier version kept is encrypted, and it goes on connected`() {
+        val home = oldHome()
+        val secrets = File(home, "secret.json").readText()
+        assertTrue(filesThatSay(home, "Pintar").isNotEmpty())
+        assertEquals(listOf("secret.json"), filesThatSay(home, secrets))
+        val session = session(home)
+        assertTrue(session.isConnected)
+        val all = session.call("list_actions", json("""{"status":"all"}"""), "").toString()
+        assertTrue("Pintar" in all)
+        assertFalse("médico" in all, "What was hidden is still hidden")
+        assertEquals(1, (session.call("list_proposals", json("{}"), "").getValue("proposals") as JsonArray).size)
+        assertFalse("warning" in session.call("propose_action", json("""{"name":"Otra"}"""), ""))
+        phoneSync.sync()
+        assertEquals(2, phone.snapshot.proposals.size, "What had not been sent is not lost")
+        for (text in listOf("Pintar", "Comprar pintura", secrets)) assertEquals(emptyList(), filesThatSay(home, text), text)
+        assertFalse(File(home, "secret.json").exists())
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun `cut off between the data and the secrets, it goes on the next time`() {
+        val home = oldHome()
+        val kept = File(home, "secret.json").readText()
+        session(home).use { _, _ -> }
+        // As if the light had gone just before deleting it, and before writing the new one.
+        for (isWritten in listOf(true, false)) {
+            File(home, "secret.json").writeText(kept)
+            if (!isWritten) File(home, "sync.secret").delete()
+            assertFalse("warning" in session(home).call("propose_action", json("""{"name":"$isWritten"}"""), ""))
+            assertFalse(File(home, "secret.json").exists())
+        }
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun `without the key it says what to do, and connecting again is enough`() {
+        val home = Files.createTempDirectory("gtd").toFile()
+        val session = connected(home)
+        session.change { it.copy(privatePlaces = setOf("health")) }
+        File(home, "data-system.key").delete()
+        assertTrue("connect again" in assertFailsWith<ToolException> { session.call("get_today", json("{}"), "") }.message!!)
+        session.forget()
+        assertFalse(session.isConnected)
+        session.use { _, sync -> assertNull(sync.join(account, "una clave larga de prueba").problem) }
+        val all = session.call("list_actions", json("""{"status":"all"}"""), "").toString()
+        assertTrue("Pintar" in all && "médico" !in all)
         home.deleteRecursively()
     }
 
