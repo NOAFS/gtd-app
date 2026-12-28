@@ -55,7 +55,7 @@ up and trivial to use**: open, touch, done.
 - If you want, your devices synchronise through a folder in **your Nextcloud or any WebDAV server**, always
   encrypted before leaving, with [post-quantum encryption](docs/sync.md#post-quantum-encryption). The server cannot read it.
 - Two options leave something in your server for other programs: [tasks in Nextcloud](docs/nextcloud-tasks.md), without encryption,
-  and [a record of each day](docs/days.md), encrypted with a key of its own unless you say otherwise. Both are off until you turn them on.
+  and [a record of each day](docs/days.md), encrypted with a password of its own unless you say otherwise. Both are off until you turn them on.
 - Everything can be exported to a readable file.
 
 More in the [privacy policy](PRIVACY.md) and in [how synchronisation works](docs/sync.md).

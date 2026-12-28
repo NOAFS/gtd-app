@@ -30,7 +30,7 @@ Deja un archivo por día en tu servidor, para que lo lea un resumen o un panel t
 [Qué hay en los archivos](https://github.com/NOAFS/gtd-app/blob/main/docs/days.md) (en inglés).
 
 > [!IMPORTANT]
-> Las tareas en Nextcloud van **sin cifrar**, porque si no los otros programas no podrían leerlas. El registro va cifrado con una clave que
+> Las tareas en Nextcloud van **sin cifrar**, porque si no los otros programas no podrían leerlas. El registro va cifrado con una contraseña que
 > es solo para sus archivos y que pones en el otro programa; puedes apagarlo. Las dos opciones están apagadas, eliges qué áreas se quedan
 > fuera, y cada una se enciende en un solo aparato. El registro solo está en el teléfono.
 
