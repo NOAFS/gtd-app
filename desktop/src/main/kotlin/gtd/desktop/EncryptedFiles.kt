@@ -9,6 +9,7 @@ import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 import gtd.data.Copies
 import java.io.File
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -55,9 +56,9 @@ class EncryptedFiles(private val folder: File, key: ByteArray, private val clock
         // From an attempt that was cut off, or from a backup that has put the old file back.
         if (new.exists()) {
             val aside = File(folder, "replaced-${clock()}").apply { mkdirs() }
-            for (suffix in listOf("", "-wal", "-shm")) File(new.path + suffix).let { if (it.exists()) check(it.renameTo(File(aside, it.name))) }
+            for (suffix in listOf("", "-wal", "-shm")) File(new.path + suffix).let { if (it.exists()) move(it, File(aside, it.name)) }
         }
-        check(unfinished.renameTo(new)) { "The encrypted file could not be named" }
+        move(unfinished, new)
         markOld()
         return opened.recoveredFrom
     }
@@ -87,13 +88,27 @@ class EncryptedFiles(private val folder: File, key: ByteArray, private val clock
             }
             try {
                 encrypt(file, unfinished)
-                Files.move(unfinished.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                move(unfinished, file)
             } catch (e: Exception) {
                 println("A daily copy could not be encrypted: $e")
                 // A damaged one is of no use, and would stay there to be read. Otherwise, the next time may go well.
                 if (Copies.isDamage(e)) file.delete()
             }
         }
+    }
+
+    /** On Windows, an antivirus that is looking at a file that has just been written does not let it be moved for a moment. */
+    private fun move(from: File, to: File) {
+        for (wait in listOf(50L, 200L, 800L, 2_000L)) {
+            try {
+                Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                return
+            } catch (e: FileSystemException) {
+                println("A file could not be moved yet: $e")
+                Thread.sleep(wait)
+            }
+        }
+        Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
     }
 
     /** Copies everything to an encrypted file, and compares what has been written with what there was. */
