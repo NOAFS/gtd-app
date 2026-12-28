@@ -25,7 +25,7 @@ Se puede apagar en Ajustes, **Funciones**.
 
 Los dos están en el menú de Hoy:
 
-- **Día mínimo**: solo lo esencial, solo ese día.
+- **Día mínimo**: solo lo esencial, solo ese día. Es como un descanso de un día.
 - **Descansar hasta…**: para vacaciones, una enfermedad o lo que necesites. Elige qué se pausa (todo, todo menos lo esencial, o solo
   las áreas y etiquetas que digas) y cuándo vuelves. La app lo recuerda para cada motivo.
 

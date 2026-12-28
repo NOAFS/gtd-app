@@ -287,7 +287,7 @@ class AgendaTest {
         val other = routine(daily, ifMissed = IfMissed.EXPIRES).copy(id = "b")
         val chosen = Action("c", "c", MON)
         val agenda = Agenda(listOf(other, essential, chosen), RecordBook.of(emptyList()), mapOf(MON.toString() to DayChoice(MON.toString(), "c", minimum = true)))
-        assertEquals(listOf("c", "a"), agenda.today(MON).pending.map { it.action.id })
+        assertEquals(listOf("c", "a") to listOf("b"), agenda.today(MON).run { pending.map { it.action.id } to paused.map { it.action.id } })
         assertEquals(Consistency(0, 0, 1), agenda.consistency(other, MON, MON, march(3)))
         assertEquals(Consistency(0, 1, 0), agenda.consistency(essential, MON, MON, march(3)))
     }

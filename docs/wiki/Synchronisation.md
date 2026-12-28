@@ -28,7 +28,7 @@ can be used without connection at once: their changes are joined afterwards, wit
 
 ## Changing things
 
-- **The folder** can be moved from the app, with the data inside. The other devices follow it by themselves. Do not move it by hand in Nextcloud.
+- **The folder** can be moved from the app, with the data inside. The other devices follow it by themselves, and a new one looks for it when it is connected. Do not move it by hand in Nextcloud.
 - **The encryption password** can be changed, by writing the present one or confirming that it is you. The other devices will ask for the new one.
 - **If you lose a device**, change the encryption password from another one, and remove the lost one in Nextcloud, in Security.
 

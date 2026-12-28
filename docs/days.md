@@ -63,7 +63,7 @@ missing or still say `"complete": false`: read it as "not known yet", not as "no
   `chosen`: only what is in `also_paused`. That has the names of the areas and tags that are paused
   besides, essential things included. What a rest pauses for the whole of its time is not in
   `routines`, unless it was done all the same.
-- `minimum_day`: the person chose to do only the essential.
+- `minimum_day`: the person chose to do only the essential. The rest is paused, but it stays in `routines`, as `left_out` if it was not done.
 - `task_of_the_day`: `advanced` is that it was worked on without finishing it.
 - `offered_task`: only in today's file, while no task of the day has been chosen: the `id` and `name`
   of the one that the app offers: the last one that advanced in the seven days before and is still open,

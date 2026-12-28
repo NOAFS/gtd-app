@@ -26,7 +26,7 @@ It can be turned off in Settings, **Features**.
 
 Both are in the menu of Today:
 
-- **Minimum day**: only the essential, only that day.
+- **Minimum day**: only the essential, only that day. It is like a rest of one day.
 - **Rest until…**: for holidays, an illness or whatever you need. Choose what is paused (everything, all but the essential, or only
   the areas and tags you say) and when you come back. The app remembers it for each reason.
 

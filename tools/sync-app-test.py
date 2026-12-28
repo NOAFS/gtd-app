@@ -275,8 +275,12 @@ try:
     print("ok: a file for each day, and none after turning it off")
 
     run(ADB, "uninstall", APP)
+    # As after taking the data to another place: the phone looks for them by itself.
+    (files / "Private").mkdir()
+    (files / "Urdimbre").rename(files / "Private/Urdimbre")
     install()
     connect()
+    find("^Private / Urdimbre$", 60)
     find("The folder already has data")
     fill(["this is not the one"])
     tap("^Join this phone$")

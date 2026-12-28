@@ -139,7 +139,8 @@ class Rewards(private val now: Snapshot, private val today: LocalDate) {
         if (!action.isRoutine) {
             val due = action.due ?: return emptyList()
             val excused = records.any { it.type == RecordType.POSTPONED && it.day <= due || it.type == RecordType.SKIPPED && it.day <= due } ||
-                action.statusAt(due) != Status.ACTIVE || now.days[due.toString()]?.advanced?.get(action.id) == true
+                action.statusAt(due) != Status.ACTIVE || now.days[due.toString()]?.advanced?.get(action.id) == true ||
+                action.importance != Importance.ESSENTIAL && now.days[due.toString()]?.minimum == true
             return if (due < today && !excused && done.none { it.day <= due }) listOf(due) else emptyList()
         }
         val waits = action.routineFor(today)?.ifMissed == IfMissed.WAITS

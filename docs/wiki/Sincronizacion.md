@@ -28,7 +28,7 @@ usar a la vez sin conexión: sus cambios se juntan después, sin preguntar.
 
 ## Cambiar cosas
 
-- **La carpeta** se puede mover desde la app, con los datos dentro. Los demás aparatos la siguen solos. No la muevas a mano en Nextcloud.
+- **La carpeta** se puede mover desde la app, con los datos dentro. Los demás aparatos la siguen solos, y uno nuevo la busca al conectarlo. No la muevas a mano en Nextcloud.
 - **La contraseña de cifrado** se puede cambiar, escribiendo la de ahora o confirmando que eres tú. Los demás aparatos pedirán la nueva.
 - **Si pierdes un aparato**, cambia la contraseña de cifrado desde otro y retira el perdido en Nextcloud, en Seguridad.
 

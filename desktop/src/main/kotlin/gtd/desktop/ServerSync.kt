@@ -126,26 +126,21 @@ class ServerSync(private val sync: Sync, private val tasks: NextcloudTasks, priv
 
     override suspend fun resume() = if (connection.isWaiting) waitForBrowser() else look()
 
-    /** Looks at what there is in the folder just connected. */
+    /** Looks at what there is in the folder just connected, or for the one to which the data were taken. */
     private suspend fun look() {
         val account = connection.account ?: return show(null)
         val before = Connecting(isWaiting = false, folder = account.folder)
         show(before)
         try {
-            if (blocking { sync.hasData(account).getOrThrow() }) return found(account, hasData = true)
-            val other = if (mayBeElsewhere(account)) blocking { sync.find(account).getOrThrow() } else null
+            val folder = blocking { sync.folderWithData(account, isChosen).getOrThrow() }
             // The person may have chosen or cancelled meanwhile.
             if (connection.account != account) return
-            if (other == null) return found(account, hasData = false)
-            blocking { connection.choose(other) }
-            found(account.copy(folder = other), hasData = true)
+            if (folder != null && folder != account.folder) blocking { connection.choose(folder) }
+            found(account.copy(folder = folder ?: account.folder), hasData = folder != null)
         } catch (e: SyncException) {
             show(before.copy(problem = e.problem))
         }
     }
-
-    /** Whoever moved the data on the phone does not have to look for them here. */
-    private fun mayBeElsewhere(account: Account) = !isChosen && (account.folder == Sync.OWN_FOLDER || sync.status.problem == Problem.Moved)
 
     private suspend fun found(account: Account, hasData: Boolean) {
         // Only the password of the server had changed.

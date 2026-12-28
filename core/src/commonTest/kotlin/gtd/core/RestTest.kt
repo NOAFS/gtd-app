@@ -123,6 +123,45 @@ class RestTest {
         assertEquals(LocalDateTime(march(15), LocalTime(9, 0)), it.agenda.nextReminder(LocalDateTime(march(9), LocalTime(10, 0)), 4))
     }
 
+    private val minimum = DayChoice("${march(10)}", minimum = true)
+
+    @Test
+    fun `a minimum day pauses all but the essential as a rest of one day does`() {
+        val bill = Action("bill", "bill", start, due = march(10), visibleFrom = march(9), time = LocalTime(18, 0))
+        val some = arrayOf<Entity>(*things, bill, Action("shelf", "shelf", start), Action("tax", "tax", start, importance = Importance.ESSENTIAL))
+        val rest = of(*some, Settings(rests = mapOf(march(10) to Rest.ONLY_ESSENTIAL, march(11) to Rest.NONE)))
+        val day = of(*some, minimum)
+        for (it in listOf(rest, day)) {
+            assertEquals(listOf("exercise", "teeth") to listOf("bill", "mail", "read"), it.pending(10) to it.paused(10))
+            assertEquals(listOf("tax") to listOf("shelf"), it.agenda.next(march(10)).map { a -> a.id } to it.agenda.nextPaused(march(10)).map { a -> a.id })
+            assertEquals(emptyList(), it.agenda.reminders(LocalDateTime(march(10), LocalTime(17, 0)), LocalDateTime(march(10), LocalTime(19, 0)), 4))
+            assertEquals(emptyList(), it.paused(11))
+            assertEquals(listOf("shelf", "tax"), it.agenda.next(march(11)).map { a -> a.id }.sorted())
+        }
+        val done = day.with(listOf(done("read", 10)))
+        assertEquals(listOf("read") to listOf("bill", "mail"), done.agenda.today(march(10)).done.map { it.action.id } to done.paused(10))
+    }
+
+    @Test
+    fun `a minimum day takes nothing away and what waits comes back`() {
+        val gain = mapOf(start to Gain(coins = 5, penalty = true))
+        val on = Settings(penalties = true)
+        val bill = Action("bill", "bill", start, due = march(10), gains = gain)
+        assertEquals(0, Rewards(of(bill, on, minimum), march(12)).balance)
+        assertEquals(-5, Rewards(of(bill.copy(importance = Importance.ESSENTIAL), on, minimum), march(12)).balance)
+        val tuesdays = routine("a", Cadence.Weekdays(setOf(march(10).dayOfWeek))).copy(created = march(9), gains = mapOf(march(9) to gain.getValue(start)))
+        val it = of(tuesdays, on, minimum)
+        assertEquals(listOf("a") to listOf("a"), it.paused(10) to it.pending(11))
+        assertEquals(5, Rewards(it.with(listOf(done("a", 11, march(10)))), march(12)).balance)
+    }
+
+    @Test
+    fun `a week with a minimum day is not a miss`() {
+        val week = routine("a", Cadence.Quota(3, Period.WEEK)).copy(created = march(9), routine = mapOf(march(9) to Routine(Cadence.Quota(3, Period.WEEK))))
+        assertEquals(Consistency(0, 1, 0), of(week).went("a", today = 16))
+        assertEquals(Consistency(0, 0, 1), of(week, minimum).went("a", today = 16))
+    }
+
     @Test
     fun `other programs know what was chosen and what was done`() {
         val it = of(*things, rest(Rest.CHOSEN, "home", "work", "gone")).with(listOf(done("mail", 11)))

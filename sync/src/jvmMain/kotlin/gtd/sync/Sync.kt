@@ -163,6 +163,17 @@ class Sync(
         Result.failure(e)
     }
 
+    /**
+     * The folder with the data for whoever connects [account]: its own or, if it is not one that the person chose ([isChosen]),
+     * the one to which another device took them. Null if there are none.
+     */
+    fun folderWithData(account: Account, isChosen: Boolean): Result<String?> {
+        val hasData = hasData(account).getOrElse { return Result.failure(it) }
+        if (hasData) return Result.success(account.folder)
+        val mayBeElsewhere = !isChosen && (account.folder == OWN_FOLDER || status.problem == Problem.Moved)
+        return if (mayBeElsewhere) find(account) else Result.success(null)
+    }
+
     /** The folders inside [path], to choose where to keep the data. Without those that the app makes. */
     fun folders(account: Account, path: String): Result<List<String>> = try {
         val names = open(account.copy(folder = path)).list().orEmpty().filter { it.isFolder && !Epoch.isName(it.name) }.map { it.name }

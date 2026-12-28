@@ -385,6 +385,8 @@ class TodayTest : PhoneTest() {
             touch("Día mínimo")
             onNodeWithText("Importante").assertDoesNotExist()
             onNodeWithText("Meditar").assertExists()
+            touch("En pausa")
+            onNodeWithText("Importante").assertExists()
         }
     }
 
