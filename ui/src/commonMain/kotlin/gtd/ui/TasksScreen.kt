@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import gtd.sync.Problem
 
@@ -34,11 +35,15 @@ interface TasksControl {
 fun TasksScreen(ui: Ui) {
     val control = ui.platform.tasks ?: return
     val view = control.view
-    var hidden by remember(view.privateAreas) { mutableStateOf(view.privateAreas) }
-    var withNotes by remember(view.withNotes) { mutableStateOf(view.withNotes) }
+    // What is not saved yet has to survive the lock of the app.
+    var hidden by rememberSaveable(view.privateAreas) { mutableStateOf(view.privateAreas) }
+    var withNotes by rememberSaveable(view.withNotes) { mutableStateOf(view.withNotes) }
     val server = remember { ServerWork() }
     val isChanged = hidden != view.privateAreas || withNotes != view.withNotes
-    AskBeforeLosing(ui, isChanged && !server.isWorking, view.isOn)
+    AskBeforeLosing(ui, isChanged && !server.isWorking, view.isOn) {
+        hidden = view.privateAreas
+        withNotes = view.withNotes
+    }
 
     Page(ui, t("Tareas en Nextcloud", "Tasks in Nextcloud")) {
         SharingState(view.isOn)

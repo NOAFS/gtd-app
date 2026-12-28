@@ -6,6 +6,7 @@ import gtd.core.Action
 import gtd.core.Area
 import gtd.core.Cadence
 import gtd.core.DaySharing
+import gtd.core.DaysChoice
 import gtd.core.Entity
 import gtd.core.Period
 import gtd.core.Measure
@@ -24,6 +25,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -70,7 +72,8 @@ class SharedDaysTest {
     private val days = newDays()
 
     private fun newDays() = SharedDays(db, { account }, { ZoneId.of("UTC") }) { Folder(it.folder) }
-    private fun SharedDays.share(sharing: DaySharing, folder: String) = share(sharing, folder, SharedDays.DAYS, null)
+    private fun SharedDays.share(sharing: DaySharing, folder: String, days: Int = SharedDays.DAYS, publicHalf: String? = null) =
+        share(DaysChoice(sharing, folder, days, publicHalf != null), publicHalf?.let { DaysKey(it) })
     private fun save(vararg entities: Entity) = db.write { entities.forEach(::put) }
     private fun done(on: LocalDate, note: String = "") =
         db.write { add(Record(Database.newId(), "a", RecordType.DONE, on, 0, on, note = note)) }
@@ -86,7 +89,7 @@ class SharedDaysTest {
         assertNull(days.writtenAt)
         assertTrue(files.isEmpty() && folders.isEmpty())
         assertNull(days.share(DaySharing(), "/Urdimbre-días/"))
-        assertEquals("Urdimbre-días", days.folder)
+        assertEquals("Urdimbre-días", days.choice?.folder)
         assertEquals((16..23).map { "Urdimbre-días/2026-12-$it" }, names())
         assertTrue("\"complete\": false" in files.values.last())
     }
@@ -122,7 +125,7 @@ class SharedDaysTest {
         now += Duration.ofDays(1)
         newDays().update()
         assertEquals((22..24).map { "d/2026-12-$it" }, names())
-        assertEquals(3, days.days)
+        assertEquals(3, days.choice?.days)
     }
 
     private val crypto = AgeCrypto()
@@ -159,12 +162,57 @@ class SharedDaysTest {
     }
 
     @Test
+    fun `with a password the key is beside the files and goes with them`() {
+        fun keyWith(password: String): Pair<String, DaysKey> = crypto.newKey().let { it to DaysKey(crypto.publicHalf(it), crypto.lockKey(it, password)) }
+        fun keyIn(folder: String, password: String) = crypto.unlockKey(files.getValue("$folder/key.age").toByteArray(Charsets.ISO_8859_1), password)
+
+        // As someone of version 0.3.24, who keeps the key itself.
+        val old = crypto.newKey()
+        assertNull(days.share(DaySharing(), "d", 8, crypto.publicHalf(old)))
+        assertFalse(days.hasPassword)
+        assertNull(days.share(DaysChoice(DaySharing(withNotes = true), "d")))
+        assertTrue("Leer" in opened("d/2026-12-23.json.age", old))
+
+        val (first, locked) = keyWith("una")
+        assertNull(days.share(DaysChoice(folder = "d"), locked))
+        assertTrue(days.hasPassword)
+        assertEquals(9, files.size)
+        assertEquals(first, keyIn("d", "una"))
+        assertTrue("Leer" in opened("d/2026-12-23.json.age", first))
+
+        assertNull(days.share(DaysChoice(folder = "e/f")))
+        assertEquals(9 to first, files.keys.count { it.startsWith("e/f/") } to keyIn("e/f", "una"))
+        assertEquals(9, files.size)
+
+        val (second, other) = keyWith("otra")
+        failAfter = 0
+        assertEquals(Problem.Offline, days.share(DaysChoice(folder = "e/f"), other))
+        failAfter = Int.MAX_VALUE
+        assertNull(newDays().update())
+        assertEquals(9 to second, files.size to keyIn("e/f", "otra"))
+        assertTrue("Leer" in opened("e/f/2026-12-16.json.age", second))
+
+        assertNull(days.share(DaysChoice(folder = "e/f", isEncrypted = false)))
+        assertEquals(8, files.keys.count { it.endsWith(".json") })
+        assertEquals(8, files.size)
+    }
+
+    @Test
+    fun `what was chosen is remembered after turning it off`() {
+        assertNull(days.choice)
+        val choice = DaysChoice(DaySharing(setOf("x"), withMeasures = true, withNotes = true), "d/e", 12, isEncrypted = false)
+        days.share(choice)
+        assertNull(days.stop())
+        assertEquals(false to choice, newDays().let { it.isOn to it.choice })
+    }
+
+    @Test
     fun `a new key holds without a connection and the readable files go when there is one`() {
         days.share(DaySharing(), "d")
         val half = crypto.publicHalf(crypto.newKey())
         failAfter = 3
         assertEquals(Problem.Offline, days.share(DaySharing(), "d", 8, half))
-        assertEquals(half, days.publicHalf)
+        assertTrue(days.choice!!.isEncrypted)
         failAfter = Int.MAX_VALUE
         assertNull(newDays().update())
         assertEquals((16..23).map { "d/2026-12-$it.json.age" }, files.keys.toList())
@@ -198,7 +246,7 @@ class SharedDaysTest {
         assertNull(days.stop())
         assertEquals(setOf("d/mine.txt"), files.keys.toSet())
         assertEquals(setOf("d"), folders)
-        assertNull(days.sharing)
+        assertFalse(days.isOn)
     }
 
     @Test
@@ -214,7 +262,7 @@ class SharedDaysTest {
         assertEquals(5, writes)
         failAfter = 3
         assertEquals(Problem.Offline, days.stop())
-        assertNotNull(days.sharing)
+        assertTrue(days.isOn)
         failAfter = Int.MAX_VALUE
         assertNull(days.stop())
         assertTrue(files.isEmpty())
@@ -282,6 +330,6 @@ class SharedDaysTest {
         done(day)
         assertNull(days.update())
         assertEquals(0, writes)
-        assertNull(days.sharing)
+        assertFalse(days.isOn)
     }
 }

@@ -7,15 +7,25 @@ or any WebDAV server. Turn it on in only one phone: it includes what was marked 
 
 ## Encryption
 
-The files are encrypted with a key that is only for them, unless that is turned off. The app creates it, shows
-it **once** to be put in the other program, and keeps only its public half, which opens nothing. So whoever
-takes the key from that program can read these files, but none of the other data. If the key is lost,
-create another one in the same screen: the files are written again.
+The files are encrypted with a password that is only for them, unless that is turned off. The person writes it, or
+takes the one that the app suggests, and puts it in the other program too. The app does not keep it. So whoever takes it from
+that program can read these files, but none of the other data. If it is lost, set another one in the same screen: the files
+are written again.
 
 They are called `2026-03-04.json.age` and are in the [age](https://age-encryption.org) format, with a
-[post-quantum key](sync.md#post-quantum-encryption). They open with the `age` command, 1.3 or later, or with a library for it:
+[post-quantum key](sync.md#post-quantum-encryption). That key is beside them, in `key.age`, encrypted with the password. They open with the
+`age` command, 1.3 or later, or with a library for it:
 
+    age -d -o key.txt key.age
     age -d -i key.txt 2026-03-04.json.age
+
+The first one asks for the password. A program can give it with `age -d -j batchpass key.age` and the password in `AGE_PASSPHRASE`.
+The key is another one each time the password changes.
+
+Whoever gets the files can try passwords for as long as they like, as with the synchronised data. So it has to have at least
+12 characters, and the app refuses the one of the synchronised data, because the other program keeps it.
+
+Version 0.3.24 had no password: it showed the key once, and there is no `key.age`. It goes on like that until a password is set.
 
 The server still sees which days there are, how big their files are and when they change.
 
@@ -37,7 +47,8 @@ into the account, can read them. Until version 0.3.23 they were always like that
 
 ## The files
 
-They are called `2026-03-04.json`, with `.age` at the end if they are encrypted, and are in the chosen folder, which cannot be the encrypted one.
+They are called `2026-03-04.json`, with `.age` at the end if they are encrypted, and are in the chosen folder, which can be inside others and
+cannot be in the encrypted one. If it is changed, the files go to the new one and leave the old one: tell the program that reads them.
 Use a folder only for this: a file there with one of those names would be replaced.
 
 They are brought up to date each time the app synchronises. Those that are there are written again if

@@ -261,14 +261,12 @@ try:
     tap("^Record for other programs$")
     scroll_to("^Share encrypted$")
     tap("^Share encrypted$")
-    key = find("^AGE-SECRET-KEY-PQ-1").get("text")
-    tap("^I have kept it$")
+    tap("^Suggest one$")
+    tap("^Use this one$")
     scroll_to("^Stop sharing and delete the files$")
     written = sorted(days.iterdir())
-    if len(written) != 8 or not all(f.name.endswith(".json.age") and f.read_bytes().startswith(b"age-encryption.org/v1\n") for f in written):
+    if len(written) != 9 or written[-1].name != "key.age" or not all(f.name.endswith(".age") and f.read_bytes().startswith(b"age-encryption.org/v1\n") for f in written):
         fail(f"the files of the days are {written}")
-    if not key.removeprefix("AGE-SECRET-KEY-PQ-1").isalnum():
-        fail("the key of the days is not whole")
     tap("^Stop sharing and delete the files$")
     for _ in range(30):
         if not days.exists():

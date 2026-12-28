@@ -48,11 +48,11 @@ internal fun saveChangesText() = t("Guardar los cambios", "Save the changes")
 
 /** Whoever goes back with what is shared changed, but not saved, is asked first. */
 @Composable
-internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, isOn: Boolean, share: String = shareText()) =
-    if (isOn) AskBeforeLosing(ui, isChanged, saveChangesText())
+internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, isOn: Boolean, share: String = shareText(), onLeave: () -> Unit = {}) =
+    if (isOn) AskBeforeLosing(ui, isChanged, saveChangesText(), onLeave)
     else AskBeforeLosing(
         ui, isChanged, t("Sigue apagado", "It is still off"),
-        t("No se comparte nada hasta que pulses «$share», al final de la pantalla.", "Nothing is shared until you touch “$share”, at the end of the screen."),
+        t("No se comparte nada hasta que pulses «$share», al final de la pantalla.", "Nothing is shared until you touch “$share”, at the end of the screen."), onLeave,
     )
 
 /** Who will be able to read it. It stands out, because it is the price of turning this on. */

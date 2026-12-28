@@ -20,6 +20,10 @@ data class DaySharing(
     val withReasons: Boolean = false,
 )
 
+/** How the person wants the files of the days: in which [folder] of the server, how many of them with today, and what for whom. */
+@Serializable
+data class DaysChoice(val sharing: DaySharing = DaySharing(), val folder: String, val days: Int = 8, val isEncrypted: Boolean = true)
+
 /**
  * What a day was like, for other programs to read. Its format is explained in docs/days.md: names
  * and meanings must not change, but new ones can be added.

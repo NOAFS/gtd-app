@@ -220,9 +220,14 @@ internal fun insideOf(path: String, own: String = "Urdimbre") =
 /**
  * Walks through the folders of the server, from the one that contains [now]. What is kept goes [insideOf] the chosen one,
  * in a folder called [own]. With [apartFrom], neither in that other folder nor inside it. See [isApart].
+ * [onWrite] is for whoever prefers to write the path.
  */
 @Composable
-internal fun FolderDialog(control: SyncControl, now: String, onClose: () -> Unit, own: String = "Urdimbre", apartFrom: String? = null, onChoose: (String) -> Unit) {
+internal fun FolderDialog(
+    control: SyncControl, now: String, onClose: () -> Unit,
+    own: String = "Urdimbre", apartFrom: String? = null, onWrite: (() -> Unit)? = null,
+    onChoose: (String) -> Unit,
+) {
     var path by remember { mutableStateOf(parentOf(now)) }
     val isAllowed = apartFrom == null || isApart(insideOf(path, own), apartFrom)
     var attempt by remember { mutableStateOf(0) }
@@ -253,6 +258,7 @@ internal fun FolderDialog(control: SyncControl, now: String, onClose: () -> Unit
                 if (inside == null && problem == null) WorkingBar()
                 if (inside?.isEmpty() == true) Hint(t("No hay más carpetas dentro.", "There are no more folders inside."))
                 for (name in inside.orEmpty()) OptionRow(name) { path = listOf(path, name).filter { it.isNotEmpty() }.joinToString("/") }
+                onWrite?.let { TextButton(it) { Text(t("Escribir la ruta", "Write the path")) } }
             }
         },
         confirmButton = { TextButton({ onChoose(path) }, enabled = folders != null && isAllowed) { Text(t("Elegir esta", "Choose this one")) } },

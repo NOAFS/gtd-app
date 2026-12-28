@@ -4,7 +4,9 @@ package gtd.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.SemanticsActions
@@ -28,10 +30,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import gtd.core.Action
 import gtd.core.Area
 import gtd.core.Attribute
 import gtd.core.DaySharing
+import gtd.core.DaysChoice
 import gtd.core.Gain
 import gtd.core.GameHero
 import gtd.core.GameState
@@ -370,20 +375,22 @@ class SettingsTest : PhoneTest() {
         }
     }
 
+    private class FakeDays(view: DaysView) : DaysControl {
+        override var view by mutableStateOf(view)
+        val used = ArrayList<String?>()
+        override fun suggestPassword() = "seis palabras que nadie va a adivinar"
+        override fun isAcceptable(password: String) = password.length >= 12
+        override suspend fun share(choice: DaysChoice, password: String?): Problem? {
+            used += password
+            view = view.copy(isOn = true, choice = choice, hasPassword = choice.isEncrypted && (password != null || view.hasPassword))
+            return null
+        }
+        override suspend fun stop(): Problem? = Problem.Offline
+    }
+
     @Test fun daysAreLeftForOtherProgramsOnlyAfterTheWarning() {
         sample()
-        val days = object : DaysControl {
-            override var view by mutableStateOf(DaysView(isPossible = true))
-            var keys = 0
-            var used: String? = null
-            override suspend fun newKey() = "KEY-${++keys}"
-            override suspend fun share(sharing: DaySharing, folder: String, days: Int, encryption: DaysEncryption): Problem? {
-                if (encryption is DaysEncryption.NewKey) used = encryption.key
-                view = view.copy(sharing = sharing, folder = folder, days = days, isEncrypted = encryption != DaysEncryption.None)
-                return null
-            }
-            override suspend fun stop(): Problem? = Problem.Offline
-        }
+        val days = FakeDays(DaysView(isPossible = true))
         var copied = ""
         phone(platform = object : Platform.Bare() {
             override val days = days
@@ -414,24 +421,28 @@ class SettingsTest : PhoneTest() {
             onNode(hasSetTextAction()).performTextReplacement("10")
             touch("Aceptar")
             onNodeWithText("Compartir cifrado").performScrollTo().performClick()
-            touch("Copiar la clave")
-            shot("days-key")
+            onNodeWithText("Usar esta").assertIsNotEnabled()
+            touch("Sugerir una")
+            touch("Copiar")
+            shot("days-password")
             touch("Cancelar")
-            runOnIdle { assertEquals("KEY-1" to null, copied to days.view.sharing) }
+            runOnIdle { assertEquals("seis palabras que nadie va a adivinar" to false, copied to days.view.isOn) }
             onNodeWithText("Cifrar los archivos").performScrollTo().performClick()
             onNodeWithText("no van cifrados", substring = true).assertExists()
             shot("days-plain")
             onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
-            val sharing = DaySharing(setOf("salud"), withMeasures = true)
-            runOnIdle { assertEquals(DaysView(true, sharing, "Datos/días", days = 10), days.view) }
+            val choice = DaysChoice(DaySharing(setOf("salud"), withMeasures = true), "Datos/días", 10, isEncrypted = false)
+            runOnIdle { assertEquals(DaysView(true, true, choice), days.view) }
             onNodeWithText("Cifrar los archivos").performScrollTo().performClick()
             onNodeWithText("Guardar los cambios").performScrollTo().performClick()
-            touch("Ya la he guardado")
-            runOnIdle { assertEquals(DaysView(true, sharing, "Datos/días", days = 10, isEncrypted = true) to "KEY-1", days.view to days.used) }
-            onNodeWithText("Crear otra clave").performScrollTo().performClick()
-            touch("Ya la he guardado")
-            runOnIdle { assertEquals("KEY-2", days.used) }
+            onNode(hasSetTextAction()).performTextReplacement("una que es mía")
+            touch("Usar esta")
+            runOnIdle { assertEquals(DaysView(true, true, choice.copy(isEncrypted = true), hasPassword = true) to "una que es mía", days.view to days.used.last()) }
             onNodeWithText("Guardar los cambios").assertDoesNotExist()
+            onNodeWithText("Cambiar la contraseña").performScrollTo().performClick()
+            onNode(hasSetTextAction()).performTextReplacement("otra distinta mía")
+            touch("Usar esta")
+            runOnIdle { assertEquals("otra distinta mía", days.used.last()) }
             runOnIdle { days.view = days.view.copy(written = 1_773_219_600_000) }
             onNodeWithText("Encendido").performScrollTo()
             onNodeWithText("Último archivo escrito", substring = true).assertExists()
@@ -446,6 +457,73 @@ class SettingsTest : PhoneTest() {
             onNodeWithText("Registro para otros programas").performScrollTo().performClick()
             onNodeWithText("Dejar de compartir y borrar los archivos").performScrollTo().performClick()
             onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()
+        }
+    }
+
+    @Test fun theFolderOfTheDaysIsChosenAmongThoseOfTheServer() {
+        val sync = FakeSync(folderHasData = true)
+        sync.view = SyncView(place = "ana", folder = "Datos")
+        val days = FakeDays(DaysView(isPossible = true, isOn = true, choice = DaysChoice(folder = "Urdimbre-días", isEncrypted = false)))
+        phone(platform = object : Platform.Bare() {
+            override val sync = sync
+            override val days = days
+        }) {
+            runOnIdle { nav.open(Route.Days) }
+            touch("Carpeta")
+            onNodeWithText("Estará en: Urdimbre-días").assertExists()
+            touch("Datos")
+            onNodeWithText("Aquí están los datos sincronizados", substring = true).assertExists()
+            onNodeWithText("Elegir esta").assertIsNotEnabled()
+            touch("↑ Subir un nivel")
+            touch("Fotos")
+            onNodeWithText("Estará en: Fotos / Urdimbre-días").assertExists()
+            shot("days-folder")
+            touch("Elegir esta")
+            onNodeWithText("Los archivos irán ahí", substring = true).assertExists()
+            shot("days-moving")
+            onNodeWithText("Guardar los cambios").performScrollTo().performClick()
+            runOnIdle { assertEquals("Fotos/Urdimbre-días", days.view.choice?.folder) }
+            onNodeWithText("Los archivos irán ahí", substring = true).assertDoesNotExist()
+            onNodeWithText("Carpeta").performScrollTo().performClick()
+            touch("Escribir la ruta")
+            onNode(hasSetTextAction()).performTextReplacement("Fotos/Resumen/días")
+            touch("Aceptar")
+            onNodeWithText("Guardar los cambios").performScrollTo().performClick()
+            runOnIdle { assertEquals("Fotos/Resumen/días", days.view.choice?.folder) }
+            // The password of the data is not for another program to keep.
+            runOnIdle { sync.used += "la de mis datos cifrados" }
+            onNodeWithText("Cifrar los archivos").performScrollTo().performClick()
+            onNodeWithText("Guardar los cambios").performScrollTo().performClick()
+            onNode(hasSetTextAction()).performTextReplacement("la de mis datos cifrados")
+            touch("Usar esta")
+            onNodeWithText("Es la de tus datos cifrados", substring = true).assertExists()
+            shot("days-password-refused")
+            runOnIdle { assertEquals(false, days.view.choice?.isEncrypted) }
+        }
+    }
+
+    /** As the lock does when the app comes back: one leaves to put the password in the other program. */
+    @Test fun whatIsChosenForTheDaysSurvivesTheLock() {
+        val days = FakeDays(DaysView(isPossible = true))
+        var isClosed by mutableStateOf(false)
+        val platform = object : Platform.Bare() { override val days = days }
+        runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f)) {
+            store = AppStore(db) { time }
+            nav = Navigator()
+            setContent {
+                val saved = rememberSaveableStateHolder()
+                if (!isClosed) saved.SaveableStateProvider("app") { AppTheme(Look.LIGHT, store.accent) { App(store, nav, platform) } }
+            }
+            runOnIdle { nav.open(Route.Days) }
+            touch("Lo que anotas con números")
+            onNodeWithText("Las notas al marcar algo").performScrollTo().performClick()
+            onNodeWithText("Compartir cifrado").performScrollTo().performClick()
+            runOnIdle { isClosed = true }
+            waitForIdle()
+            runOnIdle { isClosed = false }
+            touch("Sugerir una")
+            touch("Usar esta")
+            runOnIdle { assertEquals(DaysChoice(DaySharing(withMeasures = true, withNotes = true), "Urdimbre-días"), days.view.choice) }
         }
     }
 

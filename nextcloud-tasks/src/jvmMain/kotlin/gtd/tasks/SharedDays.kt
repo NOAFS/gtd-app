@@ -2,6 +2,7 @@
 package gtd.tasks
 
 import gtd.core.DaySharing
+import gtd.core.DaysChoice
 import gtd.core.reportOf
 import gtd.data.Database
 import gtd.sync.Account
@@ -12,10 +13,17 @@ import gtd.sync.UPLOADING
 import gtd.sync.WebDavFolder
 import gtd.sync.isApart
 import java.time.ZoneId
+import java.util.Base64
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
+
+/**
+ * What encrypts the files: the [publicHalf] of a key, which opens nothing, and the whole key [locked] with the
+ * password of the person. Without the latter, as in version 0.3.24, the person keeps the key itself.
+ */
+class DaysKey(val publicHalf: String, val locked: ByteArray? = null)
 
 /**
  * Leaves one file for each day in a folder of the server, for other programs to read. They are
@@ -43,10 +51,19 @@ class SharedDays(
         val days: Int = DAYS,
         /** The public half of the key of the files, which opens nothing. Null if they are not encrypted. */
         val publicHalf: String? = null,
+        /** The whole key, encrypted with the password that only the person has, in base 64. It goes beside the files. */
+        val locked: String? = null,
+        val isKeyThere: Boolean = false,
         /** Files with an earlier key, or without any, that may be there until the server is reached. */
         val outdated: Set<String> = emptySet(),
     ) {
         fun nameOf(day: String) = if (publicHalf == null) "$day.json" else "$day.json.age"
+
+        /** Everything that may be in the server, except [outdated]. */
+        fun names(): List<String> {
+            val halfway = written.filterValues { it == "" }.keys.map(::nameOf) + listOfNotNull(KEY_FILE.takeIf { locked != null && !isKeyThere })
+            return written.keys.map(::nameOf) + listOfNotNull(KEY_FILE.takeIf { locked != null }) + halfway.map { it + UPLOADING }
+        }
     }
 
     private val crypto = AgeCrypto()
@@ -55,9 +72,13 @@ class SharedDays(
 
     val isPossible: Boolean get() = account() != null
 
-    /** Null when it is off. */
-    val sharing: DaySharing? get() = load()?.sharing
-    val folder: String? get() = load()?.folder
+    val isOn: Boolean get() = load() != null
+
+    /** What is in use or, when it is off, the last that was, so that nobody has to choose it again. Null if there was none. */
+    val choice: DaysChoice? get() = load()?.let { DaysChoice(it.sharing, it.folder, it.days, it.publicHalf != null) } ?: db.remembered(LAST)
+
+    /** Whether the files open with a password of the person, and not with a key that the app showed. */
+    val hasPassword: Boolean get() = load()?.locked != null
 
     /** What was wrong the last time, or null if nothing. */
     val problem: Problem? get() = load()?.problem
@@ -65,28 +86,26 @@ class SharedDays(
     /** When the last file was written, in milliseconds. Null if none was, or if an older version did it. */
     val writtenAt: Long? get() = load()?.writtenAt
 
-    /** How many days are there, with today. */
-    val days: Int get() = load()?.days ?: DAYS
-
-    /** Null when it is off, or if the files are not encrypted. */
-    val publicHalf: String? get() = load()?.publicHalf
-
     /**
-     * Turns it on, or changes what is shared, where, for how many days or how it is encrypted: for
-     * whoever has the key of [publicHalf], or not at all if it is null. What was there and is no longer wanted is deleted.
+     * Turns it on, or changes what is shared, where, for how many days or how it is encrypted. Without a [newKey] it goes
+     * on with the present one. What was there and is no longer wanted is deleted.
      */
-    fun share(sharing: DaySharing, folder: String, days: Int, publicHalf: String?): Problem? = synchronized(lock) {
+    fun share(choice: DaysChoice, newKey: DaysKey? = null): Problem? = synchronized(lock) {
+        val sharing = choice.sharing
+        val days = choice.days
         require(days in DAYS_ALLOWED)
         val server = account() ?: return Problem.NothingToJoin
-        if (!isApart(folder, server.folder)) return Problem.NotWebDav
-        val clean = pathOf(folder).joinToString("/")
+        if (!isApart(choice.folder, server.folder)) return Problem.NotWebDav
+        val clean = pathOf(choice.folder).joinToString("/")
         val before = load()?.takeIf { it.place == placeOf(server) }
-        if (before != null && before.folder != clean) stop()?.let { return it }
+        // If there were no key, they would leave without encryption and nobody would know.
+        val publicHalf = if (choice.isEncrypted) checkNotNull(newKey?.publicHalf ?: before?.publicHalf) else null
+        val locked = if (publicHalf == null) null else if (newKey == null) before?.locked else newKey.locked?.let(Base64.getEncoder()::encodeToString)
+        if (before != null && before.folder != clean) removeAll(server, before)?.let { return it }
         if (before != null && before.folder == clean) {
             if (before.publicHalf != publicHalf) {
-                // It holds even without a connection: the person has already kept the new key.
-                val there = before.written.flatMap { (day, digest) -> before.nameOf(day).let { if (digest == "") listOf(it, it + UPLOADING) else listOf(it) } }
-                save(before.copy(written = emptyMap(), outdated = before.outdated + there))
+                // It holds even without a connection: the person already has the new key.
+                save(before.copy(written = emptyMap(), isKeyThere = false, outdated = before.outdated + before.names()))
             } else if (before.sharing != sharing) {
                 // Those that are not written again may hold something that is no longer shared.
                 val kept = recentDays(days).mapTo(HashSet()) { it.toString() }
@@ -94,7 +113,8 @@ class SharedDays(
             }
         }
         val now = if (before?.folder == clean) load() else null
-        save((now ?: State(sharing, clean, placeOf(server))).copy(sharing = sharing, days = days, publicHalf = publicHalf))
+        save((now ?: State(sharing, clean, placeOf(server))).copy(sharing = sharing, days = days, publicHalf = publicHalf, locked = locked))
+        db.remember(LAST, choice.copy(folder = clean))
         update()
     }
 
@@ -102,14 +122,16 @@ class SharedDays(
     fun stop(): Problem? = synchronized(lock) {
         val state = load() ?: return null
         val server = account()?.takeIf { placeOf(it) == state.place }
-        val problem = if (server == null) null else trying {
-            val there = open(server.copy(folder = state.folder))
-            delete(there, state.written.keys)
-            state.outdated.forEach(there::delete)
-            there.deleteIfEmpty()
-        }
+        val problem = if (server == null) null else removeAll(server, state)
         if (problem == null) forget()
         problem
+    }
+
+    private fun removeAll(server: Account, state: State): Problem? = trying {
+        val there = open(server.copy(folder = state.folder))
+        delete(there, state.written.keys)
+        ((load() ?: state).names() + state.outdated).forEach(there::delete)
+        there.deleteIfEmpty()
     }
 
     /** Turns it off, and leaves the files where they are. */
@@ -138,7 +160,12 @@ class SharedDays(
             val text = db.snapshot.reportOf(day, today, state.sharing).text()
             Triple("$day", text, digest(text)).takeIf { it.third != state.written["$day"] }
         }
-        if (changed.isNotEmpty()) there.makeFolder()
+        val key = state.locked?.takeIf { !state.isKeyThere }
+        if (changed.isNotEmpty() || key != null) there.makeFolder()
+        if (key != null) {
+            there.replace(KEY_FILE, Base64.getDecoder().decode(key))
+            load()?.let { save(it.copy(isKeyThere = true)) }
+        }
         for ((day, text, digest) in changed) {
             load()?.let { save(it.copy(written = it.written + (day to ""))) }
             there.replace(state.nameOf(day), text.encodeToByteArray().let { if (state.publicHalf == null) it else crypto.sealFor(state.publicHalf, it) })
@@ -146,6 +173,7 @@ class SharedDays(
         }
         delete(there, load()?.written.orEmpty().keys - recent.mapTo(HashSet()) { it.toString() })
         val rewritten = recent.mapTo(HashSet()) { state.nameOf("$it") }
+        if (state.locked != null) rewritten += KEY_FILE
         for (name in state.outdated) {
             if (name !in rewritten) there.delete(name)
             load()?.let { save(it.copy(outdated = it.outdated - name)) }
@@ -172,6 +200,10 @@ class SharedDays(
 
     companion object {
         private const val KEY = "sharedDays"
+        private const val LAST = "sharedDaysLast"
+
+        /** The key of the files, encrypted with the password. */
+        const val KEY_FILE = "key.age"
 
         /** Today and a whole week that has ended. */
         const val DAYS = 8

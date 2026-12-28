@@ -285,7 +285,7 @@ private fun DataSettings(ui: Ui) {
         if (ui.platform.sync != null) OptionRow(t("Sincronización", "Synchronisation")) { ui.nav.open(Route.Sync) }
         fun state(isOn: Boolean) = if (isOn) t("Encendido", "On") else t("Apagado", "Off")
         ui.platform.tasks?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Tareas en Nextcloud", "Tasks in Nextcloud"), state(it.isOn)) { ui.nav.open(Route.Tasks) } }
-        ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.sharing != null)) { ui.nav.open(Route.Days) } }
+        ui.platform.days?.view?.takeIf { it.isPossible }?.let { OptionRow(t("Registro para otros programas", "Record for other programs"), state(it.isOn)) { ui.nav.open(Route.Days) } }
 
         ui.platform.copies?.let { copies ->
             GroupHeader(t("Copias", "Copies"), null)
