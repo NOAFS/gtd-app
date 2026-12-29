@@ -36,11 +36,12 @@ internal fun DateHeader(ui: Ui) {
     var isDayAsked by remember { mutableStateOf(false) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            MenuButton(ui)
             Column(
                 Modifier.weight(1f)
                     .clickable(role = Role.Button, onClickLabel = goToDateText()) { isDayAsked = true }
-                    .heightIn(min = 48.dp).padding(start = 20.dp),
+                    .heightIn(min = 48.dp).padding(start = 4.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 val date = longDate(day)
@@ -57,16 +58,6 @@ internal fun DateHeader(ui: Ui) {
                 { ui.goTo(day.plus(1, DateTimeUnit.DAY)) },
                 { isDayAsked = true },
             ) { ForwardIcon() }
-            MoreMenu {
-                Item(goToDateText()) { isDayAsked = true }
-                Item(
-                    if (store.isMinimumDay) t("Volver al día normal", "Back to a normal day")
-                    else t("Día mínimo", "Minimum day"),
-                ) { store.setMinimumDay(!store.isMinimumDay) }
-                if (store.resting == null) Item(t("Descansar hasta…", "Rest until…")) { isRestAsked = true }
-                Item(t("Buscar", "Search")) { ui.nav.open(Route.Search) }
-                Item(t("Ajustes", "Settings")) { ui.nav.open(Route.Settings) }
-            }
         }
         if (isDayAsked) DateDialog(day, onClose = { isDayAsked = false }, onPick = ui::goTo)
         if (isRestAsked) RestDialog(ui) { isRestAsked = false }

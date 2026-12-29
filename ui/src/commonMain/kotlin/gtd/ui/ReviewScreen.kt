@@ -46,7 +46,7 @@ fun ReviewScreen(ui: Ui) {
     val review = remember(store.data, store.today) { store.review }
     val plan = store.plan(review.currentWeek)
     Blocks(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
-        ScreenTitle(nameOf(Tab.REVIEW))
+        TabTitle(ui, Tab.REVIEW)
         // The month and the year go on from the weekly review, so they are offered once it is done.
         val wider = listOf(Horizon.MONTH, Horizon.YEAR).firstOrNull(review::isDue)
         if (!review.isDone && review.isLate && !review.isDue(Horizon.WEEK)) {

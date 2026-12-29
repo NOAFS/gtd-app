@@ -1075,9 +1075,9 @@ class SettingsTest : PhoneTest() {
             put(Goal("g", "Dormir mejor", start, "salud"))
         }
         for (look in listOf(Look.LIGHT, Look.DARK, Look.BLACK, Look.INK)) {
-            for ((name, route) in listOf("today" to null, "place" to Route.ShowPlace("salud"), "settings" to Route.Settings, "features" to Route.SettingsOf(SettingsPart.FEATURES), "areas" to Tab.AREAS)) {
+            for ((name, route) in listOf("today" to null, "place" to Route.ShowPlace("salud"), "settings" to Route.Settings, "features" to Route.SettingsOf(SettingsPart.FEATURES), "areas" to Route.Areas)) {
                 phone(look = look) {
-                    runOnIdle { if (route is Route) nav.open(route) else if (route is Tab) nav.open(route) }
+                    runOnIdle { route?.let(nav::open) }
                     waitForIdle()
                     shot("blocks-$name-$look")
                 }
@@ -1116,7 +1116,7 @@ class SettingsTest : PhoneTest() {
         sample()
         db.write { put(Goal("g", "Tocar la guitarra", start, "salud")) }
         phone {
-            touch("Áreas")
+            openAreas()
             onNodeWithText("Tocar la guitarra").assertExists()
             runOnIdle { nav.open(Route.SettingsOf(SettingsPart.FEATURES)) }
             onNodeWithText("Objetivos").performScrollTo().performClick()
@@ -1129,7 +1129,7 @@ class SettingsTest : PhoneTest() {
             touch("Aceptar")
             waitForIdle()
             shot("settings-names")
-            runOnIdle { nav.open(Tab.AREAS) }
+            runOnIdle { nav.open(Route.Areas) }
             onNodeWithText("Tocar la guitarra").assertDoesNotExist()
             runOnIdle { nav.open(Tab.TODAY) }
             onNodeWithText("Sin falta").assertExists()

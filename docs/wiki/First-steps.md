@@ -25,15 +25,17 @@ another app. If you already have something similar, it appears below.
 Everything goes to the **Inbox**, inside **Next**. What has a date appears in **Today** on its day as well, and you can accept it as it is. When you have a moment, touch each note and say what it is: an
 action, a project, a goal, something for someday, or nothing at all.
 
-## The five tabs
+## The four tabs and the menu
 
 | Tab | What it has |
 | --- | --- |
 | **Today** | What it is time for |
 | **Calendar** | The month, with what has a date and, if you want, the appointments of the phone. Going down the list leaves only the week |
 | **Next** | What can be done now and has no day. It can be grouped, and filtered by the time you have, the place or the tags |
-| **Areas** | Everything, in its place: areas, projects and goals |
 | **Review** | The weekly review, the outcomes you want and the statistics |
+
+The menu at the top left has your **areas**, the search, the rests and the settings. Touch an area to see what is in it, or the title **Areas** to see everything in its
+place, with projects and goals.
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/group.png" alt="Next, grouped by area" width="260">
 

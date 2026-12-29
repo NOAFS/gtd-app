@@ -1,1 +1,2 @@
 • Calendario: un botón para mostrar u ocultar las tareas, y así ver solo las citas.
+• Las áreas pasan a un menú que se abre arriba a la izquierda, con el buscador, los descansos y los ajustes.

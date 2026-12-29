@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-enum class Tab { TODAY, CALENDAR, NEXT, AREAS, REVIEW }
+enum class Tab { TODAY, CALENDAR, NEXT, REVIEW }
 
 @Serializable
 enum class SettingsPart { PLANNING, LOOK, FEATURES, DATA, ABOUT }
@@ -20,6 +20,7 @@ enum class SettingsPart { PLANNING, LOOK, FEATURES, DATA, ABOUT }
 sealed interface Route {
     @Serializable data class Capture(val fromOutside: Boolean = false) : Route
     @Serializable data object Inbox : Route
+    @Serializable data object Areas : Route
     /** The note with this [id], or all of them one after another. */
     @Serializable data class Clarify(val id: String? = null) : Route
     @Serializable data class EditAction(val id: String) : Route
@@ -74,7 +75,10 @@ class Navigator {
     val route: Route? get() = place.stack.lastOrNull()
     /** The day chosen in the calendar, or null for the present one, which is where it always begins. */
     val calendarDay: LocalDate? get() = place.calendarDay
-    val canGoBack: Boolean get() = place.stack.isNotEmpty() || place.tab != Tab.TODAY || backToPresent != null
+    val canGoBack: Boolean get() = isMenuOpen || place.stack.isNotEmpty() || place.tab != Tab.TODAY || backToPresent != null
+
+    /** Whether the menu covers a part of the tab. Going anywhere closes it. */
+    var isMenuOpen by mutableStateOf(false)
 
     /** Set by Today while it shows an earlier day: from there one goes back to the present one before leaving the app. */
     var backToPresent by mutableStateOf<(() -> Unit)?>(null)
@@ -89,6 +93,7 @@ class Navigator {
     var askBeforeLeaving: (() -> Unit)? = null
 
     fun open(route: Route) {
+        isMenuOpen = false
         if (route != this.route) place = place.copy(stack = place.stack + route)
     }
 
@@ -102,6 +107,7 @@ class Navigator {
     }
 
     fun open(tab: Tab) {
+        isMenuOpen = false
         place = Place(tab)
     }
 
@@ -110,10 +116,11 @@ class Navigator {
      * way does not pile up. What is being changed and has not been saved stays in front.
      */
     fun openOverToday(route: Route) {
+        isMenuOpen = false
         if (askBeforeLeaving == null) place = Place(stack = listOf(route))
     }
 
-    fun back() = askBeforeLeaving?.invoke() ?: leave()
+    fun back() = if (isMenuOpen) isMenuOpen = false else askBeforeLeaving?.invoke() ?: leave()
 
     /** Goes back without asking, when the changes are saved or the person gives them up. */
     fun leave() {

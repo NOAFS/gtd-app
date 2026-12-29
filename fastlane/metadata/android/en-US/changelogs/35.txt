@@ -1,1 +1,2 @@
 • Calendar: a button to show or hide the tasks, to see only the appointments.
+• The areas move to a menu that opens at the top left, with the search, the rests and the settings.

@@ -65,7 +65,7 @@ for task in Swim Walk; do
 done
 "$adb" shell input keyevent KEYCODE_BACK
 sleep 1
-shows opened-back 'Areas'
+shows opened-back 'Review'
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows widget 'Complete Walk'
 touch_text widget 'Complete Walk'

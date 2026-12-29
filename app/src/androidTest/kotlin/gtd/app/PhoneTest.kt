@@ -182,13 +182,19 @@ class PhoneTest {
     }
 
     @Test fun backGoesOneStepUp() = open().use {
-        compose.onNodeWithText("Areas").performClick()
+        compose.onNodeWithText("Review").performClick()
         compose.onNodeWithContentDescription("Capture").performClick()
         // As anywhere in Android, if the keyboard is open the first one only closes it.
         Espresso.pressBack()
         if (compose.onAllNodesWithContentDescription("Capture").fetchSemanticsNodes().isEmpty()) Espresso.pressBack()
         compose.onNodeWithContentDescription("Capture").assertExists()
+        compose.onNodeWithText("Meditate").assertDoesNotExist()
+        // The menu closes before leaving the tab.
+        compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("New area").assertExists()
+        Espresso.pressBack()
+        compose.onNodeWithText("New area").assertDoesNotExist()
+        compose.onNodeWithText("Meditate").assertDoesNotExist()
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         // From an earlier day, to the present one and not out of the app.
@@ -213,6 +219,7 @@ class PhoneTest {
         val actions = names.map { name -> store.newAction(name).copy(tags = mapOf(tag to true)) }
         onMain { store.save(Tag(tag, "t_home"), *actions.toTypedArray()) }
         fun places() = compose.runOnIdle { actions.map { store.data.actions.getValue(it.id).place } }
+        compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Areas").performClick()
         compose.onNodeWithText("No place").performClick()
         compose.onNodeWithText("Move several at once").performClick()

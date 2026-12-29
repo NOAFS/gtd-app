@@ -16,7 +16,7 @@ Se pone al día cinco segundos después de cada cambio. Esto viene encendido, y 
 | Ctrl+N | Apuntar algo |
 | Ctrl+Intro | Guardar lo apuntado |
 | Ctrl+F | Buscar |
-| Ctrl+1 a Ctrl+5 | Cambiar de pestaña |
+| Ctrl+1 a Ctrl+4 | Cambiar de pestaña |
 | Esc | Volver atrás |
 
 ## Tareas en Nextcloud

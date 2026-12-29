@@ -192,9 +192,10 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
 
     Column(Modifier.fillMaxSize().nestedScroll(folding)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            MenuButton(ui)
             Text(
                 monthName(day.month.number).replaceFirstChar { it.uppercase() } + if (day.year == today.year) "" else " ${day.year}",
-                Modifier.weight(1f).padding(start = 20.dp).semantics { heading() },
+                Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
             )
             if (day != today) QuietButton(nameOf(Tab.TODAY)) { ui.nav.showInCalendar(null) }

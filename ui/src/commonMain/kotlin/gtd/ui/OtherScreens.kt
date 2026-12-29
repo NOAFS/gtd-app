@@ -284,7 +284,7 @@ fun ExampleAreasScreen(ui: Ui) = Page(ui, t("Áreas de ejemplo", "Example areas"
         val first = store.data.areas.values.orderAfter { it.order }
         val areas = missing.filter { it in chosen }.mapIndexed { i, name -> Area(Database.newId(), name, order = first + i) }
         val undo = store.save(*areas.toTypedArray())
-        ui.nav.open(Tab.AREAS)
+        ui.nav.openOverToday(Route.Areas)
         ui.offerUndo(t("Áreas añadidas", "Areas added"), undo)
     }
     QuietButton(t("Ahora no", "Not now")) { ui.nav.back() }

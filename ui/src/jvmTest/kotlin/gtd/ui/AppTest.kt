@@ -81,7 +81,7 @@ class AppTest : PhoneTest() {
             put(Action("c", "De un área borrada", start, place = "gone"))
         }
         phone {
-            touch("Áreas")
+            openAreas()
             touch("Sin sitio")
             onNodeWithText("Aprender a coser").assertExists()
             onNodeWithText("De un área borrada").assertExists()
@@ -101,7 +101,7 @@ class AppTest : PhoneTest() {
         }
         fun placeOf(name: String) = store.data.actions.getValue(name).place
         phone {
-            touch("Áreas")
+            openAreas()
             touch("Sin sitio")
             touch("Mover varias a la vez")
             onNodeWithText("Elige qué mover").assertIsNotEnabled()
@@ -139,7 +139,7 @@ class AppTest : PhoneTest() {
     @Test fun areasAndProjects() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             shot("areas")
             touch("Reformar el baño")
             shot("project")
@@ -197,7 +197,7 @@ class AppTest : PhoneTest() {
     @Test fun editingTextSavesItself() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             touch("Hogar")
             shot("area")
             onNode(hasText("Hacia dónde quieres que vaya")).performTextInput("Una casa tranquila")
@@ -210,7 +210,7 @@ class AppTest : PhoneTest() {
         shot("start")
         touch("Empezar")
         onNodeWithText("Todavía no hay nada").assertExists()
-        touch("Áreas")
+        openAreas()
         onNodeWithText("Hogar").assertExists()
         assertEquals(4, db.snapshot.areas.size)
     }
@@ -218,7 +218,7 @@ class AppTest : PhoneTest() {
     @Test fun theExampleAreasCanComeLater() {
         db.write { put(Area("s", "Salud")) }
         phone {
-            touch("Áreas")
+            openAreas()
             touchIcon("Más opciones")
             touch("Áreas de ejemplo")
             touch("Hogar")
@@ -235,7 +235,7 @@ class AppTest : PhoneTest() {
     @Test fun projectsAndGoalsAlsoStartFromTheAreas() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             onNodeWithText("Proyecto: Tomar medidas").assertExists()
             shot("areas-menu")
             touchIcon("Más opciones")
@@ -260,7 +260,7 @@ class AppTest : PhoneTest() {
     @Test fun searchingAndTheTrash() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             touchIcon("Buscar")
             onNode(hasSetTextAction()).performTextInput("jardin")
             onNodeWithText("Jardín").performClick()
@@ -280,7 +280,7 @@ class AppTest : PhoneTest() {
     @Test fun whatIsErasedFromTheTrashDoesNotComeBack() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             touchIcon("Buscar")
             onNode(hasSetTextAction()).performTextInput("jardin")
             onNodeWithText("Jardín").performClick()
@@ -593,7 +593,7 @@ class AppTest : PhoneTest() {
         sample()
         val copied = ArrayList<String>()
         phone(platform = object : Platform.Bare() { override fun copy(text: String) { copied += text } }) {
-            touch("Áreas")
+            openAreas()
             touch("Reformar el baño")
             touchIcon("Más opciones")
             touch("Copiar enlace")
@@ -613,7 +613,7 @@ class AppTest : PhoneTest() {
     @Test fun whatTheWidgetOpensHasOnlyTodayBehind() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             touch("Reformar el baño")
             runOnIdle { nav.openOverToday(Route.EditAction("Leer")) }
             onNodeWithText("Rutina").assertExists()
@@ -648,7 +648,7 @@ class AppTest : PhoneTest() {
     @Test fun aGoalFromVagueToFirstAction() {
         sample()
         phone {
-            touch("Áreas")
+            openAreas()
             touch("Hogar")
             onNodeWithText("Nuevo objetivo").performScrollTo().performClick()
             onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("Tener un bonsái")
@@ -696,7 +696,7 @@ class AppTest : PhoneTest() {
             put(Attribute("f", "Fuerza"))
         }
         phone {
-            touch("Áreas")
+            openAreas()
             touch("Hogar")
             onNodeWithText("Las acciones nuevas suman").performClick()
             touchIcon("Fuerza: más")

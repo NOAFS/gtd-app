@@ -138,30 +138,32 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
         val calendar = platform.calendar
         if (canAsk && store.offersAppointments && calendar != null) OfferAppointments(ui, calendar) else OfferReminders(ui)
     }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = {
-            // Where one goes on with a button at the bottom, the message must not cover it.
-            val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize || route == Route.Unmarked
-            SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
-        },
-        floatingActionButton = {
-            if (route == null && !isStarting) {
-                FloatingActionButton(
-                    onClick = { nav.open(Route.Capture()) },
-                    modifier = Modifier.semantics { contentDescription = t("Capturar", "Capture") },
-                ) { PlusIcon() }
-            }
-        },
-        bottomBar = { if (route == null && !isStarting) Tabs(ui) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            if (isStarting) {
-                StartScreen(ui)
-            } else {
-                // Each place keeps its own scroll and open groups while one goes further in and back.
-                val place = route?.toString() ?: nav.tab.name
-                saved.SaveableStateProvider(place) { key(place) { Content(ui, route) } }
+    WithSideMenu(ui) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = {
+                // Where one goes on with a button at the bottom, the message must not cover it.
+                val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize || route == Route.Unmarked
+                SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
+            },
+            floatingActionButton = {
+                if (route == null && !isStarting) {
+                    FloatingActionButton(
+                        onClick = { nav.open(Route.Capture()) },
+                        modifier = Modifier.semantics { contentDescription = t("Capturar", "Capture") },
+                    ) { PlusIcon() }
+                }
+            },
+            bottomBar = { if (route == null && !isStarting) Tabs(ui) },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (isStarting) {
+                    StartScreen(ui)
+                } else {
+                    // Each place keeps its own scroll and open groups while one goes further in and back.
+                    val place = route?.toString() ?: nav.tab.name
+                    saved.SaveableStateProvider(place) { key(place) { Content(ui, route) } }
+                }
             }
         }
     }
@@ -173,11 +175,11 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
         Tab.TODAY -> TodayScreen(ui)
         Tab.CALENDAR -> CalendarScreen(ui)
         Tab.NEXT -> NextScreen(ui)
-        Tab.AREAS -> AreasScreen(ui)
         Tab.REVIEW -> ReviewScreen(ui)
     }
     is Route.Capture -> CaptureScreen(ui)
     Route.Inbox -> InboxScreen(ui)
+    Route.Areas -> AreasScreen(ui)
     is Route.Clarify -> ClarifyScreen(ui, route.id)
     is Route.EditAction -> ActionScreen(ui, route.id)
     is Route.EditRoutine -> RoutineScreen(ui, route.id)
@@ -249,6 +251,5 @@ fun nameOf(tab: Tab) = when (tab) {
     Tab.TODAY -> t("Hoy", "Today")
     Tab.CALENDAR -> t("Calendario", "Calendar")
     Tab.NEXT -> t("Siguientes", "Next")
-    Tab.AREAS -> t("Áreas", "Areas")
     Tab.REVIEW -> t("Revisión", "Review")
 }
