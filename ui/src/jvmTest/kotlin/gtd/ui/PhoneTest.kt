@@ -43,6 +43,7 @@ import gtd.core.Variants
 import gtd.data.Database
 import java.io.File
 import java.nio.file.Files
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlinx.datetime.LocalDate
@@ -62,7 +63,11 @@ abstract class PhoneTest {
     protected lateinit var store: AppStore
     protected lateinit var nav: Navigator
 
-    @BeforeTest fun spanish() { Language.isSpanish = true }
+    @BeforeTest fun spanish() {
+        Language.isSpanish = true
+        // The tests would not wait for it.
+        background = EmptyCoroutineContext
+    }
     @AfterTest fun clean() {
         db.close()
         folder.deleteRecursively()

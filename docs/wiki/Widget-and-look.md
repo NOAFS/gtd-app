@@ -36,4 +36,4 @@ late, touch **Allow the exact time** in Settings.
 
 ## Appointments of the day
 
-Also in **Features**. They are read from the calendars of the phone that you choose and appear in Today. They are never kept or sent.
+Also in **Features**. They are read from the calendars of the phone that you choose and appear in Today and in the Calendar, which has its own button to show them or not. They are never kept or sent.

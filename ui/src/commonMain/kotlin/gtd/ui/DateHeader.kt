@@ -53,8 +53,8 @@ internal fun DateHeader(ui: Ui) {
             }
             DayArrow(t("Día anterior", "Previous day"), { store.show(day.minus(1, DateTimeUnit.DAY)) }, { isDayAsked = true }) { BackIcon() }
             DayArrow(
-                if (isToday) t("Próximos días", "Coming days") else t("Día siguiente", "Next day"),
-                { if (isToday) ui.nav.open(Route.Upcoming) else store.show(day.plus(1, DateTimeUnit.DAY)) },
+                t("Día siguiente", "Next day"),
+                { ui.goTo(day.plus(1, DateTimeUnit.DAY)) },
                 { isDayAsked = true },
             ) { ForwardIcon() }
             MoreMenu {

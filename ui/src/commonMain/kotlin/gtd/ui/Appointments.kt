@@ -20,8 +20,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 
 /** The phone's own calendar, or that of the server on a computer. It is only read, and nothing from it is stored or synchronised. */
 interface PhoneCalendar {
@@ -46,6 +48,11 @@ interface PhoneCalendar {
     /** What [day] has, except in the calendars [without], or nothing without permission. */
     suspend fun appointments(day: LocalDate, without: Set<String>): List<Appointment>
 
+    /** The same for each day from [first] to [last] that has something. */
+    suspend fun appointments(first: LocalDate, last: LocalDate, without: Set<String>): Map<LocalDate, List<Appointment>> =
+        generateSequence(first) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= last }.toList()
+            .associateWith { appointments(it, without) }.filterValues { it.isNotEmpty() }
+
     /** Opens the person's calendar app on [day]. */
     fun open(day: LocalDate)
 }
@@ -53,8 +60,8 @@ interface PhoneCalendar {
 /** [account] tells apart two calendars with the same name. */
 data class CalendarName(val id: String, val name: String, val account: String)
 
-/** [from] is null when it takes the whole day or comes from the day before. */
-data class Appointment(val name: String, val from: LocalTime?, val to: LocalTime?)
+/** [from] is null when it takes the whole day or comes from the day before. [calendar] is the name of the one it is in. */
+data class Appointment(val name: String, val from: LocalTime?, val to: LocalTime?, val calendar: String = "")
 
 /** Those that have not ended at [now], or all of them if it is null, in one line. */
 internal fun textOf(appointments: List<Appointment>, now: LocalTime?): String =
@@ -126,7 +133,7 @@ internal fun OfferAppointments(ui: Ui, calendar: PhoneCalendar) {
     )
 }
 
-/** Which calendars appear in Today on this phone. */
+/** Which calendars appear on this phone, in Today and in the calendar. */
 @Composable
 internal fun CalendarsDialog(ui: Ui, calendar: PhoneCalendar, onClose: () -> Unit) {
     var all by remember { mutableStateOf<List<CalendarName>?>(null) }

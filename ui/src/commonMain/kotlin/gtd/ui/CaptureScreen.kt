@@ -47,7 +47,7 @@ fun CaptureScreen(ui: Ui) {
     val store = ui.store
     var text by remember(store.arrivals) { store.draft.let { mutableStateOf(TextFieldValue(it, TextRange(it.length))) } }
     val aside = remember { ui.dateAside.also { ui.dateAside = null to null } }
-    var due by remember { mutableStateOf(aside.first) }
+    var due by remember { mutableStateOf(aside.first ?: ui.nav.calendarDay?.takeIf { it > store.today }) }
     var time by remember { mutableStateOf(aside.second) }
     var isChoosing by remember { mutableStateOf(false) }
     var isChoosingTime by remember { mutableStateOf(false) }

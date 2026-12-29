@@ -35,10 +35,10 @@ class NextcloudCalendar(private val calendars: ServerCalendars, private val open
 
     override suspend fun appointments(day: LocalDate, without: Set<String>): List<Appointment> = withContext(Dispatchers.IO) {
         val date = day.toJavaLocalDate()
-        calendars.events(date, without).map { event ->
+        calendars.eventsByCalendar(date, without).map { (calendar, event) ->
             Appointment(
                 event.name.ifEmpty { t("Cita sin nombre", "Appointment without a name") },
-                event.from(date)?.toKotlinLocalTime(), event.to(date)?.toKotlinLocalTime(),
+                event.from(date)?.toKotlinLocalTime(), event.to(date)?.toKotlinLocalTime(), calendar,
             )
         }
     }

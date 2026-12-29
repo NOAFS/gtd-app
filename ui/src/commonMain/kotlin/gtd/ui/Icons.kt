@@ -81,6 +81,13 @@ fun TabIcon(tab: Tab) = when (tab) {
         drawCircle(color, radius = size.minDimension * 0.4f, style = line())
         drawPath(path(8f to 12.5f, 11f to 15.5f, 16f to 9f), color, style = line())
     }
+    Tab.CALENDAR -> Drawn { color ->
+        val u = size.width / 24
+        drawRoundRect(color, Offset(4 * u, 5 * u), Size(16 * u, 15 * u), CornerRadius(2 * u), line())
+        for ((x1, y1, x2, y2) in listOf(listOf(4f, 10f, 20f, 10f), listOf(8.5f, 3f, 8.5f, 6.5f), listOf(15.5f, 3f, 15.5f, 6.5f))) {
+            drawPath(path(x1 to y1, x2 to y2), color, style = line())
+        }
+    }
     Tab.NEXT -> Lines(listOf(4f to 7f, 20f to 7f), listOf(4f to 12f, 20f to 12f), listOf(4f to 17f, 13f to 17f))
     Tab.AREAS -> Drawn { color ->
         val u = size.width / 24

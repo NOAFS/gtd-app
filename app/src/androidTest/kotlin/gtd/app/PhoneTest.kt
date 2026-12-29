@@ -65,7 +65,9 @@ import gtd.ui.WidgetShadowColor
 import gtd.ui.touchWidgetRow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 import kotlinx.datetime.toJavaLocalDate
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -191,9 +193,9 @@ class PhoneTest {
         compose.onNodeWithText("Meditate").assertExists()
         // From an earlier day, to the present one and not out of the app.
         compose.onNodeWithContentDescription("Previous day").performClick()
-        compose.onNodeWithContentDescription("Next day").assertExists()
+        compose.onNodeWithText("Back to today").assertExists()
         Espresso.pressBack()
-        compose.onNodeWithContentDescription("Coming days").assertExists()
+        compose.onNodeWithText("Back to today").assertDoesNotExist()
         Unit
     }
 
@@ -468,7 +470,17 @@ class PhoneTest {
             assertEquals(listOf("test"), runBlocking { calendar.calendars() }.filter { it.id == id }.map { it.name })
             assertEquals(emptyList<Appointment>(), appointments(without = setOf(id)))
             val found = appointments(without = emptySet())
-            assertEquals(listOf(Appointment("Birthday", null, null), Appointment("Dentist", LocalTime(10, 0), LocalTime(11, 0))), found)
+            assertEquals(listOf(Appointment("Birthday", null, null, "test"), Appointment("Dentist", LocalTime(10, 0), LocalTime(11, 0), "test")), found)
+            // The calendar asks for many days at once.
+            val tomorrow = store.today.plus(1, DateTimeUnit.DAY)
+            val several = runBlocking { calendar.appointments(store.today, tomorrow.plus(40, DateTimeUnit.DAY), emptySet()) }
+            assertEquals(mapOf(store.today to found.toSet(), tomorrow to setOf(Appointment("Tomorrow", null, null, "test"))), several.mapValues { it.value.toSet() })
+            open().use {
+                compose.onNodeWithText("Calendar").performClick()
+                compose.onNodeWithText("Phone appointments").performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText("Dentist").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithText("10:00 – 11:00 · test").assertExists()
+            }
         } finally {
             shell("content delete --uri $calendars/$id")
         }

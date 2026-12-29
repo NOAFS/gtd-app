@@ -207,14 +207,17 @@ class Agenda(
     private fun firstDayOf(p: Pending): LocalDate? =
         postponedTo(p.action, p.occasion) ?: p.occasion?.start ?: hiddenUntil(p.action) ?: p.action.due
 
+    /** What is done nearly every day would hide the rest where many days are seen together. */
+    private fun isRare(action: Action, today: LocalDate) = !action.isRoutine || action.routineFor(today)?.cadence?.isFrequent != true
+
     /**
-     * What begins to be asked for on each of the [days] after [today], if nothing changes until
-     * then. What is done nearly every day is left out: it would hide the rest.
+     * What is asked for [today] and what begins to be asked for, or is due, on each day after it, if
+     * nothing changes until then. Only the days between [first] and [last], and without what is done
+     * nearly every day.
      */
-    fun upcoming(today: LocalDate, days: Int): List<Pair<LocalDate, List<Pending>>> {
-        val rare = actions.filter { if (it.isRoutine) it.routineFor(today)?.cadence?.isFrequent != true else isOpen(it) }
-        val others = Agenda(rare, records, held = held)
-        // Variants take turns, so each one counts on the ones before being done.
+    fun upcoming(today: LocalDate, first: LocalDate, last: LocalDate): List<Pair<LocalDate, List<Pending>>> {
+        val rare = actions.filter { isRare(it, today) && (it.isRoutine || isOpen(it)) }
+        // Variants take turns, so each one counts on the ones before being done, also those before [first].
         var turns = records
         fun Pending.withTurn(day: LocalDate): Pending {
             if (variant == null) return this
@@ -222,12 +225,20 @@ class Agenda(
             turns += listOf(Record("turn-$day-${action.id}", action.id, RecordType.DONE, day, 0, occasion?.start, variant = turn))
             return copy(variant = turn)
         }
-        others.today(today).pending.forEach { it.withTurn(today) }
-        return daysFrom(today.plusDays(1)).take(days).map { day ->
-            day to others.today(day).pending.filter { others.firstDayOf(it) == day }.map { it.withTurn(day) }
+        val all = Agenda(rare, records, held = held)
+        val inTurns = Agenda(rare.filter { it.variants != null }, records, held = held)
+        return daysFrom(today).takeWhile { it <= last }.map { day ->
+            day to (if (day < first) inTurns else all).today(day).pending
+                .filter { day == today || all.firstDayOf(it) == day || !it.action.isRoutine && it.action.due == day }.map { it.withTurn(day) }
                 .sortedWith(compareBy({ it.action.time == null }, { it.action.time }))
-        }.toList()
+        }.filter { (day, _) -> day >= first }.toList()
     }
+
+    /** What was done on each day from [first] to [last], without what is done nearly every day, and as which variant. */
+    fun doneIn(first: LocalDate, last: LocalDate): Map<LocalDate, List<Pair<Action, String?>>> = actions.filter { isRare(it, last) }.flatMap { action ->
+        of(action).filter { it.type == RecordType.DONE && it.day in first..last }.sortedBy { it.sequence }
+            .associateBy { it.day }.values.map { it to action }
+    }.sortedBy { (record, _) -> record.sequence }.groupBy({ (record, _) -> record.day }) { (record, action) -> action to record.variant }
 
     /**
      * What is expected on a [day] to come, also what is done nearly every day. What would be left from

@@ -13,7 +13,7 @@ few: they can be changed at any time. If you come from Todoist or already have d
 
 - **Touch** something to complete it. Touch it again in **Done** to take it back.
 - **Hold** it for the rest: leave it for tomorrow or another date, skip it this time, do another variant, see its details.
-- The arrows go to other days, to mark something you forgot. From today, the right one shows the **coming days**.
+- The arrows go to other days, to mark something you forgot. To see more than one day, open the **Calendar**.
 
 ## Note what comes to mind
 
@@ -25,11 +25,12 @@ another app. If you already have something similar, it appears below.
 Everything goes to the **Inbox**, inside **Next**. What has a date appears in **Today** on its day as well, and you can accept it as it is. When you have a moment, touch each note and say what it is: an
 action, a project, a goal, something for someday, or nothing at all.
 
-## The four tabs
+## The five tabs
 
 | Tab | What it has |
 | --- | --- |
 | **Today** | What it is time for |
+| **Calendar** | The month, with what has a date and, if you want, the appointments of the phone. Going down the list leaves only the week |
 | **Next** | What can be done now and has no day. It can be grouped, and filtered by the time you have, the place or the tags |
 | **Areas** | Everything, in its place: areas, projects and goals |
 | **Review** | The weekly review, the outcomes you want and the statistics |

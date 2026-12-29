@@ -37,4 +37,4 @@ ventana pequeña para completarla, con los valores si la acción los anota, o pa
 
 ## Citas del día
 
-También en **Funciones**. Se leen de los calendarios del teléfono que elijas y salen en Hoy. No se guardan ni se envían.
+También en **Funciones**. Se leen de los calendarios del teléfono que elijas y salen en Hoy y en el Calendario, que tiene su propio botón para mostrarlas o no. No se guardan ni se envían.
