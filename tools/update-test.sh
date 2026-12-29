@@ -84,6 +84,9 @@ for screen in next areas; do
 done
 texts next-after | grep -qx Plants || { status=1; echo "The action is lost" >&2; }
 if texts next-after | grep -qx Walk; then status=1; echo "What was done is to be done again" >&2; fi
+# The areas are a screen of their own, without the tabs.
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 2
 start
 touch_text next Next
 touch_text next Inbox
