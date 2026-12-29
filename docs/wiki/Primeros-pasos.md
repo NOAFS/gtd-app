@@ -13,7 +13,7 @@ cambiar cuando quieras. Si vienes de Todoist o ya tienes datos de Urdimbre, en e
 
 - **Toca** algo para completarlo. Tócalo otra vez en **Hechas** para deshacerlo.
 - **Mantenlo pulsado** para lo demás: dejarlo para mañana u otra fecha, saltarlo esta vez, hacer otra variante o ver su detalle.
-- Las flechas llevan a otros días, para marcar algo que olvidaste. Desde hoy, la derecha enseña los **próximos días**.
+- Las flechas llevan a otros días, para marcar algo que olvidaste. Para ver más de un día, abre el **Calendario**.
 
 ## Apunta lo que se te ocurra
 
@@ -25,11 +25,12 @@ texto desde otra app. Si ya tienes algo parecido, sale debajo.
 Todo va a la **Bandeja**, dentro de **Siguientes**. Lo que lleva fecha sale además en **Hoy** su día, y puedes aceptarlo como está. Cuando tengas un momento, toca cada nota y di qué es: una
 acción, un proyecto, un objetivo, algo para algún día, o nada.
 
-## Las cuatro pestañas
+## Las cinco pestañas
 
 | Pestaña | Qué tiene |
 | --- | --- |
 | **Hoy** | Lo que toca |
+| **Calendario** | El mes, con lo que tiene fecha y, si quieres, las citas del teléfono. Al bajar por la lista queda solo la semana |
 | **Siguientes** | Lo que ya se puede hacer y no tiene día. Se puede agrupar, y filtrar por el tiempo que tienes, el sitio o las etiquetas |
 | **Áreas** | Todo, en su sitio: áreas, proyectos y objetivos |
 | **Revisión** | La revisión semanal, los resultados que quieres y las estadísticas |

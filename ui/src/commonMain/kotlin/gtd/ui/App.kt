@@ -69,6 +69,8 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     /** The date and time chosen for what is being captured, while one looks at something else that is similar. */
     var dateAside: Pair<LocalDate?, LocalTime?> = null to null
 
+    internal val calendarSeen = CalendarSeen()
+
     /** Completes [pending]. If it has something to note without a usual value, or with [notes], it asks first. */
     fun complete(pending: Pending, variant: String? = pending.variant, notes: Boolean = pending.action.asks, message: String? = null, startsAgain: Boolean = false) {
         val name = pending.action.name
@@ -169,6 +171,7 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
 private fun Content(ui: Ui, route: Route?) = when (route) {
     null -> when (ui.nav.tab) {
         Tab.TODAY -> TodayScreen(ui)
+        Tab.CALENDAR -> CalendarScreen(ui)
         Tab.NEXT -> NextScreen(ui)
         Tab.AREAS -> AreasScreen(ui)
         Tab.REVIEW -> ReviewScreen(ui)
@@ -180,7 +183,6 @@ private fun Content(ui: Ui, route: Route?) = when (route) {
     is Route.EditRoutine -> RoutineScreen(ui, route.id)
     is Route.ShowPlace -> PlaceScreen(ui, route.id)
     is Route.License -> LicenseScreen(ui, route.file)
-    Route.Upcoming -> UpcomingScreen(ui)
     is Route.ComingDay -> ComingDayScreen(ui, route.day)
     Route.Unmarked -> UnmarkedScreen(ui)
     Route.Loose -> LooseScreen(ui)
@@ -245,6 +247,7 @@ private fun Tabs(ui: Ui) = NavigationBar(containerColor = MaterialTheme.colorSch
 
 fun nameOf(tab: Tab) = when (tab) {
     Tab.TODAY -> t("Hoy", "Today")
+    Tab.CALENDAR -> t("Calendario", "Calendar")
     Tab.NEXT -> t("Siguientes", "Next")
     Tab.AREAS -> t("Áreas", "Areas")
     Tab.REVIEW -> t("Revisión", "Review")

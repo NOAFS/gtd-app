@@ -106,6 +106,15 @@ open class PhoneSettings(val db: Database) {
         if (!Language.isOnComputer) share { copy(appointments = on) }
     }
 
+    /** In the calendar they can be shown or not apart from Today. Until the person says, it is as there. */
+    private var inCalendar by mutableStateOf(db.local(APPOINTMENTS_IN_CALENDAR)?.let { it == "yes" })
+    val showsAppointmentsInCalendar: Boolean get() = inCalendar ?: showsAppointments
+
+    fun showAppointmentsInCalendar(on: Boolean) {
+        setLocal(APPOINTMENTS_IN_CALENDAR, if (on) "yes" else "no")
+        inCalendar = on
+    }
+
     /** The calendars whose appointments are not wanted on this phone. */
     var hiddenCalendars by mutableStateOf(db.local(HIDDEN_CALENDARS)?.split('\n')?.toSet().orEmpty())
         private set
@@ -265,6 +274,7 @@ open class PhoneSettings(val db: Database) {
         const val OPEN_GROUPS = "openGroups"
         const val GROUPING = "nextGrouping"
         const val APPOINTMENTS = "appointments"
+        const val APPOINTMENTS_IN_CALENDAR = "appointmentsInCalendar"
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val OFFERS_APPOINTMENTS = "offersAppointments"
         const val IS_KNOWN = "isKnown"

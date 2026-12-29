@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-enum class Tab { TODAY, NEXT, AREAS, REVIEW }
+enum class Tab { TODAY, CALENDAR, NEXT, AREAS, REVIEW }
 
 @Serializable
 enum class SettingsPart { PLANNING, LOOK, FEATURES, DATA, ABOUT }
@@ -26,7 +26,6 @@ sealed interface Route {
     @Serializable data class EditRoutine(val id: String) : Route
     @Serializable data class ShowPlace(val id: String) : Route
     @Serializable data class License(val file: String) : Route
-    @Serializable data object Upcoming : Route
     /** What is expected on one day to come. */
     @Serializable data class ComingDay(val day: LocalDate) : Route
     /** What ended the days before without being marked. */
@@ -67,12 +66,14 @@ sealed interface Route {
 /** Remembers where one is and how one got there. */
 class Navigator {
     @Serializable
-    private data class Place(val tab: Tab = Tab.TODAY, val stack: List<Route> = emptyList())
+    private data class Place(val tab: Tab = Tab.TODAY, val stack: List<Route> = emptyList(), val calendarDay: LocalDate? = null)
 
     private var place by mutableStateOf(Place())
 
     val tab: Tab get() = place.tab
     val route: Route? get() = place.stack.lastOrNull()
+    /** The day chosen in the calendar, or null for the present one, which is where it always begins. */
+    val calendarDay: LocalDate? get() = place.calendarDay
     val canGoBack: Boolean get() = place.stack.isNotEmpty() || place.tab != Tab.TODAY || backToPresent != null
 
     /** Set by Today while it shows an earlier day: from there one goes back to the present one before leaving the app. */
@@ -94,6 +95,10 @@ class Navigator {
     /** Puts [route] where the present one is, so that one does not go back through it. */
     fun replace(route: Route) {
         place = place.copy(stack = place.stack.dropLast(1) + route)
+    }
+
+    fun showInCalendar(day: LocalDate?) {
+        place = place.copy(calendarDay = day)
     }
 
     fun open(tab: Tab) {

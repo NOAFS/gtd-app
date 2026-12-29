@@ -1312,25 +1312,6 @@ class TodayTest : PhoneTest() {
         assertEquals(0, store.data.records.of("Diaria").size)
     }
 
-    @Test fun theComingDaysLeaveOutTheDailyOnes() {
-        sample()
-        db.write {
-            put(Action("tren", "Tren a Bilbao", start, due = LocalDate(2026, 3, 14), time = LocalTime(8, 15)))
-            put(Action("itv", "Pasar la ITV", start, due = LocalDate(2026, 6, 1)))
-            put(Action("alquiler", "Pagar el alquiler", start, routine = mapOf(start to Routine(Cadence.Every(1, Period.WEEK, LocalDate(2026, 3, 12))))))
-        }
-        phone {
-            touchIcon("Próximos días")
-            shot("upcoming")
-            onNodeWithText("Tren a Bilbao").assertExists()
-            assertEquals(2, onAllNodesWithText("Pagar el alquiler").fetchSemanticsNodes().size)
-            onNodeWithText("Pasar la ITV").assertExists()
-            onNodeWithText("Meditar").assertDoesNotExist()
-            onNodeWithText("Tren a Bilbao").performClick()
-            onNodeWithText("8:15").assertExists()
-        }
-    }
-
     @Test fun aReminderOfYesterdayIsDoneForYesterday() {
         sample()
         phone {

@@ -1206,9 +1206,9 @@ class SettingsTest : PhoneTest() {
             runOnIdle { nav.open(Route.History("Leer")) }
             waitForIdle()
             shot("large-history")
-            runOnIdle { nav.open(Route.Upcoming) }
+            runOnIdle { nav.open(Tab.CALENDAR) }
             waitForIdle()
-            shot("large-upcoming")
+            shot("large-calendar")
             runOnIdle { nav.open(Tab.TODAY) }
             touchIcon("Más opciones")
             touch("Descansar hasta…")

@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toKotlinLocalDate
 import kotlinx.datetime.toKotlinLocalTime
 import java.time.Instant
 import java.time.ZoneId
@@ -46,7 +47,10 @@ class AndroidCalendar(private val context: Context) : PhoneCalendar {
         }.orEmpty()
     }
 
-    override suspend fun appointments(day: LocalDate, without: Set<String>): List<Appointment> = reading { read(day, without) }
+    override suspend fun appointments(day: LocalDate, without: Set<String>): List<Appointment> = appointments(day, day, without)[day].orEmpty()
+
+    override suspend fun appointments(first: LocalDate, last: LocalDate, without: Set<String>): Map<LocalDate, List<Appointment>> =
+        reading { read(first.toJavaLocalDate(), last.toJavaLocalDate(), without) }.groupBy({ it.first }) { it.second }
 
     private suspend fun <T> reading(work: () -> List<T>): List<T> = withContext(Dispatchers.IO) {
         if (!isAllowed) return@withContext emptyList()
@@ -59,32 +63,40 @@ class AndroidCalendar(private val context: Context) : PhoneCalendar {
         }
     }
 
-    private fun read(day: LocalDate, without: Set<String>): List<Appointment> {
+    /** Each appointment once for each of its days from [first] to [last]. */
+    private fun read(first: java.time.LocalDate, last: java.time.LocalDate, without: Set<String>): List<Pair<LocalDate, Appointment>> {
         val zone = ZoneId.systemDefault()
-        val date = day.toJavaLocalDate()
         // Those of a whole day are kept in universal time, so look a day around and compare the dates it gives.
-        val begin = date.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = date.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+        val begin = first.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = last.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
         val uri = Instances.CONTENT_URI.buildUpon().let {
             ContentUris.appendId(it, begin)
             ContentUris.appendId(it, end)
             it.build()
         }
-        val julian = date.toEpochDay() + JULIAN_DAY_OF_1970
+        val days = first.toEpochDay()..last.toEpochDay()
         return context.contentResolver.query(
-            uri, arrayOf(Instances.TITLE, Instances.ALL_DAY, Instances.BEGIN, Instances.END, Instances.CALENDAR_ID),
+            uri,
+            arrayOf(
+                Instances.TITLE, Instances.ALL_DAY, Instances.BEGIN, Instances.END, Instances.CALENDAR_ID,
+                Instances.START_DAY, Instances.END_DAY, Instances.CALENDAR_DISPLAY_NAME,
+            ),
             "${Instances.VISIBLE} = 1 AND ${Instances.START_DAY} <= ? AND ${Instances.END_DAY} >= ? " +
                 "AND ifnull(${Instances.STATUS}, 1) != ${Instances.STATUS_CANCELED} " +
                 "AND ifnull(${Instances.SELF_ATTENDEE_STATUS}, 0) != ${Attendees.ATTENDEE_STATUS_DECLINED}",
-            arrayOf("$julian", "$julian"), Instances.BEGIN,
+            arrayOf("${days.last + JULIAN_DAY_OF_1970}", "${days.first + JULIAN_DAY_OF_1970}"), Instances.BEGIN,
         )?.use {
             buildList {
                 while (it.moveToNext()) {
                     if (it.getString(4) in without) continue
-                    fun time(column: Int) = Instant.ofEpochMilli(it.getLong(column)).atZone(zone)
-                        .takeIf { time -> it.getInt(1) == 0 && time.toLocalDate() == date }?.toLocalTime()?.toKotlinLocalTime()
                     val name = it.getString(0)?.trim().orEmpty().ifEmpty { t("Cita sin nombre", "Appointment without a name") }
-                    add(Appointment(name, time(2), time(3)))
+                    val calendar = it.getString(7).orEmpty()
+                    val own = maxOf(it.getLong(5) - JULIAN_DAY_OF_1970, days.first)..minOf(it.getLong(6) - JULIAN_DAY_OF_1970, days.last)
+                    for (date in own.map(java.time.LocalDate::ofEpochDay)) {
+                        fun time(column: Int) = Instant.ofEpochMilli(it.getLong(column)).atZone(zone)
+                            .takeIf { time -> it.getInt(1) == 0 && time.toLocalDate() == date }?.toLocalTime()?.toKotlinLocalTime()
+                        add(date.toKotlinLocalDate() to Appointment(name, time(2), time(3), calendar))
+                    }
                 }
             }
         }.orEmpty()

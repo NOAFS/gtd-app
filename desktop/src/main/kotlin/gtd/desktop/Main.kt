@@ -231,9 +231,10 @@ private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
         event.key == Key.N -> nav.open(Route.Capture())
         event.key == Key.F -> nav.open(Route.Search)
         event.key == Key.One -> nav.open(Tab.TODAY)
-        event.key == Key.Two -> nav.open(Tab.NEXT)
-        event.key == Key.Three -> nav.open(Tab.AREAS)
-        event.key == Key.Four -> nav.open(Tab.REVIEW)
+        event.key == Key.Two -> nav.open(Tab.CALENDAR)
+        event.key == Key.Three -> nav.open(Tab.NEXT)
+        event.key == Key.Four -> nav.open(Tab.AREAS)
+        event.key == Key.Five -> nav.open(Tab.REVIEW)
         else -> return false
     }
     return true

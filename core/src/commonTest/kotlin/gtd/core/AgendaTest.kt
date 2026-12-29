@@ -255,10 +255,27 @@ class AgendaTest {
         val twice = Cadence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY))
         fun coming(rule: VariantRule, vararg records: Record) =
             Agenda(listOf(routine(twice, variants = Variants(names, rule))), RecordBook.of(records.toList()))
-                .upcoming(MON, 14).flatMap { (_, list) -> list.map { it.variant } }
+                .upcoming(MON, MON.plusDays(1), MON.plusDays(14)).flatMap { (_, list) -> list.map { it.variant } }
         // Monday is still to be done, so Thursday is already the next one.
         assertEquals(listOf("arms", "light", "light", "back"), coming(VariantRule.EveryWeeks(2, MON)))
         assertEquals(listOf("arms", "back", "light", "legs"), coming(VariantRule.InOrder, done(MON, variant = "legs")))
+    }
+
+    @Test fun aFarMonthKnowsWhoseTurnItIsAndWhatIsDue() {
+        val a = routine(Cadence.Every(1, Period.WEEK, MON), variants = Variants(listOf("A", "B", "C"), VariantRule.InOrder))
+        val due = Action("due", "due", MON, visibleFrom = march(4), due = march(24))
+        fun seen(first: Int, last: Int) = Agenda(listOf(a, due, routine(daily).copy(id = "daily")), RecordBook.EMPTY)
+            .upcoming(MON, march(first), march(last)).flatMap { (day, list) -> list.map { Triple(day.day, it.action.id, it.variant) } }
+        assertEquals(listOf(Triple(23, "a", "A"), Triple(24, "due", null), Triple(30, "a", "B")), seen(20, 31))
+        assertEquals(listOf(Triple(2, "a", "A")), seen(1, 8))
+        assertEquals(emptyList(), Agenda(listOf(a), RecordBook.EMPTY).upcoming(march(20), MON, march(8)))
+    }
+
+    @Test fun whatWasDoneIsKnownByDay() {
+        val once = Action("once", "once", MON)
+        val daily = routine(daily)
+        val book = RecordBook.of(listOf(done(march(3)), done(march(4), null).copy(id = "x", actionId = "once"), done(march(9), null).copy(id = "y", actionId = "once")))
+        assertEquals(mapOf(march(4) to listOf(once to null)), Agenda(listOf(once, daily), book).doneIn(MON, march(8)))
     }
 
     @Test fun aFarDayTellsOnlyWhatIsExpectedOnIt() {

@@ -37,14 +37,14 @@ class ServerCalendars(
         val tag: String?,
     )
 
-    private class Week(val tag: String?, val readAt: Long, val isGood: Boolean, val events: List<Event>)
+    private class Part(val tag: String?, val readAt: Long, val isGood: Boolean, val events: List<Event>)
 
     /** What was read of [account], to not ask for it each time that it is shown. */
     private class Known(val account: Account, val zone: ZoneId) {
         var calendars = emptyList<Calendar>()
         var addresses: Set<String>? = null
         var askedAt: Long? = null
-        val weeks = HashMap<Pair<String, Long>, Week>()
+        val parts = HashMap<Pair<String, Long>, Part>()
     }
 
     private var known: Known? = null
@@ -56,11 +56,15 @@ class ServerCalendars(
     fun calendars(): List<Calendar> = look()?.calendars.orEmpty()
 
     /** What there is on [day], except in the calendars [without]. */
+    fun events(day: LocalDate, without: Set<String> = emptySet()): List<Event> = eventsByCalendar(day, without).map { it.second }
+
+    /** The same with the name of the calendar of each one. */
     @Synchronized
-    fun events(day: LocalDate, without: Set<String> = emptySet()): List<Event> {
+    fun eventsByCalendar(day: LocalDate, without: Set<String> = emptySet()): List<Pair<String, Event>> {
         val there = look() ?: return emptyList()
-        return there.calendars.filter { it.id !in without }
-            .flatMap { week(there, it, Math.floorDiv(day.toEpochDay(), DAYS)).events }.filter { it.isOn(day) }
+        return there.calendars.filter { it.id !in without }.flatMap { calendar ->
+            some(there, calendar, Math.floorDiv(day.toEpochDay(), DAYS)).events.filter { it.isOn(day) }.map { calendar.name to it }
+        }
     }
 
     /** The page of the calendar on [day], or null if there is none. */
@@ -83,15 +87,15 @@ class ServerCalendars(
         return there
     }
 
-    private fun week(there: Known, calendar: Calendar, number: Long): Week {
+    private fun some(there: Known, calendar: Calendar, number: Long): Part {
         val key = calendar.id to number
-        val before = there.weeks[key]
+        val before = there.parts[key]
         // If it failed, or nothing says when it changes, it is asked for again after a while.
         if (before != null && if (before.isGood && calendar.tag != null) before.tag == calendar.tag else isFresh(before.readAt)) return before
-        if (there.weeks.size > MOST_WEEKS) there.weeks.clear()
+        if (there.parts.size > MOST_PARTS) there.parts.clear()
         val events = attempt("A calendar") { read(there, calendar, LocalDate.ofEpochDay(number * DAYS)) }
         // What there was is better than nothing.
-        return Week(calendar.tag, now(), events != null, events ?: before?.events.orEmpty()).also { there.weeks[key] = it }
+        return Part(calendar.tag, now(), events != null, events ?: before?.events.orEmpty()).also { there.parts[key] = it }
     }
 
     private fun isFresh(time: Long?) = time != null && now() - time in 0 until FRESH
@@ -151,9 +155,9 @@ class ServerCalendars(
         /** Until the server is asked again whether anything has changed. */
         const val FRESH = 5 * 60_000L
 
-        /** Several together, because the coming days are looked at one after another. */
-        const val DAYS = 7L
-        const val MOST_WEEKS = 200
+        /** Several weeks together, because the calendar shows more than a month. */
+        const val DAYS = 28L
+        const val MOST_PARTS = 200
 
         val XML = "application/xml; charset=utf-8".toMediaType()
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
