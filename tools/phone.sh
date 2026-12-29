@@ -53,7 +53,9 @@ done
 close_warning first
 
 status=0
-start() { "$adb" shell am start -W -n $app/gtd.app.MainActivity "$@" | grep -E 'Status|TotalTime|Error' || true; sleep 5; }
+# As the home screen does, or with what another app sends. That goes without the name of a screen, because
+# since Android 13 the entry of the icon does not take it.
+start() { "$adb" shell am start -W $([ $# = 0 ] && echo "-n $app/gtd.app.MainActivity" || echo "-p $app") "$@" | grep -E 'Status|TotalTime|Error' || true; sleep 5; }
 # Waits for a text, because these phones are slow.
 shows() {
   local n

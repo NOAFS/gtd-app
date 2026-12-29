@@ -30,8 +30,8 @@ December 2026: the forms change, so read them again when filling them in.
 ## The listing
 
 - Texts and screenshots: `fastlane/metadata/android`. English (en-US) is the default language, and Spanish a translation.
-- The icon of 512 × 512 and the feature graphic of 1024 × 500 are needed too. Both can be changed later, so the test
-  can start with the present icon.
+- The icon of 512 × 512 and the feature graphic of 1024 × 500 are needed too. The icon is the drawing of `desktop/icon/icon.svg`
+  without its round corners, because Google rounds them.
 - Category: Productivity. Free, without purchases or advertising.
 - Privacy policy: `https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md`. It has to say in `main` what the version
   that is sent does.

@@ -33,6 +33,9 @@ interface Platform {
     val language: LanguageControl? get() = null
 
     /** Null where it is not possible. */
+    val icon: IconControl? get() = null
+
+    /** Null where it is not possible. */
     val widgets: WidgetControl? get() = null
 
     /** Null where something else takes care of new versions, such as F-Droid. */

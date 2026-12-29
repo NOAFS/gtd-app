@@ -1,0 +1,2 @@
+• En el widget, tocar el nombre de una tarea abre esa tarea, para verla o cambiarla. El círculo la sigue completando.
+• Icono nuevo. En Ajustes, «Aspecto e idioma», puedes elegir entre tres.

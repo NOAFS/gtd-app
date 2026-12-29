@@ -47,6 +47,7 @@ class AndroidPlatform(
     override val lock: AndroidLock,
 ) : Platform {
     override val calendar = AndroidCalendar(context)
+    override val icon = PhoneIcon(context)
     override val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 
     @Composable

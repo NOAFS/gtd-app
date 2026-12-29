@@ -9,6 +9,7 @@ When you put it there, its look opens, to choose it at once.
 
 - Touch the circle to complete something. It stays there, crossed out, for about three seconds: touch it again to take it back.
   Afterwards it is in **Done**.
+- Touch the name to open the action, to see it or change it.
 - Touch **+** to note something.
 - If the action notes values, it asks for them over the home screen, without opening the app.
 
@@ -21,6 +22,9 @@ and how much the wallpaper shows through. Each widget has its own look.
 
 In Settings, **Look and language**: light, dark, pure black for AMOLED screens, or black and white for electronic ink. Also the colour, and
 the language, English or Spanish, whatever that of the phone is. It only changes on that device.
+
+On the phone you can also choose the icon of the app among three: constellation, night or stained glass. Some home screens take
+away the icon that you had placed when it changes; put it back from the list of apps.
 
 **Hide in the recent apps** shows an empty screen instead of your tasks when changing apps.
 

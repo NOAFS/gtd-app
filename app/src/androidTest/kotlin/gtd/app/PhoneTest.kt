@@ -106,8 +106,8 @@ class PhoneTest {
 
     @After fun clean() = Kinds.all.forEach { kind -> store.data.all(kind).values.forEach { store.delete(it) } }
 
-    private fun open(intent: Intent = Intent(context, MainActivity::class.java)) =
-        ActivityScenario.launch<MainActivity>(intent).also { compose.runOnIdle { Language.isSpanish = false } }
+    private fun open(intent: Intent = Intent(context, AppActivity::class.java)) =
+        ActivityScenario.launch<AppActivity>(intent).also { compose.runOnIdle { Language.isSpanish = false } }
 
     @Test fun completeSurvivesReopening() {
         open().use {
@@ -147,7 +147,7 @@ class PhoneTest {
     }
 
     @Test fun sharingFromAnotherAppOpensCapture() = open(
-        Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
+        Intent(context, AppActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "Shared"),
     ).use {
         compose.onNodeWithText("Shared").assertExists()
@@ -167,14 +167,14 @@ class PhoneTest {
     }
 
     @Test fun linksOpenThings() {
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://action/$meditate"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://action/$meditate"), context, AppActivity::class.java)).use {
             compose.onNodeWithText("Repeats").assertExists()
         }
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://capture?text=Two%20words"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://capture?text=Two%20words"), context, AppActivity::class.java)).use {
             compose.onNodeWithText("Two words").assertExists()
             compose.onNodeWithText("Save").performClick()
         }
-        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://goal/none"), context, MainActivity::class.java)).use {
+        open(Intent(Intent.ACTION_VIEW, Uri.parse("urdimbre://goal/none"), context, AppActivity::class.java)).use {
             compose.onNodeWithText("Meditate").assertExists()
         }
     }

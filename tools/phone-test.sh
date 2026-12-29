@@ -56,6 +56,18 @@ done
 "$adb" shell appwidget grantbind --package $app.test --user 0
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows widget 'Complete Walk'
+# The name of each one opens it, and behind there is only Today, not the one opened before.
+for task in Swim Walk; do
+  touch_text widget $task
+  shows opened-$task 'Repeats'
+  shows opened-$task "text=\"$task\""
+  [ $task = Walk ] || { "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true; shows widget 'Complete Walk'; }
+done
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 1
+shows opened-back 'Areas'
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows widget 'Complete Walk'
 touch_text widget 'Complete Walk'
 shows widget-done 'Done, closed'
 if grep -q 'Walk' build/phone/widget-done.xml; then
@@ -196,6 +208,50 @@ if [ "$api" -ge 33 ]; then
   "$adb" shell cmd locale set-app-locales $app --locales en
   shows english 'Next'
 fi
+
+echo "== Another icon, without losing the widget"
+opener() { "$adb" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $app | tail -1 | tr -d '\r'; }
+# Whatever the home screen would open.
+open_from_home() { "$adb" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(opener)" | grep -E 'Status|Error' || true; sleep 5; }
+opens_with() { if [ "$(opener)" = "$app/gtd.app.$1" ]; then echo "$1: ok"; else status=1; echo "It opens with $(opener), not $1" >&2; fi; }
+"$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+"$adb" shell appwidget grantbind --package $app.test --user 0
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows icon-widget 'Today'
+opens_with MainActivity
+# Android takes the app away from the screen when it changes, so each time it is opened again from the start.
+change_icon() {
+  "$adb" shell am force-stop $app
+  open_from_home
+  shows icon-today 'More options'
+  touch_text icon-today 'More options'
+  shows icon-menu 'Settings'
+  touch_text icon-menu 'Settings'
+  shows icon-settings 'Look and language'
+  touch_text icon-settings 'Look and language (Idioma)'
+  goes_down_to icons "$1"
+  touch_text icons "$1"
+  shows icon-asks 'Change the icon'
+  "$adb" exec-out screencap -p > "build/phone/icon-$2.png"
+  touch_text icon-asks Change
+  sleep 5
+  opens_with "$2"
+}
+change_icon 'Stained glass' GlassIcon
+change_icon Night NightIcon
+echo "PICTURE icons $(base64 -w 0 build/phone/icon-NightIcon.png)"
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows icon-widget-after 'Today'
+"$adb" shell am force-stop $app
+open_from_home
+shows icon-opened 'More options'
+# It is still the chosen one after an update.
+"$adb" install -r "$apk"
+opens_with NightIcon
+open_from_home
+shows icon-updated 'More options'
+change_icon Constellation MainActivity
+"$adb" uninstall $app.test
 
 echo "== What the home screen opens when a widget is placed"
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
