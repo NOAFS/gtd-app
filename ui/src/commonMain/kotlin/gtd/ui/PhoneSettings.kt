@@ -115,6 +115,15 @@ open class PhoneSettings(val db: Database) {
         inCalendar = on
     }
 
+    /** Without them, the calendar shows only the appointments. */
+    var showsTasksInCalendar by mutableStateOf(db.local(TASKS_IN_CALENDAR) != "no")
+        private set
+
+    fun showTasksInCalendar(on: Boolean) {
+        setLocal(TASKS_IN_CALENDAR, if (on) null else "no")
+        showsTasksInCalendar = on
+    }
+
     /** The calendars whose appointments are not wanted on this phone. */
     var hiddenCalendars by mutableStateOf(db.local(HIDDEN_CALENDARS)?.split('\n')?.toSet().orEmpty())
         private set
@@ -275,6 +284,7 @@ open class PhoneSettings(val db: Database) {
         const val GROUPING = "nextGrouping"
         const val APPOINTMENTS = "appointments"
         const val APPOINTMENTS_IN_CALENDAR = "appointmentsInCalendar"
+        const val TASKS_IN_CALENDAR = "tasksInCalendar"
         const val HIDDEN_CALENDARS = "hiddenCalendars"
         const val OFFERS_APPOINTMENTS = "offersAppointments"
         const val IS_KNOWN = "isKnown"

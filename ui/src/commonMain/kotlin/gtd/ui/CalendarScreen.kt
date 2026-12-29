@@ -142,7 +142,9 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
         seen.tasks = found
         seen.reach = reach
     }
-    val tasks = seen.tasks
+    // Without appointments there is nothing to tell them apart from, nor a button to bring them back.
+    val hasTasks = ui.platform.calendar == null || store.showsTasksInCalendar
+    val tasks = if (hasTasks) seen.tasks else emptyMap()
     val later = remember(data, reach) {
         data.actionsInPlace.filter { a -> !a.isRoutine && a.due.let { it != null && it > maxOf(today, reach.endInclusive) } && Agenda.isOpen(a, data.records) }.sortedBy { it.due }
     }
@@ -199,7 +201,7 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
             IconButton({ move(-1) }, Modifier.semantics { contentDescription = if (isWeek) t("Semana anterior", "Previous week") else t("Mes anterior", "Previous month") }) { BackIcon() }
             IconButton({ move(1) }, Modifier.semantics { contentDescription = if (isWeek) t("Semana siguiente", "Next week") else t("Mes siguiente", "Next month") }) { ForwardIcon() }
         }
-        if (calendar != null) AppointmentChips(ui, calendar)
+        if (calendar != null) Shown(ui, calendar)
         Weeks(day, today, isWeek, { move(it) }, { date -> tasks[date].orEmpty().size to appointments[date].orEmpty().size }) { ui.nav.showInCalendar(it) }
         if (hasRoom) {
             Box(
@@ -208,13 +210,20 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outlineVariant)) }
         }
-        if (hasAppointments && !isWeek) Legend()
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, PaddingValues(bottom = 96.dp)) {
             for (date in generateSequence(day) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= reach.endInclusive }) {
                 val entries = together(tasks[date].orEmpty(), appointments[date].orEmpty())
                 if (entries.isEmpty() && date != day) continue
                 item(key = "$date") { DayHeader(date, today) { ui.goTo(date) } }
-                if (entries.isEmpty() && seen.reach == reach) item(key = "$date-empty") { Hint(t("Nada con fecha este día.", "Nothing with a date on this day.")) }
+                if (entries.isEmpty() && seen.reach == reach) item(key = "$date-empty") {
+                    Hint(
+                        when {
+                            hasTasks -> t("Nada con fecha este día.", "Nothing with a date on this day.")
+                            hasAppointments -> t("Ninguna cita este día.", "No appointments on this day.")
+                            else -> t("Las tareas y las citas están ocultas.", "The tasks and the appointments are hidden.")
+                        },
+                    )
+                }
                 items(entries.size, key = { "$date-${entries[it].id}" }) { i ->
                     val entry = entries[i]
                     InBlock(i == 0, i == entries.lastIndex) {
@@ -222,13 +231,13 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
                     }
                 }
             }
-            if (later.isNotEmpty()) {
+            if (hasTasks && later.isNotEmpty()) {
                 item(key = "later") { GroupHeader(t("Más adelante", "Later"), "${later.size}") }
                 items(later.size, key = { "later-${later[it].id}" }) { i ->
                     InBlock(i == 0, i == later.lastIndex) { ValueRow(later[i].name, relativeDate(later[i].due!!, today)) { ui.nav.open(Route.EditAction(later[i].id)) } }
                 }
             }
-            item(key = "help") {
+            if (hasTasks) item(key = "help") {
                 Hint(
                     t("Sin contar lo que haces casi a diario. Toca el nombre de un día para verlo entero.", "Leaving out what you do nearly every day. Touch the name of a day to see all of it."),
                     Modifier.padding(top = 16.dp),
@@ -238,9 +247,9 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
     }
 }
 
-/** Whether the appointments are here, and those of which calendars. */
+/** Whether the tasks and the appointments are here, each with its mark, and the appointments of which calendars. */
 @Composable
-private fun AppointmentChips(ui: Ui, calendar: PhoneCalendar) {
+private fun Shown(ui: Ui, calendar: PhoneCalendar) {
     val store = ui.store
     var isChoosing by remember { mutableStateOf(false) }
     val turnOn = calendar.rememberPermission { isAllowed ->
@@ -252,9 +261,9 @@ private fun AppointmentChips(ui: Ui, calendar: PhoneCalendar) {
     }
     val isOn = store.showsAppointmentsInCalendar
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(isOn, { if (isOn) store.showAppointmentsInCalendar(false) else turnOn() }, {
-            Text(if (Language.isOnComputer) t("Citas", "Appointments") else t("Citas del teléfono", "Phone appointments"))
-        })
+        val hasTasks = store.showsTasksInCalendar
+        FilterChip(hasTasks, { store.showTasksInCalendar(!hasTasks) }, { Text(t("Tareas", "Tasks")) }, leadingIcon = { Mark(isTask = true, 8.dp) })
+        FilterChip(isOn, { if (isOn) store.showAppointmentsInCalendar(false) else turnOn() }, { Text(t("Citas", "Appointments")) }, leadingIcon = { Mark(isTask = false, 8.dp) })
         if (isOn) FilterChip(false, { isChoosing = true }, { Text(t("Calendarios", "Calendars")) })
     }
     if (isChoosing) CalendarsDialog(ui, calendar) { isChoosing = false }
@@ -335,16 +344,6 @@ private fun Mark(isTask: Boolean, size: Dp) = Box(
         else Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
     ),
 )
-
-@Composable
-private fun Legend() = FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-    for ((isTask, text) in listOf(true to t("Tareas", "Tasks"), false to t("Citas", "Appointments"))) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Mark(isTask, 7.dp)
-            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
 
 /** The name of a day, which opens the whole of it, also with what is done nearly every day. */
 @Composable

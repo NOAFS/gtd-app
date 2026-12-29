@@ -66,7 +66,7 @@ touch_text areas Areas
 sleep 2
 look areas-after
 # What this version shows and the last one did not. To be changed with each version.
-added='Calendar'
+added=''
 for screen in next areas; do
   # The notice that offers to undo goes away by itself.
   if diff <(texts $screen-before | grep -vE 'Undo|, done') <(texts $screen-after | grep -vxE "$added"); then

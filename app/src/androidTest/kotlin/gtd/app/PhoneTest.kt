@@ -477,7 +477,7 @@ class PhoneTest {
             assertEquals(mapOf(store.today to found.toSet(), tomorrow to setOf(Appointment("Tomorrow", null, null, "test"))), several.mapValues { it.value.toSet() })
             open().use {
                 compose.onNodeWithText("Calendar").performClick()
-                compose.onNodeWithText("Phone appointments").performClick()
+                compose.onNodeWithText("Appointments").performClick()
                 compose.waitUntil(10_000) { compose.onAllNodesWithText("Dentist").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("10:00 – 11:00 · test").assertExists()
             }
