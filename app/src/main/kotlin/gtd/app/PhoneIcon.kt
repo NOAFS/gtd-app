@@ -48,7 +48,7 @@ class PhoneIcon(private val context: Context) : IconControl {
     override fun choose(new: AppIcon) {
         val manager = context.packageManager
         fun stateOf(icon: AppIcon) = if (icon == new) COMPONENT_ENABLED_STATE_ENABLED else COMPONENT_ENABLED_STATE_DISABLED
-        // Without DONT_KILL_APP, Android would close the app.
+        // Without DONT_KILL_APP, Android would stop all of it. With it, it only leaves the screen if the entry turned off opened it.
         if (SDK_INT >= TIRAMISU) {
             manager.setComponentEnabledSettings(AppIcon.entries.map { ComponentEnabledSetting(nameOf(it), stateOf(it), DONT_KILL_APP) })
         } else {

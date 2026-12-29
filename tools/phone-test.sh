@@ -209,7 +209,7 @@ if [ "$api" -ge 33 ]; then
   shows english 'Next'
 fi
 
-echo "== Another icon, without closing the app or losing the widget"
+echo "== Another icon, without losing the widget"
 opener() { "$adb" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $app | tail -1 | tr -d '\r'; }
 # Whatever the home screen would open.
 open_from_home() { "$adb" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(opener)" | grep -E 'Status|Error' || true; sleep 5; }
@@ -219,25 +219,27 @@ opens_with() { if [ "$(opener)" = "$app/gtd.app.$1" ]; then echo "$1: ok"; else 
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows icon-widget 'Today'
 opens_with MainActivity
-start
-shows icon-today 'More options'
-touch_text icon-today 'More options'
-shows icon-menu 'Settings'
-touch_text icon-menu 'Settings'
-shows icon-settings 'Look and language'
-touch_text icon-settings 'Look and language (Idioma)'
-goes_down_to icons 'Stained glass'
-before=$("$adb" shell pidof $app)
-for icon in 'Stained glass:GlassIcon' 'Night:NightIcon'; do
-  touch_text icons "${icon%:*}"
+# Android takes the app away from the screen when it changes, so each time it is opened again from the start.
+change_icon() {
+  "$adb" shell am force-stop $app
+  open_from_home
+  shows icon-today 'More options'
+  touch_text icon-today 'More options'
+  shows icon-menu 'Settings'
+  touch_text icon-menu 'Settings'
+  shows icon-settings 'Look and language'
+  touch_text icon-settings 'Look and language (Idioma)'
+  goes_down_to icons "$1"
+  touch_text icons "$1"
+  shows icon-asks 'Change the icon'
+  "$adb" exec-out screencap -p > "build/phone/icon-$2.png"
+  touch_text icon-asks Change
   sleep 5
-  opens_with "${icon#*:}"
-  # The app is still there, in the same place.
-  shows icons 'Stained glass'
-done
-"$adb" exec-out screencap -p > build/phone/icons.png
-echo "PICTURE icons $(base64 -w 0 build/phone/icons.png)"
-if [ "$("$adb" shell pidof $app)" != "$before" ]; then status=1; echo "Changing the icon closes the app" >&2; fi
+  opens_with "$2"
+}
+change_icon 'Stained glass' GlassIcon
+change_icon Night NightIcon
+echo "PICTURE icons $(base64 -w 0 build/phone/icon-NightIcon.png)"
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows icon-widget-after 'Today'
 "$adb" shell am force-stop $app
@@ -248,15 +250,7 @@ shows icon-opened 'More options'
 opens_with NightIcon
 open_from_home
 shows icon-updated 'More options'
-touch_text icon-updated 'More options'
-shows icon-menu 'Settings'
-touch_text icon-menu 'Settings'
-shows icon-settings 'Look and language'
-touch_text icon-settings 'Look and language (Idioma)'
-goes_down_to icons 'Constellation'
-touch_text icons Constellation
-sleep 5
-opens_with MainActivity
+change_icon Constellation MainActivity
 "$adb" uninstall $app.test
 
 echo "== What the home screen opens when a widget is placed"

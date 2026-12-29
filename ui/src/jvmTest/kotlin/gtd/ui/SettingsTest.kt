@@ -797,6 +797,10 @@ class SettingsTest : PhoneTest() {
             runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
             onNodeWithText("Constelación").performScrollTo().assertIsSelected()
             touch("Vidriera")
+            touch("Cancelar")
+            assertEquals(AppIcon.CONSTELLATION, control.chosen)
+            touch("Vidriera")
+            touch("Cambiar")
             assertEquals(AppIcon.GLASS, control.chosen)
             onNodeWithText("Vidriera").assertIsSelected()
             onNodeWithText("Constelación").assertIsNotSelected()

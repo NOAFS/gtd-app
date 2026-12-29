@@ -188,7 +188,9 @@ def fill(values):
 
 
 def start(arguments=""):
-    shell(f"am start -W -n {APP}/gtd.app.MainActivity {arguments}")
+    # Since Android 13 the entry of the icon does not take what another app sends, so that goes without its name.
+    to = f"-p {APP}" if "SEND" in arguments else f"-n {APP}/gtd.app.MainActivity"
+    shell(f"am start -W {to} {arguments}")
     time.sleep(2)
 
 
