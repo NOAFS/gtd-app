@@ -271,17 +271,18 @@ class PhoneTest {
             // Android lets the system open it from the notification. Here it is the app that does.
             val options = if (Build.VERSION.SDK_INT < 34) null else ActivityOptions.makeBasic()
                 .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
-            fun touchDone() {
-                shown()!!.notification.actions.single().actionIntent.send(context, 0, null, null, null, null, options)
+            fun touchIt() {
+                assertTrue("touching it already asks", shown()!!.notification.actions == null)
+                shown()!!.notification.contentIntent.send(context, 0, null, null, null, null, options)
                 // While one screen goes and the other comes there may be none, and looking for something in it fails.
                 waitFor(20) { runCatching { compose.onAllNodesWithContentDescription("Energy: 4").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
             }
-            touchDone()
+            touchIt()
             compose.onNodeWithText("Cancel").performClick()
             compose.waitForIdle()
             assertTrue(done() == null && shown() != null)
             Thread.sleep(1_000)
-            touchDone()
+            touchIt()
             compose.onNodeWithContentDescription("Energy: 4").performClick()
             // Behind it, Today has a group with the same name.
             compose.onNode(hasText("Done") and hasAnyAncestor(isDialog())).performClick()

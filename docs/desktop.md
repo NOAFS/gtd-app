@@ -76,7 +76,7 @@ What came while the computer slept comes when it wakes, on the same day.
 - On Linux they go through the notification service of the desktop (`org.freedesktop.Notifications`), with the buttons to open
   and complete, and they go away if the action is done on another device. Without such a service there are none, and Settings says so.
 - On Windows they come from an icon beside the clock, which appears with the first one. They have no button to complete, they cannot
-  be taken away, and touching one opens Today, or the last action if it has steps. Windows does not keep them in its list, so the
+  be taken away, and touching one offers to complete the last action, or opens it if it has steps left. Windows does not keep them in its list, so the
   button of the window in the taskbar also calls for attention until the person comes back.
 
 ## Appointments

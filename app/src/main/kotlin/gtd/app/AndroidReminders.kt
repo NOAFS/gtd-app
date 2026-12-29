@@ -106,9 +106,9 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             NotificationChannel(CHANNEL, t("Avisos", "Reminders"), NotificationManager.IMPORTANCE_HIGH),
         )
         val hasSteps = action.steps.values.any { !it.done }
-        val isInToday = store.data.agenda.today(store.today).toDo(action.id) != null
-        val link = Uri.parse(if (hasSteps || !isInToday) "$LINK_SCHEME://action/${action.id}" else "$LINK_SCHEME://today")
-        val open = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, link, context, AppActivity::class.java), FLAGS)
+        val link = Uri.parse("$LINK_SCHEME://action/${action.id}")
+        // Touching it is enough to complete it, but not without asking, because it can be touched by mistake.
+        val open = if (hasSteps) Intent(Intent.ACTION_VIEW, link, context, AppActivity::class.java) else NotingActivity.intent(context, action.id, store.today)
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_reminder)
             .setColor(context.getColor(R.color.reminder))
@@ -116,23 +116,20 @@ class AndroidReminders(private val context: Context, private val store: AppStore
             // It can come before or after its time, so it says which one it is.
             .setContentText(action.time?.takeIf { action.otherTimes.isNotEmpty() }?.let { t("Hora: ${shortTime(it)}", "Time: ${shortTime(it)}") })
             .setCategory(Notification.CATEGORY_REMINDER)
-            .setAutoCancel(true)
-            .setContentIntent(open)
+            // Leaving without completing it is not an answer, so the reminder stays.
+            .setAutoCancel(hasSteps)
+            .setContentIntent(PendingIntent.getActivity(context, 0, open, FLAGS))
             .addExtras(Bundle().apply { putString(DAY, "${store.today}") })
-        if (!hasSteps) {
-            // What has something to note asks for it first, as in Today and in the widget.
-            val done = if (action.asks) {
-                PendingIntent.getActivity(context, 0, NotingActivity.intent(context, action.id, store.today), FLAGS)
-            } else {
-                val intent = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(Uri.parse("$LINK_SCHEME://action/${action.id}"))
-                PendingIntent.getBroadcast(context, 0, intent.putExtra(DAY, "${store.today}"), FLAGS)
-            }
+        // With something to note, a button would only do the same as touching the reminder.
+        if (!hasSteps && !action.asks) {
+            val intent = Intent(context, ReminderReceiver::class.java).setAction(DONE).setData(link)
+            val done = PendingIntent.getBroadcast(context, 0, intent.putExtra(DAY, "${store.today}"), FLAGS)
             builder.addAction(Notification.Action.Builder(null, t("Hecho", "Done"), done).build())
         }
         notifications.notify(action.id, ID, builder.build())
     }
 
-    /** From the button of a reminder, with what was noted if it asked for something. */
+    /** From a reminder or its button, with what was noted if it asked for something. */
     fun complete(actionId: String, day: LocalDate, measures: Map<String, Double>? = null, note: String = "") {
         remove(actionId)
         store.completeFor(day, actionId, measures, note)

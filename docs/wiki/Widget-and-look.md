@@ -31,7 +31,7 @@ away the icon that you had placed when it changes; put it back from the list of 
 ## Reminders
 
 As soon as something has a time of day, the app asks whether this phone should give reminders. You can change it in Settings, **Features**. An
-action gives one at its time and, with **Add another reminder**, at as many others as you want, until it is done. They do not insist. What takes several days gives one on the first day, halfway and on the last one: from Monday to Sunday, on Wednesday too. A reminder stays until it is done or its turn comes again. The **Done** button completes it without opening the app, and asks first for what the action notes, if it does. If they arrive
+action gives one at its time and, with **Add another reminder**, at as many others as you want, until it is done. They do not insist. What takes several days gives one on the first day, halfway and on the last one: from Monday to Sunday, on Wednesday too. A reminder stays until it is done or its turn comes again. Touching it opens a small window to complete it, with what the action notes if it does, or to see the task; with steps left, it opens the task. If there is nothing to fill in, the **Done** button completes it with one touch. If they arrive
 late, touch **Allow the exact time** in Settings.
 
 ## Appointments of the day

@@ -120,12 +120,12 @@ fun AppStore.completeFor(day: LocalDate, actionId: String, measures: Map<String,
 }
 
 /**
- * What the button of a reminder asks for before completing something on [day], alone, over whatever there is.
- * Null if there is nothing to do any more.
+ * What touching a reminder shows to complete something on [day], alone, over whatever there is, with what it asks
+ * for if there is anything. Null if there is nothing to do any more.
  */
-fun AppStore.notingFor(day: LocalDate, actionId: String, onComplete: (Map<String, Double>, String) -> Unit): Noting? {
+fun AppStore.notingFor(day: LocalDate, actionId: String, onOpen: () -> Unit, onComplete: (Map<String, Double>, String) -> Unit): Noting? {
     refreshDay()
-    return data.agenda.toDo(day, actionId)?.let { Noting(it.action, onSave = onComplete) }
+    return data.agenda.toDo(day, actionId)?.let { Noting(it.action, onOpen = onOpen, onSave = onComplete) }
 }
 
 /** Completes a line of the widget, or takes it back. The widget may be showing something old. */

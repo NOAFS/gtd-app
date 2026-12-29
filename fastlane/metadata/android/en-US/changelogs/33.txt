@@ -1,0 +1,1 @@
+• Touching a reminder now lets you fill in and complete its task, or open it, instead of taking you to Today.

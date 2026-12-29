@@ -156,10 +156,6 @@ fun main(arguments: Array<String>) {
                 // What is being changed and has not been saved stays in front.
                 if (nav.askBeforeLeaving == null) when (wanted) {
                     is DesktopReminders.Wanted.Action -> nav.open(Route.EditAction(wanted.id))
-                    DesktopReminders.Wanted.Today -> {
-                        nav.open(Tab.TODAY)
-                        open.store.show(open.store.today)
-                    }
                     DesktopReminders.Wanted.Window -> Unit
                 }
                 state.isMinimized = false
