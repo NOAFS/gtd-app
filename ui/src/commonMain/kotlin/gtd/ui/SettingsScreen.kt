@@ -158,6 +158,11 @@ private fun LookSettings(ui: Ui) {
             AccentChoice(store)
         }
 
+        ui.platform.icon?.let {
+            GroupHeader(t("Icono de la app", "Icon of the app"), null)
+            IconChoice(it)
+        }
+
         ui.platform.language?.let { language ->
             // In both languages, so that it can be found from the wrong one.
             GroupHeader(t("Idioma (Language)", "Language (Idioma)"), null)

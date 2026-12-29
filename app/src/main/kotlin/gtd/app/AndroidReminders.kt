@@ -108,10 +108,10 @@ class AndroidReminders(private val context: Context, private val store: AppStore
         val hasSteps = action.steps.values.any { !it.done }
         val isInToday = store.data.agenda.today(store.today).toDo(action.id) != null
         val link = Uri.parse(if (hasSteps || !isInToday) "$LINK_SCHEME://action/${action.id}" else "$LINK_SCHEME://today")
-        val open = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java), FLAGS)
+        val open = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, link, context, AppActivity::class.java), FLAGS)
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_reminder)
-            .setColor(context.getColor(R.color.icon_background))
+            .setColor(context.getColor(R.color.reminder))
             .setContentTitle(titleOf(action, pending.variant))
             // It can come before or after its time, so it says which one it is.
             .setContentText(action.time?.takeIf { action.otherTimes.isNotEmpty() }?.let { t("Hora: ${shortTime(it)}", "Time: ${shortTime(it)}") })

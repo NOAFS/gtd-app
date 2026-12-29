@@ -23,6 +23,9 @@ y cuánto se ve el fondo de pantalla. Cada widget tiene su propio aspecto.
 En Ajustes, **Aspecto e idioma**: claro, oscuro, negro puro para pantallas AMOLED, o blanco y negro para tinta electrónica. También el
 color, y el idioma, español o inglés, sea cual sea el del teléfono. Solo cambia en ese aparato.
 
+En el teléfono puedes elegir además el icono de la app entre tres: constelación, noche o vidriera. Al cambiarlo, algunas pantallas
+de inicio quitan el icono que habías colocado; vuelve a ponerlo desde la lista de aplicaciones.
+
 **Ocultar en las apps recientes** enseña una pantalla vacía en vez de tus tareas al cambiar de app.
 
 ## Avisos

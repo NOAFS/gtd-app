@@ -7,7 +7,7 @@
         android:shortcutShortLabel="@string/capture">
         <intent
             android:action="gtd.app.CAPTURE"
-            android:targetClass="gtd.app.MainActivity"
+            android:targetClass="gtd.app.AppActivity"
             android:targetPackage="io.github.noafs.urdimbre" />
     </shortcut>
 </shortcuts>

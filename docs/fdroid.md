@@ -20,7 +20,6 @@ Nothing has been sent. The text of the listing is a draft in `fastlane/metadata/
 
 ## Missing
 
-- The final icon. It is still the provisional one.
 - A look at the trademark registers (OEPM and EUIPO) for the name, before publishing.
 - A public repository, and a tag for each version, such as `v0.1`.
 - The key to sign releases, which the person who publishes the app makes. See [signing.md](signing.md).

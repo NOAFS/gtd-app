@@ -41,7 +41,7 @@ import gtd.ui.follow
 import gtd.ui.isDark
 import gtd.ui.t
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
     private val app get() = application as GtdApplication
     private val nav = Navigator()
 
@@ -195,6 +195,6 @@ class MainActivity : ComponentActivity() {
         private const val MAX_SHARED = 100_000
 
         /** Opens the action with this id, from the widget. If it is gone, its screen goes back to Today by itself. */
-        fun intent(context: Context, actionId: String): Intent = Intent(context, MainActivity::class.java).setAction(SHOW).putExtra(ID, actionId)
+        fun intent(context: Context, actionId: String): Intent = Intent(context, AppActivity::class.java).setAction(SHOW).putExtra(ID, actionId)
     }
 }

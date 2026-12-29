@@ -209,6 +209,56 @@ if [ "$api" -ge 33 ]; then
   shows english 'Next'
 fi
 
+echo "== Another icon, without closing the app or losing the widget"
+opener() { "$adb" shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER $app | tail -1 | tr -d '\r'; }
+# Whatever the home screen would open.
+open_from_home() { "$adb" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(opener)" | grep -E 'Status|Error' || true; sleep 5; }
+opens_with() { if [ "$(opener)" = "$app/gtd.app.$1" ]; then echo "$1: ok"; else status=1; echo "It opens with $(opener), not $1" >&2; fi; }
+"$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
+"$adb" shell appwidget grantbind --package $app.test --user 0
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows icon-widget 'Today'
+opens_with MainActivity
+start
+shows icon-today 'More options'
+touch_text icon-today 'More options'
+shows icon-menu 'Settings'
+touch_text icon-menu 'Settings'
+shows icon-settings 'Look and language'
+touch_text icon-settings 'Look and language (Idioma)'
+goes_down_to icons 'Stained glass'
+before=$("$adb" shell pidof $app)
+for icon in 'Stained glass:GlassIcon' 'Night:NightIcon'; do
+  touch_text icons "${icon%:*}"
+  sleep 5
+  opens_with "${icon#*:}"
+  # The app is still there, in the same place.
+  shows icons 'Stained glass'
+done
+"$adb" exec-out screencap -p > build/phone/icons.png
+echo "PICTURE icons $(base64 -w 0 build/phone/icons.png)"
+if [ "$("$adb" shell pidof $app)" != "$before" ]; then status=1; echo "Changing the icon closes the app" >&2; fi
+"$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
+shows icon-widget-after 'Today'
+"$adb" shell am force-stop $app
+open_from_home
+shows icon-opened 'More options'
+# It is still the chosen one after an update.
+"$adb" install -r "$apk"
+opens_with NightIcon
+open_from_home
+shows icon-updated 'More options'
+touch_text icon-updated 'More options'
+shows icon-menu 'Settings'
+touch_text icon-menu 'Settings'
+shows icon-settings 'Look and language'
+touch_text icon-settings 'Look and language (Idioma)'
+goes_down_to icons 'Constellation'
+touch_text icons Constellation
+sleep 5
+opens_with MainActivity
+"$adb" uninstall $app.test
+
 echo "== What the home screen opens when a widget is placed"
 "$adb" install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true

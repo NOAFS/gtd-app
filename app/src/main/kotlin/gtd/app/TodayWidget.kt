@@ -133,7 +133,7 @@ class TodayWidget : GlanceAppWidget() {
     internal fun Content(context: Context, look: WidgetLook, colors: Palette, groups: List<WidgetGroup>) = Column(
         GlanceModifier.fillMaxSize().background(colors.background).cornerRadius(20.dp).padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
-        val openApp = actionStartActivity(Intent(context, MainActivity::class.java))
+        val openApp = actionStartActivity(Intent(context, AppActivity::class.java))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val left = groups.filter { it.isAsked }.sumOf { it.count }
             Letters(
@@ -142,7 +142,7 @@ class TodayWidget : GlanceAppWidget() {
             )
             Icon(
                 R.drawable.ic_plus, R.drawable.ic_plus_shadow, t("Capturar", "Capture"), colors,
-                actionStartActivity(Intent(context, MainActivity::class.java).setAction(MainActivity.CAPTURE)), if (look.isSmallest) 36 else 48,
+                actionStartActivity(Intent(context, AppActivity::class.java).setAction(AppActivity.CAPTURE)), if (look.isSmallest) 36 else 48,
             )
         }
         if (groups.isEmpty()) {
@@ -184,7 +184,7 @@ class TodayWidget : GlanceAppWidget() {
 
     @Composable
     private fun Line(context: Context, row: WidgetRow, look: WidgetLook, colors: Palette) = Column(GlanceModifier.fillMaxWidth()) {
-        val open = actionStartActivity(MainActivity.intent(context, row.actionId))
+        val open = actionStartActivity(AppActivity.intent(context, row.actionId))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (row.needsApp) Icon(R.drawable.ic_circle, R.drawable.ic_circle_shadow, t("Completar ${row.title}", "Complete ${row.title}"), colors, open, look.rowHeight)
             else if (row.asks) Ask(context, row, look, colors)

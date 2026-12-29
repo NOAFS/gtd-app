@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -779,6 +783,24 @@ class SettingsTest : PhoneTest() {
         } finally {
             Language.isOnComputer = false
             Language.isSpanish = true
+        }
+    }
+
+    @Test fun theIconOfTheAppCanBeChosen() {
+        val control = object : IconControl {
+            override var chosen by mutableStateOf(AppIcon.CONSTELLATION)
+            override fun choose(new: AppIcon) { chosen = new }
+            @Composable override fun Picture(icon: AppIcon, modifier: Modifier) = Box(modifier.background(Color(0xFF3A3355)))
+        }
+        phone(platform = object : Platform.Bare() { override val icon = control }) {
+            touch("Empezar")
+            runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            onNodeWithText("Constelación").performScrollTo().assertIsSelected()
+            touch("Vidriera")
+            assertEquals(AppIcon.GLASS, control.chosen)
+            onNodeWithText("Vidriera").assertIsSelected()
+            onNodeWithText("Constelación").assertIsNotSelected()
+            shot("icon")
         }
     }
 

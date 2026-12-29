@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icon_background">#1D6B5B</color>
+    <!-- Of the reminders: the terracotta of the app. -->
+    <color name="reminder">#A84A32</color>
     <!-- Of the example that is seen when choosing the widget: the usual ones of a new one. -->
     <color name="preview_background">#FBF8F6</color>
     <color name="preview_ink">#17211E</color>

@@ -57,7 +57,7 @@ class NotingActivity : ComponentActivity() {
                 if (store != null && noting != null) AppTheme(store.look, store.accent) { NotingInWidget(noting, ::finish) }
                 else LaunchedEffect(Unit) {
                     // The app says what happens to the data. Otherwise, the widget or the reminder was something old.
-                    if (store == null) startActivity(Intent(this@NotingActivity, MainActivity::class.java)) else app.updateWidget()
+                    if (store == null) startActivity(Intent(this@NotingActivity, AppActivity::class.java)) else app.updateWidget()
                     if (id != null && day != null) reminders?.remove(id)
                     finish()
                 }
