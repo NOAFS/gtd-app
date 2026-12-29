@@ -21,10 +21,12 @@ import gtd.ui.notingFor
 import gtd.ui.notingInWidget
 import kotlinx.datetime.LocalDate
 
-/** What an action asks for when it is touched in the widget or completed from its reminder, over what there was. Leaving it does nothing. */
+/** What an action asks for when it is touched in the widget, or when its reminder is touched, over what there was. Leaving it does nothing. */
 class NotingActivity : ComponentActivity() {
     /** The action, and the day of its reminder or null if it comes from the widget. */
     private var asked by mutableStateOf<Pair<String?, LocalDate?>>(null to null)
+
+    private fun open(id: String) = startActivity(AppActivity.intent(this, id))
 
     private fun read(intent: Intent) {
         asked = intent.getStringExtra(ACTION) to intent.getStringExtra(DAY)?.let(LocalDate::parse)
@@ -51,14 +53,17 @@ class NotingActivity : ComponentActivity() {
                     when {
                         id == null -> null
                         day == null -> store?.notingInWidget(id) { measures, note -> app.completeInWidget(id, measures, note) }
-                        else -> store?.notingFor(day, id) { measures, note -> reminders?.complete(id, day, measures, note) }
+                        else -> store?.notingFor(day, id, { open(id) }) { measures, note -> reminders?.complete(id, day, measures, note) }
                     }
                 }
                 if (store != null && noting != null) AppTheme(store.look, store.accent) { NotingInWidget(noting, ::finish) }
                 else LaunchedEffect(Unit) {
                     // The app says what happens to the data. Otherwise, the widget or the reminder was something old.
                     if (store == null) startActivity(Intent(this@NotingActivity, AppActivity::class.java)) else app.updateWidget()
-                    if (id != null && day != null) reminders?.remove(id)
+                    if (store != null && id != null && day != null) {
+                        reminders?.remove(id)
+                        open(id)
+                    }
                     finish()
                 }
             }

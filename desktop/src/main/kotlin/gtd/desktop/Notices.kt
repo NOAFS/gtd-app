@@ -122,7 +122,8 @@ class LinuxNotices : Notices {
         val done = if (canBeDone) ", 'done', ${quoted(t("Hecho", "Done"))}" else ""
         val open = quoted(t("Abrir", "Open"))
         val values = "('Urdimbre', uint32 ${shown[id] ?: 0}, '', ${quoted(title)}, ${quoted(text.orEmpty())}, ['default', $open$done], " +
-            "{'desktop-entry': <'urdimbre'>, 'category': <'x-urdimbre.reminder'>}, -1)"
+            "{'desktop-entry': <'urdimbre'>, 'category': <'x-urdimbre.reminder'>, 'resident': <true>}, -1)"
+        // A resident one stays after being touched, and it is the program that takes it away.
         attempt {
             val answer = call("Notify", values) ?: return@attempt
             val number = Gio.library.g_variant_get_child_value(answer, NativeLong(0))

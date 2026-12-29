@@ -51,11 +51,10 @@ class DesktopReminders(
 
     sealed interface Wanted {
         data object Window : Wanted
-        data object Today : Wanted
         class Action(val id: String) : Wanted
     }
 
-    /** What the button of a reminder has to ask for before completing something. */
+    /** What the window shows to complete something, because somebody touched its reminder. */
     var noting by mutableStateOf<Noting?>(null)
 
     /** What was known the last time, because asking the system takes a moment. */
@@ -128,7 +127,7 @@ class DesktopReminders(
         shown[action.id] = store.today
         // It can come before or after its time, so it says which one it is.
         val time = action.time?.takeIf { action.otherTimes.isNotEmpty() }?.let { t("Hora: ${shortTime(it)}", "Time: ${shortTime(it)}") }
-        notices.show(action.id, titleOf(action, pending.variant), time, canBeDone = action.steps.values.all { it.done })
+        notices.show(action.id, titleOf(action, pending.variant), time, canBeDone = !action.asks && action.steps.values.all { it.done })
     }
 
     private fun hide(id: String) {
@@ -137,21 +136,19 @@ class DesktopReminders(
     }
 
     private fun open(id: String) {
-        hide(id)
+        // The icon of Windows can be touched again when its reminder is no longer there.
+        val day = shown[id] ?: store.today
         val hasSteps = store.data.actions[id]?.steps?.values?.any { !it.done } == true
-        store.refreshDay()
-        // Before its last day, what has one is not in Today yet.
-        val isInToday = store.data.agenda.today(store.today).toDo(id) != null
-        wanted = if (hasSteps || !isInToday) Wanted.Action(id) else Wanted.Today
+        noting = if (hasSteps) null else store.notingFor(day, id, { wanted = Wanted.Action(id) }) { measures, note -> store.completeFor(day, id, measures, note) }
+        // Leaving without completing it is not an answer, so the reminder stays until it is done.
+        if (noting == null) hide(id)
+        wanted = if (noting == null) Wanted.Action(id) else Wanted.Window
     }
 
     private fun complete(id: String) {
         val day = shown[id] ?: return
         hide(id)
-        if (store.data.actions[id]?.asks != true) return store.completeFor(day, id)
-        // What has something to note asks for it first, as in Today.
-        noting = store.notingFor(day, id) { measures, note -> store.completeFor(day, id, measures, note) } ?: return
-        wanted = Wanted.Window
+        store.completeFor(day, id)
     }
 
     @Composable

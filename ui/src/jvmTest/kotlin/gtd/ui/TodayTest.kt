@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -37,6 +38,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
+import androidx.compose.ui.unit.Density
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Area
@@ -736,6 +738,29 @@ class TodayTest : PhoneTest() {
         }
     }
 
+    @Test fun touchingAReminderAsksBeforeCompleting() {
+        db.write { put(daily("Meditar", Importance.ESSENTIAL)) }
+        store = AppStore(db) { time }
+        var opened = 0
+        var noting by mutableStateOf<Noting?>(null)
+        runSkikoComposeUiTest(Size(824f, 1784f), Density(2f)) {
+            fun ask() = runOnIdle { noting = store.notingFor(store.today, "Meditar", { opened++ }) { measures, note -> store.completeFor(store.today, "Meditar", measures, note) } }
+            setContent { AppTheme(Look.LIGHT, store.accent) { noting?.let { NotingInWidget(it) { noting = null } } } }
+            ask()
+            waitForIdle()
+            shot("reminder")
+            touch("Ver la tarea")
+            waitForIdle()
+            assertEquals(1 to null, opened to noting)
+            assertTrue(store.data.agenda.today(store.today).done.isEmpty())
+            ask()
+            touch("Hecho")
+            waitForIdle()
+            assertEquals("Meditar", store.data.agenda.today(store.today).done.single().action.id)
+            assertNull(store.notingFor(store.today, "Meditar", {}) { _, _ -> })
+        }
+    }
+
     @Test fun whatTheWidgetCompletesStaysAMomentWhereItWas() {
         db.write {
             for ((i, name) in listOf("a", "b", "c").withIndex()) put(daily(name, Importance.ESSENTIAL) { copy(order = i.toDouble()) })
@@ -1323,7 +1348,7 @@ class TodayTest : PhoneTest() {
         store = AppStore(db) { time }
         time = LocalDateTime(2026, 3, 12, 9, 0)
         val yesterday = LocalDate(2026, 3, 11)
-        fun ask() = store.notingFor(yesterday, "Correr") { measures, note -> store.completeFor(yesterday, "Correr", measures, note) }
+        fun ask() = store.notingFor(yesterday, "Correr", {}) { measures, note -> store.completeFor(yesterday, "Correr", measures, note) }
         ask()!!.onSave(mapOf("energy" to 4.0), "Con lluvia")
         val done = store.data.agenda.today(yesterday).done.single()
         assertEquals(mapOf("energy" to 4.0) to "Con lluvia", done.measures to done.note)

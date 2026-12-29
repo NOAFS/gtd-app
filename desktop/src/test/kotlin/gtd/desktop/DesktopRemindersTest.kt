@@ -108,22 +108,32 @@ class DesktopRemindersTest {
     }
 
     @Test
-    fun `its button completes, asking first for what there is to note`() {
+    fun `its button completes, and touching it asks first`() {
         store.save(action("a", 9))
         store.save(action("b", 9).copy(measures = mapOf("m" to Measure("Energía"))))
+        store.save(action("d", 9))
         store.save(action("c", 9).copy(steps = mapOf("s" to Step("Un paso", 0.0))))
-        assertEquals(listOf("a: Tarea a [Hecho]", "b: Tarea b [Hecho]", "c: Tarea c"), at(9).sorted())
+        assertEquals(listOf("a: Tarea a [Hecho]", "b: Tarea b", "c: Tarea c", "d: Tarea d [Hecho]"), at(9).sorted())
         notices.onDone("a")
         assertEquals("-a", news().first())
         assertNull(store.data.agenda.today(store.today).toDo("a"))
-        notices.onDone("b")
-        news()
+        notices.onOpen("b")
+        assertTrue(news().isEmpty(), "it stays until it is done")
         assertNotNull(store.data.agenda.today(store.today).toDo("b"))
         assertEquals(DesktopReminders.Wanted.Window, reminders.wanted)
-        assertNotNull(reminders.noting)
+        assertNotNull(reminders.noting).onSave(mapOf("m" to 3.0), "")
+        assertEquals(listOf("-b"), news())
+        assertNull(store.data.agenda.today(store.today).toDo("b"))
+        // Without anything to note it does not complete it by itself either.
+        notices.onOpen("d")
+        news()
+        assertNotNull(store.data.agenda.today(store.today).toDo("d"))
+        assertNotNull(assertNotNull(reminders.noting).onOpen)()
+        assertEquals("d", assertIs<DesktopReminders.Wanted.Action>(reminders.wanted).id)
         notices.onOpen("c")
         news()
         assertEquals("c", assertIs<DesktopReminders.Wanted.Action>(reminders.wanted).id)
+        assertNull(reminders.noting)
         // Touched twice, or when it is no longer there.
         notices.onDone("a")
         assertTrue(news().isEmpty())

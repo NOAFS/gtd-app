@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +70,8 @@ class Noting(
     val note: String = "",
     /** Takes back that it was done. Null if it was not yet. */
     val onUndo: (() -> Unit)? = null,
+    /** Shows the action itself, when it is asked for away from the app or without having looked for it. */
+    val onOpen: (() -> Unit)? = null,
     val onSave: (Map<String, Double>, String) -> Unit,
 )
 
@@ -172,14 +175,23 @@ internal fun NotingDialog(noting: Noting, onClose: () -> Unit) {
                         undo()
                     }) { Text(t("Quitar de hechas", "It is not done")) }
                 }
+                noting.onOpen?.let { open ->
+                    TextButton({
+                        onClose()
+                        open()
+                    }, contentPadding = PaddingValues(0.dp)) { Text(t("Ver la tarea", "Show the task")) }
+                }
             }
         },
         confirmButton = {
-            TextButton({
+            val save = {
                 onClose()
                 val values = texts.keys.mapNotNull { key -> answerTo(key)?.let { key to it } }.toMap()
                 noting.onSave(values, note.trim())
-            }, enabled = isValid) { Text(if (noting.onUndo == null) t("Hecho", "Done") else t("Guardar", "Save")) }
+            }
+            // From a reminder there may be nothing to fill in, and then it is the only thing to touch.
+            if (noting.onOpen != null) Button(save, enabled = isValid) { Text(t("Hecho", "Done")) }
+            else TextButton(save, enabled = isValid) { Text(if (noting.onUndo == null) t("Hecho", "Done") else t("Guardar", "Save")) }
         },
         dismissButton = { TextButton(onClose) { Text(t("Cancelar", "Cancel")) } },
     )
