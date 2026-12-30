@@ -35,7 +35,7 @@ action, a project, a goal, something for someday, or nothing at all.
 | **Review** | The weekly review, the outcomes you want and the statistics |
 
 The menu at the top left has your **areas**, the search, the rests and the settings. Touch an area to see what is in it, or the title **Areas** to see everything in its
-place, with projects and goals. The arrow folds the list.
+place, with projects and goals. The arrow folds the list, and each area with others inside has its own.
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/group.png" alt="Next, grouped by area" width="260">
 

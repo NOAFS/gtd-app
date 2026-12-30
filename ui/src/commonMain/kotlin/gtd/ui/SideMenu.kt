@@ -2,8 +2,10 @@
 package gtd.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
@@ -37,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -118,7 +123,9 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
     val store = ui.store
     val data = store.data
     val counts = remember(data, store.today) { data.activeByArea(store.today) }
-    val areas = remember(data, store.today) { data.tree(withProjects = false).filter { it.place is Area && it.place.statusAt(store.today) != Status.CLOSED } }
+    val areas = remember(data, store.today) { data.tree(withProjects = false).map { it.place }.filterIsInstance<Area>().filter { it.statusAt(store.today) != Status.CLOSED } }
+    // Those inside one that is closed are at the first level, because that one is not here.
+    val inside = remember(areas) { areas.map { it.id }.toSet().let { ids -> areas.groupBy { area -> area.parent?.takeIf { it in ids } } } }
     val loose = data.countLoose()
     val hasList = areas.isNotEmpty() || loose > 0
     // What is written down is that they are folded, because they begin open.
@@ -141,11 +148,62 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
             Modifier.padding(end = 8.dp).semantics { contentDescription = if (isOpen) t("Plegar las áreas", "Fold the areas") else t("Desplegar las áreas", "Unfold the areas") },
         ) { ExpandIcon(isOpen) }
     }
-    if (isOpen) Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        for (one in areas) MenuRow(one.place.name, counts[one.place.id]?.toString(), one.depth) { ui.nav.open(Route.ShowPlace(one.place.id)) }
-        if (loose > 0) MenuRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) }
+    if (isOpen) Column(modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (area in inside[null].orEmpty()) AreaBlock { AreaRows(ui, area, inside, counts) }
+        if (loose > 0) AreaBlock { AreaRow(nameOfPlace(null), loose, 0) { ui.nav.open(Route.Loose) } }
     }
 }
+
+/** An area with those inside it, so that one sees at a glance where each one ends. */
+@Composable
+private fun AreaBlock(content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    // In black and white both backgrounds are the same, and then only a line can tell.
+    val line = if (colors.surfaceContainer == colors.background) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier
+    Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainer).then(line)) { content() }
+}
+
+@Composable
+private fun AreaRows(ui: Ui, area: Area, inside: Map<String?, List<Area>>, counts: Map<String, Int>, depth: Int = 0) {
+    val children = inside[area.id].orEmpty()
+    val group = "$FOLDED:${area.id}"
+    val isOpen = group !in ui.store.openGroups
+    fun all(one: Area): Int = (counts[one.id] ?: 0) + inside[one.id].orEmpty().sumOf(::all)
+    AreaRow(
+        // Folded, it answers for what does not show.
+        area.name, if (isOpen) counts[area.id] ?: 0 else all(area), depth,
+        fold = if (children.isEmpty()) null else ({ FoldButton(area.name, isOpen) { ui.store.toggleGroup(group) } }),
+    ) { ui.nav.open(Route.ShowPlace(area.id)) }
+    if (isOpen) for (one in children) AreaRows(ui, one, inside, counts, depth + 1)
+}
+
+@Composable
+private fun AreaRow(name: String, count: Int, depth: Int, fold: (@Composable () -> Unit)? = null, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.weight(1f).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (depth == 0) 44.dp else 40.dp)
+            .padding(start = (12 + depth * 16).dp, end = if (fold == null) FOLD_WIDTH else 0.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            name, Modifier.weight(1f),
+            style = if (depth == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+            color = if (depth == 0) MaterialTheme.colorScheme.onSurface else quiet,
+        )
+        if (count > 0) Text("$count", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = quiet)
+    }
+    fold?.invoke()
+}
+
+@Composable
+private fun FoldButton(name: String, isOpen: Boolean, onClick: () -> Unit) = Box(
+    Modifier.size(FOLD_WIDTH, 44.dp).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = if (isOpen) t("Plegar $name", "Fold $name") else t("Desplegar $name", "Unfold $name") },
+    contentAlignment = Alignment.Center,
+) { ExpandIcon(isOpen) }
+
+private val FOLD_WIDTH = 48.dp
 
 private const val FOLDED = "menuAreasFolded"
 
@@ -168,15 +226,6 @@ private fun ToolRow(name: String, icon: @Composable () -> Unit, onClick: () -> U
 ) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary, icon)
     Text(name, style = MaterialTheme.typography.bodyLarge)
-}
-
-@Composable
-private fun MenuRow(name: String, count: String?, depth: Int = 0, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(start = (20 + depth * 16).dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    if (count != null) Text(count, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** How much there is to do in each area, with that of its projects and goals but not that of the areas inside it. */

@@ -6,11 +6,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import gtd.core.Action
 import gtd.core.Area
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,6 +86,35 @@ class SideMenuTest : PhoneTest() {
             onNodeWithText("Hogar").assertIsDisplayed()
             touch("Áreas")
             runOnIdle { assertEquals<Route?>(Route.Areas, nav.route) }
+        }
+    }
+
+    @Test fun eachAreaCanBeFoldedAndThenCountsWhatIsInside() {
+        sample()
+        db.write {
+            put(Area("huerto", "Huerto", parent = "jardin", order = 1.0))
+            put(Action("Regar", "Regar el huerto", start, place = "huerto"))
+            put(Action("Podar", "Podar el seto", start, place = "jardin"))
+        }
+        phone {
+            touchIcon("Más opciones")
+            onNodeWithText("Huerto").assertIsDisplayed()
+            onNodeWithContentDescription("Plegar Salud").assertDoesNotExist()
+            shot("menu-blocks")
+            touchIcon("Plegar Hogar")
+            for (name in listOf("Jardín", "Huerto")) onNodeWithText(name).assertDoesNotExist()
+            shot("menu-blocks-folded")
+            onNode(hasText("Hogar") and hasText("3")).assertExists()
+            // Also the next time, and each one by itself.
+            runOnIdle { nav.back() }
+            waitForIdle()
+            touchIcon("Más opciones")
+            touchIcon("Desplegar Hogar")
+            touchIcon("Plegar Jardín")
+            onNodeWithText("Huerto").assertDoesNotExist()
+            onNode(hasText("Jardín") and hasText("2")).assertExists()
+            touch("Jardín")
+            runOnIdle { assertEquals<Route?>(Route.ShowPlace("jardin"), nav.route) }
         }
     }
 
