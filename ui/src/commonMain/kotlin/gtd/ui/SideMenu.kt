@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -128,6 +131,22 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
     val inside = remember(areas) { areas.map { it.id }.toSet().let { ids -> areas.groupBy { area -> area.parent?.takeIf { it in ids } } } }
     val loose = data.countLoose()
     val hasList = areas.isNotEmpty() || loose > 0
+    var isChoosing by remember { mutableStateOf(false) }
+    if (isChoosing) {
+        Row(Modifier.heightIn(min = 52.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                t("Áreas a la vista", "Areas in sight"), Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
+            )
+            TextButton({ isChoosing = false }) { Text(t("Listo", "Done")) }
+        }
+        AreaList(modifier) {
+            for (area in inside[null].orEmpty()) AreaBlock { AreaChoices(store, area, inside) }
+            // Here also with nothing in it, because what is hidden stays hidden when something comes.
+            AreaBlock { AreaChoice(store, null, nameOfPlace(null), 0) }
+        }
+        return
+    }
     // What is written down is that they are folded, because they begin open.
     val isOpen = FOLDED !in store.openGroups
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -144,15 +163,53 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
             if (!hasList) ForwardIcon()
         }
         if (hasList) IconButton(
+            { isChoosing = true },
+            Modifier.semantics { contentDescription = t("Elegir las áreas a la vista", "Choose the areas in sight") },
+        ) { EyeIcon() }
+        if (hasList) IconButton(
             { store.toggleGroup(FOLDED) },
             Modifier.padding(end = 12.dp).semantics { contentDescription = if (isOpen) t("Plegar las áreas", "Fold the areas") else t("Desplegar las áreas", "Unfold the areas") },
         ) { ExpandIcon(isOpen) }
     }
-    if (isOpen) Column(modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (area in inside[null].orEmpty()) AreaBlock { AreaRows(ui, area, inside, counts) }
-        if (loose > 0) AreaBlock { AreaRow(nameOfPlace(null), loose, 0) { ui.nav.open(Route.Loose) } }
+    // Hiding an area hides those inside it, and what is hidden does not count in the one above.
+    val shown = inside.mapValues { (_, list) -> list.filter { hidden(it.id) !in store.openGroups } }
+    if (isOpen) AreaList(modifier) {
+        for (area in shown[null].orEmpty()) AreaBlock { AreaRows(ui, area, shown, counts) }
+        if (loose > 0 && hidden(null) !in store.openGroups) AreaBlock { AreaRow(nameOfPlace(null), loose, 0) { ui.nav.open(Route.Loose) } }
     }
 }
+
+@Composable
+private fun AreaList(modifier: Modifier, content: @Composable () -> Unit) =
+    Column(modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+
+@Composable
+private fun AreaChoices(store: AppStore, area: Area, inside: Map<String?, List<Area>>, depth: Int = 0, isAboveShown: Boolean = true) {
+    AreaChoice(store, area.id, area.name, depth, isAboveShown)
+    val isShown = isAboveShown && hidden(area.id) !in store.openGroups
+    for (one in inside[area.id].orEmpty()) AreaChoices(store, one, inside, depth + 1, isShown)
+}
+
+/** Whether the menu shows an area. It cannot be chosen while the one above it is hidden. */
+@Composable
+private fun AreaChoice(store: AppStore, id: String?, name: String, depth: Int, isAboveShown: Boolean = true) {
+    val isShown = isAboveShown && hidden(id) !in store.openGroups
+    Row(
+        Modifier.fillMaxWidth().toggleable(isShown, enabled = isAboveShown, role = Role.Checkbox) { store.toggleGroup(hidden(id)) }
+            .heightIn(min = 48.dp).padding(start = (12 + depth * 16).dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            name, Modifier.weight(1f),
+            style = if (depth == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+            color = if (isShown) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Checkbox(isShown, null, enabled = isAboveShown)
+    }
+}
+
+/** As with the folded ones, what is written down is that they are hidden, so that a new area shows. */
+private fun hidden(id: String?) = "menuAreaHidden:${id.orEmpty()}"
 
 /** An area with those inside it, so that one sees at a glance where each one ends. */
 @Composable

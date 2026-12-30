@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -115,6 +117,45 @@ class SideMenuTest : PhoneTest() {
             onNode(hasText("Jardín") and hasText("2")).assertExists()
             touch("Jardín")
             runOnIdle { assertEquals<Route?>(Route.ShowPlace("jardin"), nav.route) }
+        }
+    }
+
+    @Test fun someAreasCanBeHiddenFromTheMenu() {
+        sample()
+        db.write {
+            put(Area("huerto", "Huerto", parent = "jardin", order = 1.0))
+            put(Action("Regar", "Regar el huerto", start, place = "huerto"))
+            put(Action("Podar", "Podar el seto", start, place = "jardin"))
+        }
+        phone {
+            touchIcon("Más opciones")
+            shot("menu-eye")
+            touchIcon("Elegir las áreas a la vista")
+            touch("Huerto")
+            touch("Salud")
+            shot("menu-choosing")
+            touch("Listo")
+            for (name in listOf("Huerto", "Salud")) onNodeWithText(name).assertDoesNotExist()
+            shot("menu-chosen")
+            // What is hidden does not count above, not even folded.
+            touchIcon("Plegar Hogar")
+            onNode(hasText("Hogar") and hasText("2")).assertExists()
+            touchIcon("Desplegar Hogar")
+            // The next time it is still so, and an area hides those inside it.
+            runOnIdle { nav.back() }
+            waitForIdle()
+            touchIcon("Más opciones")
+            onNodeWithText("Salud").assertDoesNotExist()
+            touchIcon("Elegir las áreas a la vista")
+            touch("Hogar")
+            onNodeWithText("Jardín").assertIsOff().assertIsNotEnabled()
+            touch("Salud")
+            touch("Listo")
+            for (name in listOf("Hogar", "Jardín")) onNodeWithText(name).assertDoesNotExist()
+            onNodeWithText("Salud").assertIsDisplayed()
+            // They are only out of the menu.
+            touch("Áreas")
+            onNodeWithText("Jardín").assertExists()
         }
     }
 

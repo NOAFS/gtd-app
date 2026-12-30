@@ -133,6 +133,19 @@ fun SettingsIcon() = Drawn { color ->
 }
 
 @Composable
+fun EyeIcon() = Drawn { color ->
+    val u = size.width / 24
+    val eye = Path().apply {
+        moveTo(3f * u, 12f * u)
+        cubicTo(7f * u, 4.5f * u, 17f * u, 4.5f * u, 21f * u, 12f * u)
+        cubicTo(17f * u, 19.5f * u, 7f * u, 19.5f * u, 3f * u, 12f * u)
+        close()
+    }
+    drawPath(eye, color, style = line())
+    drawCircle(color, 2.75f * u, Offset(12f * u, 12f * u), style = line())
+}
+
+@Composable
 private fun Drawn(draw: DrawScope.(Color) -> Unit) {
     val color = LocalContentColor.current
     Canvas(Modifier.size(24.dp)) { draw(color) }

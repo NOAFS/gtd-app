@@ -35,7 +35,8 @@ acción, un proyecto, un objetivo, algo para algún día, o nada.
 | **Revisión** | La revisión semanal, los resultados que quieres y las estadísticas |
 
 El menú de arriba a la izquierda tiene tus **áreas**, el buscador, los descansos y los ajustes. Toca un área para ver lo que hay en ella, o el título **Áreas** para
-verlo todo en su sitio, con proyectos y objetivos. La flecha pliega la lista, y cada área con otras dentro tiene la suya.
+verlo todo en su sitio, con proyectos y objetivos. La flecha pliega la lista, y cada área con otras dentro tiene la suya. El ojo
+deja elegir qué áreas se ven en el menú; las demás siguen en **Áreas**.
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/group.png" alt="Siguientes, agrupado por área" width="260">
 

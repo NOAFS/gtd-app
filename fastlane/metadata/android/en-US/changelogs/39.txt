@@ -1,0 +1,2 @@
+• In the menu, the button with the eye lets you choose which areas are seen.
+• A text shared from another app is not lost if the phone goes to dark mode before Urdimbre opens.
