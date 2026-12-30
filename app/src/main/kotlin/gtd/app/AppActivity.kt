@@ -58,7 +58,10 @@ class AppActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         nav.onLeave = ::finish
         val saved = savedInstanceState?.getString(PLACE)
-        if (saved != null) nav.restore(saved) else handle(intent)
+        if (saved != null) {
+            nav.restore(saved)
+            shared = savedInstanceState.getString(SHARED)
+        } else handle(intent)
         setContent {
             val look = app.opened?.getOrNull()?.store?.look ?: Look.SYSTEM
             val isDark = look.isDark()
@@ -152,6 +155,8 @@ class AppActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(PLACE, nav.save())
+        // The phone can turn before the data are open, or while the password is asked for.
+        outState.putString(SHARED, shared)
     }
 
     /** Any app can send one, also with things inside that cannot be read, which would close this one. */
@@ -190,6 +195,7 @@ class AppActivity : ComponentActivity() {
         private const val SHOW = "gtd.app.SHOW"
         private const val ID = "id"
         private const val PLACE = "place"
+        private const val SHARED = "shared"
 
         // Another app could send any amount of text.
         private const val MAX_SHARED = 100_000
