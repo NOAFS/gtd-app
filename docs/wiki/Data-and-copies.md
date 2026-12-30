@@ -52,4 +52,4 @@ If you do not synchronise, save an encrypted copy first: it is all you would hav
 ## Deleting
 
 What you delete stays in the **Trash** for 30 days. Then it is erased for good, also from the daily copies and from your server. **Erase for
-good** does it without waiting, and asks what to leave in the statistics: nothing, that something was done without saying what, or only the name. It stays in the weekly and the monthly copy of the device until others take their place, two months at most. What leaves the app, periodic or by hand, is not changed: what was deleted stays in those copies while they exist. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).
+good** does it without waiting, and asks what to leave in the statistics: nothing, that something was done without saying what, or only the name. It stays in the weekly and the monthly copy of the device until others take their place, which only happens if you go on using the app. What leaves the app, periodic or by hand, is not changed: what was deleted stays in those copies while they exist. More in the [privacy policy](https://github.com/NOAFS/gtd-app/blob/main/PRIVACY.md).

@@ -52,4 +52,4 @@ Si no sincronizas, guarda antes una copia cifrada: es lo único que te quedaría
 ## Borrar
 
 Lo que borras se queda 30 días en la **Papelera**. Después se elimina de verdad, también de las copias diarias y de tu servidor.
-**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Lo que sale de la app, periódico o a mano, no se cambia: lo borrado sigue en esas copias mientras existan. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).
+**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, y eso solo pasa si sigues usando la app. Lo que sale de la app, periódico o a mano, no se cambia: lo borrado sigue en esas copias mientras existan. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).

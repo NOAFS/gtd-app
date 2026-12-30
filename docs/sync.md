@@ -48,7 +48,8 @@ as private as before.
 - The daily copies on the device are erased too, and the free parts of the files are written over.
 - A weekly and a monthly copy are kept as they were, because going back to them is going back to that day. A daily
   copy that is no longer needed becomes the weekly one if the last is a week older, and that one the monthly one in
-  the same way. None is kept for more than 60 days. They only open if the file and the newer copies are damaged.
+  the same way. The last ones have no time limit: if nothing changes in the app, they stay, with what was erased.
+  They only open if the file and the newer copies are damaged.
   Synchronising then brings what came later, with the orders to erase, so nothing odd reaches the other devices.
 - Editing beats deleting, as always. The device that was editing without knowing says the whole thing
   again, because the others may have erased the rest.

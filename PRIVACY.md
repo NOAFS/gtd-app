@@ -1,6 +1,6 @@
 # Privacy policy of Urdimbre
 
-*[En español](PRIVACIDAD.md). Last changed on 28 December 2026.*
+*[En español](PRIVACIDAD.md). Last changed on 30 December 2026.*
 
 Urdimbre is a personal-management app, free software, published by [NOAFS](https://github.com/NOAFS).
 **Whoever publishes the app receives none of your data.** There is no account, server of our own, advertising,
@@ -49,7 +49,8 @@ What you share or export yourself goes where you send it.
 Your data are kept until you remove them. What you delete stays in the trash for 30 days, and then it is erased from the
 device, from its seven daily copies and, the next time it synchronises, from your server. «Erase for good», in the
 trash, does it without waiting. Each device also keeps a weekly and a monthly copy, in case its data get damaged: what
-was erased stays there until another copy takes their place, two months at most if you go on opening the app. The earlier texts of what you edit, and what was noted in a mark that you undo, are
+was erased stays there until another copy takes their place. With normal use that is two months at most; if you stop using
+the app, they stay as they are, with no time limit. The earlier texts of what you edit, and what was noted in a mark that you undo, are
 erased between 30 and 40 days later. What stays is that something was done on a day, without its name or its notes,
 for the statistics. «Erase for good» also lets you leave nothing in the statistics, or keep only its name.
 

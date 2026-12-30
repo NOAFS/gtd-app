@@ -1,6 +1,6 @@
 # Política de privacidad de Urdimbre
 
-*[In English](PRIVACY.md). Último cambio: 28 de diciembre de 2026.*
+*[In English](PRIVACY.md). Último cambio: 30 de diciembre de 2026.*
 
 Urdimbre es una app de gestión personal, de software libre, que publica [NOAFS](https://github.com/NOAFS).
 **Quien publica la app no recibe ningún dato tuyo.** No hay cuenta, ni servidor propio, ni publicidad, ni
@@ -50,7 +50,8 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 Tus datos se guardan hasta que los quites. Lo que borras queda 30 días en la papelera, y después se elimina del
 aparato, de sus siete copias diarias y, la siguiente vez que se sincroniza, de tu servidor. «Eliminar para siempre»,
 en la papelera, lo hace sin esperar. Cada aparato guarda también una copia semanal y otra mensual, por si sus datos se
-dañan: lo eliminado sigue en ellas hasta que otra las sustituye, dos meses como mucho si sigues abriendo la app. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
+dañan: lo eliminado sigue en ellas hasta que otra las sustituye. Con un uso normal son dos meses como mucho; si dejas de usar
+la app, se quedan como están, sin plazo. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
 se eliminan entre 30 y 40 días después. Queda que ese día se hizo algo, sin su nombre ni sus notas, para las estadísticas.
 «Eliminar para siempre» también permite no dejar nada en las estadísticas, o conservar solo su nombre.
 
