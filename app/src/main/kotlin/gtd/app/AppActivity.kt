@@ -155,7 +155,7 @@ class AppActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(PLACE, nav.save())
-        // The phone can turn before the data are open, or while the password is asked for.
+        // The dark mode can come on before the data are open, or while the password is asked for.
         outState.putString(SHARED, shared)
     }
 
