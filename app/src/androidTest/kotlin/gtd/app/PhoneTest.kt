@@ -191,9 +191,9 @@ class PhoneTest {
         compose.onNodeWithText("Meditate").assertDoesNotExist()
         // The menu closes before leaving the tab.
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("New area").assertExists()
+        compose.onNodeWithText("Search").assertExists()
         Espresso.pressBack()
-        compose.onNodeWithText("New area").assertDoesNotExist()
+        compose.onNodeWithText("Search").assertDoesNotExist()
         compose.onNodeWithText("Meditate").assertDoesNotExist()
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
