@@ -356,6 +356,15 @@ shows unlocked 'More options'
 "$adb" shell am force-stop $app
 start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Secret
 shows shared-locked 'I have forgotten it'
+# Nor is it lost if Android makes the screen again meanwhile, as when the dark mode comes on.
+"$adb" shell cmd uimode night yes
+sleep 3
+shows shared-again 'I have forgotten it'
+"$adb" shell input text 2468
+"$adb" shell input keyevent KEYCODE_ENTER
+shows shared-unlocked 'Secret'
+"$adb" shell cmd uimode night no
+sleep 2
 # With a lock on the phone, that one serves too, for whoever forgot the PIN.
 "$adb" shell locksettings set-pin 1111
 "$adb" shell am force-stop $app
