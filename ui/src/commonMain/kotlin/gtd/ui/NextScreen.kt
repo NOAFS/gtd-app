@@ -71,10 +71,7 @@ fun NextScreen(ui: Ui) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { ScreenTitle(nameOf(Tab.NEXT)) }
-                SearchButton(ui)
-            }
+            TabTitle(ui, Tab.NEXT) { SearchButton(ui) }
         }
         if (store.waiting > 0) {
             item(key = "inbox") {

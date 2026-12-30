@@ -1,0 +1,2 @@
+• In the menu, each area has its own block, with the areas that are inside it.
+• An area with others inside can be folded, and then it counts what is in all of them.

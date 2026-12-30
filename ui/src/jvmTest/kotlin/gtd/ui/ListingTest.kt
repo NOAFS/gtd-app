@@ -92,7 +92,7 @@ class ListingTest : PhoneTest() {
             shot("listing-$language-1")
             runOnIdle { nav.open(Tab.NEXT) }
             shot("listing-$language-2")
-            runOnIdle { nav.open(Tab.AREAS) }
+            runOnIdle { nav.open(Route.Areas) }
             shot("listing-$language-3")
             runOnIdle { nav.open(Route.Capture()) }
             onNode(hasSetTextAction()).performTextInput(t("Comprar cuerdas para la guitarra", "Buy strings for the guitar"))

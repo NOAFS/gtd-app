@@ -1,0 +1,3 @@
+• En el menú, el buscador, los descansos y los ajustes quedan fijos abajo, por muchas áreas que tengas.
+• Las áreas se pueden plegar, y el menú lo recuerda.
+• El día mínimo está ahora en Descansar. Para ir a una fecha, toca la fecha en Hoy.

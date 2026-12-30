@@ -135,6 +135,13 @@ abstract class PhoneTest {
         touch("Aceptar")
     }
     protected fun ComposeUiTest.touchIcon(name: String) = onNodeWithContentDescription(name).performClick()
+    /** All of them, from the menu at the side. */
+    protected fun ComposeUiTest.openAreas() {
+        touchIcon("Más opciones")
+        waitForIdle()
+        touch("Áreas")
+        waitForIdle()
+    }
     protected fun ComposeUiTest.hold(text: String) {
         onNodeWithText(text).performTouchInput { longClick() }
         waitForIdle()

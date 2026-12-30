@@ -16,6 +16,13 @@ keytool -genkeypair -keystore build/phone/key -storepass android -alias key -key
 version() { "$adb" shell dumpsys package $app | grep -m1 versionName | tr -d ' \r'; }
 # Everything written on a screen of the app.
 texts() { grep -oP "text=\"\K[^\"]+(?=\"[^>]*package=\"$app\")" "build/phone/$1.xml" | sort -u; }
+# They were a tab until 0.3.31, and from then on they are in the menu.
+areas() {
+  look areas
+  grep -q 'text="Areas"' build/phone/areas.xml || { touch_text areas 'More options'; shows areas 'Areas'; }
+  touch_text areas Areas
+  sleep 2
+}
 note() {
   start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$1"
   shows "noted-$1" "$1"
@@ -49,8 +56,7 @@ shows walk Walk
 touch_text walk Walk
 sleep 5
 look next-before
-touch_text areas Areas
-sleep 2
+areas
 look areas-before
 
 echo "== The new one on top"
@@ -62,14 +68,14 @@ shows today-after Today
 touch_text today-after Next
 sleep 2
 look next-after
-touch_text areas Areas
-sleep 2
+areas
 look areas-after
 # What this version shows and the last one did not. To be changed with each version.
-added='Calendar'
+added=''
+tabs='Today|Calendar|Next|Areas|Review'
 for screen in next areas; do
   # The notice that offers to undo goes away by itself.
-  if diff <(texts $screen-before | grep -vE 'Undo|, done') <(texts $screen-after | grep -vxE "$added"); then
+  if diff <(texts $screen-before | grep -vE 'Undo|, done' | grep -vxE "$tabs") <(texts $screen-after | grep -vxE "$added|$tabs"); then
     echo "$screen: the same ($(texts $screen-after | wc -l) texts)"
   else
     status=1
@@ -78,6 +84,10 @@ for screen in next areas; do
 done
 texts next-after | grep -qx Plants || { status=1; echo "The action is lost" >&2; }
 if texts next-after | grep -qx Walk; then status=1; echo "What was done is to be done again" >&2; fi
+# The areas are a screen of their own, without the tabs.
+"$adb" shell input keyevent KEYCODE_BACK
+sleep 2
+start
 touch_text next Next
 touch_text next Inbox
 shows inbox-after Tulips
@@ -85,7 +95,7 @@ shows inbox-after Tulips
 echo "== Moving at once what the old one left without a place"
 "$adb" shell input keyevent KEYCODE_BACK
 sleep 2
-touch_text loose Areas
+areas
 touch_text loose "No place"
 touch_text loose "Move several at once"
 touch_text loose "All (2)"

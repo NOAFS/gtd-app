@@ -25,15 +25,17 @@ texto desde otra app. Si ya tienes algo parecido, sale debajo.
 Todo va a la **Bandeja**, dentro de **Siguientes**. Lo que lleva fecha sale además en **Hoy** su día, y puedes aceptarlo como está. Cuando tengas un momento, toca cada nota y di qué es: una
 acción, un proyecto, un objetivo, algo para algún día, o nada.
 
-## Las cinco pestañas
+## Las cuatro pestañas y el menú
 
 | Pestaña | Qué tiene |
 | --- | --- |
 | **Hoy** | Lo que toca |
 | **Calendario** | El mes, con lo que tiene fecha y, si quieres, las citas del teléfono. Al bajar por la lista queda solo la semana |
 | **Siguientes** | Lo que ya se puede hacer y no tiene día. Se puede agrupar, y filtrar por el tiempo que tienes, el sitio o las etiquetas |
-| **Áreas** | Todo, en su sitio: áreas, proyectos y objetivos |
 | **Revisión** | La revisión semanal, los resultados que quieres y las estadísticas |
+
+El menú de arriba a la izquierda tiene tus **áreas**, el buscador, los descansos y los ajustes. Toca un área para ver lo que hay en ella, o el título **Áreas** para
+verlo todo en su sitio, con proyectos y objetivos. La flecha pliega la lista, y cada área con otras dentro tiene la suya.
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/group.png" alt="Siguientes, agrupado por área" width="260">
 

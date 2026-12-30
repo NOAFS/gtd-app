@@ -1,0 +1,3 @@
+• In the menu, the search, the rests and the settings stay fixed at the bottom, however many areas you have.
+• The areas can be folded, and the menu remembers it.
+• The minimum day is now in Rest. To go to a date, touch the date in Today.

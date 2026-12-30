@@ -65,7 +65,7 @@ for task in Swim Walk; do
 done
 "$adb" shell input keyevent KEYCODE_BACK
 sleep 1
-shows opened-back 'Areas'
+shows opened-back 'Review'
 "$adb" shell am start -W -n $app.test/gtd.app.WidgetHost | grep -E 'Status|Error' || true
 shows widget 'Complete Walk'
 touch_text widget 'Complete Walk'
@@ -150,8 +150,8 @@ start
 echo "== A rest, and what it pauses in the widget"
 shows walked 'More options'
 touch_text walked 'More options'
-shows rest-menu 'Rest until'
-touch_text rest-menu 'Rest until…'
+shows rest-menu 'text="Rest"'
+touch_text rest-menu Rest
 shows rest 'Choose when you come back'
 touch_text rest 'All but the essential'
 shows rest-what 'Everything'

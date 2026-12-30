@@ -16,7 +16,7 @@ It is up to date five seconds after each change. These come turned on, and are t
 | Ctrl+N | Note something |
 | Ctrl+Enter | Save what was noted |
 | Ctrl+F | Search |
-| Ctrl+1 to Ctrl+5 | Change tab |
+| Ctrl+1 to Ctrl+4 | Change tab |
 | Esc | Go back |
 
 ## Tasks in Nextcloud

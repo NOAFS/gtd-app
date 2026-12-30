@@ -63,6 +63,7 @@ fun Navigator.follow(what: String?, id: String?, read: (String) -> String? = { n
     val tab = Tab.entries.firstOrNull { it.name.equals(what, ignoreCase = true) }
     when {
         tab != null -> open(tab)
+        what == "areas" -> open(Route.Areas)
         what == "capture" -> open(Route.Capture(fromOutside = true))
         what == "new" -> read("text")?.trim()?.take(MAX_ASKED)?.ifEmpty { null }?.let { text ->
             val due = read("due")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.takeIf { it.year in 2000..2200 }

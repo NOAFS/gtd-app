@@ -103,7 +103,7 @@ class CalendarTest : PhoneTest() {
             touch("Calendario")
             day("Sábado, 14 de marzo, 2 tareas").performClick()
             onNodeWithText("Dentista").assertDoesNotExist()
-            touch("Citas del teléfono")
+            touch("Citas")
             waitForIdle()
             shot("calendar-appointments")
             day("Sábado, 14 de marzo, 2 tareas, 2 citas").assertIsSelected()
@@ -116,8 +116,19 @@ class CalendarTest : PhoneTest() {
             touch("Listo")
             waitForIdle()
             onNodeWithText("Cumple de Ana").assertDoesNotExist()
-            touch("Citas del teléfono")
+            touch("Tareas")
+            waitForIdle()
+            shot("calendar-without-tasks")
+            day("Sábado, 14 de marzo, 1 cita").assertIsSelected()
+            onNodeWithText("Tren a Bilbao").assertDoesNotExist()
+            onNodeWithText("Más adelante").assertDoesNotExist()
+            touch("Citas")
             onNodeWithText("Dentista").assertDoesNotExist()
+            onNodeWithText("Las tareas y las citas están ocultas.").assertExists()
+            // It is remembered, and one touch brings them back.
+            assertFalse(AppStore(db) { time }.showsTasksInCalendar)
+            touch("Tareas")
+            onNodeWithText("Tren a Bilbao").assertExists()
         }
     }
 
@@ -125,7 +136,7 @@ class CalendarTest : PhoneTest() {
         sample()
         phone(platform = Phone(isAllowed = false)) {
             runOnIdle { nav.open(Tab.CALENDAR) }
-            touch("Citas del teléfono")
+            touch("Citas")
             onNodeWithText("Falta el permiso", substring = true).assertExists()
             assertFalse(store.showsAppointmentsInCalendar)
         }

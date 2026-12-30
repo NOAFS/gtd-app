@@ -384,6 +384,8 @@ class TodayTest : PhoneTest() {
         phone {
             onNodeWithText("Importante").assertExists()
             touchIcon("Más opciones")
+            touch("Descansar")
+            shot("rest-one-day")
             touch("Día mínimo")
             onNodeWithText("Importante").assertDoesNotExist()
             onNodeWithText("Meditar").assertExists()
@@ -830,7 +832,7 @@ class TodayTest : PhoneTest() {
             }
             runOnIdle { assertEquals(true to true, essentialAndOther()) }
             touchIcon("Más opciones")
-            touch("Descansar hasta…")
+            touch("Descansar")
             shot("rest")
             touch("Elegir cuándo vuelves")
             pickDay(16)
@@ -863,7 +865,7 @@ class TodayTest : PhoneTest() {
             runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 9), LocalDate(2026, 3, 8), "Viaje") }
             runOnIdle { assertEquals(8, missed()) }
             touchIcon("Más opciones")
-            touch("Descansar hasta…")
+            touch("Descansar")
             touch("Motivo")
             onNodeWithText("Viaje").assertExists()
             touch("Otro")
@@ -908,7 +910,7 @@ class TodayTest : PhoneTest() {
         phone {
             fun pending() = store.data.agenda.today(store.today).pending.map { it.action.id }.toSet()
             touchIcon("Más opciones")
-            touch("Descansar hasta…")
+            touch("Descansar")
             touch("Motivo")
             touch("Vacaciones")
             touch("Y también")
@@ -940,7 +942,7 @@ class TodayTest : PhoneTest() {
             runOnIdle { assertEquals(7, pending().size) }
             // Although that rest lasted nothing, the next one begins like it.
             touchIcon("Más opciones")
-            touch("Descansar hasta…")
+            touch("Descansar")
             touch("Motivo")
             onNodeWithText("En pausa: #en casa").assertExists()
             touch("Vacaciones")
@@ -1853,8 +1855,7 @@ class TodayTest : PhoneTest() {
             waitForIdle()
             runOnIdle { assertEquals(store.today to null, store.shownDay to nav.route) }
 
-            touchIcon("Más opciones")
-            touch("Ir a una fecha")
+            touch("miércoles, 11 de marzo")
             pick("2026-03-12")
             onNodeWithText("Jueves, 12 de marzo").assertExists()
             touchIcon("Día anterior")

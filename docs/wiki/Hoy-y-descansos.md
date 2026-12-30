@@ -23,10 +23,10 @@ Se puede apagar en Ajustes, **Funciones**.
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/rest.png" alt="Preparar un descanso" width="260">
 
-Los dos están en el menú de Hoy:
+Los dos están en **Descansar**, en el menú de arriba a la izquierda:
 
 - **Día mínimo**: solo lo esencial, solo ese día. Es como un descanso de un día.
-- **Descansar hasta…**: para vacaciones, una enfermedad o lo que necesites. Elige qué se pausa (todo, todo menos lo esencial, o solo
+- **Un descanso**: para vacaciones, una enfermedad o lo que necesites. Elige qué se pausa (todo, todo menos lo esencial, o solo
   las áreas y etiquetas que digas) y cuándo vuelves. La app lo recuerda para cada motivo.
 
 Lo que está en pausa queda en un grupo cerrado. **No cuenta como fallo**, y si lo haces puedes marcarlo. Un descanso también puede

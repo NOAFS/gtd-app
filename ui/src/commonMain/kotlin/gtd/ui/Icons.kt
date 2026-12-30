@@ -68,6 +68,9 @@ fun ExpandIcon(open: Boolean) =
 fun LinesIcon() = Lines(listOf(5f to 9f, 19f to 9f), listOf(5f to 15f, 19f to 15f))
 
 @Composable
+fun MenuIcon() = Lines(listOf(4f to 7f, 20f to 7f), listOf(4f to 12f, 20f to 12f), listOf(4f to 17f, 20f to 17f))
+
+@Composable
 fun MoreIcon() {
     val color = LocalContentColor.current
     Canvas(Modifier.size(24.dp)) {
@@ -89,12 +92,6 @@ fun TabIcon(tab: Tab) = when (tab) {
         }
     }
     Tab.NEXT -> Lines(listOf(4f to 7f, 20f to 7f), listOf(4f to 12f, 20f to 12f), listOf(4f to 17f, 13f to 17f))
-    Tab.AREAS -> Drawn { color ->
-        val u = size.width / 24
-        for ((x, y) in listOf(4f to 4f, 13f to 4f, 4f to 13f, 13f to 13f)) {
-            drawRoundRect(color, Offset(x * u, y * u), Size(7 * u, 7 * u), CornerRadius(2 * u), line())
-        }
-    }
     Tab.REVIEW -> Drawn { color ->
         val u = size.width / 24
         drawArc(color, 300f, 300f, false, Offset(4 * u, 4 * u), Size(16 * u, 16 * u), style = line())
@@ -108,6 +105,31 @@ fun SearchIcon() = Drawn { color ->
     val u = size.width / 24
     drawCircle(color, 6.5f * u, Offset(10.5f * u, 10.5f * u), style = line())
     drawPath(path(15.5f to 15.5f, 20f to 20f), color, style = line())
+}
+
+/** A moon. */
+@Composable
+fun RestIcon() = Drawn { color ->
+    val u = size.width / 24
+    val moon = Path().apply {
+        moveTo(19.5f * u, 14.5f * u)
+        cubicTo(13f * u, 17f * u, 7.5f * u, 11f * u, 10f * u, 4.5f * u)
+        cubicTo(6.5f * u, 5.5f * u, 4f * u, 8.6f * u, 4f * u, 12.2f * u)
+        cubicTo(4f * u, 16.5f * u, 7.5f * u, 20f * u, 11.8f * u, 20f * u)
+        cubicTo(15.4f * u, 20f * u, 18.5f * u, 17.8f * u, 19.5f * u, 14.5f * u)
+        close()
+    }
+    drawPath(moon, color, style = line())
+}
+
+@Composable
+fun SettingsIcon() = Drawn { color ->
+    val u = size.width / 24
+    for ((y, x) in listOf(7.5f to 15.5f, 16.5f to 8.5f)) {
+        drawCircle(color, 2.5f * u, Offset(x * u, y * u), style = line())
+        drawPath(path(4f to y, x - 2.5f to y), color, style = line())
+        drawPath(path(x + 2.5f to y, 20f to y), color, style = line())
+    }
 }
 
 @Composable

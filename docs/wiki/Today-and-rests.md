@@ -24,10 +24,10 @@ It can be turned off in Settings, **Features**.
 
 <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/rest.png" alt="Preparing a rest" width="260">
 
-Both are in the menu of Today:
+Both are in **Rest**, in the menu at the top left:
 
 - **Minimum day**: only the essential, only that day. It is like a rest of one day.
-- **Rest until…**: for holidays, an illness or whatever you need. Choose what is paused (everything, all but the essential, or only
+- **A rest**: for holidays, an illness or whatever you need. Choose what is paused (everything, all but the essential, or only
   the areas and tags you say) and when you come back. The app remembers it for each reason.
 
 What is paused stays in a closed group. **It does not count as missed**, and if you do it you can mark it. A rest can also begin in

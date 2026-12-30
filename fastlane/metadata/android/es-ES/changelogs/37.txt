@@ -1,0 +1,2 @@
+• En el menú, cada área tiene su propio bloque, con las áreas que lleva dentro.
+• Un área con otras dentro se puede plegar, y entonces cuenta lo que hay en todas.

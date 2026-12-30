@@ -77,58 +77,57 @@ fun AreasScreen(ui: Ui) {
     val tree = remember(data) { data.tree() }
     val (closed, open) = tree.partition { it.place.statusAt(ui.store.today) == Status.CLOSED }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item(key = "title") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { ScreenTitle(nameOf(Tab.AREAS)) }
-                SearchButton(ui)
-                MoreMenu {
-                    Item(t("Nueva área", "New area")) { isNaming = true }
-                    fun create(new: New) = if (ui.store.openAreas.isEmpty()) naming = new to null else placing = new
-                    if (data.settings.goals) Item(t("Nuevo objetivo", "New goal")) { create(New.GOAL) }
-                    Item(t("Nuevo proyecto", "New project")) { create(New.PROJECT) }
-                    if (ui.store.missingAreas().isNotEmpty()) Item(t("Áreas de ejemplo", "Example areas")) { ui.nav.open(Route.ExampleAreas) }
-                    if (data.hasOrder(null)) Item(t("Ordenar", "Put in order")) { ui.nav.open(Route.Arrange(null)) }
-                    Item(t("Mi dirección general", "My general direction")) { isDirecting = true }
-                    Item(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
-                    Item(t("Papelera", "Trash")) { ui.nav.open(Route.Trash) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(ui, areasText()) {
+            SearchButton(ui)
+            MoreMenu {
+                Item(t("Nueva área", "New area")) { isNaming = true }
+                fun create(new: New) = if (ui.store.openAreas.isEmpty()) naming = new to null else placing = new
+                if (data.settings.goals) Item(t("Nuevo objetivo", "New goal")) { create(New.GOAL) }
+                Item(t("Nuevo proyecto", "New project")) { create(New.PROJECT) }
+                if (ui.store.missingAreas().isNotEmpty()) Item(t("Áreas de ejemplo", "Example areas")) { ui.nav.open(Route.ExampleAreas) }
+                if (data.hasOrder(null)) Item(t("Ordenar", "Put in order")) { ui.nav.open(Route.Arrange(null)) }
+                Item(t("Mi dirección general", "My general direction")) { isDirecting = true }
+                Item(t("Etiquetas", "Tags")) { ui.nav.open(Route.Tags) }
+                Item(t("Papelera", "Trash")) { ui.nav.open(Route.Trash) }
+            }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item(key = "direction") {
+                val direction = data.settings.direction
+                if (direction.isNotBlank()) {
+                    Text(
+                        direction,
+                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t("Cambiar", "Change")) { isDirecting = true }
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
-        }
-        item(key = "direction") {
-            val direction = data.settings.direction
-            if (direction.isNotBlank()) {
-                Text(
-                    direction,
-                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t("Cambiar", "Change")) { isDirecting = true }
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            if (tree.isEmpty()) {
+                item(key = "empty") {
+                    Empty(
+                        t("Todavía no hay áreas", "There are no areas yet"),
+                        t(
+                            "Un área es una parte de tu vida que no se termina, como la salud o la casa.",
+                            "An area is a part of your life that never finishes, such as health or home.",
+                        ),
+                    )
+                }
             }
-        }
-        if (tree.isEmpty()) {
-            item(key = "empty") {
-                Empty(
-                    t("Todavía no hay áreas", "There are no areas yet"),
-                    t(
-                        "Un área es una parte de tu vida que no se termina, como la salud o la casa.",
-                        "An area is a part of your life that never finishes, such as health or home.",
-                    ),
-                )
+            // Each area with what is inside it.
+            items(open.size, key = { open[it].place.id }) { i ->
+                InBlock(open[i].depth == 0, i == open.lastIndex || open[i + 1].depth == 0, NO_TITLE_BETWEEN) { PlaceRow(ui, open[i]) }
             }
-        }
-        // Each area with what is inside it.
-        items(open.size, key = { open[it].place.id }) { i ->
-            InBlock(open[i].depth == 0, i == open.lastIndex || open[i + 1].depth == 0, NO_TITLE_BETWEEN) { PlaceRow(ui, open[i]) }
-        }
-        val loose = data.countLoose()
-        if (loose > 0) item(key = "loose") { InBlock(isFirst = true, isLast = true) { ValueRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) } } }
-        item(key = "new") { QuietButton(t("Nueva área", "New area")) { isNaming = true } }
-        if (closed.isNotEmpty()) {
-            item(key = "closed") { GroupHeader(t("Cerrados", "Closed"), "${closed.size}") }
-            items(closed.size, key = { closed[it].place.id }) { i ->
-                InBlock(i == 0, i == closed.lastIndex) { PlaceRow(ui, Nested(closed[i].place, 0)) }
+            val loose = data.countLoose()
+            if (loose > 0) item(key = "loose") { InBlock(isFirst = true, isLast = true) { ValueRow(nameOfPlace(null), "$loose") { ui.nav.open(Route.Loose) } } }
+            item(key = "new") { QuietButton(t("Nueva área", "New area")) { isNaming = true } }
+            if (closed.isNotEmpty()) {
+                item(key = "closed") { GroupHeader(t("Cerrados", "Closed"), "${closed.size}") }
+                items(closed.size, key = { closed[it].place.id }) { i ->
+                    InBlock(i == 0, i == closed.lastIndex) { PlaceRow(ui, Nested(closed[i].place, 0)) }
+                }
             }
         }
     }
@@ -146,13 +145,15 @@ fun AreasScreen(ui: Ui) {
         val close = { naming = null }
         if (new == New.GOAL) AskNewGoal(ui, place, close) else AskNewProject(ui, place, close)
     }
-    if (isNaming) {
-        AskDialog(t("Nombre del área", "Name of the area"), onClose = { isNaming = false }) { name ->
-            val area = ui.store.newArea(name)
-            ui.store.save(area)
-            ui.nav.open(Route.ShowPlace(area.id))
-        }
-    }
+    if (isNaming) AskNewArea(ui) { isNaming = false }
+}
+
+/** Asks the name of a new area and opens it. */
+@Composable
+private fun AskNewArea(ui: Ui, onClose: () -> Unit) = AskDialog(t("Nombre del área", "Name of the area"), onClose = onClose) { name ->
+    val area = ui.store.newArea(name)
+    ui.store.save(area)
+    ui.nav.open(Route.ShowPlace(area.id))
 }
 
 @Composable

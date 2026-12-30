@@ -182,13 +182,19 @@ class PhoneTest {
     }
 
     @Test fun backGoesOneStepUp() = open().use {
-        compose.onNodeWithText("Areas").performClick()
+        compose.onNodeWithText("Review").performClick()
         compose.onNodeWithContentDescription("Capture").performClick()
         // As anywhere in Android, if the keyboard is open the first one only closes it.
         Espresso.pressBack()
         if (compose.onAllNodesWithContentDescription("Capture").fetchSemanticsNodes().isEmpty()) Espresso.pressBack()
         compose.onNodeWithContentDescription("Capture").assertExists()
-        compose.onNodeWithText("New area").assertExists()
+        compose.onNodeWithText("Meditate").assertDoesNotExist()
+        // The menu closes before leaving the tab.
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Search").assertExists()
+        Espresso.pressBack()
+        compose.onNodeWithText("Search").assertDoesNotExist()
+        compose.onNodeWithText("Meditate").assertDoesNotExist()
         Espresso.pressBack()
         compose.onNodeWithText("Meditate").assertExists()
         // From an earlier day, to the present one and not out of the app.
@@ -213,6 +219,7 @@ class PhoneTest {
         val actions = names.map { name -> store.newAction(name).copy(tags = mapOf(tag to true)) }
         onMain { store.save(Tag(tag, "t_home"), *actions.toTypedArray()) }
         fun places() = compose.runOnIdle { actions.map { store.data.actions.getValue(it.id).place } }
+        compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Areas").performClick()
         compose.onNodeWithText("No place").performClick()
         compose.onNodeWithText("Move several at once").performClick()
@@ -477,7 +484,7 @@ class PhoneTest {
             assertEquals(mapOf(store.today to found.toSet(), tomorrow to setOf(Appointment("Tomorrow", null, null, "test"))), several.mapValues { it.value.toSet() })
             open().use {
                 compose.onNodeWithText("Calendar").performClick()
-                compose.onNodeWithText("Phone appointments").performClick()
+                compose.onNodeWithText("Appointments").performClick()
                 compose.waitUntil(10_000) { compose.onAllNodesWithText("Dentist").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText("10:00 – 11:00 · test").assertExists()
             }

@@ -3,6 +3,8 @@ package gtd.ui
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,6 +89,17 @@ internal fun RestDialog(ui: Ui, onClose: () -> Unit) {
                     }, enabled = isSomethingPaused && back.let { it != null && it > from }) { Text(t("Guardar", "Save")) }
                 },
             ) {
+                // For a day that is hard, without having to say when one comes back.
+                val day = if (ui.nav.tab == Tab.TODAY) store.shownDay else store.today
+                val isMinimum = store.isMinimum(day)
+                OptionRow(
+                    if (isMinimum) t("Volver al día normal", "Back to a normal day") else t("Día mínimo", "Minimum day"),
+                    if (isMinimum) null else relativeDate(day, store.today).replaceFirstChar { it.uppercase() } + t(", solo lo esencial", ", only the essential"),
+                ) {
+                    store.setMinimum(day, !isMinimum)
+                    onClose()
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 Hint(t("Lo que quede en pausa no cuenta como fallo, y si lo haces puedes marcarlo.", "What is paused does not count as missed, and if you do it you can mark it."))
                 ValueRow(t("Motivo", "Reason"), reason.ifEmpty { t("Ninguno", "None") }) { asking = RestQuestion.REASON }
                 ValueRow(t("Desde", "From"), relativeDate(from, store.today)) { asking = RestQuestion.FROM }

@@ -47,10 +47,12 @@ class Program:
 
     def set_password(self, password):
         """Just opened, in Today: the menu, Settings, Data and copies, Password or PIN on opening."""
-        self.tab(4)
+        self.tab(1)
         self.key("Return")
         time.sleep(1)
-        self.key("shift+Tab", "Return")
+        # From Areas to the end: Search, Rest and Settings. Here there are no areas.
+        self.tab(3)
+        self.key("Return")
         time.sleep(1)
         for tabs in (5, 4, 2):
             self.tab(tabs)
