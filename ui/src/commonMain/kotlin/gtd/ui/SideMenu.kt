@@ -134,7 +134,7 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
         Row(
             Modifier.weight(1f)
                 .clickable(role = Role.Button, onClickLabel = t("Ver también proyectos y objetivos", "See projects and goals too")) { ui.nav.open(Route.Areas) }
-                .heightIn(min = 52.dp).padding(start = 20.dp, end = if (hasList) 0.dp else 20.dp),
+                .heightIn(min = 52.dp).padding(start = 24.dp, end = if (hasList) 0.dp else 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -145,10 +145,10 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
         }
         if (hasList) IconButton(
             { store.toggleGroup(FOLDED) },
-            Modifier.padding(end = 8.dp).semantics { contentDescription = if (isOpen) t("Plegar las áreas", "Fold the areas") else t("Desplegar las áreas", "Unfold the areas") },
+            Modifier.padding(end = 12.dp).semantics { contentDescription = if (isOpen) t("Plegar las áreas", "Fold the areas") else t("Desplegar las áreas", "Unfold the areas") },
         ) { ExpandIcon(isOpen) }
     }
-    if (isOpen) Column(modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (isOpen) Column(modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (area in inside[null].orEmpty()) AreaBlock { AreaRows(ui, area, inside, counts) }
         if (loose > 0) AreaBlock { AreaRow(nameOfPlace(null), loose, 0) { ui.nav.open(Route.Loose) } }
     }
@@ -175,7 +175,9 @@ private fun AreaRows(ui: Ui, area: Area, inside: Map<String?, List<Area>>, count
         area.name, if (isOpen) counts[area.id] ?: 0 else all(area), depth,
         fold = if (children.isEmpty()) null else ({ FoldButton(area.name, isOpen) { ui.store.toggleGroup(group) } }),
     ) { ui.nav.open(Route.ShowPlace(area.id)) }
-    if (isOpen) for (one in children) AreaRows(ui, one, inside, counts, depth + 1)
+    if (isOpen && children.isNotEmpty()) Column(Modifier.padding(bottom = if (depth == 0) 4.dp else 0.dp)) {
+        for (one in children) AreaRows(ui, one, inside, counts, depth + 1)
+    }
 }
 
 @Composable
@@ -220,7 +222,7 @@ private fun MenuTools(ui: Ui, onRest: () -> Unit) = Column(Modifier.fillMaxWidth
 
 @Composable
 private fun ToolRow(name: String, icon: @Composable () -> Unit, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 24.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
 ) {
