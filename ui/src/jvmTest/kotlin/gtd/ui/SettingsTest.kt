@@ -589,8 +589,8 @@ class SettingsTest : PhoneTest() {
         sample()
         val tasks = object : TasksControl {
             override var view by mutableStateOf(TasksView(isPossible = true))
-            override suspend fun share(privateAreas: Set<String>, withNotes: Boolean): Problem? {
-                view = view.copy(isOn = true, privateAreas = privateAreas, withNotes = withNotes)
+            override suspend fun share(choice: TasksChoice): Problem? {
+                view = view.copy(isOn = true, choice = choice)
                 return null
             }
             override suspend fun stop(): Problem? = Problem.Offline
@@ -601,13 +601,16 @@ class SettingsTest : PhoneTest() {
             touch("Datos y copias")
             onNodeWithText("Tareas en Nextcloud").performScrollTo().performClick()
             onNodeWithText("no va cifrada", substring = true).assertExists()
-            touch("Salud")
+            onNodeWithText("también las notas", substring = true).assertExists()
+            onNodeWithText("Las notas").performScrollTo().performClick()
+            onNodeWithText("también las notas", substring = true).assertDoesNotExist()
+            onNodeWithText("Salud").performScrollTo().performClick()
             touchIcon("Volver")
             touch("Seguir aquí")
             onNodeWithText("Apagado").performScrollTo()
             shot("tasks")
             onNodeWithText("Compartir sin cifrar").performScrollTo().performClick()
-            runOnIdle { assertEquals(TasksView(true, true, setOf("salud")), tasks.view) }
+            runOnIdle { assertEquals(TasksView(true, true, TasksChoice(setOf("salud"), withNotes = false)), tasks.view) }
             onNodeWithText("Guardar los cambios").assertDoesNotExist()
             onNodeWithText("Dejar de compartir y borrar la lista").performScrollTo().performClick()
             onNodeWithText("No hay conexión con tu servidor. Se volverá a intentar.").assertExists()

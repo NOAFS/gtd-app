@@ -22,7 +22,7 @@ Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo.
 | --- | --- | --- |
 | Sincronización | El servidor Nextcloud o WebDAV que elijas | Cifrada en el aparato antes de salir. Ni el servidor ni nosotros podemos leerla |
 | Copias periódicas | La carpeta del aparato o de tu servidor que elijas | Cifradas en el aparato con una contraseña tuya, que la app no guarda |
-| Tareas de Nextcloud | Tu Nextcloud | Sin más cifrado que el de la conexión: quien lleva el servidor puede leer las tareas que compartas |
+| Tareas de Nextcloud | Tu Nextcloud | Sin más cifrado que el de la conexión: quien lleva el servidor puede leer las tareas que compartas, con sus notas si no las apagas. Tú eliges si van también las rutinas y lo que aún no puedes hacer |
 | Registro para otros programas | Tu servidor | Cifrado con una contraseña que tú das al otro programa, si no lo apagas. Las notas y los números quedan fuera si no los activas |
 | Conexión con un juego | Un juego del mismo teléfono que tú aceptes | Cifrada y sin internet. Solo cuántas cosas tocaban y se hicieron cada día por nivel y por las etiquetas que elijas una a una, el nombre de esos niveles y etiquetas, si descansabas y cuándo cambió |
 | Importar de Todoist | Todoist | La app solo lee, con la clave que le das. No la guarda |

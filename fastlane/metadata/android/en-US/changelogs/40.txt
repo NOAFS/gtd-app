@@ -1,1 +1,2 @@
 • The last weekly and monthly copies on the device stay until others take their place, even if you do not use the app for a long time.
+• Tasks in Nextcloud can now show everything: also routines, what you cannot do yet and the notes. You choose with switches. If you already had it on, nothing more is sent until you turn it on there.

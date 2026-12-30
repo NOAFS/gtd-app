@@ -21,8 +21,9 @@ Se pone al día cinco segundos después de cada cambio. Esto viene encendido, y 
 
 ## Tareas en Nextcloud
 
-Enseña tus acciones de una sola vez en la app Tareas de Nextcloud, y en cualquier otra que use CalDAV. Si marcas una allí, queda marcada en la app, y
-lo que añadas va a la bandeja. [Cómo funciona](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md) (en inglés).
+Enseña tus acciones en la app Tareas de Nextcloud, y en cualquier otra que use CalDAV. Si marcas una allí, queda marcada en la app, y
+lo que añadas va a la bandeja. De cada rutina sale la próxima vez. Sale todo, también las notas, salvo lo que apagues: las rutinas, lo que aún no
+puedes hacer, las notas o las áreas que elijas. [Cómo funciona](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md) (en inglés).
 
 ## Registro para otros programas
 

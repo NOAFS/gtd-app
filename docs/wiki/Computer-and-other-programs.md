@@ -21,8 +21,9 @@ It is up to date five seconds after each change. These come turned on, and are t
 
 ## Tasks in Nextcloud
 
-It shows your one-off actions in the Tasks app of Nextcloud, and in any other that uses CalDAV. If you tick one there, it is ticked in the app, and
-what you add goes to the inbox. [How it works](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md).
+It shows your actions in the Tasks app of Nextcloud, and in any other that uses CalDAV. If you tick one there, it is ticked in the app, and
+what you add goes to the inbox. Of each routine, its next time is shown. Everything goes, also the notes, except what you turn off: the routines,
+what you cannot do yet, the notes or the areas that you choose. [How it works](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md).
 
 ## Record for other programs
 
