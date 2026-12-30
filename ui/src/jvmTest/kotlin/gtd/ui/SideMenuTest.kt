@@ -3,11 +3,15 @@ package gtd.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import gtd.core.Area
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,8 +28,6 @@ class SideMenuTest : PhoneTest() {
                 runOnIdle { nav.open(tab) }
                 touchIcon("Más opciones")
                 onNodeWithText("Jardín").assertExists()
-                // What is only for the day is only there.
-                if (tab == Tab.TODAY) onNodeWithText("Día mínimo").assertExists() else onNodeWithText("Día mínimo").assertDoesNotExist()
                 shot("menu-$tab")
                 // Going back closes it and stays in the tab.
                 runOnIdle { assertTrue(nav.canGoBack); nav.back() }
@@ -51,11 +53,51 @@ class SideMenuTest : PhoneTest() {
             assertFalse(nav.isMenuOpen)
             // And it opens again.
             touchIcon("Más opciones")
-            onNodeWithText("Nueva área").assertExists()
-            touch("Descansar hasta…")
+            onNodeWithText("Hogar").assertExists()
+            touch("Descansar")
             waitForIdle()
             onNodeWithText("Hogar").assertDoesNotExist()
             assertNull(nav.route)
+        }
+    }
+
+    @Test fun whatIsBelowTheAreasIsAlwaysInSight() {
+        sample()
+        db.write { for (n in 1..20) put(Area("area$n", "Área $n", order = 100.0 + n)) }
+        phone {
+            touchIcon("Más opciones")
+            for (one in listOf("Buscar", "Descansar", "Ajustes")) onNodeWithText(one).assertIsDisplayed()
+            shot("menu-many")
+            onNodeWithText("Área 20").assertIsNotDisplayed()
+            onNodeWithText("Área 20").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Ajustes").assertIsDisplayed()
+            // Folded, it stays so the next time.
+            touchIcon("Plegar las áreas")
+            onNodeWithText("Hogar").assertDoesNotExist()
+            shot("menu-folded")
+            runOnIdle { nav.back() }
+            waitForIdle()
+            touchIcon("Más opciones")
+            onNodeWithText("Hogar").assertDoesNotExist()
+            touchIcon("Desplegar las áreas")
+            onNodeWithText("Hogar").assertIsDisplayed()
+            touch("Áreas")
+            runOnIdle { assertEquals<Route?>(Route.Areas, nav.route) }
+        }
+    }
+
+    @Test fun aMinimumDayFromAnotherTabIsForToday() {
+        sample()
+        phone {
+            runOnIdle { nav.open(Tab.NEXT) }
+            touchIcon("Más opciones")
+            touch("Descansar")
+            touch("Día mínimo")
+            runOnIdle { assertTrue(store.isMinimum(store.today)) }
+            touchIcon("Más opciones")
+            touch("Descansar")
+            touch("Volver al día normal")
+            runOnIdle { assertFalse(store.isMinimum(store.today)) }
         }
     }
 

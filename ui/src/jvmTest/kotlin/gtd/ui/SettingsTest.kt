@@ -1211,7 +1211,7 @@ class SettingsTest : PhoneTest() {
             shot("large-calendar")
             runOnIdle { nav.open(Tab.TODAY) }
             touchIcon("Más opciones")
-            touch("Descansar hasta…")
+            touch("Descansar")
             shot("large-rest")
         }
     }

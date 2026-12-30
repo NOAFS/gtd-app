@@ -475,9 +475,11 @@ class AppStore(db: Database, private val now: () -> LocalDateTime) : PhoneSettin
 
     fun chooseTaskOfTheDay(action: Action?): Undo = save(choice(shownDay).copy(task = action?.id))
 
-    val isMinimumDay: Boolean get() = choice(shownDay).minimum
+    val isMinimumDay: Boolean get() = isMinimum(shownDay)
 
-    fun setMinimumDay(on: Boolean): Undo = save(choice(shownDay).copy(minimum = on))
+    fun isMinimum(day: LocalDate) = choice(day).minimum
+
+    fun setMinimum(day: LocalDate, on: Boolean): Undo = save(choice(day).copy(minimum = on))
 
     /** Finds a tag by its name, whatever its capitals, or creates it. */
     fun tag(name: String): Tag {

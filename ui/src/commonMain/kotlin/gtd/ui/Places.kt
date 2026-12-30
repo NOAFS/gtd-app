@@ -150,7 +150,7 @@ fun AreasScreen(ui: Ui) {
 
 /** Asks the name of a new area and opens it. */
 @Composable
-internal fun AskNewArea(ui: Ui, onClose: () -> Unit) = AskDialog(t("Nombre del área", "Name of the area"), onClose = onClose) { name ->
+private fun AskNewArea(ui: Ui, onClose: () -> Unit) = AskDialog(t("Nombre del área", "Name of the area"), onClose = onClose) { name ->
     val area = ui.store.newArea(name)
     ui.store.save(area)
     ui.nav.open(Route.ShowPlace(area.id))

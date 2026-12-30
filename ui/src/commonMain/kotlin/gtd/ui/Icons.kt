@@ -107,6 +107,31 @@ fun SearchIcon() = Drawn { color ->
     drawPath(path(15.5f to 15.5f, 20f to 20f), color, style = line())
 }
 
+/** A moon. */
+@Composable
+fun RestIcon() = Drawn { color ->
+    val u = size.width / 24
+    val moon = Path().apply {
+        moveTo(19.5f * u, 14.5f * u)
+        cubicTo(13f * u, 17f * u, 7.5f * u, 11f * u, 10f * u, 4.5f * u)
+        cubicTo(6.5f * u, 5.5f * u, 4f * u, 8.6f * u, 4f * u, 12.2f * u)
+        cubicTo(4f * u, 16.5f * u, 7.5f * u, 20f * u, 11.8f * u, 20f * u)
+        cubicTo(15.4f * u, 20f * u, 18.5f * u, 17.8f * u, 19.5f * u, 14.5f * u)
+        close()
+    }
+    drawPath(moon, color, style = line())
+}
+
+@Composable
+fun SettingsIcon() = Drawn { color ->
+    val u = size.width / 24
+    for ((y, x) in listOf(7.5f to 15.5f, 16.5f to 8.5f)) {
+        drawCircle(color, 2.5f * u, Offset(x * u, y * u), style = line())
+        drawPath(path(4f to y, x - 2.5f to y), color, style = line())
+        drawPath(path(x + 2.5f to y, 20f to y), color, style = line())
+    }
+}
+
 @Composable
 private fun Drawn(draw: DrawScope.(Color) -> Unit) {
     val color = LocalContentColor.current

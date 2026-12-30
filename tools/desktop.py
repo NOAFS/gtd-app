@@ -50,8 +50,8 @@ class Program:
         self.tab(1)
         self.key("Return")
         time.sleep(1)
-        # From Areas to the end: New area, Search, Go to a date, Minimum day, Rest and Settings. Here there are no areas.
-        self.tab(6)
+        # From Areas to the end: Search, Rest and Settings. Here there are no areas.
+        self.tab(3)
         self.key("Return")
         time.sleep(1)
         for tabs in (5, 4, 2):

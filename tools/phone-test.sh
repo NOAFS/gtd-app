@@ -150,8 +150,8 @@ start
 echo "== A rest, and what it pauses in the widget"
 shows walked 'More options'
 touch_text walked 'More options'
-shows rest-menu 'Rest until'
-touch_text rest-menu 'Rest until…'
+shows rest-menu 'text="Rest"'
+touch_text rest-menu Rest
 shows rest 'Choose when you come back'
 touch_text rest 'All but the essential'
 shows rest-what 'Everything'
