@@ -1,4 +1,4 @@
-• En un ordenador o una tableta, la app aprovecha todo el ancho: el menú con las pestañas y las áreas está siempre a la vista, y lo que abres se ve al lado de la lista, sin salir de ella.
-• El calendario enseña en cada día lo que hay, con el día que elijas al lado.
+• En ordenador o tableta, el menú está siempre a la vista y lo que abres sale al lado de la lista. El calendario enseña lo que hay cada día.
+• Todo puede verse más pequeño o más grande: Ajustes, Aspecto e idioma. En el ordenador, también Ctrl con +, - y 0.
 • Con ratón, el botón derecho enseña las opciones de una tarea.
-• En Linux, con un escritorio que coloca las ventanas en mosaico, la app ocupa toda su ventana.
+• En Linux: llena su ventana en mosaico, abre en la mitad de tiempo si usas instalar.sh y aprovecha un llavero que añadas después.

@@ -170,6 +170,39 @@ class DesktopTest {
     }
 
     @Test
+    fun `the key goes to a keyring that comes later, once it is open and if it really keeps it`() {
+        val home = home("later")
+        var isUnlocked = false
+        var keeps = false
+        var kept: ByteArray? = null
+        val keyring = object : KeyKeeper {
+            override val isOpen get() = isUnlocked
+            override fun load() = kept
+            override fun save(key: ByteArray) {
+                check(isUnlocked) { "It would ask for a password" }
+                if (keeps) kept = key
+            }
+            override fun delete() = Unit
+        }
+        fun door() = DataKey(home) { KeyringOrFile(keyring, FileKey(home, "data-system.key")) }
+        val key = door().openOrCreate()!!
+        assertContentEquals(key, door().openOrCreate())
+        assertTrue(door().isNextToTheData)
+        isUnlocked = true
+        assertContentEquals(key, door().openOrCreate())
+        assertTrue(door().isNextToTheData)
+        door().keep(key, "4821")
+        keeps = true
+        // Without the right password it is not known whether the key in the file is good.
+        assertNull(door().open("4822"))
+        assertTrue(door().isNextToTheData)
+        assertContentEquals(key, door().open("4821"))
+        assertFalse(door().isNextToTheData)
+        assertFalse(home.file("data-system.key").exists())
+        assertContentEquals(key, door().open("4821"))
+    }
+
+    @Test
     fun `a copied folder is another device`() {
         val one = home("a").installation()
         assertEquals(one, home("a").installation())

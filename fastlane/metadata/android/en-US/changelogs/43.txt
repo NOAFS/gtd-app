@@ -1,4 +1,4 @@
-• On a computer or a tablet the app now uses the whole width: the menu with the tabs and the areas is always in sight, and what you open is seen beside the list, without leaving it.
-• The calendar shows in each day what there is, with the day you choose at its side.
+• On a computer or a tablet, the menu is always in sight and what you open is seen beside the list. The calendar shows what each day has.
+• Everything can be made smaller or bigger: Settings, Look and language. On a computer, also Ctrl with +, - and 0.
 • With a mouse, the right button shows the options of a task.
-• On Linux, with a desktop that places the windows side by side, the app fills its window.
+• On Linux: it fills its window with a tiling desktop, opens in half the time if you install it with instalar.sh, and uses a keyring that you add later.

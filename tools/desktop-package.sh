@@ -74,6 +74,8 @@ install -m 755 "$work/launcher-linux/$resources/jpackageapplauncher" "$linux/bin
 install -m 755 "$work/launcher-linux/$resources/libjpackageapplauncheraux.so" "$linux/lib/libapplauncher.so"
 cp desktop/icon/icon.png "$linux/lib/Urdimbre.png"
 cp desktop/package/linux/* LICENSE "$linux"
+# The classes that the installer prepares, for the program to open sooner: see tools/desktop-classes.sh.
+gzip -dc desktop/classes.txt.gz > "$linux/lib/app/classes.txt"
 chmod 755 "$linux/instalar.sh"
 
 windows=$work/windows/Urdimbre

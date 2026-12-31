@@ -1,6 +1,7 @@
 Urdimbre para Linux (prueba)
 
 1. Abre una terminal en esta carpeta y ejecuta: ./instalar.sh
+   Tarda unos segundos, porque lo prepara para que después se abra antes.
 2. Busca Urdimbre en el menú de aplicaciones.
 3. Pulsa «Ya tengo datos de Urdimbre», conecta tu Nextcloud y escribe
    la contraseña de cifrado que apuntaste en el teléfono.
@@ -10,7 +11,7 @@ Lleva la misma versión en el teléfono y en el ordenador: si uno se queda atrá
 puede pedirte que lo actualices para seguir sincronizando. Cuando haya una versión
 nueva para el ordenador, el programa te avisa al abrirlo. No se actualiza solo.
 
-Sin instalar también funciona: ./bin/Urdimbre
+Sin instalar también funciona, aunque tarda más en abrirse: ./bin/Urdimbre
 Necesita un Linux de 64 bits para Intel o AMD.
 
 Teclas: Ctrl+N captura, Ctrl+Intro guarda lo capturado, Ctrl+F busca,
@@ -25,6 +26,7 @@ Tus datos están en ~/.local/share/urdimbre
 Van cifrados. La primera vez tarda un poco más, porque cifra lo que ya tenías, y después
 una versión anterior ya no puede abrirlos.
 En un Linux sin llavero, la llave queda junto a los datos: pon ahí una contraseña.
+Si instalas un llavero después, la llave pasa a él sola cuando esté abierto.
 En Ajustes, «Datos y copias», puedes pedir una contraseña o un PIN al abrir y ver la clave
 de recuperación, que conviene apuntar en papel. Ahí mismo eliges si basta con la contraseña
 y si quieres tener esa clave.

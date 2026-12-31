@@ -42,4 +42,15 @@ Actions=capture;
 Name=Capturar
 Exec="$program/bin/Urdimbre" --capture
 FIN
+# Prepara las clases de Java para que se abra antes. Tiene que hacerse donde se va a quedar, porque Java
+# comprueba la ruta y la fecha de cada archivo. Si algo falla, el programa funciona igual, solo que más despacio.
+prepare() {
+    server=$program/lib/runtime/lib/server
+    jars=$(sed -n 's/^app\.classpath=\$APPDIR\///p' "$program/lib/app/Urdimbre.cfg" | while read -r jar; do printf ':%s' "$program/lib/app/$jar"; done)
+    env -u JAVA_TOOL_OPTIONS -u _JAVA_OPTIONS -u JDK_JAVA_OPTIONS "$program/lib/runtime/bin/java" -Xshare:dump -Xmx768m -XX:+UseG1GC \
+        -XX:SharedClassListFile="$program/lib/app/classes.txt" -XX:SharedArchiveFile="$server/new.jsa" -cp "${jars#:}" > /dev/null 2>&1 &&
+        mv "$server/new.jsa" "$server/classes.jsa"
+}
+echo "Preparando el programa para que se abra antes. Tarda unos segundos…"
+prepare || { rm -f "$program/lib/runtime/lib/server/new.jsa"; echo "No se ha podido. Funciona igual, pero tarda algo más en abrirse."; }
 echo "Listo: busca Urdimbre en el menú de aplicaciones."
