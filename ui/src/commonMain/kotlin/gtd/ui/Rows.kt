@@ -15,6 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -26,6 +30,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+
+/** With a mouse, its other button does what holding does with a finger, instead of the same as the main one. */
+internal fun Modifier.otherButton(onHold: (() -> Unit)?) = if (onHold == null) this else pointerInput(onHold) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type != PointerEventType.Press || !event.buttons.isSecondaryPressed) continue
+            event.changes.forEach { it.consume() }
+            onHold()
+        }
+    }
+}
 
 /** One thing to do. Touching it completes it or undoes it; holding it shows the options. */
 @Composable
@@ -43,6 +59,7 @@ fun ActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .otherButton(onLongClick)
             .combinedClickable(
                 role = Role.Checkbox,
                 onClickLabel = clickLabel,
@@ -151,7 +168,7 @@ fun OptionRow(text: String, help: String? = null, lines: Int = Int.MAX_VALUE, on
 /** Something to avoid. It has no circle to tick: leaving it alone is the good outcome. */
 @Composable
 fun AvoidRow(name: String, times: Int, onTakeBack: () -> Unit, onHold: () -> Unit, onClick: () -> Unit) = Row(
-    modifier = Modifier.fillMaxWidth()
+    modifier = Modifier.fillMaxWidth().otherButton(onHold)
         .combinedClickable(
             role = Role.Button, onClickLabel = t("Anotar que ha ocurrido", "Note that it happened"),
             onLongClickLabel = t("Ver detalle", "See details"), onLongClick = onHold, onClick = onClick,

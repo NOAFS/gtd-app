@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -1093,12 +1094,16 @@ class AppTest : PhoneTest() {
     }
 
     /** Touches anything anywhere, as a small child would. Nothing may break, and everything has to be saved. */
-    @Test fun touchingAtRandomBreaksNothing() {
+    @Test fun touchingAtRandomBreaksNothing() = touchAtRandom(822, 1782, 2f)
+
+    @Test fun touchingAtRandomInAWideWindowBreaksNothing() = touchAtRandom(1580, 830, 1f)
+
+    private fun touchAtRandom(width: Int, height: Int, density: Float) {
         sample()
         val seed = System.getProperty("seed")?.toLong() ?: 1L
         val random = Random(seed)
         val trail = ArrayDeque<String>()
-        phone {
+        phone(size = Size(width.toFloat(), height.toFloat()), density = density) {
             runOnIdle { store.save(store.data.settings.copy(attributes = true, coins = true, penalties = true)) }
             repeat(System.getProperty("touches")?.toInt() ?: 150) {
                 val all = onAllNodes(hasClickAction() and isEnabled())

@@ -131,6 +131,20 @@ The record for other programs and the connection with a game, which the phone do
 - `tools/desktop-test.py` uses the packaged program with the keyboard. The workflow "Program for the computer"
   runs it on Windows and, on request, `tools/desktop-phone-test.py` with the app on a virtual phone.
 
+## Wide windows
+
+The same for a computer and a tablet, because it only depends on the room there is (`Layout.kt`), measured as large as the app draws:
+
+| Room, in dp | What is seen |
+| --- | --- |
+| Less than 840 wide, or than 480 high, such as a phone on its side | One screen of 720 at most, with the tabs below, as on a phone |
+| From 840 | The menu always at the left, with the tabs in it, and one screen |
+| From 1040 | The menu and two screens: the list at the left (`Route.isList`), and at the right what is opened from it |
+
+At the right, while nothing is open, there is the rest of the tab: what is done and paused in Today, the days in the calendar, the inbox in
+Next and the statistics in Review. `Navigator` keeps only one path for both sides, so narrowing the window leaves in sight what was at the right.
+The reviews take the whole attention, in the middle, until something is opened from them. The first time, the window opens with room for the two.
+
 ## The window on Linux
 
 Java waits for the window manager to frame the window, and ignores its size until then. Those that put no frame, such as

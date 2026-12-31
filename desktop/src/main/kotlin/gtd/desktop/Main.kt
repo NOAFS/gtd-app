@@ -5,11 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +54,7 @@ import gtd.ui.Look
 import gtd.ui.Navigator
 import gtd.ui.Notice
 import gtd.ui.NotingInWidget
+import gtd.ui.Readable
 import gtd.ui.Route
 import gtd.ui.StartLock
 import gtd.ui.Tab
@@ -64,6 +63,7 @@ import gtd.ui.Zoomed
 import gtd.ui.step
 import gtd.ui.t
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import java.io.File
@@ -77,9 +77,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
 
 private const val CAPTURE = "--capture"
-
-/** The screens are made for a phone. In a wide window they stay in the middle, easy to read. */
-private val WIDEST = 720.dp
 
 fun main(arguments: Array<String>) {
     if (!isWindows) followTheWindowManager()
@@ -98,7 +95,7 @@ fun main(arguments: Array<String>) {
     application(exitProcessOnExit = false) {
         val state = rememberWindowState(
             position = WindowPosition(Alignment.Center),
-            size = if (size.size == 2) DpSize(size[0].dp, size[1].dp) else DpSize(480.dp, 820.dp),
+            size = if (size.size == 2) DpSize(size[0].dp, size[1].dp) else roomy(),
         )
         var program by remember { mutableStateOf<Result<Program>?>(null) }
         val door = remember { DataKey(home) }
@@ -210,17 +207,15 @@ fun main(arguments: Array<String>) {
                 })
             }
             AppTheme(program?.getOrNull()?.store?.look ?: Look.SYSTEM) { Zoomed(zoom.percent) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), Alignment.TopCenter) {
-                    val focus = LocalFocusManager.current
-                    Box(Modifier.widthIn(max = WIDEST).fillMaxHeight().onPreviewKeyEvent { goOn(it, focus) }) {
-                        val open = program
-                        val question = asks
-                        val scope = rememberCoroutineScope()
-                        if (open != null) open.fold({ Ready(it, remember(it) { DesktopLock(door, it.key) { password -> renew(it, password) } }, nav, language, zoom, updates) { frame } }, { Failed(it) })
-                        else if (question != null) Door(question, door, home, { program = withContext(Dispatchers.IO) { opened(it) } }) { scope.launch { start() } }
-                        else Opening()
-                        isRenewed?.takeIf { open != null }?.let { yes -> Renewed(yes) { isRenewed = null } }
-                    }
+                val focus = LocalFocusManager.current
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onPreviewKeyEvent { goOn(it, focus) }) {
+                    val open = program
+                    val question = asks
+                    val scope = rememberCoroutineScope()
+                    if (open != null) open.fold({ Ready(it, remember(it) { DesktopLock(door, it.key) { password -> renew(it, password) } }, nav, language, zoom, updates) { frame } }, { Failed(it) })
+                    else if (question != null) Readable { Door(question, door, home, { program = withContext(Dispatchers.IO) { opened(it) } }) { scope.launch { start() } } }
+                    else Opening()
+                    isRenewed?.takeIf { open != null }?.let { yes -> Renewed(yes) { isRenewed = null } }
                 }
             } }
         }
@@ -229,6 +224,12 @@ fun main(arguments: Array<String>) {
     // Something that was still waiting for the network must not keep the program alive.
     if (!isWindows) endWithin(seconds = 2)
     exitProcess(0)
+}
+
+/** The first time: with room for the menu and two screens, if the display has it. */
+private fun roomy(): DpSize {
+    val room = runCatching { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull() ?: return DpSize(480.dp, 820.dp)
+    return DpSize(minOf(1180, room.width).dp, minOf(820, room.height).dp)
 }
 
 /**

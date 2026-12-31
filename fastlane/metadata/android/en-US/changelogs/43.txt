@@ -1,0 +1,4 @@
+• On a computer or a tablet the app now uses the whole width: the menu with the tabs and the areas is always in sight, and what you open is seen beside the list, without leaving it.
+• The calendar shows in each day what there is, with the day you choose at its side.
+• With a mouse, the right button shows the options of a task.
+• On Linux, with a desktop that places the windows side by side, the app fills its window.

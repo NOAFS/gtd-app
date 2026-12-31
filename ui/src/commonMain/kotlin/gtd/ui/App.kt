@@ -19,13 +19,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -41,8 +40,22 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /** What every screen needs. */
-class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, private val scope: CoroutineScope) {
-    val snackbar = SnackbarHostState()
+class Ui private constructor(val store: AppStore, val nav: Navigator, val platform: Platform, private val scope: CoroutineScope, private val shared: Shared) {
+    constructor(store: AppStore, nav: Navigator, platform: Platform, scope: CoroutineScope) : this(store, nav, platform, scope, Shared())
+
+    /** What is one and the same for the two screens of a wide window. */
+    private class Shared {
+        val snackbar = SnackbarHostState()
+        var noting by mutableStateOf<Noting?>(null)
+        var hasOfferedReminders by mutableStateOf(false)
+        var dateAside: Pair<LocalDate?, LocalTime?> = null to null
+        val calendarSeen = CalendarSeen()
+    }
+
+    /** The same, for the screen at the left of a wide window. Without another at its right, it does as this one. */
+    internal val list: Ui by lazy { Ui(store, nav.list, platform, scope, shared) }
+
+    val snackbar get() = shared.snackbar
 
     /** Says what has just been done and offers to undo it. */
     fun offerUndo(message: String, undo: Undo) {
@@ -61,15 +74,15 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
     fun withdrawUndo() = snackbar.currentSnackbarData?.dismiss()
 
     /** What is being noted about an action, in a dialog over any screen. */
-    var noting by mutableStateOf<Noting?>(null)
+    var noting by shared::noting
 
     /** Whether it has already been asked if this phone gives reminders, also if the person said nothing. */
-    var hasOfferedReminders by mutableStateOf(false)
+    var hasOfferedReminders by shared::hasOfferedReminders
 
     /** The date and time chosen for what is being captured, while one looks at something else that is similar. */
-    var dateAside: Pair<LocalDate?, LocalTime?> = null to null
+    var dateAside by shared::dateAside
 
-    internal val calendarSeen = CalendarSeen()
+    internal val calendarSeen get() = shared.calendarSeen
 
     /** Completes [pending]. If it has something to note without a usual value, or with [notes], it asks first. */
     fun complete(pending: Pending, variant: String? = pending.variant, notes: Boolean = pending.action.asks, message: String? = null, startsAgain: Boolean = false) {
@@ -98,6 +111,11 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
         }
     }
 
+    fun choose(tab: Tab) {
+        nav.open(tab)
+        if (tab == Tab.TODAY) store.show(store.today)
+    }
+
     fun launch(block: suspend CoroutineScope.() -> Unit) = scope.launch(block = block)
 }
 
@@ -105,7 +123,6 @@ class Ui(val store: AppStore, val nav: Navigator, val platform: Platform, privat
 fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
     val scope = rememberCoroutineScope()
     val ui = remember(store, nav) { Ui(store, nav, platform, scope) }
-    val saved = rememberSaveableStateHolder()
     WhileVisible(store) {
         while (true) {
             store.refreshDay()
@@ -138,40 +155,37 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
         val calendar = platform.calendar
         if (canAsk && store.offersAppointments && calendar != null) OfferAppointments(ui, calendar) else OfferReminders(ui)
     }
-    WithSideMenu(ui) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = {
-                // Where one goes on with a button at the bottom, the message must not cover it.
-                val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize || route == Route.Unmarked
-                SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
-            },
-            floatingActionButton = {
-                if (route == null && !isStarting) {
-                    FloatingActionButton(
-                        onClick = { nav.open(Route.Capture()) },
-                        modifier = Modifier.semantics { contentDescription = t("Capturar", "Capture") },
-                    ) { PlusIcon() }
-                }
-            },
-            bottomBar = { if (route == null && !isStarting) Tabs(ui) },
-        ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                if (isStarting) {
-                    StartScreen(ui)
-                } else {
-                    // Each place keeps its own scroll and open groups while one goes further in and back.
-                    val place = route?.toString() ?: nav.tab.name
-                    saved.SaveableStateProvider(place) { key(place) { Content(ui, route) } }
-                }
+    val layout = layoutNow()
+    // At the start there is nothing yet to choose from in the menu.
+    val hasPanel = layout != Layout.NARROW && !isStarting
+    CompositionLocalProvider(LocalLayout provides layout) {
+        WithSideMenu(ui, hasPanel) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = {
+                    // Where one goes on with a button at the bottom, the message must not cover it.
+                    val hasButtons = route == Route.WeeklyReview || route is Route.MoveSeveral || route is Route.WideReview || route is Route.Concretize || route == Route.Unmarked
+                    SnackbarHost(ui.snackbar, Modifier.imePadding().padding(bottom = if (hasButtons) 112.dp else 0.dp))
+                },
+                floatingActionButton = {
+                    if (route == null && !isStarting && !hasPanel) {
+                        FloatingActionButton(
+                            onClick = { nav.open(Route.Capture()) },
+                            modifier = Modifier.semantics { contentDescription = t("Capturar", "Capture") },
+                        ) { PlusIcon() }
+                    }
+                },
+                bottomBar = { if (route == null && !isStarting && !hasPanel) Tabs(ui) },
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) { if (isStarting) Readable { StartScreen(ui) } else Places(ui) }
             }
         }
     }
 }
 
 @Composable
-private fun Content(ui: Ui, route: Route?) = when (route) {
-    null -> when (ui.nav.tab) {
+internal fun Content(ui: Ui, tab: Tab, route: Route?) = when (route) {
+    null -> when (tab) {
         Tab.TODAY -> TodayScreen(ui)
         Tab.CALENDAR -> CalendarScreen(ui)
         Tab.NEXT -> NextScreen(ui)
@@ -223,10 +237,7 @@ private fun Tabs(ui: Ui) = NavigationBar(containerColor = MaterialTheme.colorSch
     for (tab in Tab.entries) {
         NavigationBarItem(
             selected = tab == ui.nav.tab,
-            onClick = {
-                ui.nav.open(tab)
-                if (tab == Tab.TODAY) ui.store.show(ui.store.today)
-            },
+            onClick = { ui.choose(tab) },
             icon = {
                 val waiting = if (tab == Tab.NEXT) ui.store.waiting else 0
                 BadgedBox({

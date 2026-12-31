@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,30 +130,51 @@ private fun together(tasks: List<Entry>, appointments: List<Entry>): List<Entry>
     return wholeDay + (timed + atTime).sortedBy { it.time } + whenever
 }
 
+/** What the calendar has with the day that is chosen, already without what is hidden. */
+private class Shown(
+    val day: LocalDate, val reach: ClosedRange<LocalDate>, val isKnown: Boolean, val hasTasks: Boolean, val hasAppointments: Boolean,
+    private val tasks: Map<LocalDate, List<Entry>>, private val appointments: Map<LocalDate, List<Entry>>, val later: List<Action>,
+) {
+    fun count(date: LocalDate) = tasks[date].orEmpty().size to appointments[date].orEmpty().size
+    fun entries(date: LocalDate) = together(tasks[date].orEmpty(), appointments[date].orEmpty())
+}
+
+@Composable
+private fun shownIn(ui: Ui): Shown {
+    val store = ui.store
+    val data = store.data
+    val day = ui.nav.calendarDay ?: store.today
+    val reach = remember(day.year, day.month) { reachOf(day) }
+    val seen = ui.calendarSeen
+    // Without appointments there is nothing to tell them apart from, nor a button to bring them back.
+    val hasTasks = ui.platform.calendar == null || store.showsTasksInCalendar
+    val hasAppointments = ui.platform.calendar != null && store.showsAppointmentsInCalendar
+    val later = remember(data, reach) {
+        data.actionsInPlace.filter { a -> !a.isRoutine && a.due.let { it != null && it > maxOf(store.today, reach.endInclusive) } && Agenda.isOpen(a, data.records) }.sortedBy { it.due }
+    }
+    return Shown(
+        day, reach, seen.reach == reach, hasTasks, hasAppointments,
+        if (hasTasks) seen.tasks else emptyMap(), if (hasAppointments) seen.appointments else emptyMap(), later,
+    )
+}
+
 /** The month above, and below what there is from the chosen day on. To look at: things are done from Today. */
 @Composable
 fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val store = ui.store
     val data = store.data
     val today = store.today
-    val day = ui.nav.calendarDay ?: today
-    val reach = remember(day.year, day.month) { reachOf(day) }
+    val shown = shownIn(ui)
+    val day = shown.day
+    val reach = shown.reach
     val seen = ui.calendarSeen
     LaunchedEffect(data, today, reach) {
         val found = withContext(background) { data.entriesIn(reach, today) }
         seen.tasks = found
         seen.reach = reach
     }
-    // Without appointments there is nothing to tell them apart from, nor a button to bring them back.
-    val hasTasks = ui.platform.calendar == null || store.showsTasksInCalendar
-    val tasks = if (hasTasks) seen.tasks else emptyMap()
-    val later = remember(data, reach) {
-        data.actionsInPlace.filter { a -> !a.isRoutine && a.due.let { it != null && it > maxOf(today, reach.endInclusive) } && Agenda.isOpen(a, data.records) }.sortedBy { it.due }
-    }
-
     val calendar = ui.platform.calendar
-    val hasAppointments = calendar != null && store.showsAppointmentsInCalendar
-    if (calendar != null && hasAppointments) {
+    if (calendar != null && shown.hasAppointments) {
         // They can change in another app, so they are read again while they are on screen.
         WhileVisible(reach to store.hiddenCalendars) {
             store.meetCalendars(calendar::calendars)
@@ -161,11 +184,12 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
             }
         }
     }
-    val appointments = if (hasAppointments) seen.appointments else emptyMap()
 
+    // With the days at its right, the month takes all the height.
+    val isAlone = LocalLayout.current == Layout.TWO
     val hasRoom = maxHeight >= ROOM_FOR_MONTH
     var wantsWeek by rememberSaveable { mutableStateOf(false) }
-    val isWeek = wantsWeek || !hasRoom
+    val isWeek = !isAlone && (wantsWeek || !hasRoom)
     val list = rememberSaveable(day, saver = LazyListState.Saver) { LazyListState() }
     // Going down the list leaves only the week, and pulling when there is nothing above brings the month back.
     val folding = remember {
@@ -190,6 +214,12 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
         )
     }
 
+    fun choose(date: LocalDate) {
+        ui.nav.showInCalendar(date)
+        // What is open at the right would hide the day.
+        if (isAlone && ui.nav.detail != null) ui.nav.closeDetail()
+    }
+
     Column(Modifier.fillMaxSize().nestedScroll(folding)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton(ui)
@@ -202,8 +232,12 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
             IconButton({ move(-1) }, Modifier.semantics { contentDescription = if (isWeek) t("Semana anterior", "Previous week") else t("Mes anterior", "Previous month") }) { BackIcon() }
             IconButton({ move(1) }, Modifier.semantics { contentDescription = if (isWeek) t("Semana siguiente", "Next week") else t("Mes siguiente", "Next month") }) { ForwardIcon() }
         }
-        if (calendar != null) Shown(ui, calendar)
-        Weeks(day, today, isWeek, { move(it) }, { date -> tasks[date].orEmpty().size to appointments[date].orEmpty().size }) { ui.nav.showInCalendar(it) }
+        if (calendar != null) Filters(ui, calendar)
+        if (isAlone) {
+            BoxWithConstraints(Modifier.weight(1f).padding(bottom = 12.dp)) { Weeks(shown, today, isWeek = false, { move(it) }, maxHeight, ::choose) }
+            return@Column
+        }
+        Weeks(shown, today, isWeek, { move(it) }, onChoose = ::choose)
         if (hasRoom) {
             Box(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { wantsWeek = !wantsWeek }.height(32.dp)
@@ -211,46 +245,56 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outlineVariant)) }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, PaddingValues(bottom = 96.dp)) {
-            for (date in generateSequence(day) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= reach.endInclusive }) {
-                val entries = together(tasks[date].orEmpty(), appointments[date].orEmpty())
-                if (entries.isEmpty() && date != day) continue
-                item(key = "$date") { DayHeader(date, today) { ui.goTo(date) } }
-                if (entries.isEmpty() && seen.reach == reach) item(key = "$date-empty") {
-                    Hint(
-                        when {
-                            hasTasks -> t("Nada con fecha este día.", "Nothing with a date on this day.")
-                            hasAppointments -> t("Ninguna cita este día.", "No appointments on this day.")
-                            else -> t("Las tareas y las citas están ocultas.", "The tasks and the appointments are hidden.")
-                        },
-                    )
-                }
-                items(entries.size, key = { "$date-${entries[it].id}" }) { i ->
-                    val entry = entries[i]
-                    InBlock(i == 0, i == entries.lastIndex) {
-                        EntryRow(entry) { if (entry.action != null) ui.nav.open(Route.EditAction(entry.action.id)) else calendar?.open(date) }
-                    }
-                }
-            }
-            if (hasTasks && later.isNotEmpty()) {
-                item(key = "later") { GroupHeader(t("Más adelante", "Later"), "${later.size}") }
-                items(later.size, key = { "later-${later[it].id}" }) { i ->
-                    InBlock(i == 0, i == later.lastIndex) { ValueRow(later[i].name, relativeDate(later[i].due!!, today)) { ui.nav.open(Route.EditAction(later[i].id)) } }
-                }
-            }
-            if (hasTasks) item(key = "help") {
-                Hint(
-                    t("Sin contar lo que haces casi a diario. Toca el nombre de un día para verlo entero.", "Leaving out what you do nearly every day. Touch the name of a day to see all of it."),
-                    Modifier.padding(top = 16.dp),
-                )
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, PaddingValues(bottom = 96.dp)) { days(ui, shown, today) }
+    }
+}
+
+/** In a wide window, what there is from the chosen day on, at the right of the month. */
+@Composable
+internal fun CalendarDays(ui: Ui) {
+    val shown = shownIn(ui)
+    val list = rememberSaveable(shown.day, saver = LazyListState.Saver) { LazyListState() }
+    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 4.dp, bottom = 32.dp)) { days(ui, shown, ui.store.today) }
+}
+
+private fun LazyListScope.days(ui: Ui, shown: Shown, today: LocalDate) {
+    for (date in generateSequence(shown.day) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= shown.reach.endInclusive }) {
+        val entries = shown.entries(date)
+        if (entries.isEmpty() && date != shown.day) continue
+        item(key = "$date") { DayHeader(date, today) { ui.goTo(date) } }
+        if (entries.isEmpty() && shown.isKnown) item(key = "$date-empty") {
+            Hint(
+                when {
+                    shown.hasTasks -> t("Nada con fecha este día.", "Nothing with a date on this day.")
+                    shown.hasAppointments -> t("Ninguna cita este día.", "No appointments on this day.")
+                    else -> t("Las tareas y las citas están ocultas.", "The tasks and the appointments are hidden.")
+                },
+            )
+        }
+        items(entries.size, key = { "$date-${entries[it].id}" }) { i ->
+            val entry = entries[i]
+            InBlock(i == 0, i == entries.lastIndex) {
+                EntryRow(entry) { if (entry.action != null) ui.nav.open(Route.EditAction(entry.action.id)) else ui.platform.calendar?.open(date) }
             }
         }
+    }
+    if (shown.hasTasks && shown.later.isNotEmpty()) {
+        item(key = "later") { GroupHeader(t("Más adelante", "Later"), "${shown.later.size}") }
+        items(shown.later.size, key = { "later-${shown.later[it].id}" }) { i ->
+            InBlock(i == 0, i == shown.later.lastIndex) { ValueRow(shown.later[i].name, relativeDate(shown.later[i].due!!, today)) { ui.nav.open(Route.EditAction(shown.later[i].id)) } }
+        }
+    }
+    if (shown.hasTasks) item(key = "help") {
+        Hint(
+            t("Sin contar lo que haces casi a diario. Toca el nombre de un día para verlo entero.", "Leaving out what you do nearly every day. Touch the name of a day to see all of it."),
+            Modifier.padding(top = 16.dp),
+        )
     }
 }
 
 /** Whether the tasks and the appointments are here, each with its mark, and the appointments of which calendars. */
 @Composable
-private fun Shown(ui: Ui, calendar: PhoneCalendar) {
+private fun Filters(ui: Ui, calendar: PhoneCalendar) {
     val store = ui.store
     var isChoosing by remember { mutableStateOf(false) }
     val turnOn = calendar.rememberPermission { isAllowed ->
@@ -270,9 +314,10 @@ private fun Shown(ui: Ui, calendar: PhoneCalendar) {
     if (isChoosing) CalendarsDialog(ui, calendar) { isChoosing = false }
 }
 
-/** The weeks of the month of [day], or only its own. */
+/** The weeks of the month of the day that is chosen, or only its own. With a [height] to fill, the days also say what they have. */
 @Composable
-private fun Weeks(day: LocalDate, today: LocalDate, isWeek: Boolean, onMove: (Int) -> Unit, count: (LocalDate) -> Pair<Int, Int>, onChoose: (LocalDate) -> Unit) {
+private fun Weeks(shown: Shown, today: LocalDate, isWeek: Boolean, onMove: (Int) -> Unit, height: Dp? = null, onChoose: (LocalDate) -> Unit) {
+    val day = shown.day
     val first = startOf(Period.WEEK, if (isWeek) day else startOf(Period.MONTH, day))
     val last = endOf(Period.WEEK, if (isWeek) day else endOf(Period.MONTH, day))
     val move by rememberUpdatedState(onMove)
@@ -292,11 +337,16 @@ private fun Weeks(day: LocalDate, today: LocalDate, isWeek: Boolean, onMove: (In
                 )
             }
         }
-        for (monday in generateSequence(first) { it.plus(7, DateTimeUnit.DAY) }.takeWhile { it <= last }) {
-            Row {
+        val mondays = generateSequence(first) { it.plus(7, DateTimeUnit.DAY) }.takeWhile { it <= last }.toList()
+        val line = with(LocalDensity.current) { 16.sp.toDp() }
+        // What is left of the height, without the letters of the days, for each week.
+        val tall = height?.let { ((it - line * 2) / mondays.size).coerceIn(48.dp, 150.dp) }
+        val names = tall?.let { ((it - 52.dp) / line).toInt().coerceAtLeast(0) } ?: 0
+        for (monday in mondays) {
+            Row(if (tall == null) Modifier else Modifier.height(tall)) {
                 for (n in 0..6) {
                     val date = monday.plus(n, DateTimeUnit.DAY)
-                    DayCell(date, date == day, date == today, isWeek || date.month == day.month, count(date), Modifier.weight(1f)) { onChoose(date) }
+                    DayCell(date, date == day, date == today, isWeek || date.month == day.month, shown.count(date), Modifier.weight(1f), if (names > 0) shown.entries(date) else emptyList(), names) { onChoose(date) }
                 }
             }
         }
@@ -304,7 +354,7 @@ private fun Weeks(day: LocalDate, today: LocalDate, isWeek: Boolean, onMove: (In
 }
 
 @Composable
-private fun DayCell(date: LocalDate, isChosen: Boolean, isToday: Boolean, isInside: Boolean, count: Pair<Int, Int>, modifier: Modifier, onClick: () -> Unit) {
+private fun DayCell(date: LocalDate, isChosen: Boolean, isToday: Boolean, isInside: Boolean, count: Pair<Int, Int>, modifier: Modifier, entries: List<Entry>, names: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val (tasks, appointments) = count
     val name = listOfNotNull(
@@ -334,6 +384,12 @@ private fun DayCell(date: LocalDate, isChosen: Boolean, isToday: Boolean, isInsi
             if (tasks > 0) Mark(isTask = true, 7.dp)
             if (appointments > 0) Mark(isTask = false, 7.dp)
         }
+        // If they do not all fit, the last line says how many are left.
+        val fit = if (entries.size > names) names - 1 else names
+        for (text in entries.take(fit).map { it.name } + listOfNotNull("+${entries.size - fit}".takeIf { entries.size > fit })) Text(
+            text, Modifier.fillMaxWidth().padding(horizontal = 3.dp).clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = if (isInside) colors.onSurfaceVariant else colors.outline,
+        )
     }
 }
 

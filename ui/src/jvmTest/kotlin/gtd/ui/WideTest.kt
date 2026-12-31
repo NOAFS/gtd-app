@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gtd.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import gtd.core.Action
+import gtd.core.Importance
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+
+/** Windows wider than a phone: tablets and computers. */
+@OptIn(ExperimentalTestApi::class)
+class WideTest : PhoneTest() {
+    private fun computer(width: Int = 1580, height: Int = 830, look: Look = Look.DARK, fontScale: Float = 1f, test: ComposeUiTest.() -> Unit) =
+        phone(look = look, fontScale = fontScale, size = Size(width.toFloat(), height.toFloat()), density = 1f, test = test)
+
+    @Test fun howMuchIsSeenDependsOnTheRoom() {
+        for ((size, layout) in listOf(
+            // A phone, on its side, a small tablet, the same on its side, a tablet, and a laptop.
+            (411 to 891) to Layout.NARROW, (891 to 411) to Layout.NARROW, (800 to 1280) to Layout.NARROW,
+            (960 to 600) to Layout.PANEL, (1280 to 800) to Layout.TWO, (1580 to 830) to Layout.TWO,
+        )) assertEquals(layout, Layout.of(size.first.dp, size.second.dp), "$size")
+    }
+
+    @Test fun theMenuIsInSightAndSoIsWhatOneOpens() {
+        sample()
+        db.write { put(daily("Pasear", Importance.IMPORTANT)) }
+        computer {
+            store.toggleGroup("IMPORTANT")
+            store.toggleGroup("DONE")
+            shot("wide-today")
+            onNodeWithContentDescription("Más opciones").assertDoesNotExist()
+            for (one in listOf("Capturar", "Calendario", "Jardín", "Ajustes", "Meditar", "Con más margen")) onNodeWithText(one).assertIsDisplayed()
+            // What is done goes to the right.
+            touch("Pasear")
+            onNodeWithText("Hechas").assertIsDisplayed()
+            runOnIdle { nav.list.open(Route.EditAction("Meditar")) }
+            waitForIdle()
+            shot("wide-action")
+            onNodeWithText("Ejercicio de fuerza · piernas").assertIsDisplayed()
+            onNodeWithText("Hechas").assertDoesNotExist()
+            // Another one takes its place, and going back leaves none.
+            runOnIdle { nav.list.open(Route.EditAction("Leer")) }
+            waitForIdle()
+            touchIcon("Volver")
+            waitForIdle()
+            runOnIdle { assertNull(nav.route) }
+            onNodeWithText("Hechas").assertIsDisplayed()
+        }
+    }
+
+    @Test fun eachTabUsesBothSides() {
+        sample()
+        computer {
+            touch("Calendario")
+            shot("wide-calendar")
+            touch("Siguientes")
+            onNodeWithText("Comprar un filtro para la cafetera").assertIsDisplayed()
+            shot("wide-next")
+            touch("Comprar un filtro para la cafetera")
+            runOnIdle { assertEquals<Route?>(Route.Clarify("c1"), nav.route) }
+            onNodeWithText("Tomar medidas").assertIsDisplayed()
+            touch("Revisión")
+            onNodeWithText("Estadísticas").assertIsDisplayed()
+            shot("wide-review")
+        }
+    }
+
+    @Test fun anAreaStaysAtTheLeftOfWhatIsOpenedFromIt() {
+        sample()
+        computer {
+            touch("Hogar")
+            waitForIdle()
+            assertEquals<Route?>(Route.ShowPlace("casa"), nav.route)
+            shot("wide-area")
+            touch("Salud")
+            waitForIdle()
+            // From the menu one does not go back through what was there.
+            touchIcon("Volver")
+            waitForIdle()
+            assertNull(nav.route)
+            touch("Ajustes")
+            shot("wide-settings")
+            runOnIdle { nav.list.open(Route.SettingsOf(SettingsPart.LOOK)) }
+            shot("wide-settings-look")
+            runOnIdle { nav.list.open(Route.SettingsOf(SettingsPart.DATA)); nav.back() }
+            waitForIdle()
+            assertEquals<Route?>(Route.Settings, nav.route)
+        }
+    }
+
+    @Test fun whatIsNotSavedIsAskedAboutBeforeGoingElsewhere() {
+        sample()
+        computer {
+            runOnIdle { nav.list.open(Route.EditRoutine("Leer")) }
+            waitForIdle()
+            shot("wide-routine")
+            touch("Es algo que quiero evitar")
+            touch("Hogar")
+            onNodeWithText("Los cambios no se han guardado").assertIsDisplayed()
+            shot("wide-asked")
+            touch("Seguir aquí")
+            waitForIdle()
+            assertEquals<Route?>(Route.EditRoutine("Leer"), nav.route)
+            // Having stayed, going back is only going back.
+            runOnIdle { nav.back() }
+            touch("Salir sin guardar")
+            waitForIdle()
+            assertNull(nav.route)
+            runOnIdle { nav.list.open(Route.EditRoutine("Leer")) }
+            touch("Es algo que quiero evitar")
+            touch("Hogar")
+            touch("Salir sin guardar")
+            waitForIdle()
+            assertEquals<Route?>(Route.ShowPlace("casa"), nav.route)
+        }
+    }
+
+    @Test fun whatIsHalfWrittenIsStillThereWhenTheWindowChanges() {
+        sample()
+        var narrow by mutableStateOf(false)
+        computer {
+            // As the zoom does: with everything twice as large there is room for half.
+            setContent { CompositionLocalProvider(LocalDensity provides Density(if (narrow) 2f else 1f)) { AppTheme(Look.DARK) { App(store, nav) } } }
+            touch("Capturar")
+            onNode(hasSetTextAction()).performTextInput("A medias")
+            narrow = true
+            waitForIdle()
+            onNodeWithText("Meditar").assertDoesNotExist()
+            onNodeWithText("A medias").assertIsDisplayed()
+            // The menu, which is hidden now, has not come out.
+            onNodeWithText("Ajustes").assertDoesNotExist()
+            narrow = false
+            waitForIdle()
+            onNodeWithText("Meditar").assertIsDisplayed()
+            onNodeWithText("A medias").assertIsDisplayed()
+            touch("Guardar")
+            // The menu that covers the screen does not stay when it becomes a panel.
+            waitForIdle()
+            narrow = true
+            waitForIdle()
+            shot("wide-turned")
+            touchIcon("Más opciones")
+            waitForIdle()
+            assertTrue(nav.isMenuOpen)
+            narrow = false
+            waitForIdle()
+            assertFalse(nav.isMenuOpen)
+        }
+    }
+
+    @Test fun choosingADayShowsItAlsoWithSomethingOpen() {
+        sample()
+        db.write { put(Action("itv", "Pasar la ITV", start, due = LocalDate(2026, 3, 20))) }
+        computer {
+            touch("Calendario")
+            onNodeWithText("Preparar la maleta").performClick()
+            waitForIdle()
+            assertEquals<Route?>(Route.EditAction("Maleta"), nav.route)
+            onNode(hasContentDescription("20 de marzo", substring = true)).performClick()
+            waitForIdle()
+            assertNull(nav.route)
+            onNodeWithText("Pasar la ITV").assertIsDisplayed()
+        }
+    }
+
+    @Test fun theOtherButtonOfTheMouseShowsTheOptions() {
+        sample()
+        computer {
+            onNodeWithText("Meditar").performMouseInput { rightClick() }
+            waitForIdle()
+            shot("wide-options")
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Meditar" }) }
+            touch("Ver detalle")
+            runOnIdle { assertEquals<Route?>(Route.EditAction("Meditar"), nav.route) }
+        }
+    }
+
+    @Test fun writingSomethingDownLeavesTheRestInSight() {
+        sample()
+        computer {
+            touch("Capturar")
+            shot("wide-capture")
+            onNode(hasSetTextAction()).performTextInput("Una idea")
+            onNodeWithText("Meditar").assertIsDisplayed()
+            touch("Guardar")
+            waitForIdle()
+            assertNull(nav.route)
+            runOnIdle { assertEquals(1, store.inbox.count { it.text == "Una idea" }) }
+        }
+    }
+
+    @Test fun otherSizes() {
+        sample()
+        computer(960, 600, Look.LIGHT) {
+            shot("tablet-small")
+            onNodeWithText("Meditar").assertIsDisplayed()
+            touch("Capturar")
+            onNodeWithText("Meditar").assertDoesNotExist()
+        }
+        computer(800, 1280, Look.LIGHT) { shot("tablet-upright"); onNodeWithContentDescription("Más opciones").assertIsDisplayed() }
+        computer(1280, 800, Look.INK, 1.5f) { shot("tablet-large-text") }
+        computer(2560, 1300) { shot("wide-huge") }
+    }
+
+    @Test fun atTheStartThereIsNoMenuYet() = computer {
+        onNodeWithText("Ajustes").assertDoesNotExist()
+        shot("wide-start")
+    }
+}
