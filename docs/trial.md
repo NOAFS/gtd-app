@@ -27,3 +27,5 @@ The game of [game.md](game.md) calls the real one. To try with it, it has to cal
 
 To begin with something to touch, export a copy from the real one and bring it into this one. What is
 changed here does not go back.
+
+`tools/trial-test.sh` checks on a virtual phone that neither touches the other: the "Check" workflow, with `trial-test`.

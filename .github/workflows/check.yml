@@ -15,6 +15,11 @@ on:
       built:
         description: Run that already built the apps, to repeat only the tests
         default: ""
+      test:
+        description: What to test on them
+        type: choice
+        options: [phone-test, trial-test]
+        default: phone-test
 
 permissions:
   contents: read
@@ -68,7 +73,7 @@ jobs:
           path: app/build/outputs/apk
           run-id: ${{ inputs.built || github.run_id }}
           github-token: ${{ github.token }}
-      - run: tools/phone-test.sh ${{ matrix.api }}
+      - run: tools/${{ inputs.test }}.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
