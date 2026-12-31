@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.glance.appwidget.updateAll
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import gtd.core.Edition
 import gtd.core.effectiveDay
 import gtd.core.forGame
 import gtd.data.Copies
@@ -80,6 +81,7 @@ class GtdApplication : Application(), SyncHost {
 
     override fun onCreate() {
         super.onCreate()
+        Edition.set(isTrial = packageName.endsWith(".debug"))
         Closings.watch(this)
         language.read(resources.configuration)
         isDark = isDark(resources.configuration)

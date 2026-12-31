@@ -19,6 +19,7 @@ android {
         // Phones and the computers that imitate them. 32-bit Intel phones no longer exist.
         // With -Pabi=arm64-v8a, an app for one kind only, which takes up a quarter less.
         ndk { abiFilters += providers.gradleProperty("abi").orNull?.split(',') ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        manifestPlaceholders["linkScheme"] = "urdimbre"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -27,6 +28,14 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // The app for trying things: the same as release, installed beside it. See docs/trial.md.
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["linkScheme"] = "urdimbre-debug"
+            matchingFallbacks += "release"
         }
     }
     // The libraries bring their few texts in eighty languages. These are the ones of the app, and

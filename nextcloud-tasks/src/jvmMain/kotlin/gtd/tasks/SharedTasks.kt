@@ -4,6 +4,7 @@ package gtd.tasks
 import gtd.core.Action
 import gtd.core.Agenda
 import gtd.core.Capture
+import gtd.core.Edition
 import gtd.core.Importance
 import gtd.core.NextTime
 import gtd.core.Origin
@@ -111,7 +112,7 @@ class SharedTasks(
     fun forget() = synchronized(lock) { save(null) }
 
     /** Makes both sides agree. Does nothing if it is off. */
-    fun update(title: String = "Urdimbre"): Problem? = synchronized(lock) {
+    fun update(title: String = Edition.name): Problem? = synchronized(lock) {
         val state = load() ?: return null
         val server = account() ?: return null
         if (state.place != placeOf(server)) {

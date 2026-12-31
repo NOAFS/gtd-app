@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Tests the app on a virtual phone without Google services. Usage: phone-test.sh <api level>
-# Before: ./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
+# Before: ./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleTrial
 set -euo pipefail
 api=$1
 apks=app/build/outputs/apk
@@ -395,6 +395,43 @@ if grep -qE 'text="(Plants|Capture)"' build/phone/back.xml; then
   status=1
   echo "What had been shared is there again" >&2
 fi
+
+echo "== The app for trying things, beside the real one"
+real=$app
+"$adb" install -r "$apks/trial/app-trial.apk"
+app=$real.debug
+start
+shows trial-first 'Start'
+touch_text trial-first Start
+start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT Nonsense
+shows trial-shared 'Nonsense'
+touch_text trial-shared Save
+start
+touch_text trial-first Next
+shows trial-kept 'Inbox'
+# Each kind of link opens its own.
+opens() { "$adb" shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d "$1://today" | tail -1; }
+[ "$(opens urdimbre)" = $real/gtd.app.AppActivity ] && [ "$(opens urdimbre-debug)" = $app/gtd.app.AppActivity ] ||
+  { status=1; echo "The links are mixed: $(opens urdimbre), $(opens urdimbre-debug)" >&2; }
+"$adb" shell pm list packages | grep $real
+"$adb" shell input keyevent KEYCODE_HOME
+"$adb" shell input swipe 540 1800 540 400 300
+sleep 4
+"$adb" exec-out screencap -p > build/phone/both.png
+echo "PICTURE both $(base64 -w 0 build/phone/both.png)"
+# What the real one has is still there, and nothing of the other.
+app=$real
+start
+shows real-still 'Next'
+touch_text real-still Next
+shows real-kept 'Inbox'
+if grep -q Nonsense build/phone/real-kept.xml; then
+  status=1
+  echo "What was noted in one is in the other" >&2
+fi
+"$adb" uninstall $app.debug
+start
+shows real-alone 'Inbox'
 
 "$adb" logcat -d > build/phone/logcat.txt
 if [ $status != 0 ]; then

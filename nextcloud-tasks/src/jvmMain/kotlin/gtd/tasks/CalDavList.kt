@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.tasks
 
+import gtd.core.Edition
 import gtd.sync.Account
 import gtd.sync.Problem
 import gtd.sync.SyncException
@@ -121,7 +122,7 @@ class CalDavList(account: Account, private val requireHttps: Boolean = true) : T
 
     companion object {
         /** Always the same, so that the list is found again after installing the app anew. */
-        private const val NAME = "urdimbre-tasks"
+        private val NAME get() = Edition.taskList
 
         private const val CALDAV = "urn:ietf:params:xml:ns:caldav"
         private val XML = "application/xml; charset=utf-8".toMediaType()

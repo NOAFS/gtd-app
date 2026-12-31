@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import gtd.core.DaysChoice
+import gtd.core.Edition
 import gtd.sync.Problem
 import gtd.sync.isApart
 import kotlinx.coroutines.launch
@@ -67,7 +68,7 @@ fun DaysScreen(ui: Ui) {
     val control = ui.platform.days ?: return
     val view = control.view
     val isOn = view.isOn
-    val present = view.choice ?: DaysChoice(folder = t("Urdimbre-días", "Urdimbre-days"))
+    val present = view.choice ?: DaysChoice(folder = Edition.name + t("-días", "-days"))
     // What is not saved yet. It has to survive the lock of the app: one leaves to put the password in the other program.
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     val choice = draft?.let { Json.decodeFromString<DaysChoice>(it) } ?: present
@@ -164,7 +165,7 @@ fun DaysScreen(ui: Ui) {
         AskDialog(
             t("Carpeta", "Folder"), choice.folder,
             help = t("Con barras para una dentro de otra, como Documentos/Días. Si no existe, se crea. No puede estar en la de los datos cifrados.", "With slashes for one inside another, such as Documents/Days. If it does not exist, it is created. It cannot be in the one with the encrypted data."),
-            accept = { isApart(it, synchronised) },
+            accept = { isApart(it, synchronised) && Edition.mayUse(it) },
             onClose = { isNaming = false },
         ) { change(choice.copy(folder = it.trim('/'))) }
     }

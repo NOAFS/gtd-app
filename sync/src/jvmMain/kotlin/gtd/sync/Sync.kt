@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.sync
 
+import gtd.core.Edition
 import gtd.core.log.ChangeLog
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.io.encoding.Base64
@@ -114,7 +115,7 @@ class Sync(
     fun locate(account: Account, path: String): Result<String> {
         val chosen = segments(path)
         val inside = if (chosen.lastOrNull().equals(OWN_FOLDER, ignoreCase = true)) chosen else chosen + OWN_FOLDER
-        if (inside == chosen) return Result.success(chosen.joinToString("/"))
+        if (inside == chosen || Edition.isTrial) return Result.success(inside.joinToString("/"))
         return try {
             val hasData = SyncEngine(log, Store(null), open(account.copy(folder = chosen.joinToString("/"))), crypto, now).hasData()
             Result.success((if (hasData) chosen else inside).joinToString("/"))
@@ -126,7 +127,8 @@ class Sync(
     /**
      * The folder of this server where the app already has data, for whoever took them to another place
      * and now connects one more device. Null if there is none, or if it is too deep to be found soon.
-     * If there are several, the one with the name of the app, which is what it makes when moving.
+     * If there are several, the one with the name of the app, which is what it makes when moving. The app for
+     * trying things does not look at any other, because it could be the one of the real app.
      */
     fun find(account: Account): Result<String?> = try {
         val root = open(account.copy(folder = ""))
@@ -149,7 +151,7 @@ class Sync(
                 if (inside.any { Epoch.isName(it.name) }) {
                     val folder = path.joinToString("/")
                     val isOwn = path.lastOrNull().equals(OWN_FOLDER, ignoreCase = true)
-                    if ((isOwn || found == null) && engine(null, open(account.copy(folder = folder))).hasData()) {
+                    if ((isOwn || found == null && !Edition.isTrial) && engine(null, open(account.copy(folder = folder))).hasData()) {
                         found = folder
                         if (isOwn) break@search
                     }
@@ -439,7 +441,7 @@ class Sync(
 
     companion object {
         /** The one that the app makes for itself. */
-        const val OWN_FOLDER = "Urdimbre"
+        val OWN_FOLDER get() = Edition.name
         private const val MOVES = 10
         private const val SEARCH_DEPTH = 4
         private const val SEARCH_FOLDERS = 150

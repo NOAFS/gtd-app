@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import gtd.core.Edition
 import gtd.sync.Account
 import gtd.sync.Connection
 import gtd.sync.NextcloudLogin
@@ -97,7 +98,7 @@ class ServerSync(
     }
 
     override suspend fun connectNextcloud(address: String, openBrowser: (String) -> Unit) {
-        val login = blocking { NextcloudLogin.start(address, "Urdimbre (${Build.MANUFACTURER} ${Build.MODEL})").also(connection::begin) }
+        val login = blocking { NextcloudLogin.start(address, "${Edition.name} (${Build.MANUFACTURER} ${Build.MODEL})").also(connection::begin) }
         isChosen = false
         show(halfway())
         open(login.browserUrl, openBrowser)
@@ -137,7 +138,7 @@ class ServerSync(
     }
 
     override suspend fun connect(address: String, user: String, password: String, folder: String) {
-        val account = Account(address.trim(), user.trim(), password, folder.trim().trim('/'))
+        val account = Account(address.trim(), user.trim(), password, Edition.allowed(folder.trim().trim('/')))
         // What is wrong with what was typed is said before going on.
         blocking { sync.hasData(account).getOrThrow() }
         blocking { connection.begin(account) }

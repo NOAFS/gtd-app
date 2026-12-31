@@ -4,6 +4,7 @@ package gtd.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import gtd.core.Edition
 import gtd.tasks.SharedTasks
 import gtd.tasks.Sharing
 import gtd.ui.TasksChoice
@@ -46,7 +47,7 @@ class NextcloudTasks(private val tasks: SharedTasks) : TasksControl {
     }
 
     override suspend fun share(choice: TasksChoice) = withContext(Dispatchers.IO) {
-        tasks.share(choice.run { Sharing(privateAreas, withNotes, withRoutines, withSetAside) }, "Urdimbre").also { refresh() }
+        tasks.share(choice.run { Sharing(privateAreas, withNotes, withRoutines, withSetAside) }, Edition.name).also { refresh() }
     }
 
     override suspend fun stop() = withContext(Dispatchers.IO) { stopNow() }
