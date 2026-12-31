@@ -37,6 +37,10 @@ class Program:
     def start(self):
         environment = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
         self.log = open(f"{self.home}.log", "ab")
+        # As narrow as a phone. In a wide window the menu is always there, and the keys would go through it.
+        self.home.mkdir(exist_ok=True)
+        if not (self.home / "window").exists():
+            (self.home / "window").write_text("480 820")
         begun = time.time()
         self.process = subprocess.Popen([self.program], env={**environment, "URDIMBRE_HOME": str(self.home)}, stdout=self.log, stderr=self.log)
         self.wait("the window opens", self.window, 60)

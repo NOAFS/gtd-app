@@ -72,8 +72,12 @@ fun TodayScreen(ui: Ui) {
     // Whoever opens what is paused is looking for something, so its groups begin open.
     var closedPaused by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
+    // In a wide window, what is to be done now is at the left, and the rest at the right until something is opened there.
+    val hasFirst = !LocalIsAside.current
+    val hasRest = LocalLayout.current != Layout.TWO || !hasFirst
+
     val isPast = day != store.today
-    DisposableEffect(isPast) {
+    if (hasFirst) DisposableEffect(isPast) {
         if (isPast) ui.nav.backToPresent = { store.show(store.today) }
         onDispose { ui.nav.backToPresent = null }
     }
@@ -90,11 +94,16 @@ fun TodayScreen(ui: Ui) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-        item(key = "date") { DateHeader(ui) }
+    if (!hasFirst && pending[Group.WIDE] == null && today.paused.isEmpty() && today.avoid.isEmpty() && today.done.isEmpty() && today.advanced.isEmpty()) {
+        NothingOpen(t("Aquí verás lo que vayas haciendo, y lo que abras.", "Here you will see what you get done, and what you open."))
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = if (hasFirst) 0.dp else 12.dp, bottom = 96.dp)) {
+        if (hasFirst) item(key = "date") { DateHeader(ui) }
 
         val task = pending[Group.TASK]?.firstOrNull()?.action
-        if (task != null) {
+        if (!hasFirst) Unit
+        else if (task != null) {
             item(key = "task") { GroupHeader(store.titleOf(Group.TASK), null) }
             rows(Group.TASK, goesOn = !task.isRoutine)
             if (!task.isRoutine) item(key = "advance") {
@@ -106,7 +115,7 @@ fun TodayScreen(ui: Ui) {
             taskToChoose(store) { isChoosingTask = true }
         }
 
-        if (today.pending.isEmpty()) {
+        if (hasFirst && (if (hasRest) pending else pending - Group.WIDE).isEmpty()) {
             val isNew = store.data.actions.isEmpty()
             item(key = "nothing") {
                 Empty(
@@ -119,7 +128,7 @@ fun TodayScreen(ui: Ui) {
         for (group in listOf(Group.ESSENTIAL, Group.IMPORTANT, Group.IMPROVEMENT, Group.WIDE)) {
             val left = pending[group].orEmpty()
             val finished = done[group].orEmpty().count { d -> left.none { it.action.id == d.action.id } }
-            if (left.isEmpty()) continue
+            if (left.isEmpty() || !(if (group == Group.WIDE) hasRest else hasFirst)) continue
             val closable = group != Group.ESSENTIAL
             val isOpen = !closable || group.name in open
             item(key = group.name) {
@@ -131,6 +140,7 @@ fun TodayScreen(ui: Ui) {
             if (isOpen) rows(group)
         }
 
+        if (!hasRest) return@LazyColumn
         paused(ui, today.paused, closedPaused, { closedPaused = if (it in closedPaused) closedPaused - it else closedPaused + it }) { pausedOptions = it }
         avoided(ui, today.avoid)
         finished(ui, today)

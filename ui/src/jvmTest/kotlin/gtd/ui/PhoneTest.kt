@@ -108,8 +108,8 @@ abstract class PhoneTest {
         put(Plan(Plan.idOf(Horizon.WEEK, start), mapOf("o" to Outcome("Dejar el baño decidido"))))
     }
 
-    protected fun phone(dark: Boolean = false, look: Look = if (dark) Look.DARK else Look.LIGHT, fontScale: Float = 1f, platform: Platform = Platform.None, test: ComposeUiTest.() -> Unit) =
-        runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f, fontScale)) {
+    protected fun phone(dark: Boolean = false, look: Look = if (dark) Look.DARK else Look.LIGHT, fontScale: Float = 1f, platform: Platform = Platform.None, size: Size = Size(822f, 1782f), density: Float = 2f, test: ComposeUiTest.() -> Unit) =
+        runSkikoComposeUiTest(size = size, density = Density(density, fontScale)) {
             store = AppStore(db) { time }
             nav = Navigator()
             setContent { AppTheme(look, store.accent) { App(store, nav, platform) } }

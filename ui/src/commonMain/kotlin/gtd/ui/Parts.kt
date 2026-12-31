@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
@@ -74,7 +76,9 @@ fun TopBar(ui: Ui, title: String, over: String? = null, actions: @Composable Row
     Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    IconButton(ui.nav::back, Modifier.semantics { contentDescription = t("Volver", "Back") }) { BackIcon() }
+    // What a wide window shows by itself at the right is not a place that one has come to.
+    if (LocalIsAside.current) Spacer(Modifier.width(12.dp))
+    else IconButton(ui.nav::back, Modifier.semantics { contentDescription = t("Volver", "Back") }) { BackIcon() }
     Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
         if (over != null) Text(over, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -449,14 +453,19 @@ internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, save: String, onLeave: 
 internal fun AskBeforeLosing(ui: Ui, isChanged: Boolean, title: String, text: String, onLeave: () -> Unit = {}) {
     var isAsking by remember { mutableStateOf(false) }
     DisposableEffect(isChanged) {
-        if (isChanged) ui.nav.askBeforeLeaving = { isAsking = true }
-        onDispose { ui.nav.askBeforeLeaving = null }
+        val ask = { isAsking = true }
+        if (isChanged) ui.nav.askBeforeLeaving = ask
+        onDispose { if (ui.nav.askBeforeLeaving === ask) ui.nav.askBeforeLeaving = null }
+    }
+    fun stay() {
+        isAsking = false
+        ui.nav.stay()
     }
     if (isAsking) AlertDialog(
-        onDismissRequest = { isAsking = false },
+        onDismissRequest = ::stay,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { TextButton({ isAsking = false }) { Text(t("Seguir aquí", "Stay here")) } },
+        confirmButton = { TextButton(::stay) { Text(t("Seguir aquí", "Stay here")) } },
         dismissButton = {
             TextButton({
                 isAsking = false
