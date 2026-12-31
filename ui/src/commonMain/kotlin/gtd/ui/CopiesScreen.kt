@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import gtd.core.Edition
 import gtd.sync.CopyPlace
 import gtd.sync.CopyPlan
 import gtd.sync.CopyRate
@@ -159,7 +160,7 @@ private fun Periodic(ui: Ui, control: CopiesControl) {
 private fun PlaceDialog(ui: Ui, now: CopyPlace?, onClose: () -> Unit, pick: () -> Unit, onServer: (CopyPlace.Server) -> Unit) {
     var isNaming by remember { mutableStateOf(false) }
     val sync = ui.platform.sync
-    val own = t("Urdimbre-copias", "Urdimbre-backups")
+    val own = Edition.name + t("-copias", "-backups")
     if (isNaming && sync != null) FolderDialog(sync, (now as? CopyPlace.Server)?.folder ?: own, onClose, own, apartFrom = sync.view.folder) {
         onClose()
         onServer(CopyPlace.Server(insideOf(it, own)))

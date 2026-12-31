@@ -99,7 +99,8 @@ It is written in Kotlin Multiplatform, with Compose. With Java 21 and the Androi
 
 The code keeps the provisional name in its packages (`gtd.*`), which nobody sees in the app.
 `tools/phone-test.sh` tests the main flows on a virtual phone without Google services, and GitHub runs it on request,
-from the "Check" workflow. The [wiki](https://github.com/NOAFS/gtd-app/wiki) is written in [docs/wiki](docs/wiki).
+from the "Check" workflow. To touch everything
+without fear there is [an app for trying things](docs/trial.md), installed beside the real one. The [wiki](https://github.com/NOAFS/gtd-app/wiki) is written in [docs/wiki](docs/wiki).
 
 </details>
 

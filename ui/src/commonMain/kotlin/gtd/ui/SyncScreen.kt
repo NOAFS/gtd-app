@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import gtd.core.Edition
 import gtd.sync.Problem
 import gtd.sync.SyncException
 import gtd.sync.isApart
@@ -122,7 +123,7 @@ private fun Connect(ui: Ui, control: SyncControl) {
     var address by rememberSaveable { mutableStateOf("") }
     var user by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var folder by rememberSaveable { mutableStateOf("Urdimbre") }
+    var folder by rememberSaveable { mutableStateOf(Edition.name) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     var isConnecting by remember { mutableStateOf(false) }
     val browser = LocalUriHandler.current
@@ -214,7 +215,7 @@ internal fun shownFolder(folder: String) = folder.ifEmpty { "/" }.replace("/", "
 private fun parentOf(folder: String) = folder.substringBeforeLast('/', "")
 
 /** Where things end up if [path] is chosen: the app makes a folder of its own, called [own]. */
-internal fun insideOf(path: String, own: String = "Urdimbre") =
+internal fun insideOf(path: String, own: String = Edition.name) =
     if (path.substringAfterLast('/').equals(own, ignoreCase = true)) path else listOf(path, own).filter { it.isNotEmpty() }.joinToString("/")
 
 /**
@@ -225,7 +226,7 @@ internal fun insideOf(path: String, own: String = "Urdimbre") =
 @Composable
 internal fun FolderDialog(
     control: SyncControl, now: String, onClose: () -> Unit,
-    own: String = "Urdimbre", apartFrom: String? = null, onWrite: (() -> Unit)? = null,
+    own: String = Edition.name, apartFrom: String? = null, onWrite: (() -> Unit)? = null,
     onChoose: (String) -> Unit,
 ) {
     var path by remember { mutableStateOf(parentOf(now)) }

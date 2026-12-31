@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import gtd.core.Edition
 import kotlinx.coroutines.launch
 
 /** The password or PIN that is asked for when opening the app. Each device has its own. */
@@ -143,7 +144,7 @@ fun LockScreen(
     }
     LaunchedEffect(Unit) { if (onPhone != null) onPhone() else focus.requestFocus() }
 
-    Text("Urdimbre", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+    Text(Edition.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
     OutlinedTextField(
         text,
         {

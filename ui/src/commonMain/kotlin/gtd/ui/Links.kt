@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
+import gtd.core.Edition
 import gtd.core.Entity
 import gtd.core.Goal
 import kotlinx.coroutines.delay
@@ -38,7 +39,7 @@ import kotlinx.datetime.LocalTime
  *
  * Anybody can write one, so none of them changes or saves anything until the person says yes.
  */
-const val LINK_SCHEME = "urdimbre"
+val LINK_SCHEME get() = Edition.linkScheme
 
 fun linkTo(entity: Entity): String {
     val what = when (entity) {

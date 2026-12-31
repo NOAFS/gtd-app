@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.sync
 
+import gtd.core.Edition
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -413,6 +414,29 @@ class MoveTest {
         assertEquals("Antes", Phone().sync.find(account).getOrThrow())
         assertNull(Phone().sync.create(account.copy(folder = "Datos/Urdimbre"), PASSWORD).problem)
         assertEquals("Datos/Urdimbre", Phone().sync.find(account).getOrThrow())
+    }
+
+    @Test
+    fun theAppForTryingThingsDoesNotReachTheDataOfTheRealOne() {
+        val real = Phone().apply { write(3); create() }
+        val before = server.files.toMap()
+        Edition.set(isTrial = true)
+        try {
+            val account = account.copy(folder = Sync.OWN_FOLDER)
+            assertEquals("Urdimbre-debug", account.folder)
+            val trial = Phone(account)
+            assertNull(trial.sync.folderWithData(account, isChosen = false).getOrThrow())
+            assertNull(trial.sync.find(account).getOrThrow())
+            assertEquals("Urdimbre/Urdimbre-debug", trial.sync.locate(account, "Urdimbre").getOrThrow())
+            trial.apply { write(); create() }
+            assertEquals(before, server.files.filterKeys { it.startsWith("Urdimbre/") })
+            assertEquals("Urdimbre-debug", Phone().sync.find(account).getOrThrow())
+        } finally {
+            Edition.set(isTrial = false)
+        }
+        assertEquals("Urdimbre", Phone().sync.find(account).getOrThrow())
+        assertEquals(3, Phone().join().log.texts().size)
+        assertNull(real.sync.sync().problem)
     }
 
     @Test
