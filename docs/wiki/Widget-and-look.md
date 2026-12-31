@@ -23,6 +23,8 @@ and how much the wallpaper shows through. Each widget has its own look.
 In Settings, **Look and language**: light, dark, pure black for AMOLED screens, or black and white for electronic ink. Also the colour, and
 the language, English or Spanish, whatever that of the phone is. It only changes on that device.
 
+**Size of the app** makes everything smaller or bigger, from 70 to 150%. On the computer it also changes with Ctrl and the keys +, - and 0.
+
 On the phone you can also choose the icon of the app among three: constellation, night or stained glass. Some home screens take
 away the icon that you had placed when it changes; put it back from the list of apps.
 

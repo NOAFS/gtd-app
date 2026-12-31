@@ -1142,6 +1142,45 @@ class SettingsTest : PhoneTest() {
         assertEquals(1, db.snapshot.goals.size)
     }
 
+    @Test fun theSizeChangesEverythingAlsoTheDialogs() {
+        sample()
+        val control = object : ZoomControl {
+            override var percent by mutableStateOf(ZoomControl.USUAL)
+            override fun choose(new: Int) { percent = new }
+        }
+        val platform = object : Platform.Bare() { override val zoom = control }
+        runSkikoComposeUiTest(size = Size(822f, 1782f), density = Density(2f)) {
+            store = AppStore(db) { time }
+            nav = Navigator()
+            setContent { Zoomed(control.percent) { AppTheme(Look.LIGHT, store.accent) { App(store, nav, platform) } } }
+            fun heightOf(text: String) = onNodeWithText(text).fetchSemanticsNode().size.height
+            fun dialog(): Int {
+                runOnIdle { nav.open(Route.SettingsOf(SettingsPart.PLANNING)) }
+                onAllNodesWithText("Esencial").onFirst().performScrollTo().performClick()
+                waitForIdle()
+                shot("zoom-dialog-${control.percent}")
+                return heightOf("Aceptar").also { touch("Cancelar") }
+            }
+            val usual = dialog()
+            for ((percent, name) in listOf(150 to "150 %", 70 to "70 %")) {
+                runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+                onNodeWithText(name).performScrollTo().performClick()
+                waitForIdle()
+                assertEquals(percent, control.percent)
+                shot("zoom-look-$percent")
+                assertEquals(usual * percent / 100f, dialog().toFloat(), 3f)
+                for (tab in Tab.entries) {
+                    runOnIdle { nav.open(tab) }
+                    shot("zoom-${tab.name.lowercase()}-$percent")
+                }
+                touchIcon("Más opciones")
+                shot("zoom-menu-$percent")
+                runOnIdle { nav.open(Tab.TODAY) }
+                waitForIdle()
+            }
+        }
+    }
+
     @Test fun theLanguageCanBeChosenAndFoundFromTheWrongOne() {
         val control = object : LanguageControl {
             override var chosen by mutableStateOf(LanguageChoice.SYSTEM)

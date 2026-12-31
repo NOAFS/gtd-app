@@ -15,6 +15,7 @@ import gtd.ui.Reminders
 import gtd.ui.StartLock
 import gtd.ui.SyncControl
 import gtd.ui.TasksControl
+import gtd.ui.ZoomControl
 import gtd.ui.t
 import java.awt.FileDialog
 import java.awt.Frame
@@ -41,6 +42,7 @@ class DesktopPlatform(
     override val calendar: PhoneCalendar,
     override val reminders: Reminders,
     override val language: LanguageControl,
+    override val zoom: ZoomControl,
     override val updates: Updates,
     override val lock: StartLock,
     private val window: () -> Frame?,

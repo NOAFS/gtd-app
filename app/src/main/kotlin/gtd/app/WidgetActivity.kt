@@ -2,10 +2,8 @@
 package gtd.app
 
 import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import gtd.ui.Accent
@@ -16,12 +14,7 @@ import gtd.ui.Navigator
 import gtd.ui.Route
 
 /** What the home screen opens when a widget is placed, and later to change its look. */
-class WidgetActivity : ComponentActivity() {
-    override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        AppLanguage.override(base)?.let(::applyOverrideConfiguration)
-    }
-
+class WidgetActivity : AppScreen() {
     override fun onStart() {
         super.onStart()
         (application as GtdApplication).lock.comeBack()

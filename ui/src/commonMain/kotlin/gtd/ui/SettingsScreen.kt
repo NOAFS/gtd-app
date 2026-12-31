@@ -30,7 +30,8 @@ private fun summaryOf(part: SettingsPart, ui: Ui): String {
     return when (part) {
         SettingsPart.PLANNING -> t("El día cambia a las ${settings.changeHour}:00", "The day changes at ${settings.changeHour}:00") + " · " +
             t("Revisión: ${dayName(settings.reviewDay)}", "Review: ${dayName(settings.reviewDay)}")
-        SettingsPart.LOOK -> listOfNotNull(nameOf(store.look), nameOf(store.accent).takeIf { store.look != Look.INK }, ui.platform.language?.chosen?.takeIf { it != LanguageChoice.SYSTEM }?.let(::nameOf)).joinToString(" · ")
+        SettingsPart.LOOK -> listOfNotNull(nameOf(store.look), nameOf(store.accent).takeIf { store.look != Look.INK }, ui.platform.language?.chosen?.takeIf { it != LanguageChoice.SYSTEM }?.let(::nameOf),
+            ui.platform.zoom?.percent?.takeIf { it != ZoomControl.USUAL }?.let { t("$it %", "$it%") }).joinToString(" · ")
         SettingsPart.FEATURES -> listOfNotNull(
             t("Tarea del día", "Task of the day").takeIf { settings.taskOfTheDay },
             t("Pregunta al día siguiente", "Asks the next day").takeIf { settings.asksUnmarked },
@@ -156,6 +157,13 @@ private fun LookSettings(ui: Ui) {
         else {
             GroupHeader(t("Color de la app", "Colour of the app"), null)
             AccentChoice(store)
+        }
+
+        ui.platform.zoom?.let { zoom ->
+            GroupHeader(t("Tamaño de la app", "Size of the app"), null)
+            Hint(t("Hace más pequeño o más grande todo lo que se ve.", "It makes everything on the screen smaller or bigger.") +
+                if (Language.isOnComputer) t(" También con Ctrl y las teclas +, - y 0.", " Also with Ctrl and the keys +, - and 0.") else "")
+            Choices(ZoomControl.ALL.map { it to t("$it %", "$it%") }, { it == zoom.percent }, zoom::choose)
         }
 
         ui.platform.icon?.let {
