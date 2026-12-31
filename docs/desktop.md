@@ -22,6 +22,10 @@ Checked on 2026-12-24 with Nextcloud 35.0.4:
 | Linux, with a keyring | The same | The same, with the second key in the keyring (GNOME, KDE and others, through libsecret) |
 | Linux, without one | The same | The second key is in `data-system.key`, that only the user can read: the disk is where the key is, so only a password on opening protects them. The settings say so |
 
+If a keyring comes later, the second key goes to it by itself the next time the data are opened, and its file is deleted once the
+keyring has given the key back. That waits until the keyring has been made and is open, so that no question comes up
+unexpectedly. The key is the same, so a copy of the folder made before still opens the data. The assistant does the same with its own.
+
 They are in `%LOCALAPPDATA%\urdimbre` and `~/.local/share/urdimbre`, or where `URDIMBRE_HOME` says. The encryption
 password itself is never kept. If a computer is lost, change the encryption password from a phone
 and remove the device in Nextcloud, in Security.
@@ -130,6 +134,25 @@ The record for other programs and the connection with a game, which the phone do
   from a Windows JDK, and `tools/exe-icon.py` gives it the icon.
 - `tools/desktop-test.py` uses the packaged program with the keyboard. The workflow "Program for the computer"
   runs it on Windows and, on request, `tools/desktop-phone-test.py` with the app on a virtual phone.
+
+## Opening sooner on Linux
+
+Java takes half of the time to open in reading its classes. It can keep them ready in a file (class data sharing), but only for programs
+that are where they were when it was made, and with the same dates in their files. So it does not come in the package: `instalar.sh` makes it
+at the end, in some seconds, as `lib/runtime/lib/server/classes.jsa`, where Java looks for it by itself. If it cannot, or if the
+program is used without installing it, everything works as before, only more slowly.
+
+Which classes to prepare is in `desktop/classes.txt.gz`. `tools/desktop-classes.sh` writes it again by using the program. An old
+list does no harm: what is not in it is read as before.
+
+Measured on 2026-12-31 on a virtual computer without a graphics card, with the program empty:
+
+| | Window | First screen | Memory (RSS) | Disk |
+| --- | --- | --- | --- | --- |
+| Without | 1.1 s | 2.1 s | 321 MB | 152 MB |
+| With | 0.6 s | 1.1 s | 289 MB | 233 MB |
+
+Preparing only the classes of Java itself, which could come in the package, saves about 0.1 s. The program for Windows does not have this.
 
 ## The window on Linux
 

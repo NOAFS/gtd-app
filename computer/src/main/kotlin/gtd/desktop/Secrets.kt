@@ -20,6 +20,9 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Where the key that opens the secrets is. Anything can fail, and says so by throwing. */
 interface KeyKeeper {
+    /** Whether it can keep something now without asking the person anything. */
+    val isOpen: Boolean get() = true
+
     /** Null if there is none. */
     fun load(): ByteArray?
     fun save(key: ByteArray)
@@ -156,6 +159,18 @@ class KeyringOrFile(private val keyring: KeyKeeper, private val file: FileKey) :
 
     override fun load(): ByteArray? = file.load() ?: keyring.load()
 
+    /**
+     * For a keyring that came after the key was put in the file. One that is closed or not made yet waits
+     * for another time, because it would ask for a password without the person knowing why.
+     */
+    fun moveToKeyring() {
+        val key = file.load() ?: return
+        // Not having any is the usual reason for the file, so it is not worth a line each time.
+        if (!runCatching { keyring.isOpen }.getOrDefault(false)) return
+        save(key)
+        println(if (isInFile) "The keyring has not taken the key" else "The key is now in the keyring")
+    }
+
     override fun save(key: ByteArray) {
         // Some desktops say yes and keep nothing, so it is read again.
         val isKept = attempt {
@@ -182,6 +197,19 @@ class Keyring(private val name: String) : KeyKeeper {
         return result
     }
 
+    override val isOpen: Boolean
+        get() {
+            val library = LibSecret.library
+            val service = call { library.secret_service_get_sync(0, null, it) } ?: return false
+            try {
+                // Null if there is no keyring yet, only the program for them.
+                val collection = call { library.secret_collection_for_alias_sync(service, "default", 0, null, it) } ?: return false
+                return !library.secret_collection_get_locked(collection).also { library.g_object_unref(collection) }
+            } finally {
+                library.g_object_unref(service)
+            }
+        }
+
     override fun load(): ByteArray? {
         val found = call { LibSecret.library.secret_password_lookup_sync(LibSecret.schema, null, it, "folder", name, null) } ?: return null
         return try {
@@ -207,6 +235,10 @@ private interface LibSecret : Library {
     fun secret_password_store_sync(schema: Pointer, collection: String?, label: String, password: String, cancellable: Pointer?, error: PointerByReference, vararg attributes: Any?): Boolean
     fun secret_password_clear_sync(schema: Pointer, cancellable: Pointer?, error: PointerByReference, vararg attributes: Any?): Boolean
     fun secret_password_free(password: Pointer)
+    fun secret_service_get_sync(flags: Int, cancellable: Pointer?, error: PointerByReference): Pointer?
+    fun secret_collection_for_alias_sync(service: Pointer, alias: String, flags: Int, cancellable: Pointer?, error: PointerByReference): Pointer?
+    fun secret_collection_get_locked(collection: Pointer): Boolean
+    fun g_object_unref(thing: Pointer)
 
     /** It lasts as long as the program: GLib crashes if it is unloaded and loaded again. */
     companion object {

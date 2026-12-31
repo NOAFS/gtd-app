@@ -65,8 +65,9 @@ class DataKey @JvmOverloads constructor(private val home: Home, private val keep
     fun open(password: String? = null): ByteArray? {
         val kept = kept() ?: throw KeyLost()
         if (kept.salt != null && password == null) return null
-        val system = if (kept.isAlone) null else try {
-            keeper(kept.id).load() ?: throw KeyLost()
+        val keeper = if (kept.isAlone) null else keeper(kept.id)
+        val system = if (keeper == null) null else try {
+            keeper.load() ?: throw KeyLost()
         } catch (e: KeyLost) {
             throw e
         } catch (e: Exception) {
@@ -75,7 +76,7 @@ class DataKey @JvmOverloads constructor(private val home: Home, private val keep
             throw KeyLost(e)
         }
         return try {
-            unsealed(both(system, kept.salt, password), kept.sealed, about(kept.id, kept.salt, kept.isAlone))
+            unsealed(both(system, kept.salt, password), kept.sealed, about(kept.id, kept.salt, kept.isAlone)).also { (keeper as? KeyringOrFile)?.moveToKeyring() }
         } catch (e: GeneralSecurityException) {
             if (kept.salt != null) null else throw KeyLost(e)
         }
