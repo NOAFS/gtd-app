@@ -39,11 +39,11 @@ opens() { "$adb" shell cmd package resolve-activity --brief -a android.intent.ac
 [ "$(opens urdimbre)" = $real/gtd.app.AppActivity ] && [ "$(opens urdimbre-debug)" = $app/gtd.app.AppActivity ] ||
   { status=1; echo "The links are mixed: $(opens urdimbre), $(opens urdimbre-debug)" >&2; }
 "$adb" shell pm list packages | grep $real
-"$adb" shell input keyevent KEYCODE_HOME
-"$adb" shell input swipe 540 1800 540 400 300
+# With its icon, as the system draws it.
+"$adb" shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$app
 sleep 4
-"$adb" exec-out screencap -p > build/phone/both.png
-echo "PICTURE both $(base64 -w 0 build/phone/both.png)"
+"$adb" exec-out screencap -p > build/phone/icon.png
+echo "PICTURE icon $(base64 -w 0 build/phone/icon.png)"
 # What the real one has is still there, and nothing of the other.
 app=$real
 start
