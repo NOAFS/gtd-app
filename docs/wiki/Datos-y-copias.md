@@ -49,7 +49,12 @@ Está apagado. Se pone en **Contraseña o PIN al abrir**, con al menos 4 letras 
 
 Si no sincronizas, guarda antes una copia cifrada: es lo único que te quedaría. En el ordenador, apunta la clave de recuperación en papel.
 
+En el ordenador puedes cambiar dos cosas en esa misma pantalla. Antes de cada cambio te dice qué pierdes:
+
+- **Pedir también la llave del sistema.** Encendido, hacen falta la contraseña y la llave que guarda Windows o el llavero de Linux. Apagado, basta con la contraseña, y tiene que ser larga: 12 letras variadas o más. En un Linux sin llavero no aparece, porque no cambiaría nada.
+- **Tener una clave de recuperación.** Si lo apagas, tus datos se vuelven a cifrar y la clave que apuntaras deja de servir. Si olvidas la contraseña, solo podrás empezar de nuevo.
+
 ## Borrar
 
 Lo que borras se queda 30 días en la **Papelera**. Después se elimina de verdad, también de las copias diarias y de tu servidor.
-**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, dos meses como mucho. Lo que sale de la app, periódico o a mano, no se cambia: lo borrado sigue en esas copias mientras existan. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).
+**Eliminar para siempre** lo hace sin esperar, y pregunta qué dejar en las estadísticas: nada, que algo se hizo sin decir qué, o solo el nombre. En la copia semanal y en la mensual del aparato sigue hasta que otras las sustituyen, y eso solo pasa si sigues usando la app. Lo que sale de la app, periódico o a mano, no se cambia: lo borrado sigue en esas copias mientras existan. Más en la [política de privacidad](https://github.com/NOAFS/gtd-app/blob/main/PRIVACIDAD.md).

@@ -24,7 +24,8 @@ Tus datos no están aquí, sino en %LOCALAPPDATA%\urdimbre
 Van cifrados. La primera vez tarda un poco más, porque cifra lo que ya tenías, y después
 una versión anterior ya no puede abrirlos.
 En Ajustes, «Datos y copias», puedes pedir una contraseña o un PIN al abrir y ver la clave
-de recuperación, que conviene apuntar en papel.
+de recuperación, que conviene apuntar en papel. Ahí mismo eliges si basta con la contraseña
+y si quieres tener esa clave.
 Si dejas de usar este ordenador, borra esa carpeta y retira el dispositivo en
 Nextcloud, en Seguridad.
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import gtd.tasks.SharedTasks
 import gtd.tasks.Sharing
+import gtd.ui.TasksChoice
 import gtd.ui.TasksControl
 import gtd.ui.TasksView
 import gtd.sync.Problem
@@ -19,7 +20,9 @@ class NextcloudTasks(private val tasks: SharedTasks) : TasksControl {
 
     private fun read(): TasksView {
         val sharing = tasks.sharing
-        return TasksView(tasks.isPossible, sharing != null, sharing?.privateAreas.orEmpty(), sharing?.withNotes == true, tasks.problem)
+        // Whoever already had it on goes on sending only what they accepted.
+        val choice = sharing?.run { TasksChoice(privateAreas, withRoutines, withSetAside, withNotes) } ?: TasksChoice()
+        return TasksView(tasks.isPossible, sharing != null, choice, tasks.problem)
     }
 
     /** After connecting or disconnecting the folder. */
@@ -42,8 +45,8 @@ class NextcloudTasks(private val tasks: SharedTasks) : TasksControl {
         refresh()
     }
 
-    override suspend fun share(privateAreas: Set<String>, withNotes: Boolean) = withContext(Dispatchers.IO) {
-        tasks.share(Sharing(privateAreas, withNotes), "Urdimbre").also { refresh() }
+    override suspend fun share(choice: TasksChoice) = withContext(Dispatchers.IO) {
+        tasks.share(choice.run { Sharing(privateAreas, withNotes, withRoutines, withSetAside) }, "Urdimbre").also { refresh() }
     }
 
     override suspend fun stop() = withContext(Dispatchers.IO) { stopNow() }

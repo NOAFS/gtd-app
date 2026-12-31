@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.DateTimeUnit
@@ -102,6 +103,149 @@ class EncryptionTest {
         home.write("data-system.key", system)
         door().keep(key, null)
         assertContentEquals(key, door().openOrCreate())
+    }
+
+    @Test
+    fun `the password can be enough, and then the system keeps nothing`() {
+        val key = door().openOrCreate()!!
+        door().keep(key, "4821")
+        door().keep(key, "seis palabras", alone = true)
+        assertTrue(door().isPasswordAlone && door().asksForPassword && door().hasPaper)
+        assertFalse(home.file("data-system.key").exists())
+        assertContentEquals(key, door().open("seis palabras"))
+        for (wrong in listOf(null, "", "4821")) assertNull(door().open(wrong))
+        // Another password goes on being enough.
+        door().keep(key, "otras palabras")
+        assertTrue(door().isPasswordAlone)
+        assertContentEquals(key, door().open("otras palabras"))
+        // The file cannot be made to look as if the system did not count.
+        door().keep(key, "4821", alone = false)
+        assertFalse(door().isPasswordAlone)
+        assertContentEquals(key, door().open("4821"))
+        val file = home.file("data.key")
+        val good = file.readBytes()
+        file.writeText(file.readText().replace("\"version\":\"1\"", "\"version\":\"2\""))
+        assertNull(door().open("4821"))
+        file.writeBytes(good)
+        // Without a password, the system has to keep the key again.
+        door().keep(key, "seis palabras", alone = true)
+        door().keep(key, null)
+        assertFalse(door().isPasswordAlone)
+        assertContentEquals(key, door().openOrCreate())
+    }
+
+    private fun renewal() = Renewal(home, door())
+
+    /** Data with a copy, a damaged copy, what was put aside and the secrets. Gives their key. */
+    private fun fill(password: String?, alone: Boolean = false): ByteArray {
+        val key = door().openOrCreate()!!
+        door().keep(key, password, alone)
+        val copies = Copies(EncryptedDriver(key), home.data, EncryptedFiles.NAME) { time++ }
+        copies.open("a").db.run {
+            note("uno")
+            copies.makeDaily(this, day)
+            note("dos")
+            close()
+        }
+        File(home.data, "copies/2026-03-01.db").writeBytes(ByteArray(8192) { 0x5A })
+        File(home.data, "damaged-1").mkdirs()
+        File(home.data, "damaged-1/urdimbre.db").writeText("lo de antes")
+        DesktopSecrets(home, DerivedKey(key)).run { save("contraseña"); connecting.save("a medias") }
+        return key
+    }
+
+    private fun assertEverythingIsIn(key: ByteArray) {
+        for ((name, notes) in listOf("urdimbre.db" to setOf("uno", "dos"), "copies/$day.db" to setOf("uno"))) {
+            Database(EncryptedDriver(key), File(home.data, name).path) { time++ }.run { assertEquals(notes, notes(), name); close() }
+        }
+        assertEquals("lo de antes", File(home.data, "damaged-1/urdimbre.db").readText())
+        assertTrue(File(home.data, "copies/2026-03-01.db").exists())
+        DesktopSecrets(home, DerivedKey(key)).run { assertEquals("contraseña" to "a medias", load() to connecting.load()) }
+        assertFalse(home.file("renewing").exists())
+    }
+
+    @Test
+    fun `without a recovery key, the one on paper opens nothing any more`() {
+        for ((password, alone) in listOf(null to false, "4821" to false, "seis palabras" to true)) {
+            val old = fill(password, alone)
+            assertTrue(EncryptedFiles.opens(home.data, old))
+            assertFailsWith<IllegalStateException> { renewal().renew(old, "otra") }
+            assertEverythingIsIn(old)
+            val new = renewal().renew(old, password)
+            assertNotEquals(old.toList(), new.toList())
+            assertFalse(EncryptedFiles.opens(home.data, old))
+            assertFalse(door().hasPaper)
+            assertEquals((password != null) to alone, door().asksForPassword to door().isPasswordAlone)
+            assertContentEquals(new, door().open(password))
+            assertEverythingIsIn(new)
+            // Another password does not bring it back, and wanting it again does.
+            door().keep(new, "4822", alone = false)
+            assertFalse(door().hasPaper)
+            door().keep(new, "4822", hasPaper = true)
+            assertTrue(door().hasPaper)
+            root.listFiles()!!.forEach { it.deleteRecursively() }
+        }
+    }
+
+    @Test
+    fun `cut off at any moment, everything is there with one key or the other`() {
+        val old = fill("4821")
+        val before = File(root, "before").also { home.folder.copyRecursively(it) }
+        // Before it is ready, whatever there is of it goes away.
+        for (left in listOf("data/urdimbre.db", "sync.secret", "data.key")) {
+            File(home.folder, "renewing/$left").run { parentFile.mkdirs(); writeText("a medias") }
+            renewal().finish()
+            assertEverythingIsIn(old)
+        }
+        val new = renewal().renew(old, "4821")
+        val after = File(root, "after").also { home.folder.copyRecursively(it) }
+        val names = listOf("sync.secret", "connecting.secret", "data.key", "data")
+        // Afterwards, each of the moves that may have been the last one.
+        for (moves in 0..names.size * 2) {
+            home.folder.deleteRecursively()
+            before.copyRecursively(home.folder)
+            val folder = File(home.folder, "renewing").apply { mkdirs() }
+            for (name in names) File(after, name).copyRecursively(File(folder, name))
+            // What could not be encrypted again is not in the new folder.
+            File(folder, "data/damaged-1").deleteRecursively()
+            File(folder, "data/copies/2026-03-01.db").delete()
+            File(folder, "ready").createNewFile()
+            for (move in 0 until moves) {
+                val name = names[move / 2]
+                val (from, to) = if (move % 2 == 0) home.file(name) to File(folder, "old-$name") else File(folder, name) to home.file(name)
+                assertTrue(from.renameTo(to))
+            }
+            renewal().finish()
+            assertContentEquals(new, door().open("4821"), "$moves")
+            assertEverythingIsIn(new)
+        }
+    }
+
+    @Test
+    fun `if the data cannot be encrypted again, nothing changes`() {
+        val old = fill(null)
+        val file = File(home.data, "urdimbre.db")
+        val good = file.readBytes()
+        RandomAccessFile(file, "rw").use { it.seek(file.length() - 2000); it.write(ByteArray(300) { 0x5A }) }
+        assertFailsWith<Exception> { renewal().renew(old, null) }
+        assertTrue(door().hasPaper)
+        file.writeBytes(good)
+        assertEverythingIsIn(old)
+    }
+
+    @Test
+    fun `the program goes on with the new key`() {
+        val old = Program(home)
+        old.store.db.note("antes")
+        val new = assertNotNull(old.renewKey(Renewal(home, DataKey(home)), null))
+        assertNotEquals(old.key.toList(), new.toList())
+        Program(home, key = new).run {
+            assertEquals(setOf("antes"), store.db.notes())
+            close()
+        }
+        assertContentEquals(new, DataKey(home).openOrCreate())
+        DataKey(home).forget()
+        assertFailsWith<IllegalStateException> { DesktopSecrets(home, DerivedKey(new)).run { close(); save("algo") } }
     }
 
     @Test

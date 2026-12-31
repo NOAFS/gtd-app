@@ -89,9 +89,15 @@ class CopiesTest {
         }
         assertEquals(9, names().size)
 
-        // Nothing changes any more, but what was erased does not stay in them for ever.
-        for (i in 120 until 190) copies.tidy(db, day.plus(i, DateTimeUnit.DAY))
-        assertEquals(7, names().size)
+        // Nothing changes any more, so nothing takes their place, and they stay.
+        val kept = names()
+        for (i in 120 until 500) copies.tidy(db, day.plus(i, DateTimeUnit.DAY))
+        assertEquals(kept, names())
+
+        // One left behind by a change that was cut short goes away.
+        for (prefix in listOf("week-", "month-")) File(folder, "copies/${prefix}2020-01-01.db").writeText("old")
+        copies.tidy(db, day.plus(500, DateTimeUnit.DAY))
+        assertEquals(kept, names())
         db.close()
     }
 

@@ -55,6 +55,16 @@ data class Unmarked(
     val days: List<LocalDate>,
 )
 
+/** The next time that a routine has to be done. */
+data class NextTime(
+    val occasion: Occasion,
+    /** Which of the times of its occasion, from 1. */
+    val number: Int,
+    /** The last day on which it can be done, or the one it was left for. */
+    val day: LocalDate,
+    val variant: String?,
+)
+
 data class Today(
     val day: LocalDate,
     val pending: List<Pending>,
@@ -469,6 +479,31 @@ class Agenda(
             if (day != null) book += listOf(Record("coming-$n", action.id, RecordType.DONE, day, Long.MAX_VALUE))
             day
         }
+    }
+
+    /**
+     * The next time that [action] has to be done, today or later, or since before if it still waits. Null if it is not
+     * a routine, if it is something to avoid or if it is paused and nobody knows until when.
+     */
+    fun nextTime(action: Action, today: LocalDate): NextTime? {
+        val rule = action.routineFor(today) ?: action.routine.minByOrNull { it.key }?.value ?: return null
+        fun lastDay(o: Occasion) = postponedTo(action, o)?.let { maxOf(it, o.end) } ?: o.end
+        fun isAsked(o: Occasion) = !isResolved(action, o) && action.statusAt(maxOf(lastDay(o), today)) == Status.ACTIVE &&
+            (action.routineFor(o.start) ?: rule).direction != Direction.AVOID
+        fun coming(days: Int) = action.occasions(today, today.plusDays(days)).firstOrNull { !isAway(action, it, today) && isAsked(it) }
+        // Hardly ever is there one, and looking through a whole year takes long.
+        val left = if (of(action).none { r -> r.postponedTo?.let { it > today } == true }) emptyList()
+        else action.occasions(today.minusDays(LOOK_BACK_DAYS), today).filter { isAway(action, it, today) && isAsked(it) }
+        val cadence = rule.cadence
+        val o = if (cadence is Cadence.AfterLast) afterLast(action, cadence, rule.window).takeIf(::isAsked)
+        else currentOccasion(action, today)?.takeIf(::isAsked) ?: (
+            left + listOfNotNull(coming(NEAR_DAYS) ?: coming(LOOK_BACK_DAYS))
+            // What begins takes the place of what was left for that same day.
+        ).minWithOrNull(compareBy<Occasion> { postponedTo(action, it) ?: maxOf(it.start, today) }.thenByDescending { it.start })
+        if (o == null) return null
+        val done = doneDays(action, o)
+        val first = maxOf(o.start, today).let { if (it in done) it.plusDays(1) else it }
+        return NextTime(o, done.size + 1, lastDay(o), variantFor(action, first))
     }
 
     private fun afterLast(action: Action, cadence: Cadence.AfterLast, window: Period): Occasion {

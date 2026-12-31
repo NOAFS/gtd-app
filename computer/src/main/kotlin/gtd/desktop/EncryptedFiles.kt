@@ -9,9 +9,11 @@ object EncryptedFiles {
 
     /** Whether [key] opens some of the data in [folder], although a part may be damaged. */
     fun opens(folder: File, key: ByteArray): Boolean {
-        val files = listOf(File(folder, NAME)) + File(folder, "copies").listFiles().orEmpty().filter { it.name.endsWith(".db") }
-        return files.any { it.exists() && runCatching { hasTables(it, key) }.getOrDefault(false) }
+        return (listOf(File(folder, NAME)) + copies(folder)).any { it.exists() && runCatching { hasTables(it, key) }.getOrDefault(false) }
     }
+
+    /** Those that the program makes by itself next to the data. */
+    internal fun copies(folder: File): List<File> = File(folder, "copies").listFiles().orEmpty().filter { it.name.endsWith(".db") }
 
     private fun hasTables(file: File, key: ByteArray) =
         EncryptedDriver(key).open(file.path).use { db -> db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table'").use { it.step() } }

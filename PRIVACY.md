@@ -1,6 +1,6 @@
 # Privacy policy of Urdimbre
 
-*[En español](PRIVACIDAD.md). Last changed on 28 December 2026.*
+*[En español](PRIVACIDAD.md). Last changed on 30 December 2026.*
 
 Urdimbre is a personal-management app, free software, published by [NOAFS](https://github.com/NOAFS).
 **Whoever publishes the app receives none of your data.** There is no account, server of our own, advertising,
@@ -21,7 +21,7 @@ If the app closes by itself, it keeps the reason on the device for you to read. 
 | --- | --- | --- |
 | Synchronisation | The Nextcloud or WebDAV server that you choose | Encrypted on the device before leaving. The server cannot read it, and neither can we |
 | Periodic copies | The folder of the device or of your server that you choose | Encrypted on the device with a password of yours, which the app does not keep |
-| Tasks in Nextcloud | Your Nextcloud | Without encryption beyond the connection: whoever runs the server can read the tasks that you share |
+| Tasks in Nextcloud | Your Nextcloud | Without encryption beyond the connection: whoever runs the server can read the tasks that you share, with their notes unless you turn them off. You choose whether routines and what you cannot do yet go too |
 | Record for other programs | Your server | Encrypted with a password that you give to the other program, unless you turn that off. Notes and numbers stay out unless you turn them on |
 | Connection with a game | A game on the same phone that you accept | Encrypted, without internet. Only how many things there were to do and were done each day by level and by the tags that you choose one by one, the names of those levels and tags, whether you were resting and when it changed |
 | Import from Todoist | Todoist | The app only reads, with the token that you give it. It is not kept |
@@ -49,7 +49,8 @@ What you share or export yourself goes where you send it.
 Your data are kept until you remove them. What you delete stays in the trash for 30 days, and then it is erased from the
 device, from its seven daily copies and, the next time it synchronises, from your server. «Erase for good», in the
 trash, does it without waiting. Each device also keeps a weekly and a monthly copy, in case its data get damaged: what
-was erased stays there until another copy takes their place, two months at most if you go on opening the app. The earlier texts of what you edit, and what was noted in a mark that you undo, are
+was erased stays there until another copy takes their place. With normal use that is two months at most; if you stop using
+the app, they stay as they are, with no time limit. The earlier texts of what you edit, and what was noted in a mark that you undo, are
 erased between 30 and 40 days later. What stays is that something was done on a day, without its name or its notes,
 for the statistics. «Erase for good» also lets you leave nothing in the statistics, or keep only its name.
 

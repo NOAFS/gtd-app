@@ -91,7 +91,7 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, name: S
         if (db.local(LAST_TIDY) != today.toString()) {
             // First the copy, in case something went wrong with what comes next.
             makeDaily(db, today)
-            dropOld(today)
+            dropExtra()
             db.eraseOld(DAYS_IN_TRASH)
             db.setLocal(LAST_TIDY, today.toString())
         }
@@ -136,15 +136,14 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, name: S
     private fun latest(prefix: String): Pair<LocalDate, File>? = all(prefix).entries.maxByOrNull { it.key }?.toPair()
 
     /**
-     * What was erased cannot stay for ever in the weekly and the monthly copy, even if nothing changes any more and
-     * so nothing takes their place. The daily ones have everything there is.
+     * Leaves one weekly and one monthly copy, in case the app was closed while one took the place of another. The last
+     * ones are never too old: they stay until others take their place, however long that is.
      */
     @Synchronized
-    private fun dropOld(today: LocalDate) {
-        if (all().isEmpty()) return
+    private fun dropExtra() {
         for (prefix in listOf(WEEKLY, MONTHLY)) {
             val latest = latest(prefix)?.first
-            for ((day, copy) in all(prefix)) if (day != latest || day.plus(LONGEST, DateTimeUnit.DAY) <= today) copy.delete()
+            for ((day, copy) in all(prefix)) if (day != latest) copy.delete()
         }
     }
 
@@ -155,9 +154,6 @@ class Copies(private val driver: SQLiteDriver, private val folder: File, name: S
         private const val KEPT = 7
         private const val WEEKLY = "week-"
         private const val MONTHLY = "month-"
-
-        /** In days. */
-        private const val LONGEST = 60
 
         /** Whether [e] says that the file is damaged, and not that something else has failed, such as the space. */
         fun isDamage(e: Exception): Boolean {

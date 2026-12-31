@@ -1,0 +1,3 @@
+• En el ordenador, en «Contraseña o PIN al abrir», ya puedes elegir cómo se abren tus datos: con la contraseña y la llave del sistema, como hasta ahora, o solo con una contraseña larga.
+• También puedes quitar la clave de recuperación. La que apuntaras deja de servir, porque los datos se vuelven a cifrar.
+• En el teléfono no cambia nada.

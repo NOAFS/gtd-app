@@ -203,6 +203,9 @@ def main(apk):
 
         open_app()
         open_tasks_screen()
+        # They go unless the person says otherwise.
+        scroll_to("^The notes$")
+        tap("^The notes$")
         scroll_to("^Share without encryption$")
         tap("^Share without encryption$")
         find("Stop sharing and delete the list", 60)

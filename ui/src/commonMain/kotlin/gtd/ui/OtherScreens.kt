@@ -209,9 +209,9 @@ private fun EraseDialog(ui: Ui, entities: List<Entity>, onClose: () -> Unit) {
                 Text(
                     t(
                         "No se podrá recuperar. Se elimina de este aparato y de tu servidor, y de los demás aparatos cuando se sincronicen. " +
-                            "En las copias semanal y mensual de cada aparato queda hasta que se renuevan, dos meses como mucho.",
+                            "En las copias semanal y mensual de cada aparato queda hasta que se renueven, y solo se renuevan si sigues usando la app.",
                         "It cannot be brought back. It is erased from this device and from your server, and from the others when they synchronise. " +
-                            "In the weekly and monthly copies of each device it stays until they are renewed, two months at most.",
+                            "In the weekly and monthly copies of each device it stays until they are renewed, and that only happens if you go on using the app.",
                     ),
                 )
                 if (hasTrace) {

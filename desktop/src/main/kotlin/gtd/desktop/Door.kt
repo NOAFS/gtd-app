@@ -31,7 +31,10 @@ fun Door(asks: Asks, door: DataKey, home: Home, onKey: suspend (ByteArray) -> Un
     if (!isLost) {
         return LockScreen(
             isNumber = false,
-            t(
+            if (!door.hasPaper) t(
+                "Nadie puede recuperarla, y quitaste la clave de recuperación. Puedes empezar de nuevo y conectar otra vez con tu servidor.",
+                "Nobody can recover it, and you took away the recovery key. You can start again and connect again with your server.",
+            ) else t(
                 "Nadie puede recuperarla. Hay dos caminos: la clave de recuperación, si la guardaste, o empezar de nuevo y conectar otra vez con tu servidor.",
                 "Nobody can recover it. There are two ways: the recovery key, if you kept it, or starting again and connecting again with your server.",
             ),
@@ -69,7 +72,7 @@ private fun WaysOut(door: DataKey, home: Home, onKey: suspend (ByteArray) -> Uni
     var isWriting by remember { mutableStateOf(false) }
     var isStarting by remember { mutableStateOf(false) }
     var isStuck by remember { mutableStateOf(false) }
-    TextButton({ isWriting = true }) { Text(t("Usar la clave de recuperación", "Use the recovery key")) }
+    if (door.hasPaper) TextButton({ isWriting = true }) { Text(t("Usar la clave de recuperación", "Use the recovery key")) }
     TextButton({ isStarting = true }) { Text(t("Empezar de nuevo", "Start again")) }
     if (isWriting) RecoveryDialog({ isWriting = false }) { text ->
         val key = withContext(Dispatchers.IO) {

@@ -66,8 +66,38 @@ interface StartLock {
     /** What opens the data without the password, to be kept on paper. Null where the data do not depend on it. */
     val recoveryKey: String? get() = null
 
+    /** Null where there is nothing to choose. */
+    val choices: LockChoices? get() = null
+
     /** Null where there is not one. */
     val phone: PhoneLock? get() = null
+}
+
+/** What the person decides about how their data are opened, where these depend on the password. */
+interface LockChoices {
+    /** Whether the password is enough, or it also takes the key that the system keeps. */
+    val isPasswordAlone: Boolean
+
+    /** False if asking for the key of the system changes nothing here. */
+    val canBeAlone: Boolean
+
+    /** Who keeps the other key, to name it. */
+    val system: String
+
+    /** Whoever copies the data could try passwords without limit. */
+    fun isEnoughAlone(password: String): Boolean
+
+    /** False if it could not be. */
+    suspend fun leaveAlone(yes: Boolean, password: String): Boolean
+
+    /** Whether there is a [StartLock.recoveryKey]. */
+    val hasRecovery: Boolean
+
+    /**
+     * [password] is the present one, or null if there is none. Without a recovery key, the one that was
+     * written on paper opens nothing any more. For that the app may close the data and open them again, and it says itself how it went.
+     */
+    suspend fun allowRecovery(yes: Boolean, password: String?): Boolean
 }
 
 /** The fingerprint or the lock of the phone itself, instead of the password of the app. */
@@ -190,18 +220,23 @@ fun RecoveryDialog(onClose: () -> Unit, onKey: suspend (String) -> Boolean) {
     )
 }
 
-private enum class LockWish { NEW, CHANGE, REMOVE, KEY }
+private enum class LockWish { NEW, CHANGE, REMOVE, KEY, ALONE, WITH_SYSTEM, RECOVERY, NO_RECOVERY }
 
 @Composable
 fun StartLockScreen(ui: Ui) {
     val lock = ui.platform.lock ?: return
+    val choices = lock.choices
+    // What it means, before anything is asked for.
+    var explained by remember { mutableStateOf<LockWish?>(null) }
     // First who it is, and then what they want.
     var asked by remember { mutableStateOf<LockWish?>(null) }
+    var typed by remember { mutableStateOf<String?>(null) }
     var isKnown by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf<String?>(null) }
     val save = ui.platform.rememberFileSaver { saved -> ui.say(if (saved) t("Guardada", "Saved") else t("No se ha podido guardar", "It could not be saved")) }
     fun ask(what: LockWish) {
         isKnown = !lock.isOn
+        typed = null
         asked = what
     }
     fun change(password: String?) {
@@ -210,6 +245,13 @@ fun StartLockScreen(ui: Ui) {
             if (!lock.change(password)) return@launch ui.say(t("No se ha podido guardar. Sigue como estaba.", "It could not be saved. It is as it was."))
             ui.say(if (password == null) t("Ya no se pide nada al abrir", "Nothing is asked for on opening any more") else t("Se pedirá al abrir la app", "It will be asked for on opening the app"))
             if (password != null && !wasOn) key = lock.recoveryKey
+        }
+    }
+
+    fun choose(done: String?, change: suspend (LockChoices) -> Boolean) {
+        ui.launch {
+            if (!change(choices ?: return@launch)) ui.say(t("No se ha podido guardar. Sigue como estaba.", "It could not be saved. It is as it was."))
+            else done?.let(ui::say)
         }
     }
 
@@ -232,6 +274,26 @@ fun StartLockScreen(ui: Ui) {
         GroupHeader(t("Si la olvidas", "If you forget it"), null)
         Hint(lock.ifForgotten)
         if (lock.recoveryKey != null) OptionRow(t("Ver la clave de recuperación", "See the recovery key")) { ask(LockWish.KEY) }
+        if (choices != null) {
+            GroupHeader(t("Cómo se abren tus datos", "How your data are opened"), null)
+            if (lock.isOn && choices.canBeAlone) SwitchRow(
+                t("Pedir también la llave del sistema", "Ask also for the key of the system"),
+                if (choices.isPasswordAlone) t("Apagado: basta con la contraseña.", "Off: the password is enough.")
+                else t("Hacen falta la contraseña y la llave que guarda ${choices.system}.", "It takes the password and the key that is kept by ${choices.system}."),
+                !choices.isPasswordAlone,
+            ) { explained = if (it) LockWish.WITH_SYSTEM else LockWish.ALONE }
+            SwitchRow(
+                t("Tener una clave de recuperación", "Have a recovery key"),
+                if (choices.hasRecovery) t("Abre tus datos ella sola. Guárdala en papel.", "It opens your data by itself. Keep it on paper.")
+                else t("Apagado: ningún papel abre tus datos.", "Off: no paper opens your data."),
+                choices.hasRecovery,
+            ) { explained = if (it) LockWish.RECOVERY else LockWish.NO_RECOVERY }
+        }
+    }
+
+    explained?.let { wish ->
+        val (title, text, action) = explanation(wish, lock)
+        ConfirmDialog(title, text, action, { explained = null }) { ask(wish) }
     }
 
     val what = asked
@@ -243,10 +305,13 @@ fun StartLockScreen(ui: Ui) {
                     TextButton({ ui.launch { if (phone.ask()) isKnown = true } }) { Text(t("Usar el bloqueo del teléfono", "Use the lock of the phone")) }
                 }
             },
-        ) { isKnown = true }
+        ) {
+            typed = it
+            isKnown = true
+        }
     } else when (what) {
         null -> Unit
-        LockWish.NEW, LockWish.CHANGE -> AskDialog(
+        LockWish.NEW, LockWish.CHANGE -> if (choices?.isPasswordAlone == true) LongPassword(choices, { asked = null }, ::change) else AskDialog(
             t("Nueva contraseña o PIN", "New password or PIN"),
             help = t("Al menos $SHORTEST_PIN letras o números. Apúntala antes de seguir.", "At least $SHORTEST_PIN letters or numbers. Write it down before going on."),
             isPassword = true, startsHidden = false, accept = { it.length >= SHORTEST_PIN }, onClose = { asked = null }, onAnswer = ::change,
@@ -258,6 +323,30 @@ fun StartLockScreen(ui: Ui) {
         LockWish.KEY -> LaunchedEffect(Unit) {
             asked = null
             key = lock.recoveryKey
+        }
+        LockWish.ALONE -> {
+            fun leave(password: String) = choose(t("Desde ahora basta con la contraseña", "From now on the password is enough")) { it.leaveAlone(true, password) }
+            val present = typed.orEmpty()
+            if (choices?.isEnoughAlone(present) == false) LongPassword(choices, { asked = null }, ::leave)
+            else LaunchedEffect(Unit) {
+                asked = null
+                leave(present)
+            }
+        }
+        LockWish.WITH_SYSTEM -> LaunchedEffect(Unit) {
+            asked = null
+            val present = typed.orEmpty()
+            choose(t("Hacen falta la contraseña y la llave del sistema", "It takes the password and the key of the system")) { it.leaveAlone(false, present) }
+        }
+        LockWish.RECOVERY -> LaunchedEffect(Unit) {
+            asked = null
+            val present = typed
+            choose(null) { all -> all.allowRecovery(true, present).also { if (it) key = lock.recoveryKey } }
+        }
+        LockWish.NO_RECOVERY -> LaunchedEffect(Unit) {
+            asked = null
+            val present = typed
+            choose(null) { it.allowRecovery(false, present) }
         }
     }
     key?.let { text ->
@@ -281,13 +370,61 @@ fun StartLockScreen(ui: Ui) {
     }
 }
 
+/** Its title, what is lost with it and its button. */
+private fun explanation(wish: LockWish, lock: StartLock): Triple<String, String, String> {
+    val hasRecovery = lock.choices?.hasRecovery == true
+    val system = lock.choices?.system.orEmpty()
+    return when (wish) {
+        LockWish.ALONE -> Triple(
+            t("¿Que baste con la contraseña?", "Should the password be enough?"),
+            t(
+                "Tus datos se abrirán aunque $system pierda su llave, también si copias la carpeta a otro ordenador.\n\nPierdes una protección: quien copie tu disco podrá probar contraseñas sin límite. Por eso hace falta una larga, de al menos 12 letras variadas. Un PIN no vale.",
+                "Your data will open even if the key kept by $system is lost, also if you copy the folder to another computer.\n\nYou lose a protection: whoever copies your disk will be able to try passwords without limit. That is why it has to be a long one, of at least 12 varied characters. A PIN is not enough.",
+            ),
+            t("Seguir", "Go on"),
+        )
+        LockWish.WITH_SYSTEM -> Triple(
+            t("¿Pedir también la llave del sistema?", "Ask also for the key of the system?"),
+            t("Quien copie tu disco no podrá abrir los datos ni probando contraseñas.\n\nA cambio, la contraseña sola ya no los abrirá en otro ordenador, ni aquí si $system pierde su llave. ", "Whoever copies your disk will not be able to open the data, not even by trying passwords.\n\nIn exchange, the password by itself will not open them on another computer, nor here if the key kept by $system is lost. ") +
+                if (hasRecovery) t("En esos casos entrarás con la clave de recuperación.", "In those cases you will get in with the recovery key.")
+                else t("Como no tienes clave de recuperación, en esos casos solo podrás empezar de nuevo.", "As you have no recovery key, in those cases you will only be able to start again."),
+            t("Seguir", "Go on"),
+        )
+        LockWish.NO_RECOVERY -> Triple(
+            t("¿Quitar la clave de recuperación?", "Take the recovery key away?"),
+            (if (lock.isOn) t("Si olvidas la contraseña", "If you forget the password") else t("Si $system pierde la llave de tus datos", "If the key of your data kept by $system is lost")) +
+                t(
+                    ", solo podrás empezar de nuevo. Si sincronizas, todo vuelve al conectar otra vez. Si no, pierdes lo que no tengas en una copia.\n\nLa clave que apuntaras dejará de servir: tus datos se vuelven a cifrar con otra llave. Urdimbre los cierra un momento y los abre otra vez.",
+                    ", you will only be able to start again. If you synchronise, everything comes back on connecting again. If not, you lose what you do not have in a copy.\n\nThe key that you may have written down will stop working: your data are encrypted again with another one. Urdimbre closes them for a moment and opens them again.",
+                ),
+            t("Quitarla", "Take it away"),
+        )
+        else -> Triple(
+            t("¿Tener una clave de recuperación?", "Have a recovery key?"),
+            t(
+                "Abre tus datos aunque olvides la contraseña o el sistema pierda la llave.\n\nQuien la encuentre y llegue a tus archivos podrá leerlos sin la contraseña. Guárdala en papel, lejos de este ordenador.",
+                "It opens your data even if you forget the password or the system loses the key.\n\nWhoever finds it and gets to your files will be able to read them without the password. Keep it on paper, away from this computer.",
+            ),
+            t("Seguir", "Go on"),
+        )
+    }
+}
+
+/** For when nothing else protects the data. */
+@Composable
+private fun LongPassword(choices: LockChoices, onClose: () -> Unit, onAnswer: (String) -> Unit) = AskDialog(
+    t("Nueva contraseña", "New password"),
+    help = t("Al menos 12 letras variadas: mejor varias palabras. Apúntala antes de seguir.", "At least 12 varied characters: several words are better. Write it down before going on."),
+    isPassword = true, startsHidden = false, accept = choices::isEnoughAlone, onClose = onClose, onAnswer = onAnswer,
+)
+
 /**
  * Asks for the password in use before going on: whoever finds the app open must not be able to change it.
  * [more] is for another way of saying who one is.
  */
 @Composable
 internal fun PresentPassword(
-    ui: Ui, title: String, isNumber: Boolean = false, isRight: suspend (String) -> Boolean, onClose: () -> Unit, more: @Composable () -> Unit = {}, onRight: () -> Unit,
+    ui: Ui, title: String, isNumber: Boolean = false, isRight: suspend (String) -> Boolean, onClose: () -> Unit, more: @Composable () -> Unit = {}, onRight: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
     var isWrong by remember { mutableStateOf(false) }
@@ -298,7 +435,7 @@ internal fun PresentPassword(
         if (text.isBlank() || isTrying) return
         isTrying = true
         ui.launch {
-            if (isRight(text.trim())) onRight() else isWrong = true
+            if (isRight(text.trim())) onRight(text.trim()) else isWrong = true
             isTrying = false
         }
     }

@@ -1,6 +1,6 @@
 # Política de privacidad de Urdimbre
 
-*[In English](PRIVACY.md). Último cambio: 28 de diciembre de 2026.*
+*[In English](PRIVACY.md). Último cambio: 30 de diciembre de 2026.*
 
 Urdimbre es una app de gestión personal, de software libre, que publica [NOAFS](https://github.com/NOAFS).
 **Quien publica la app no recibe ningún dato tuyo.** No hay cuenta, ni servidor propio, ni publicidad, ni
@@ -22,7 +22,7 @@ Si la app se cierra sola, guarda el motivo en el aparato para que puedas leerlo.
 | --- | --- | --- |
 | Sincronización | El servidor Nextcloud o WebDAV que elijas | Cifrada en el aparato antes de salir. Ni el servidor ni nosotros podemos leerla |
 | Copias periódicas | La carpeta del aparato o de tu servidor que elijas | Cifradas en el aparato con una contraseña tuya, que la app no guarda |
-| Tareas de Nextcloud | Tu Nextcloud | Sin más cifrado que el de la conexión: quien lleva el servidor puede leer las tareas que compartas |
+| Tareas de Nextcloud | Tu Nextcloud | Sin más cifrado que el de la conexión: quien lleva el servidor puede leer las tareas que compartas, con sus notas si no las apagas. Tú eliges si van también las rutinas y lo que aún no puedes hacer |
 | Registro para otros programas | Tu servidor | Cifrado con una contraseña que tú das al otro programa, si no lo apagas. Las notas y los números quedan fuera si no los activas |
 | Conexión con un juego | Un juego del mismo teléfono que tú aceptes | Cifrada y sin internet. Solo cuántas cosas tocaban y se hicieron cada día por nivel y por las etiquetas que elijas una a una, el nombre de esos niveles y etiquetas, si descansabas y cuándo cambió |
 | Importar de Todoist | Todoist | La app solo lee, con la clave que le das. No la guarda |
@@ -50,7 +50,8 @@ tuya. Lo que compartes o exportas tú va adonde lo envíes.
 Tus datos se guardan hasta que los quites. Lo que borras queda 30 días en la papelera, y después se elimina del
 aparato, de sus siete copias diarias y, la siguiente vez que se sincroniza, de tu servidor. «Eliminar para siempre»,
 en la papelera, lo hace sin esperar. Cada aparato guarda también una copia semanal y otra mensual, por si sus datos se
-dañan: lo eliminado sigue en ellas hasta que otra las sustituye, dos meses como mucho si sigues abriendo la app. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
+dañan: lo eliminado sigue en ellas hasta que otra las sustituye. Con un uso normal son dos meses como mucho; si dejas de usar
+la app, se quedan como están, sin plazo. Los textos anteriores de lo que editas, y lo que anotaste en una marca que deshaces,
 se eliminan entre 30 y 40 días después. Queda que ese día se hizo algo, sin su nombre ni sus notas, para las estadísticas.
 «Eliminar para siempre» también permite no dejar nada en las estadísticas, o conservar solo su nombre.
 

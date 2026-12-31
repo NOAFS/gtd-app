@@ -26,6 +26,29 @@ class EncryptedDriver(private val key: ByteArray) : SQLiteDriver {
         return Open(config.createConnection("jdbc:sqlite:" + File(fileName).absoluteFile.toURI()))
     }
 
+    /** Encrypts [file] again with [new]. Nobody else can have it open. */
+    fun changeKey(file: File, new: ByteArray) {
+        open(file.path).use { db ->
+            // With its log beside it, the key cannot be changed.
+            db.run("PRAGMA journal_mode = DELETE")
+            db.run("PRAGMA rekey = 'raw:${new.joinToString("") { "%02x".format(it) }}'")
+        }
+        check(EncryptedDriver(new).isWhole(file)) { "The file is not right with its new key" }
+    }
+
+    /** Whether every part of [file] can be read. */
+    fun isWhole(file: File) = runCatching {
+        open(file.path).use { db -> db.prepare("PRAGMA integrity_check").use { it.step() && it.getText(0) == "ok" } }
+    }.getOrDefault(false)
+
+    /** Leaves everything in [file], and nothing in its log. */
+    fun gather(file: File) {
+        open(file.path).use { it.run("PRAGMA wal_checkpoint(TRUNCATE)") }
+        check(File("${file.path}-wal").length() == 0L) { "Something has the data open" }
+    }
+
+    private fun SQLiteConnection.run(sql: String) = prepare(sql).use { it.step() }
+
     private class Open(private val connection: Connection) : SQLiteConnection {
         override fun prepare(sql: String): SQLiteStatement = Statement(connection.prepareStatement(sql))
         override fun close() = connection.close()

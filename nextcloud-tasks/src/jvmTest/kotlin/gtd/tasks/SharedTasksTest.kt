@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import gtd.core.Action
 import gtd.core.Area
 import gtd.core.Cadence
+import gtd.core.Direction
 import gtd.core.Entity
 import gtd.core.Importance
 import gtd.core.Period
@@ -85,6 +86,7 @@ class SharedTasksTest {
 
     private fun save(vararg entities: Entity) = db.write { entities.forEach(::put) }
     private fun action(id: String, name: String = id) = Action(id, name, day)
+    private fun daily(id: String) = action(id).copy(routine = mapOf(day to Routine(Cadence.Every(1, Period.DAY, day))))
     private fun done(id: String) = db.write { add(Record(Database.newId(), id, RecordType.DONE, day, 0)) }
     private fun isOpen(id: String) = db.snapshot.records.of(id).none { it.type == RecordType.DONE }
     private fun names() = list.tasks().map { it.name }.sorted()
@@ -287,6 +289,132 @@ class SharedTasksTest {
         shared.share(Sharing(), "GTD")
         assertEquals(listOf("b"), names())
         assertTrue(isOpen("b"))
+    }
+
+    @Test
+    fun `everything is shared when it is asked for`() {
+        save(
+            action("plain"),
+            action("waiting").copy(status = mapOf(day to Status.WAITING), waitingFor = "Ana"),
+            action("paused").copy(status = mapOf(day to Status.PAUSED)),
+            action("later").copy(visibleFrom = LocalDate(2027, 1, 1)),
+            action("closed").copy(status = mapOf(day to Status.CLOSED)),
+            action("already done"),
+            daily("routine"),
+            daily("private").copy(place = "health"), Area("health", "Salud"),
+            action("avoid").copy(routine = mapOf(day to Routine(Cadence.Every(1, Period.DAY, day), direction = Direction.AVOID))),
+        )
+        done("already done")
+        shared.share(Sharing(), "GTD")
+        assertEquals(listOf("plain"), names(), "Whoever had it on goes on sending the same")
+        shared.share(Sharing(setOf("health"), withSetAside = true), "GTD")
+        assertEquals(listOf("later", "paused", "plain", "waiting"), names())
+        shared.share(Sharing(setOf("health"), withRoutines = true), "GTD")
+        assertEquals(listOf("plain", "routine"), names())
+        assertEquals(java.time.LocalDate.of(2026, 12, 23), list.tasks().single { it.name == "routine" }.due)
+    }
+
+    @Test
+    fun `what was saved by an older version shares nothing more`() {
+        save(action("plain"), daily("routine"), action("waiting").copy(status = mapOf(day to Status.WAITING)))
+        shared.share(Sharing(withNotes = true), "GTD")
+        val now = db.local("nextcloudTasks")!!
+        val old = now.replace(Regex(""","with(Routines|SetAside)":false"""), "").replace(Regex(""","time":null"""), "")
+        db.setLocal("nextcloudTasks", old)
+        val writes = list.writes
+        assertNull(newShared().update())
+        assertEquals(Sharing(withNotes = true), newShared().sharing)
+        assertEquals(listOf("plain"), names())
+        assertEquals(writes, list.writes)
+    }
+
+    @Test
+    fun `ticking a routine does that day here, and the next one comes`() {
+        save(daily("a"))
+        shared.share(Sharing(withRoutines = true), "GTD")
+        list.edit("a") { it.copy(isDone = true, completed = Instant.parse("2026-12-23T09:00:00Z")) }
+        shared.update()
+        assertEquals(day to day, db.snapshot.records.of("a").single().run { this.day to occasion })
+        fun open() = list.tasks().single { !it.isDone }
+        assertEquals(java.time.LocalDate.of(2026, 12, 24), open().due)
+        assertEquals(2, list.files.size, "The one of today stays ticked")
+        val writes = list.writes
+        shared.update()
+        assertEquals(writes, list.writes)
+
+        // It can be taken back there while it is still today.
+        val (file, old) = list.files.entries.single { "COMPLETED:" in it.value.second }
+        list.files[file] = ++list.version to ICalendar.write(ICalendar.read(old.second, ZoneId.of("UTC"))!!.copy(isDone = false, completed = null), Instant.now())
+        shared.update()
+        assertTrue(isOpen("a"))
+        assertEquals(java.time.LocalDate.of(2026, 12, 23), list.tasks().single().due)
+    }
+
+    @Test
+    fun `one time a day of several a week, and never twice for the same tick`() {
+        save(action("a").copy(routine = mapOf(day to Routine(Cadence.Quota(3, Period.WEEK)))))
+        shared.share(Sharing(withRoutines = true), "GTD")
+        list.edit("a") { it.copy(isDone = true) }
+        // It is cut off after noting the tick here.
+        list.failAfter = 2
+        assertEquals(Problem.Offline, shared.update())
+        list.failAfter = Int.MAX_VALUE
+        repeat(3) { assertNull(shared.update()) }
+        assertEquals(1, db.snapshot.records.of("a").size)
+        val second = list.tasks().single { !it.isDone }
+        list.files.entries.single { second.uid in it.value.second }.let { (file, _) ->
+            list.files[file] = ++list.version to ICalendar.write(second.copy(isDone = true), Instant.now())
+        }
+        repeat(2) { assertNull(shared.update()) }
+        assertEquals(1, db.snapshot.records.of("a").size)
+        assertFalse(list.tasks().single { it.uid == second.uid }.isDone)
+    }
+
+    @Test
+    fun `a paused routine or one that was done here is not marked again`() {
+        save(daily("a"), daily("b"))
+        shared.share(Sharing(withRoutines = true), "GTD")
+        db.write { add(Record(Database.newId(), "a", RecordType.DONE, day, 0, day)) }
+        db.write { add(Record(Database.newId(), "b", RecordType.SKIPPED, day, 0, day)) }
+        for (name in listOf("a", "b")) list.edit(name) { it.copy(isDone = true) }
+        repeat(2) { assertNull(shared.update()) }
+        assertEquals(1, db.snapshot.records.of("a").size)
+        assertEquals(RecordType.SKIPPED, db.snapshot.records.of("b").single().type)
+        assertEquals(listOf("a", "b"), list.tasks().filter { !it.isDone }.map { it.name }.sorted())
+    }
+
+    @Test
+    fun `turning on the routines loses no tick with cuts at any point`() {
+        for (seed in 1..100) {
+            val random = Random(seed)
+            val list = MemoryList()
+            var now = Instant.parse("2026-12-23T12:00:00Z")
+            val db = Database(BundledSQLiteDriver(), ":memory:") { now.toEpochMilli() }
+            val shared = SharedTasks(db, { Account("https://x/remote.php/dav/files/ana/", "ana", "p", "GTD") }, { ZoneId.of("UTC") }) { list }
+            db.write { put(daily("a")); put(action("b").copy(routine = mapOf(day to Routine(Cadence.AfterLast(2, Period.DAY, day))))) }
+            shared.share(Sharing(withRoutines = true), "GTD")
+            val ticked = ArrayList<Pair<String, String>>()
+            repeat(20) {
+                if (random.nextInt(3) == 0) now = now.plusSeconds(86_400)
+                val today = now.toString().take(10)
+                list.tasks().filter { !it.isDone && it.due.toString() <= today }.randomOrNull(random)?.let { task ->
+                    val file = list.files.entries.single { "UID:${task.uid}" in it.value.second }.key
+                    list.files[file] = ++list.version to ICalendar.write(task.copy(isDone = true, completed = now), now)
+                    // The one of a day that is over is for that day.
+                    ticked += task.name to if (task.name == "a") task.due.toString() else today
+                }
+                list.failAfter = if (random.nextBoolean()) random.nextInt(8) else Int.MAX_VALUE
+                shared.update()
+                list.failAfter = Int.MAX_VALUE
+                assertNull(shared.update(), "seed $seed")
+            }
+            for (id in listOf("a", "b")) {
+                val done = db.snapshot.records.of(id).map { it.day.toString() }
+                assertEquals(ticked.filter { it.first == id }.map { it.second }, done, "seed $seed $id")
+                assertEquals(1, list.tasks().count { it.name == id && !it.isDone }, "seed $seed $id")
+            }
+            db.close()
+        }
     }
 
     @Test

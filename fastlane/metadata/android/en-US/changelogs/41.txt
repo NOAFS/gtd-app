@@ -1,0 +1,3 @@
+• On the computer, in “Password or PIN on opening”, you can now choose how your data are opened: with the password and the key of the system, as until now, or only with a long password.
+• You can also take the recovery key away. The one you may have written down stops working, because the data are encrypted again.
+• On the phone nothing changes.
