@@ -97,6 +97,10 @@ fun main(arguments: Array<String>) {
         )
         var program by remember { mutableStateOf<Result<Program>?>(null) }
         val door = remember { DataKey(home) }
+        val renewal = remember { Renewal(home, door) }
+        val everything = rememberCoroutineScope()
+        // How changing the key has ended, to say it.
+        var isRenewed by remember { mutableStateOf<Boolean?>(null) }
         // What to ask for before the data can be opened.
         var asks by remember { mutableStateOf<Asks?>(null) }
         var frame by remember { mutableStateOf<Frame?>(null) }
@@ -108,6 +112,7 @@ fun main(arguments: Array<String>) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     trustWhatTheSystemTrusts(home)
+                    renewal.finish()
                     door.openOrCreate()
                 }.fold({ if (it == null) asks = Asks.PASSWORD else program = opened(it) }) {
                     println("The key cannot be read: ${it.stackTraceToString()}")
@@ -116,6 +121,19 @@ fun main(arguments: Array<String>) {
             }
         }
         LaunchedEffect(Unit) { start() }
+
+        /** The screens go while it lasts, because there is nothing open. */
+        fun renew(old: Program, password: String?) {
+            program = null
+            everything.launch {
+                program = withContext(Dispatchers.IO) {
+                    runCatching { old.renewKey(renewal, password) }.fold({ new ->
+                        isRenewed = new != null
+                        opened(new ?: old.key)
+                    }) { Result.failure(it) }
+                }
+            }
+        }
         // The system takes a little for the frame. If that were kept, the window would shrink each time.
         var given by remember { mutableStateOf(state.size) }
         LaunchedEffect(Unit) {
@@ -193,9 +211,10 @@ fun main(arguments: Array<String>) {
                         val open = program
                         val question = asks
                         val scope = rememberCoroutineScope()
-                        if (open != null) open.fold({ Ready(it, DesktopLock(door, it.key), nav, language, updates) { frame } }, { Failed(it) })
+                        if (open != null) open.fold({ Ready(it, remember(it) { DesktopLock(door, it.key) { password -> renew(it, password) } }, nav, language, updates) { frame } }, { Failed(it) })
                         else if (question != null) Door(question, door, home, { program = withContext(Dispatchers.IO) { opened(it) } }) { scope.launch { start() } }
                         else Opening()
+                        isRenewed?.takeIf { open != null }?.let { yes -> Renewed(yes) { isRenewed = null } }
                     }
                 }
             }
@@ -283,7 +302,21 @@ private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: D
     ) { isToldAbout = true }
 }
 
-/** Only seen if it takes long: the first time with encryption, or while the keyring asks for its password. */
+@Composable
+private fun Renewed(isDone: Boolean, onClose: () -> Unit) = if (isDone) Notice(
+    t("Ya no hay clave de recuperación", "There is no recovery key any more"),
+    t(
+        "Tus datos se han vuelto a cifrar con otra llave. Si apuntaste la clave, ya no los abre: puedes romper el papel. Solo abriría una copia de la carpeta del programa hecha antes de ahora.",
+        "Your data have been encrypted again with another key. If you wrote the recovery key down, it does not open them any more: you can tear up the paper. It would only open a copy of the folder of the program made before now.",
+    ),
+    onClose,
+) else Notice(
+    t("No se ha podido quitar", "It could not be taken away"),
+    t("Tus datos y la clave de recuperación siguen como estaban. Si falta espacio en el disco, libera un poco y vuelve a intentarlo.", "Your data and the recovery key are as they were. If there is no room on the disk, free some and try again."),
+    onClose,
+)
+
+/** Only seen if it takes long: while the data are encrypted again, or while the keyring asks for its password. */
 @Composable
 private fun Opening() {
     var isLong by remember { mutableStateOf(false) }

@@ -41,6 +41,19 @@ Nobody can recover a password. The **recovery key**, 14 groups of 4 letters and 
 key of the data: it opens them without the password and without the system, also in another computer. Without either,
 "Start again" sets the data aside, encrypted, in `aside-<time>`, and opens the program empty, to connect it again.
 
+The same screen has two switches, both on from the start. Each says what is lost before changing, and asks for the present password.
+
+| Switch | Off |
+| --- | --- |
+| Ask also for the key of the system | The password is enough, also in another computer, and the system keeps nothing. Whoever copies the disk can then try passwords without limit, so it takes one like that of the folder: 12 varied characters. It is only offered with a password set, and where the system keeps the key (not in a Linux without a keyring, where it would change nothing) |
+| Have a recovery key | Nothing on paper opens the data. As the recovery key is the key of the data, they are all encrypted again with a new one: the database, its copies and the access to the server (`Renewal.kt`) |
+
+To encrypt them again, the program closes the data, makes everything in `renewing` and only then puts it in its place, so it can be
+cut off at any moment. What cannot be read, such as `damaged-*`, stays as it was, and the old recovery key still opens it. It also opens
+any copy of the folder made before, and what the disk may keep of the deleted files. Turning the switch on again shows the new key, and encrypts nothing.
+
+With the password being enough, `data.key` is of version 2, which the programs before 0.3.38 do not open: they say that the key is missing.
+
 ### Coming from a version before 0.3.22
 
 Those did not encrypt the data, and since 0.3.27 the program does not look at what they left. Open

@@ -32,6 +32,13 @@ interface KeyKeeper {
  */
 class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper) : SecretStore {
     private var key: ByteArray? = null
+    private var isClosed = false
+
+    /** From now on it writes nothing: whatever is still halfway must not put back secrets with an old key. */
+    @Synchronized
+    fun close() {
+        isClosed = true
+    }
 
     /** The connection that is halfway, in a file of its own with the same key. */
     val connecting = object : SecretStore {
@@ -60,6 +67,7 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper) : Se
 
     @Synchronized
     private fun write(name: String, secret: String?) {
+        check(!isClosed) { "The program has closed" }
         if (secret == null) {
             // The key goes with the last thing that it opens.
             if (!home.file(name).delete() || listOf(FILE, CONNECTING).any { home.file(it).exists() }) return
@@ -79,9 +87,10 @@ class DesktopSecrets(private val home: Home, private val keeper: KeyKeeper) : Se
         key = it
     }
 
-    private companion object {
-        const val FILE = "sync.secret"
-        const val CONNECTING = "connecting.secret"
+    companion object {
+        private const val FILE = "sync.secret"
+        private const val CONNECTING = "connecting.secret"
+        internal val FILES = listOf(FILE, CONNECTING)
     }
 }
 

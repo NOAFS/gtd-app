@@ -118,6 +118,21 @@ class Program(
         makeCopy()
         background.finish(limit = 8_000)
         db.close()
+        (kept as? DesktopSecrets)?.close()
+    }
+
+    /** Closes it to encrypt the data again: see [Renewal]. Gives the new key, or null if everything is as it was. */
+    fun renewKey(renewal: Renewal, password: String?): ByteArray? {
+        close()
+        return try {
+            check(background.hasEnded(60_000)) { "It is still synchronising" }
+            renewal.renew(key, password)
+        } catch (e: Exception) {
+            println("The key could not be changed: ${e.stackTraceToString()}")
+            // The new key is only in the file by now, and the program starts again from it.
+            if (renewal.isHalfway) throw e
+            null
+        }
     }
 
     private companion object {

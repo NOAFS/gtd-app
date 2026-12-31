@@ -45,7 +45,7 @@ class Program:
         time.sleep(4)
         self.focus()
 
-    def set_password(self, password):
+    def open_lock(self):
         """Just opened, in Today: the menu, Settings, Data and copies, Password or PIN on opening."""
         self.tab(1)
         self.key("Return")
@@ -54,10 +54,16 @@ class Program:
         self.tab(3)
         self.key("Return")
         time.sleep(1)
-        for tabs in (5, 4, 2):
+        for tabs in (5, 4):
             self.tab(tabs)
             self.key("Return")
             time.sleep(1)
+
+    def set_password(self, password):
+        self.open_lock()
+        self.tab(2)
+        self.key("Return")
+        time.sleep(1)
         self.type(password)
         is_set = lambda: "salt" in (self.home / "data.key").read_text()
         self.key("Return")
@@ -68,6 +74,19 @@ class Program:
             self.key("Return")
         self.wait("the key asks for the password", is_set, 30)
         self.password = password
+
+    def turn_off(self, tabs, *typed):
+        """One of the switches in the screen of the password, after what it says that is lost."""
+        self.open_lock()
+        self.tab(tabs)
+        self.key("space")
+        time.sleep(1)
+        self.tab(1)
+        self.key("Return")
+        for text in typed:
+            time.sleep(2)
+            self.type(text)
+            self.key("Return")
 
     def unlock(self, password):
         """The question is already waiting for it."""

@@ -95,9 +95,47 @@ one.capture("Fresas")
 one.close()
 assert uploaded() - before, "With a PIN it does not synchronise"
 print("ok: with a PIN it only opens with it, and it goes on synchronising")
+
+# Without a keyring in Linux, the first switch is not there.
+LONG = "cuatro palabras bien largas"
+present = "4821"
+has_system = WINDOWS or not key.exists()
+if has_system:
+    one.start()
+    one.unlock(present)
+    one.turn_off(5, present, LONG)
+    one.wait("the password is enough", lambda: '"version":"2"' in (home / "data.key").read_text())
+    present = one.password = LONG
+    one.close()
+    assert not key.exists(), "The system still keeps its key"
+    print("ok: with a long password, the system keeps nothing")
+one.start()
+one.unlock(present)
+old_key = (home / "data.key").read_bytes()
+one.turn_off(6 if has_system else 5, present)
+one.wait("there is no recovery key", lambda: b'"paper"' in (home / "data.key").read_bytes() and not (home / "renewing").exists(), 30)
+time.sleep(4)
+one.picture("renewed.png")
+one.key("Tab", "Return")
+before = uploaded()
+one.capture("Moras")
+assert "Manzanas" in one.captures(), "Something is missing"
+one.close()
+assert uploaded() - before, "With the new key it does not synchronise"
+one.start()
+one.unlock(present)
+one.capture("Higos")
+one.close()
+new_key = (home / "data.key").read_bytes()
+(home / "data.key").write_bytes(old_key)
+assert not one.captures(), "The old key still opens the data"
+(home / "data.key").write_bytes(new_key)
+assert "Higos" in one.captures()
+print("ok: without a recovery key, the old one opens nothing, and it goes on synchronising")
+
 for place in (home, home.parent / "other", home.parent / "third"):
     for file in place.rglob("*"):
         if file.is_file() and file.name != "lock":
             content = file.read_bytes()
-            assert not any(word.encode() in content for word in ("Manzanas", "Kiwis", "Fresas", password)), file
+            assert not any(word.encode() in content for word in ("Manzanas", "Kiwis", "Fresas", "Moras", password)), file
 print("ok: nothing on the disk of the computer can be read")

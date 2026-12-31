@@ -393,12 +393,12 @@ private fun AskBeforeChanging(ui: Ui, control: SyncControl, onClose: () -> Unit,
     var isForgotten by remember { mutableStateOf(false) }
     if (!isForgotten) return PresentPassword(
         ui, t("La contraseña de cifrado de ahora", "The present encryption password"), isRight = control::isPassword, onClose = onClose,
-        more = { TextButton({ isForgotten = true }) { Text(t("La he olvidado", "I have forgotten it")) } }, onRight = onRight,
+        more = { TextButton({ isForgotten = true }) { Text(t("La he olvidado", "I have forgotten it")) } }, onRight = { onRight() },
     )
     val phone = lock?.phone
     when {
         phone != null -> LaunchedEffect(Unit) { if (phone.ask()) onRight() else onClose() }
-        lock?.isOn == true -> PresentPassword(ui, t("La contraseña o el PIN con que abres Urdimbre", "The password or PIN with which you open Urdimbre"), lock.isNumber, lock::isRight, onClose, onRight = onRight)
+        lock?.isOn == true -> PresentPassword(ui, t("La contraseña o el PIN con que abres Urdimbre", "The password or PIN with which you open Urdimbre"), lock.isNumber, lock::isRight, onClose, onRight = { onRight() })
         else -> Notice(
             t("Falta confirmar que eres tú", "It has to be confirmed that it is you"),
             if (Language.isOnComputer) t(

@@ -3,8 +3,8 @@ package gtd.desktop
 
 import gtd.sync.Problem
 import gtd.sync.Sync
-import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeoutException
 
@@ -21,7 +21,10 @@ class Background(
     /** After synchronising without problems, on the same thread. */
     private val afterwards: () -> Unit = {},
 ) {
-    private val thread = Executors.newSingleThreadScheduledExecutor { Thread(it, "sync").apply { isDaemon = true } }
+    private val thread = ScheduledThreadPoolExecutor(1) { Thread(it, "sync").apply { isDaemon = true } }.apply {
+        // Once it finishes, what was planned for later does not have to be waited for.
+        executeExistingDelayedTasksAfterShutdownPolicy = false
+    }
     private var next: ScheduledFuture<*>? = null
     private var failures = 0
 
@@ -99,6 +102,9 @@ class Background(
             // The program is closing.
         }
     }
+
+    /** After [finish], waits for what was still waiting for the network. False if it goes on after [limit] milliseconds. */
+    fun hasEnded(limit: Long) = thread.awaitTermination(limit, MILLISECONDS)
 
     /** Sends what is left, but without making the person wait more than [limit] milliseconds. */
     fun finish(limit: Long) {
