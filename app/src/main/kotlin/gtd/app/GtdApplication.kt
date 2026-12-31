@@ -90,6 +90,10 @@ class GtdApplication : Application(), SyncHost {
         runCatching {
             WallpaperManager.getInstance(this).addOnColorsChangedListener({ _, _ -> updateWidget() }, Handler(Looper.getMainLooper()))
         }
+        // The first screen reads them while the data are being opened in another thread, and what Compose finds
+        // half made by another thread closes the app. So they are made here, before there is another.
+        zoom
+        lock
         // Reading years of records takes a moment, so the screen does not wait for it.
         scope.launch {
             val result = runCatching(::open)
