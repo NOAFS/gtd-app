@@ -49,6 +49,7 @@ class Ui private constructor(val store: AppStore, val nav: Navigator, val platfo
         var noting by mutableStateOf<Noting?>(null)
         var hasOfferedReminders by mutableStateOf(false)
         var dateAside: Pair<LocalDate?, LocalTime?> = null to null
+        var tagsAside: Set<String> = emptySet()
         val calendarSeen = CalendarSeen()
     }
 
@@ -81,6 +82,9 @@ class Ui private constructor(val store: AppStore, val nav: Navigator, val platfo
 
     /** The date and time chosen for what is being captured, while one looks at something else that is similar. */
     var dateAside by shared::dateAside
+
+    /** The same with its tags. */
+    var tagsAside by shared::tagsAside
 
     internal val calendarSeen get() = shared.calendarSeen
 

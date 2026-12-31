@@ -102,6 +102,7 @@ private fun AcceptDated(ui: Ui, action: Action, onAnswer: () -> Unit = {}) = Col
     val store = ui.store
     Text(action.name, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
     if (action.note.isNotBlank()) Hint(action.note)
+    store.namesOf(action.tags)?.let { Hint(it) }
     if (action.due != null) Hint(t("Fecha: ", "Date: ") + whenOf(ui, action) + t(". Sale en Hoy ese día.", ". It appears in Today on that day."))
     AnswerButton(t("Está bien así", "It is fine like this")) {
         ui.offerUndo(t("Aceptada", "Accepted"), store.acceptDated(action))
@@ -140,6 +141,7 @@ private fun ClarifyNote(ui: Ui, capture: Capture, onAnswer: () -> Unit = {}) {
             Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
             style = MaterialTheme.typography.titleLarge,
         )
+        store.namesOf(capture.tags)?.let { Hint(it) }
         Hint(t("¿Qué es?", "What is it?"))
         AnswerButton(t("Una acción", "One action")) {
             ui.offerUndo(t("Ya está en Siguientes", "It is now in Next"), store.clarify(capture, Clarified.ACTION).second)

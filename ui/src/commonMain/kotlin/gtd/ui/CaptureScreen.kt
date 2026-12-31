@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -49,6 +52,7 @@ fun CaptureScreen(ui: Ui) {
     val aside = remember { ui.dateAside.also { ui.dateAside = null to null } }
     var due by remember { mutableStateOf(aside.first ?: ui.nav.calendarDay?.takeIf { it > store.today }) }
     var time by remember { mutableStateOf(aside.second) }
+    var tags by remember { mutableStateOf(ui.tagsAside.also { ui.tagsAside = emptySet() }) }
     var isChoosing by remember { mutableStateOf(false) }
     var isChoosingTime by remember { mutableStateOf(false) }
     val tomorrow = store.today.plus(1, DateTimeUnit.DAY)
@@ -61,7 +65,7 @@ fun CaptureScreen(ui: Ui) {
     var isSaved by remember { mutableStateOf(false) }
     fun save() {
         // Looked at now: the last letter and the keys that save can come before the button has been drawn again.
-        if (isSaved || text.text.isBlank() || !store.capture(text.text, origin, due, time)) return
+        if (isSaved || text.text.isBlank() || !store.capture(text.text, origin, due, time, tags)) return
         isSaved = true
         ui.nav.back()
     }
@@ -105,21 +109,33 @@ fun CaptureScreen(ui: Ui) {
         MainButton(t("Guardar", "Save"), canSave, ::save)
         TextButton(
             {
-                if (store.capture(text.text, origin, due, time)) {
+                if (store.capture(text.text, origin, due, time, tags)) {
                     text = TextFieldValue("")
                     due = null
                     time = null
+                    tags = emptySet()
                 }
                 focus.requestFocus()
             },
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp),
             enabled = canSave,
         ) { Text(t("Guardar y escribir otra", "Save and write another")) }
+        // Below the buttons, which stay at hand however many there are.
+        val all = remember(store.data) { store.data.tags.values.sortedBy { it.name.lowercase() } }
+        if (all.isNotEmpty()) {
+            GroupHeader(t("Etiquetas", "Tags"), null)
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (tag in all) FilterChip(tag.id in tags, { tags = if (tag.id in tags) tags - tag.id else tags + tag.id }, { Text(tag.name) })
+            }
+        }
         // At the end, so that the buttons do not move while writing.
         val similar = remember(text.text, store.data) { store.data.similar(text.text) }
         if (similar.isNotEmpty()) GroupHeader(t("Ya tienes algo parecido", "You already have something similar"), null)
         similar.forEachIndexed { i, entity ->
-            InBlock(i == 0, i == similar.lastIndex) { FoundRow(ui, entity) { ui.dateAside = due to time } }
+            InBlock(i == 0, i == similar.lastIndex) { FoundRow(ui, entity) {
+                ui.dateAside = due to time
+                ui.tagsAside = tags
+            } }
         }
     }
 }

@@ -16,6 +16,8 @@ data class Capture(
     val origin: Origin = Origin.APP,
     /** Milliseconds since 1970, to keep them in the order they were written. */
     val time: Long = 0,
+    /** The tags that will go to the action it becomes, as in [Action.tags]. */
+    val tags: Map<String, Boolean> = emptyMap(),
 ) : Entity
 
 @Serializable

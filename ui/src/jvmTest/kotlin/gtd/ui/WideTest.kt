@@ -13,7 +13,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Importance
 import gtd.core.Rest
+import gtd.core.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,14 +79,54 @@ class WideTest : PhoneTest() {
         }
     }
 
-    @Test fun aRoutineIsAlsoMarkedWhereItIsOpen() {
+    @Test fun anActionIsMarkedWhereItIsOpen() {
         sample()
         computer {
             touch("Meditar")
-            onNode(hasTextExactly("Hecho")).performClick()
+            touchIcon("Marcar como hecho")
             waitForIdle()
-            assertNull(nav.route)
+            shot("wide-marked")
+            // It stays open, to take it back there.
+            assertEquals<Route?>(Route.EditAction("Meditar"), nav.route)
             runOnIdle { assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Meditar" }) }
+            touchIcon("Deshacer")
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).done.none { it.action.id == "Meditar" }) }
+            // The same for what is done only once.
+            runOnIdle { nav.list.open(Route.EditAction("Maleta")) }
+            waitForIdle()
+            touchIcon("Marcar como hecho")
+            waitForIdle()
+            touchIcon("Deshacer")
+            waitForIdle()
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Maleta" }) }
+        }
+    }
+
+    @Test fun tagsAreChosenWhileWritingSomethingDown() {
+        sample()
+        db.write { put(Tag("calle", "calle")); put(Tag("casera", "en casa")) }
+        phone {
+            runOnIdle { nav.open(Route.Capture()) }
+            waitForIdle()
+            onNode(hasSetTextAction()).performTextInput("Comprar pan")
+            touch("calle")
+            shot("capture-tags")
+            touch("Guardar y escribir otra")
+            // The next one begins without them, and what has a date takes them at once.
+            onNode(hasSetTextAction()).performTextInput("Barrer")
+            touch("en casa")
+            touch("Hoy")
+            touch("Guardar")
+            waitForIdle()
+            runOnIdle {
+                val note = store.inbox.single { it.text == "Comprar pan" }
+                assertEquals(setOf("calle"), note.tags.keys)
+                assertEquals(setOf("casera"), store.data.actions.values.single { it.name == "Barrer" }.tags.keys)
+                val (made, undo) = store.clarify(note, Clarified.ACTION)
+                assertEquals(setOf("calle"), (store.data.actions.getValue(made!!.id)).tags.keys)
+                undo()
+                assertEquals(setOf("calle"), store.inbox.single { it.text == "Comprar pan" }.tags.keys)
+            }
         }
     }
 

@@ -27,10 +27,10 @@ enum class Clarified { ACTION, PROJECT, GOAL, SOMEDAY, ALREADY_DONE, DISCARDED }
  * With a date it is already an action that appears on its day, and it is in the inbox too, to add
  * the rest or accept it like that. Returns false if it could not be saved. Then it is still in [draft].
  */
-fun AppStore.capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null, time: LocalTime? = null): Boolean {
+fun AppStore.capture(text: String, origin: Origin = Origin.APP, due: LocalDate? = null, time: LocalTime? = null, tags: Set<String> = emptySet()): Boolean {
     val clean = text.trim()
-    val noted = Capture(Database.newId(), clean, today, origin, db.now())
-    val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due, time = time, inInbox = true) }
+    val noted = Capture(Database.newId(), clean, today, origin, db.now(), tags.associateWith { true })
+    val new = if (due == null) noted else noted.titleAndNote().let { (name, note) -> newAction(name).copy(note = note, due = due, time = time, inInbox = true, tags = noted.tags) }
     if (clean.isNotEmpty() && !write { put(new) }) return false
     draft = ""
     return true
@@ -47,18 +47,22 @@ val AppStore.dated: List<Action> get() = data.actions.values.filter { data.isInI
 /** Takes [action] out of the inbox, as it is. */
 fun AppStore.acceptDated(action: Action): Undo = save(action.copy(inInbox = false))
 
+/** The names of [tags], as they are read below something, or null if there are none. */
+internal fun AppStore.namesOf(tags: Map<String, Boolean>): String? =
+    tags.keys.mapNotNull { data.tags[it]?.name }.sortedBy { it.lowercase() }.joinToString(" ") { "#$it" }.ifEmpty { null }
+
 private fun Capture.titleAndNote() = text.lines().let { it.first().trim() to it.drop(1).joinToString("\n").trim() }
 
 /** Turns [capture] into what it is. Returns what was created, if anything, and how to undo it. */
 fun AppStore.clarify(capture: Capture, answer: Clarified, firstAction: String = "", place: String? = null): Pair<Entity?, Undo> {
     val (name, note) = capture.titleAndNote()
     val project = Project(Database.newId(), name, today, place, note = note, noteDate = today.takeIf { note.isNotEmpty() })
-    val action = newAction(name, place).copy(note = note)
+    val action = newAction(name, place).copy(note = note, tags = capture.tags)
     val created: List<Entity> = when (answer) {
         Clarified.DISCARDED -> emptyList()
         Clarified.PROJECT -> listOfNotNull(
             project,
-            firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id).copy(gains = gainsIn(place)) },
+            firstAction.takeIf { it.isNotBlank() }?.let { newAction(it, project.id).copy(gains = gainsIn(place), tags = capture.tags) },
         )
         Clarified.GOAL -> listOf(Goal(Database.newId(), name, today, place, note = note))
         Clarified.SOMEDAY -> listOf(action.copy(status = mapOf(today to Status.PAUSED)))

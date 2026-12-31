@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Agenda
@@ -69,6 +75,7 @@ fun ActionScreen(ui: Ui, id: String) {
     }
 
     Page(ui, if (action.isRoutine) t("Rutina", "Routine") else t("Acción", "Action"), actions = {
+        DoneCircle(ui, action, isDone)
         MoreMenu {
             ItemsOf(ui, action, isDone) { asking = Question.WAITING }
         }
@@ -122,15 +129,6 @@ fun ActionScreen(ui: Ui, id: String) {
         if (showMore) {
             MoreOptions(ui, action, routine, ::change) { asking = it }
         }
-        // On a phone a routine is marked in Today. Here Today is at the left, and so is this.
-        val pending = if (action.isRoutine && isWide) remember(data, store.shownDay) { data.agenda.today(store.shownDay).pending.firstOrNull { it.action.id == id } } else null
-        if (pending != null) {
-            Spacer(Modifier.afterBlock.height(16.dp))
-            MainButton(t("Hecho", "Done")) {
-                ui.complete(pending)
-                ui.nav.back()
-            }
-        }
         if (!action.isRoutine) {
             Spacer(Modifier.afterBlock.height(16.dp))
             if (isDone) {
@@ -147,6 +145,25 @@ fun ActionScreen(ui: Ui, id: String) {
     asking?.let { question ->
         Answer(ui, action, question, otherTime, { asking = null }, ::change) { if (store.remindsHere == null) turnOnReminders?.invoke() }
     }
+}
+
+/** Marks the action, or takes the mark back, without leaving it. Away from the menu, not to be touched instead of it. */
+@Composable
+private fun DoneCircle(ui: Ui, action: Action, isDone: Boolean) {
+    val store = ui.store
+    val now = remember(store.data, store.shownDay) { if (action.isRoutine) store.data.agenda.today(store.shownDay) else null }
+    val pending = if (now == null) Pending(action, null).takeIf { !isDone } else (now.pending + now.paused).firstOrNull { it.action.id == action.id }
+    val done = now?.done?.firstOrNull { it.action.id == action.id }
+    // A routine that is not for this day has nothing to mark.
+    if (pending == null && done == null && !isDone) return
+    IconButton(
+        { if (pending != null) ui.complete(pending) else if (done != null) store.undo(done) else store.reopen(action) },
+        Modifier.semantics {
+            contentDescription = if (pending != null) t("Marcar como hecho", "Mark as done") else t("Deshacer", "Undo")
+            toggleableState = ToggleableState(pending == null)
+        },
+    ) { CheckCircle(pending == null) }
+    Spacer(Modifier.width(20.dp))
 }
 
 @Composable

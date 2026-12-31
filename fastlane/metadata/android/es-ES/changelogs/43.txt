@@ -1,4 +1,5 @@
+• Puedes elegir etiquetas al capturar y marcar una tarea desde su detalle.
 • En ordenador o tableta, el menú está siempre a la vista. Tocar una tarea la abre al lado; su círculo la marca como hecha.
 • Todo puede verse más pequeño o más grande: Ajustes, Aspecto e idioma. En el ordenador, también Ctrl con +, - y 0.
 • Con ratón, el botón derecho enseña las opciones de una tarea.
-• En Linux: llena su ventana en mosaico, abre en la mitad de tiempo si usas instalar.sh y aprovecha un llavero que añadas después.
+• En Linux: llena la ventana, abre antes con instalar.sh y aprovecha un llavero añadido después.
