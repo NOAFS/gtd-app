@@ -1,0 +1,2 @@
+• On a computer with Linux and a desktop that places the windows side by side, such as Sway or bspwm, the app now fills its window instead of staying in a corner.
+• On the phone nothing changes.

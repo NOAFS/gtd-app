@@ -79,6 +79,7 @@ private const val CAPTURE = "--capture"
 private val WIDEST = 720.dp
 
 fun main(arguments: Array<String>) {
+    if (!isWindows) followTheWindowManager()
     val home = Home.usual()
     val turn = Turn.take(home, arguments.joinToString(" ")) ?: return
     if (System.getenv("URDIMBRE_HOME") == null) writeLogIn(home.file("log.txt"))
@@ -224,6 +225,16 @@ fun main(arguments: Array<String>) {
     // Something that was still waiting for the network must not keep the program alive.
     if (!isWindows) endWithin(seconds = 2)
     exitProcess(0)
+}
+
+/**
+ * Java waits for the window manager to put a frame around the window, and until then it ignores the size it is given.
+ * Those that place the windows side by side, such as Sway or bspwm, put none: the window filled the screen and the app
+ * stayed in a corner. With this it does not wait. With a frame nothing changes. It has to come before the first window,
+ * and what the person has set stays.
+ */
+private fun followTheWindowManager() {
+    runCatching { Function.getFunction("c", "setenv").invokeInt(arrayOf<Any>("_JAVA_AWT_WM_NONREPARENTING", "1", 0)) }.onFailure { println("The window may not follow its size: $it") }
 }
 
 /**

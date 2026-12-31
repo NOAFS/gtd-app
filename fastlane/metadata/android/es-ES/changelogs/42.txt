@@ -1,0 +1,2 @@
+• En un ordenador con Linux y un escritorio que coloca las ventanas en mosaico, como Sway o bspwm, la app ya ocupa toda su ventana en vez de quedarse en una esquina.
+• En el teléfono no cambia nada.

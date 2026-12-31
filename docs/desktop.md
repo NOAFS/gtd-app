@@ -130,3 +130,10 @@ The record for other programs and the connection with a game, which the phone do
   from a Windows JDK, and `tools/exe-icon.py` gives it the icon.
 - `tools/desktop-test.py` uses the packaged program with the keyboard. The workflow "Program for the computer"
   runs it on Windows and, on request, `tools/desktop-phone-test.py` with the app on a virtual phone.
+
+## The window on Linux
+
+Java waits for the window manager to frame the window, and ignores its size until then. Those that put no frame, such as
+Sway or bspwm, left the app in a corner of a black window, so `Main.kt` sets `_JAVA_AWT_WM_NONREPARENTING` on starting.
+Checked on 2026-12-31 with Sway, bspwm, dwm, i3, awesome, Mutter, Metacity, KWin, Xfwm, Marco, IceWM and Openbox: in all
+of them the app fills the window. In the X11 ones, all but Sway, a click also lands where it should.
