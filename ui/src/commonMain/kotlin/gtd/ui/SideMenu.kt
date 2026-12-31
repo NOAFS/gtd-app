@@ -26,7 +26,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DrawerDefaults
@@ -53,12 +52,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gtd.core.Agenda
 import gtd.core.Area
@@ -116,8 +119,8 @@ internal fun WithSideMenu(ui: Ui, isPanel: Boolean, content: @Composable () -> U
     ) {
         Row {
             if (isPanel) {
-                Surface(Modifier.width(280.dp), color = MaterialTheme.colorScheme.background) { MenuContent(ui, isPanel = true) { isRestAsked = true } }
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Surface(Modifier.width(menuWidth()), color = panelColor(), contentColor = MaterialTheme.colorScheme.onSurface) { MenuContent(ui, isPanel = true) { isRestAsked = true } }
+                if (panelColor() == MaterialTheme.colorScheme.background) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             // What the panel has already left for the bars of the system is not left again beside it.
             val used = if (isPanel) DrawerDefaults.windowInsets.only(WindowInsetsSides.Start) else WindowInsets(0, 0, 0, 0)
@@ -135,25 +138,39 @@ private fun MenuContent(ui: Ui, isPanel: Boolean, onRest: () -> Unit) = BoxWithC
     if (maxHeight >= if (isPanel) MIN_HEIGHT + 260.dp else MIN_HEIGHT) Column(Modifier.fillMaxSize()) {
         Column(top.weight(1f).padding(top = 12.dp)) {
             if (isPanel) MenuTabs(ui)
-            MenuAreas(ui, Modifier.verticalScroll(rememberScrollState()))
+            MenuAreas(ui, isPanel, Modifier.verticalScroll(rememberScrollState()))
         }
-        MenuTools(ui, onRest)
+        if (isPanel) PanelTools(ui, onRest) else MenuTools(ui, onRest)
     } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // In a window this low, what is fixed would leave no place for the areas.
         Column(top) {
             if (isPanel) MenuTabs(ui)
-            MenuAreas(ui, Modifier)
+            MenuAreas(ui, isPanel, Modifier)
         }
-        MenuTools(ui, onRest)
+        if (isPanel) PanelTools(ui, onRest) else MenuTools(ui, onRest)
     }
 }
 
 private val MIN_HEIGHT = 340.dp
 
+/** Larger letters get some more, so that the names of the tabs are not broken. */
+@Composable
+internal fun menuWidth() = 232.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
+
+/** A little apart from the background, on the side that leaves the list in front. */
+@Composable
+private fun panelColor(): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (colors.background.luminance() < 0.5f) lerp(colors.background, Color.Black, 0.15f) else colors.surfaceContainer
+}
+
 /** In the panel, what a phone has at the bottom: writing something down, and the tabs. */
 @Composable
-private fun MenuTabs(ui: Ui) = Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
-    Button({ ui.nav.open(Route.Capture()) }, Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+private fun MenuTabs(ui: Ui) = Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+    Button(
+        { ui.nav.open(Route.Capture()) },
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).heightIn(min = 44.dp), shape = MaterialTheme.shapes.medium,
+    ) {
         PlusIcon()
         Text(t("Capturar", "Capture"), Modifier.padding(start = 8.dp))
     }
@@ -161,34 +178,46 @@ private fun MenuTabs(ui: Ui) = Column(Modifier.fillMaxWidth().padding(start = 12
         val isHere = ui.nav.listRoute == null && tab == ui.nav.tab
         val waiting = if (tab == Tab.NEXT) ui.store.waiting else 0
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).here(isHere)
-                .selectable(isHere, role = Role.Tab) { ui.choose(tab) }.heightIn(min = 44.dp).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().here(isHere).selectable(isHere, role = Role.Tab) { ui.choose(tab) }.heightIn(min = 40.dp).padding(horizontal = 20.dp - HERE_MARGIN),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CompositionLocalProvider(LocalContentColor provides if (isHere) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary) { TabIcon(tab) }
-            Text(
-                nameOf(tab), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = if (isHere) FontWeight.SemiBold else null,
-                color = if (isHere) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+            CompositionLocalProvider(LocalContentColor provides if (isHere) MaterialTheme.colorScheme.primary else quiet) { TabIcon(tab) }
+            Text(nameOf(tab), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            if (waiting > 0) Text(
+                "$waiting", Modifier.semantics { contentDescription = t("$waiting en la bandeja", "$waiting in the inbox") },
+                style = MaterialTheme.typography.bodyMedium, color = quiet,
             )
-            if (waiting > 0) Badge(
-                Modifier.semantics { contentDescription = t("$waiting en la bandeja", "$waiting in the inbox") },
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Text("$waiting") }
         }
     }
 }
 
-/** Marks in the panel where one is. */
+/** In the panel, the tools are only their drawings, in one line. */
 @Composable
-private fun Modifier.here(isHere: Boolean) = if (isHere) background(MaterialTheme.colorScheme.secondaryContainer) else this
+private fun PanelTools(ui: Ui, onRest: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    val insets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start)
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(insets).padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.SpaceAround) {
+        val isResting = ui.store.resting != null
+        PanelTool(t("Buscar", "Search"), isAt(ui, Route.Search), { ui.nav.openAnew(Route.Search) }) { SearchIcon() }
+        PanelTool(if (isResting) t("Cambiar el descanso", "Change the rest") else t("Descansar", "Rest"), isResting, onRest) { RestIcon() }
+        PanelTool(t("Ajustes", "Settings"), isAt(ui, Route.Settings), { ui.nav.openAnew(Route.Settings) }) { SettingsIcon() }
+    }
+}
+
+@Composable
+private fun PanelTool(name: String, isOn: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) =
+    IconButton(onClick, Modifier.semantics { contentDescription = name }) {
+        CompositionLocalProvider(LocalContentColor provides if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, icon)
+    }
 
 /** Whether the panel is in sight and what is at its side is [route]. */
 @Composable
 private fun isAt(ui: Ui, route: Route) = LocalLayout.current != Layout.NARROW && ui.nav.listRoute == route
 
 @Composable
-private fun MenuAreas(ui: Ui, modifier: Modifier) {
+private fun MenuAreas(ui: Ui, isPanel: Boolean, modifier: Modifier) {
     val store = ui.store
     val data = store.data
     val counts = remember(data, store.today) { data.activeByArea(store.today) }
@@ -219,12 +248,14 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
         Row(
             Modifier.weight(1f)
                 .clickable(role = Role.Button, onClickLabel = t("Ver también proyectos y objetivos", "See projects and goals too")) { ui.nav.openAnew(Route.Areas) }
-                .heightIn(min = 52.dp).padding(start = 24.dp, end = if (hasList) 0.dp else 24.dp),
+                .heightIn(min = if (isPanel) 40.dp else 52.dp).padding(start = if (isPanel) 20.dp else 24.dp, end = if (hasList) 0.dp else 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 areasText(), Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary,
+                style = if (isPanel) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                fontWeight = if (isPanel) null else FontWeight.SemiBold,
+                color = if (isPanel) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             )
             if (!hasList) ForwardIcon()
         }
@@ -239,9 +270,13 @@ private fun MenuAreas(ui: Ui, modifier: Modifier) {
     }
     // Hiding an area hides those inside it, and what is hidden does not count in the one above.
     val shown = inside.mapValues { (_, list) -> list.filter { hidden(it.id) !in store.openGroups } }
+    if (isOpen && isPanel) return Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        for (area in shown[null].orEmpty()) PanelAreas(ui, area, shown, counts)
+        if (loose > 0 && hidden(null) !in store.openGroups) PanelArea(nameOfPlace(null), loose, 0, isAt(ui, Route.Loose)) { ui.nav.openAnew(Route.Loose) }
+    }
     if (isOpen) AreaList(modifier) {
         for (area in shown[null].orEmpty()) AreaBlock { AreaRows(ui, area, shown, counts) }
-        if (loose > 0 && hidden(null) !in store.openGroups) AreaBlock { AreaRow(nameOfPlace(null), loose, 0, isAt(ui, Route.Loose)) { ui.nav.openAnew(Route.Loose) } }
+        if (loose > 0 && hidden(null) !in store.openGroups) AreaBlock { AreaRow(nameOfPlace(null), loose, 0) { ui.nav.openAnew(Route.Loose) } }
     }
 }
 
@@ -292,10 +327,9 @@ private fun AreaRows(ui: Ui, area: Area, inside: Map<String?, List<Area>>, count
     val children = inside[area.id].orEmpty()
     val group = "$FOLDED:${area.id}"
     val isOpen = group !in ui.store.openGroups
-    fun all(one: Area): Int = (counts[one.id] ?: 0) + inside[one.id].orEmpty().sumOf(::all)
     AreaRow(
         // Folded, it answers for what does not show.
-        area.name, if (isOpen) counts[area.id] ?: 0 else all(area), depth, isAt(ui, Route.ShowPlace(area.id)),
+        area.name, if (isOpen) counts[area.id] ?: 0 else countAll(area, inside, counts), depth,
         fold = if (children.isEmpty()) null else ({ FoldButton(area.name, isOpen) { ui.store.toggleGroup(group) } }),
     ) { ui.nav.openAnew(Route.ShowPlace(area.id)) }
     if (isOpen && children.isNotEmpty()) Column(Modifier.padding(bottom = if (depth == 0) 4.dp else 0.dp)) {
@@ -303,8 +337,41 @@ private fun AreaRows(ui: Ui, area: Area, inside: Map<String?, List<Area>>, count
     }
 }
 
+/** The same in the panel, where a smaller indent and no blocks leave it lighter. */
 @Composable
-private fun AreaRow(name: String, count: Int, depth: Int, isHere: Boolean, fold: (@Composable () -> Unit)? = null, onClick: () -> Unit) = Row(Modifier.here(isHere), verticalAlignment = Alignment.CenterVertically) {
+private fun PanelAreas(ui: Ui, area: Area, inside: Map<String?, List<Area>>, counts: Map<String, Int>, depth: Int = 0) {
+    val children = inside[area.id].orEmpty()
+    val group = "$FOLDED:${area.id}"
+    val isOpen = group !in ui.store.openGroups
+    PanelArea(
+        area.name, if (isOpen) counts[area.id] ?: 0 else countAll(area, inside, counts), depth, isAt(ui, Route.ShowPlace(area.id)),
+        fold = if (children.isEmpty()) null else ({ FoldButton(area.name, isOpen, 32.dp) { ui.store.toggleGroup(group) } }),
+    ) { ui.nav.openAnew(Route.ShowPlace(area.id)) }
+    if (isOpen) for (one in children) PanelAreas(ui, one, inside, counts, depth + 1)
+}
+
+@Composable
+private fun PanelArea(name: String, count: Int, depth: Int, isHere: Boolean, fold: (@Composable () -> Unit)? = null, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().here(isHere).clickable(role = Role.Button, onClick = onClick).heightIn(min = 36.dp).padding(start = 20.dp - HERE_MARGIN + 16.dp * depth, end = 20.dp - HERE_MARGIN),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            name, Modifier.weight(1f, fill = false).padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium,
+            color = if (depth == 0) MaterialTheme.colorScheme.onSurface else quiet,
+        )
+        CompositionLocalProvider(LocalContentColor provides quiet) { fold?.invoke() }
+    }
+    if (count > 0) Text("$count", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = quiet)
+}
+
+/** With those inside it, for when it answers for what does not show. */
+private fun countAll(area: Area, inside: Map<String?, List<Area>>, counts: Map<String, Int>): Int =
+    (counts[area.id] ?: 0) + inside[area.id].orEmpty().sumOf { countAll(it, inside, counts) }
+
+@Composable
+private fun AreaRow(name: String, count: Int, depth: Int, fold: (@Composable () -> Unit)? = null, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.weight(1f).clickable(role = Role.Button, onClick = onClick).heightIn(min = if (depth == 0) 44.dp else 40.dp)
@@ -322,8 +389,8 @@ private fun AreaRow(name: String, count: Int, depth: Int, isHere: Boolean, fold:
 }
 
 @Composable
-private fun FoldButton(name: String, isOpen: Boolean, onClick: () -> Unit) = Box(
-    Modifier.size(FOLD_WIDTH, 44.dp).clickable(role = Role.Button, onClick = onClick)
+private fun FoldButton(name: String, isOpen: Boolean, height: Dp = 44.dp, onClick: () -> Unit) = Box(
+    Modifier.size(if (height < 44.dp) 32.dp else FOLD_WIDTH, height).clickable(role = Role.Button, onClick = onClick)
         .semantics { contentDescription = if (isOpen) t("Plegar $name", "Fold $name") else t("Desplegar $name", "Unfold $name") },
     contentAlignment = Alignment.Center,
 ) { ExpandIcon(isOpen) }
@@ -337,15 +404,15 @@ private fun MenuTools(ui: Ui, onRest: () -> Unit) = Column(Modifier.fillMaxWidth
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     val insets = DrawerDefaults.windowInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start)
     Column(Modifier.windowInsetsPadding(insets).padding(vertical = 8.dp)) {
-        ToolRow(t("Buscar", "Search"), { SearchIcon() }, isAt(ui, Route.Search)) { ui.nav.openAnew(Route.Search) }
+        ToolRow(t("Buscar", "Search"), { SearchIcon() }) { ui.nav.openAnew(Route.Search) }
         ToolRow(if (ui.store.resting == null) t("Descansar", "Rest") else t("Cambiar el descanso", "Change the rest"), { RestIcon() }, onClick = onRest)
-        ToolRow(t("Ajustes", "Settings"), { SettingsIcon() }, isAt(ui, Route.Settings)) { ui.nav.openAnew(Route.Settings) }
+        ToolRow(t("Ajustes", "Settings"), { SettingsIcon() }) { ui.nav.openAnew(Route.Settings) }
     }
 }
 
 @Composable
-private fun ToolRow(name: String, icon: @Composable () -> Unit, isHere: Boolean = false, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().here(isHere).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 24.dp, vertical = 6.dp),
+private fun ToolRow(name: String, icon: @Composable () -> Unit, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 24.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
 ) {

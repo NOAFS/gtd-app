@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,9 +19,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -30,7 +32,7 @@ internal enum class Layout {
     NARROW,
     /** The menu is always in sight, with the tabs in it. */
     PANEL,
-    /** Also with two screens side by side: what one looks through, and what one has opened of it. */
+    /** Also with what one opens in a panel at the right, without leaving the list. */
     TWO;
 
     companion object {
@@ -45,8 +47,24 @@ internal enum class Layout {
 
 internal val LocalLayout = staticCompositionLocalOf { Layout.NARROW }
 
-/** Whether this is what a wide window shows at the right until something is opened there. */
-internal val LocalIsAside = staticCompositionLocalOf { false }
+/** Whether there is room for each thing in only one line, with where it belongs and its time at the right. */
+internal val LocalIsRoomy = staticCompositionLocalOf { false }
+
+/** Whether lines tell things apart, instead of the blocks of a phone. */
+internal val isWide: Boolean @Composable get() = LocalLayout.current != Layout.NARROW
+
+/** In a wide window, a thin line below each row. */
+@Composable
+internal fun Modifier.underlined(): Modifier {
+    if (!isWide) return this
+    val color = MaterialTheme.colorScheme.outlineVariant
+    return drawBehind {
+        val y = size.height - 0.5.dp.toPx()
+        drawLine(color, Offset(SIDE.toPx(), y), Offset(size.width - SIDE.toPx(), y), 1.dp.toPx())
+    }
+}
+
+private val SIDE = 20.dp
 
 /** Measured as large as the app draws things, which may not be as the system does. */
 @Composable
@@ -58,14 +76,20 @@ internal fun layoutNow(): Layout {
 /** Wider than this, lines are hard to follow from one end to the other. */
 val WIDEST = 720.dp
 
+/** The same for the month and its days, which have a lot to put side by side. */
+private val WIDEST_CALENDAR = 1240.dp
+
+/** With less than this, what goes at the right of a name would leave it no room. */
+private val ROOMY = 540.dp
+
 /** In the middle, and never wider than what is easy to read. */
 @Composable
-fun Readable(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) =
-    Box(modifier.fillMaxSize(), Alignment.TopCenter) { Box(Modifier.widthIn(max = WIDEST).fillMaxSize(), content = content) }
+fun Readable(modifier: Modifier = Modifier, widest: Dp = WIDEST, content: @Composable BoxScope.() -> Unit) =
+    Box(modifier.fillMaxSize(), Alignment.TopCenter) { Box(Modifier.widthIn(max = widest).fillMaxSize(), content = content) }
 
 /**
- * The screen where one is or, if there is room, the two. Each side is always in the same place of the composition, so what is
- * half written is still there when the window changes, or a tablet is turned.
+ * The screen where one is and, if there is room, what is opened from it in a panel at the right. Each is always in the same
+ * place of the composition, so what is half written is still there when the window changes, or a tablet is turned.
  */
 @Composable
 internal fun Places(ui: Ui) {
@@ -78,37 +102,30 @@ internal fun Places(ui: Ui) {
     val tab = nav.tab
     val detail = nav.detail
     val list = nav.listRoute
-    val hasTwo = LocalLayout.current == Layout.TWO && (detail != null || list?.asksInTurn != true)
-    Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        Row(Modifier.widthIn(max = WIDEST * 2)) {
-            if (hasTwo || detail == null) Readable(Modifier.weight(1f)) {
-                Keeping(list?.toString() ?: tab.name) { Content(ui.list, tab, list) }
-            }
-            if (hasTwo) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (hasTwo || detail != null) Readable(Modifier.weight(1f)) {
-                if (detail != null) Keeping(detail.toString()) { Content(ui, tab, detail) }
-                else Keeping("beside ${list ?: tab}") {
-                    CompositionLocalProvider(LocalIsAside provides true) { Aside(ui, tab.takeIf { list == null }) }
+    val layout = LocalLayout.current
+    val density = LocalDensity.current
+    val window = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val room = if (layout == Layout.NARROW) window else window - menuWidth()
+    val hasMonth = list == null && tab == Tab.CALENDAR
+    // Only the calendar has something there before anything is opened: the days of its month.
+    val hasTwo = layout == Layout.TWO && (detail != null || hasMonth)
+    val panel = (room * 0.34f).coerceIn(360.dp, 480.dp)
+    // The room is for the letters, so larger ones need more.
+    val isRoomy = layout != Layout.NARROW && minOf(room - if (hasTwo) panel else 0.dp, WIDEST) / density.fontScale >= ROOMY
+    Row(Modifier.fillMaxSize()) {
+        if (hasTwo || detail == null) Readable(Modifier.weight(1f), if (hasMonth) WIDEST_CALENDAR else WIDEST) {
+            CompositionLocalProvider(LocalIsRoomy provides isRoomy) { Keeping(list?.toString() ?: tab.name) { Content(ui.list, tab, list) } }
+        }
+        if (hasTwo) VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (hasTwo || detail != null) Surface(
+            if (hasTwo) Modifier.width(panel) else Modifier.weight(1f),
+            color = if (hasTwo) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.background,
+        ) {
+            Readable {
+                CompositionLocalProvider(LocalIsRoomy provides (isRoomy && !hasTwo)) {
+                    if (detail != null) Keeping(detail.toString()) { Content(ui, tab, detail) } else Keeping("days") { CalendarDays(ui) }
                 }
             }
         }
     }
-}
-
-/** What is at the right while nothing is open there: the rest of [tab], or what goes best with it. */
-@Composable
-private fun Aside(ui: Ui, tab: Tab?) = when (tab) {
-    Tab.TODAY -> TodayScreen(ui)
-    Tab.CALENDAR -> CalendarDays(ui)
-    Tab.NEXT -> if (ui.store.waiting > 0) InboxScreen(ui) else NothingOpen()
-    Tab.REVIEW -> StatsScreen(ui)
-    null -> NothingOpen()
-}
-
-@Composable
-internal fun NothingOpen(text: String = t("Lo que abras se verá aquí.", "What you open will be seen here.")) = Box(Modifier.fillMaxSize(), Alignment.Center) {
-    Text(
-        text, Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

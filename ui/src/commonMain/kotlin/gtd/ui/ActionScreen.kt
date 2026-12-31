@@ -122,6 +122,15 @@ fun ActionScreen(ui: Ui, id: String) {
         if (showMore) {
             MoreOptions(ui, action, routine, ::change) { asking = it }
         }
+        // On a phone a routine is marked in Today. Here Today is at the left, and so is this.
+        val pending = if (action.isRoutine && isWide) remember(data, store.shownDay) { data.agenda.today(store.shownDay).pending.firstOrNull { it.action.id == id } } else null
+        if (pending != null) {
+            Spacer(Modifier.afterBlock.height(16.dp))
+            MainButton(t("Hecho", "Done")) {
+                ui.complete(pending)
+                ui.nav.back()
+            }
+        }
         if (!action.isRoutine) {
             Spacer(Modifier.afterBlock.height(16.dp))
             if (isDone) {

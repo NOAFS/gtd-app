@@ -12,6 +12,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import gtd.core.Action
 import gtd.core.Importance
+import gtd.core.Rest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,33 +54,85 @@ class WideTest : PhoneTest() {
             store.toggleGroup("DONE")
             shot("wide-today")
             onNodeWithContentDescription("Más opciones").assertDoesNotExist()
-            for (one in listOf("Capturar", "Calendario", "Jardín", "Ajustes", "Meditar", "Con más margen")) onNodeWithText(one).assertIsDisplayed()
-            // What is done goes to the right.
-            touch("Pasear")
-            onNodeWithText("Hechas").assertIsDisplayed()
-            runOnIdle { nav.list.open(Route.EditAction("Meditar")) }
+            for (one in listOf("Capturar", "Calendario", "Jardín", "Meditar")) onNodeWithText(one).assertIsDisplayed()
+            onNodeWithContentDescription("Ajustes").assertIsDisplayed()
+            // Only the circle marks it.
+            touchIcon("Marcar como hecho: Pasear")
+            waitForIdle()
+            assertNull(nav.route)
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Pasear" }) }
+            touchIcon("Deshacer: Pasear")
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).done.none { it.action.id == "Pasear" }) }
+            touch("Meditar")
             waitForIdle()
             shot("wide-action")
+            assertEquals<Route?>(Route.EditAction("Meditar"), nav.route)
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).pending.any { it.action.id == "Meditar" }) }
             onNodeWithText("Ejercicio de fuerza · piernas").assertIsDisplayed()
-            onNodeWithText("Hechas").assertDoesNotExist()
-            // Another one takes its place, and going back leaves none.
+            // Another one takes its place, and closing it leaves only the list.
             runOnIdle { nav.list.open(Route.EditAction("Leer")) }
             waitForIdle()
-            touchIcon("Volver")
+            touchIcon("Cerrar")
             waitForIdle()
             runOnIdle { assertNull(nav.route) }
-            onNodeWithText("Hechas").assertIsDisplayed()
+            onNodeWithContentDescription("Cerrar").assertDoesNotExist()
         }
     }
 
-    @Test fun eachTabUsesBothSides() {
+    @Test fun aRoutineIsAlsoMarkedWhereItIsOpen() {
+        sample()
+        computer {
+            touch("Meditar")
+            onNode(hasTextExactly("Hecho")).performClick()
+            waitForIdle()
+            assertNull(nav.route)
+            runOnIdle { assertTrue(store.data.agenda.today(store.today).done.any { it.action.id == "Meditar" }) }
+        }
+    }
+
+    @Test fun aRestTakesOnlyOneLine() {
+        sample()
+        computer {
+            runOnIdle { store.rest(Rest.EVERYTHING, LocalDate(2026, 3, 16)) }
+            waitForIdle()
+            shot("wide-rest")
+            onNodeWithText("Cambiar el descanso").assertDoesNotExist()
+            onNode(hasText("En pausa ", substring = true)).performClick()
+            waitForIdle()
+            onNodeWithText("Meditar").performClick()
+            waitForIdle()
+            assertEquals<Route?>(Route.EditAction("Meditar"), nav.route)
+            touch("Volver ya")
+            waitForIdle()
+            assertNull(store.resting)
+        }
+    }
+
+    @Test fun whatIsNotForNowIsBehindButtons() {
+        sample()
+        db.write { put(daily("Ordenar fotos", Importance.IMPROVEMENT)) }
+        computer {
+            val name = store.titleOf(Group.IMPROVEMENT)
+            onNodeWithText("Ordenar fotos").assertDoesNotExist()
+            onNodeWithText(name).assertDoesNotExist()
+            onNode(hasText("$name ", substring = true)).performClick()
+            waitForIdle()
+            onNodeWithText("Ordenar fotos").assertIsDisplayed()
+            shot("wide-buttons")
+            touch(name)
+            waitForIdle()
+            onNodeWithText("Ordenar fotos").assertDoesNotExist()
+        }
+    }
+
+    @Test fun eachTab() {
         sample()
         computer {
             touch("Calendario")
             shot("wide-calendar")
             touch("Siguientes")
-            onNodeWithText("Comprar un filtro para la cafetera").assertIsDisplayed()
             shot("wide-next")
+            touch("Bandeja")
             touch("Comprar un filtro para la cafetera")
             runOnIdle { assertEquals<Route?>(Route.Clarify("c1"), nav.route) }
             onNodeWithText("Tomar medidas").assertIsDisplayed()
@@ -100,7 +155,7 @@ class WideTest : PhoneTest() {
             touchIcon("Volver")
             waitForIdle()
             assertNull(nav.route)
-            touch("Ajustes")
+            touchIcon("Ajustes")
             shot("wide-settings")
             runOnIdle { nav.list.open(Route.SettingsOf(SettingsPart.LOOK)) }
             shot("wide-settings-look")
@@ -150,7 +205,7 @@ class WideTest : PhoneTest() {
             onNodeWithText("Meditar").assertDoesNotExist()
             onNodeWithText("A medias").assertIsDisplayed()
             // The menu, which is hidden now, has not come out.
-            onNodeWithText("Ajustes").assertDoesNotExist()
+            onNodeWithContentDescription("Ajustes").assertDoesNotExist()
             narrow = false
             waitForIdle()
             onNodeWithText("Meditar").assertIsDisplayed()
@@ -225,10 +280,10 @@ class WideTest : PhoneTest() {
     }
 
     @Test fun atTheStartThereIsNoMenuYet() = computer {
-        onNodeWithText("Ajustes").assertDoesNotExist()
+        onNodeWithContentDescription("Ajustes").assertDoesNotExist()
         shot("wide-start")
         runOnIdle { nav.open(Route.Capture()) }
         waitForIdle()
-        onNodeWithText("Ajustes").assertDoesNotExist()
+        onNodeWithContentDescription("Ajustes").assertDoesNotExist()
     }
 }

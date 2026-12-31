@@ -76,8 +76,9 @@ fun TopBar(ui: Ui, title: String, over: String? = null, actions: @Composable Row
     Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    // What a wide window shows by itself at the right is not a place that one has come to.
-    if (LocalIsAside.current) Spacer(Modifier.width(12.dp))
+    // At the right of a list one does not go back, because one has not left it.
+    if (LocalLayout.current == Layout.TWO && ui.nav.detail != null && ui.nav.isDetailFirst && ui.nav.route == ui.nav.detail)
+        IconButton(ui.nav::back, Modifier.semantics { contentDescription = t("Cerrar", "Close") }) { CloseIcon() }
     else IconButton(ui.nav::back, Modifier.semantics { contentDescription = t("Volver", "Back") }) { BackIcon() }
     Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
         if (over != null) Text(over, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -173,8 +174,8 @@ fun ValueRow(name: String, value: String, onClick: () -> Unit) = ValueRow(name, 
 /** The same with a [detail] about it below. */
 @Composable
 fun ValueRow(name: String, value: String, detail: String?, onClick: () -> Unit) = Column(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-        .heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = if (detail == null) 8.dp else 12.dp),
+    Modifier.fillMaxWidth().underlined().clickable(role = Role.Button, onClick = onClick)
+        .heightIn(min = if (isWide) 44.dp else 52.dp).padding(horizontal = 20.dp, vertical = if (detail == null) 8.dp else 12.dp),
     verticalArrangement = Arrangement.Center,
 ) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -198,7 +199,7 @@ internal fun Detail(text: String) = Text(
 
 @Composable
 fun SwitchRow(name: String, help: String?, on: Boolean, onChange: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange)
+    Modifier.fillMaxWidth().underlined().toggleable(on, role = Role.Switch, onValueChange = onChange)
         .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),

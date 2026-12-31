@@ -143,11 +143,15 @@ The same for a computer and a tablet, because it only depends on the room there 
 | --- | --- |
 | Less than 840 wide, or than 480 high, such as a phone on its side | One screen of 720 at most, with the tabs below, as on a phone |
 | From 840 | The menu always at the left, with the tabs in it, and one screen |
-| From 1040 | The menu and two screens: the list at the left (`Route.isList`), and at the right what is opened from it |
+| From 1040 | The same, and what is opened from a list (`Route.isList`) goes in a panel at its right, until it is closed |
 
-At the right, while nothing is open, there is the rest of the tab: what is done and paused in Today, the days in the calendar, the inbox in
-Next and the statistics in Review. `Navigator` keeps only one path for both sides, so narrowing the window leaves in sight what was at the right.
-The reviews take the whole attention, in the middle, until something is opened from them. The first time, the window opens with room for the two.
+The list is alone, in the middle, while nothing is open. Only the calendar has a panel from the start, for the days of its month.
+There are no blocks as on a phone, only thin lines, and each action takes one line, with its place and its time at the right.
+Touching an action opens it, and only its circle marks it, because with a mouse one looks more than one marks. On a phone
+touching it marks it, as always. In Today, what is not for now is behind a button for each group, below the rest.
+
+`Navigator` keeps only one path for both sides, so narrowing the window leaves in sight what was at the right.
+The first time, the window opens with room for the panel.
 
 ## Opening sooner on Linux
 

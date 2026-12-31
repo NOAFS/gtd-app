@@ -70,11 +70,10 @@ sealed interface Route {
  */
 internal val Route.isList: Boolean get() = when (this) {
     Route.Areas, is Route.ShowPlace, Route.Loose, Route.Search, Route.Settings, is Route.ComingDay -> true
-    else -> asksInTurn
+    // A review goes through several questions, from which other things are opened.
+    Route.WeeklyReview, is Route.WideReview, Route.Unmarked -> true
+    else -> false
 }
-
-/** Whether it goes through several questions, and wants the whole attention until something else is opened from it. */
-internal val Route.asksInTurn: Boolean get() = this == Route.WeeklyReview || this is Route.WideReview || this == Route.Unmarked
 
 /**
  * Remembers where one is and how one got there. In a wide window two screens are seen at once, and the one at the left
@@ -110,6 +109,10 @@ class Navigator private constructor(private val shared: Shared, private val isLi
     val listRoute: Route? get() = place.stack.getOrNull(lastList)
     /** What a wide window has at the right, if something is open there. */
     val detail: Route? get() = place.stack.lastOrNull().takeIf { place.stack.lastIndex > lastList }
+    /** Whether going back from what is at the right closes it, instead of showing what was there before. */
+    val isDetailFirst: Boolean get() = place.stack.lastIndex == lastList + 1
+    /** Whether [route] is open at the right, maybe below something that was opened from it. */
+    fun hasBeside(route: Route) = place.stack.drop(lastList + 1).contains(route)
     /** The day chosen in the calendar, or null for the present one, which is where it always begins. */
     val calendarDay: LocalDate? get() = place.calendarDay
     val canGoBack: Boolean get() = isMenuOpen || place.stack.isNotEmpty() || place.tab != Tab.TODAY || backToPresent != null

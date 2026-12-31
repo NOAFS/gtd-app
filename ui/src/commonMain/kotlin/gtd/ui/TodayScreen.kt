@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gtd.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -22,9 +29,9 @@ import gtd.core.Pending
 import gtd.core.Period
 import gtd.core.Today
 import gtd.core.candidates
+import gtd.core.offeredTask
 import gtd.core.routineFor
 import gtd.core.startOf
-import gtd.core.offeredTask
 import gtd.core.taskToGoOnWith
 import kotlinx.datetime.LocalDate
 
@@ -72,12 +79,8 @@ fun TodayScreen(ui: Ui) {
     // Whoever opens what is paused is looking for something, so its groups begin open.
     var closedPaused by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
-    // In a wide window, what is to be done now is at the left, and the rest at the right until something is opened there.
-    val hasFirst = !LocalIsAside.current
-    val hasRest = LocalLayout.current != Layout.TWO || !hasFirst
-
     val isPast = day != store.today
-    if (hasFirst) DisposableEffect(isPast) {
+    DisposableEffect(isPast) {
         if (isPast) ui.nav.backToPresent = { store.show(store.today) }
         onDispose { ui.nav.backToPresent = null }
     }
@@ -89,21 +92,18 @@ fun TodayScreen(ui: Ui) {
         items(left.size, key = { "${group.name}-${left[it].action.id}" }) { i ->
             val p = left[i]
             InBlock(i == 0, i == left.lastIndex && !goesOn) {
-                ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { ui.touch(p) }, { options = p })
+                ActionRow(titleOf(p.action, p.variant), noteOf(p, day), false, { ui.touch(p) }, { options = p }, atRight = store.atRight(p, day), opening = ui.opening(p.action.id))
             }
         }
     }
 
-    if (!hasFirst && pending[Group.WIDE] == null && today.paused.isEmpty() && today.avoid.isEmpty() && today.done.isEmpty() && today.advanced.isEmpty()) {
-        NothingOpen(t("Aquí verás lo que vayas haciendo, y lo que abras.", "Here you will see what you get done, and what you open."))
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = if (hasFirst) 0.dp else 12.dp, bottom = 96.dp)) {
-        if (hasFirst) item(key = "date") { DateHeader(ui) }
+    // In a wide window, what is not for now is behind a button for each thing, all in one line.
+    val hasButtons = isWide
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        item(key = "date") { DateHeader(ui) }
 
         val task = pending[Group.TASK]?.firstOrNull()?.action
-        if (!hasFirst) Unit
-        else if (task != null) {
+        if (task != null) {
             item(key = "task") { GroupHeader(store.titleOf(Group.TASK), null) }
             rows(Group.TASK, goesOn = !task.isRoutine)
             if (!task.isRoutine) item(key = "advance") {
@@ -115,7 +115,7 @@ fun TodayScreen(ui: Ui) {
             taskToChoose(store) { isChoosingTask = true }
         }
 
-        if (hasFirst && (if (hasRest) pending else pending - Group.WIDE).isEmpty()) {
+        if (pending.isEmpty()) {
             val isNew = store.data.actions.isEmpty()
             item(key = "nothing") {
                 Empty(
@@ -126,11 +126,21 @@ fun TodayScreen(ui: Ui) {
         }
 
         for (group in listOf(Group.ESSENTIAL, Group.IMPORTANT, Group.IMPROVEMENT, Group.WIDE)) {
+            // They stay in their place whatever is opened with them, which is seen below.
+            if (hasButtons && group == Group.IMPROVEMENT) item(key = "buttons") {
+                GroupButtons(
+                    store,
+                    ASIDE.map { Triple(it.name, store.titleOf(it), pending[it].orEmpty().size) } + listOf(
+                        Triple(PAUSED, pausedText(), today.paused.size), Triple(AVOID, avoidText(), today.avoid.size), Triple(DONE, doneText(), today.countDone()),
+                    ),
+                )
+            }
             val left = pending[group].orEmpty()
             val finished = done[group].orEmpty().count { d -> left.none { it.action.id == d.action.id } }
-            if (left.isEmpty() || !(if (group == Group.WIDE) hasRest else hasFirst)) continue
+            if (left.isEmpty()) continue
             val closable = group != Group.ESSENTIAL
             val isOpen = !closable || group.name in open
+            if (hasButtons && !isOpen && group in ASIDE) continue
             item(key = group.name) {
                 GroupHeader(
                     store.titleOf(group), t("$finished de ${left.size + finished}", "$finished of ${left.size + finished}"), isOpen,
@@ -140,10 +150,9 @@ fun TodayScreen(ui: Ui) {
             if (isOpen) rows(group)
         }
 
-        if (!hasRest) return@LazyColumn
-        paused(ui, today.paused, closedPaused, { closedPaused = if (it in closedPaused) closedPaused - it else closedPaused + it }) { pausedOptions = it }
-        avoided(ui, today.avoid)
-        finished(ui, today)
+        paused(ui, hasButtons, today.paused, closedPaused, { closedPaused = if (it in closedPaused) closedPaused - it else closedPaused + it }) { pausedOptions = it }
+        avoided(ui, hasButtons, today.avoid)
+        finished(ui, hasButtons, today)
     }
 
     isAskingRoutine?.let { action ->
@@ -159,6 +168,32 @@ fun TodayScreen(ui: Ui) {
         val first = store.data.candidates(store.plan(startOf(Period.WEEK, day))).mapTo(HashSet()) { it.id }
         TaskOfTheDayDialog(ui, possible.sortedBy { it.id !in first }, pausedToChoose(store, today)) { isChoosingTask = false }
     }
+}
+
+/** What has a button in a wide window while it is closed, besides what is paused, to avoid and done. */
+private val ASIDE = listOf(Group.IMPROVEMENT, Group.WIDE)
+
+private fun avoidText() = t("Evitar", "Avoid")
+
+private fun doneText() = t("Hechas", "Done")
+
+private fun Today.countDone() = advanced.size + done.count { d -> pending.none { it.action.id == d.action.id } }
+
+/** Opens and closes the groups that have something, each with its name, its title and how much it has. */
+@Composable
+private fun GroupButtons(store: AppStore, groups: List<Triple<String, String, Int>>) =
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((name, title, count) in groups) if (count > 0) FilterChip(name in store.openGroups, { store.toggleGroup(name) }, { Text("$title $count") }, shape = CircleShape)
+    }
+
+private fun placeOf(store: AppStore, action: Action) = store.data.place(action.place)?.let(::nameOfPlace)
+
+private fun AppStore.atRight(p: Pending, day: LocalDate): AtRight {
+    val (time, minutes) = p.action.time?.let(::shortTime) to p.action.minutes?.let(::duration)
+    return AtRight(
+        listOfNotNull(noteOf(p, day, withDuration = false, withTime = false), minutes.takeIf { time != null }, placeOf(this, p.action)).joinToString(" · ").ifEmpty { null },
+        time ?: minutes,
+    )
 }
 
 /** What a rest pauses can be chosen as the task of the day, but it is not offered. */
@@ -187,10 +222,11 @@ internal fun pausedText() = t("En pausa", "Paused")
 internal fun pausedHelp() = t("Si haces algo, márcalo y cuenta. Lo demás no cuenta como fallo.", "If you do something, mark it and it counts. The rest does not count as missed.")
 
 /** What a rest has left out, for whoever does something of it all the same. Each thing is in the same group as without the rest. */
-private fun LazyListScope.paused(ui: Ui, paused: List<Pending>, closed: List<String>, onToggle: (String) -> Unit, onHold: (Pending) -> Unit) {
+private fun LazyListScope.paused(ui: Ui, isClosedAside: Boolean, paused: List<Pending>, closed: List<String>, onToggle: (String) -> Unit, onHold: (Pending) -> Unit) {
     if (paused.isEmpty()) return
     val store = ui.store
     val isOpen = PAUSED in store.openGroups
+    if (isClosedAside && !isOpen) return
     item(key = PAUSED) { GroupHeader(pausedText(), "${paused.size}", isOpen) { store.toggleGroup(PAUSED) } }
     if (!isOpen) return
     item(key = "paused-help") { Hint(pausedHelp()) }
@@ -202,17 +238,21 @@ private fun LazyListScope.paused(ui: Ui, paused: List<Pending>, closed: List<Str
         if (isGroupOpen) items(left.size, key = { "$PAUSED-${group.name}-${left[it].action.id}" }) { i ->
             val p = left[i]
             InBlock(i == 0, i == left.lastIndex) {
-                ActionRow(titleOf(p.action, p.variant), noteOf(p, store.shownDay), false, { ui.touch(p) }, { onHold(p) })
+                ActionRow(
+                    titleOf(p.action, p.variant), noteOf(p, store.shownDay), false, { ui.touch(p) }, { onHold(p) },
+                    atRight = store.atRight(p, store.shownDay), opening = ui.opening(p.action.id),
+                )
             }
         }
     }
 }
 
-private fun LazyListScope.avoided(ui: Ui, avoided: List<Avoided>) {
+private fun LazyListScope.avoided(ui: Ui, isClosedAside: Boolean, avoided: List<Avoided>) {
     if (avoided.isEmpty()) return
     val store = ui.store
     val isOpen = AVOID in store.openGroups
-    item(key = AVOID) { GroupHeader(t("Evitar", "Avoid"), "${avoided.size}", isOpen) { store.toggleGroup(AVOID) } }
+    if (isClosedAside && !isOpen) return
+    item(key = AVOID) { GroupHeader(avoidText(), "${avoided.size}", isOpen) { store.toggleGroup(AVOID) } }
     if (isOpen) {
         items(avoided.size, key = { "avoid-${avoided[it].action.id}" }) { i ->
             val a = avoided[i]
@@ -225,19 +265,19 @@ private fun LazyListScope.avoided(ui: Ui, avoided: List<Avoided>) {
     }
 }
 
-private fun LazyListScope.finished(ui: Ui, today: Today) {
+private fun LazyListScope.finished(ui: Ui, isClosedAside: Boolean, today: Today) {
     val store = ui.store
     val day = store.shownDay
     val isOpen = DONE in store.openGroups
     val finished = today.done.filter { d -> today.pending.none { it.action.id == d.action.id } }
-    val count = finished.size + today.advanced.size
-    if (count > 0) {
-        item(key = DONE) { GroupHeader(t("Hechas", "Done"), "$count", isOpen) { store.toggleGroup(DONE) } }
+    val count = today.countDone()
+    if (count > 0 && (isOpen || !isClosedAside)) {
+        item(key = DONE) { GroupHeader(doneText(), "$count", isOpen) { store.toggleGroup(DONE) } }
         if (isOpen) {
             items(today.advanced.size, key = { "advanced-${today.advanced[it].id}" }) { i ->
                 val a = today.advanced[i]
                 InBlock(i == 0, i == count - 1) {
-                    ActionRow(a.name, hasAdvancedText(), true, { store.takeBackAdvance(a) }, { ui.nav.open(Route.EditAction(a.id)) })
+                    ActionRow(a.name, hasAdvancedText(), true, { store.takeBackAdvance(a) }, { ui.nav.open(Route.EditAction(a.id)) }, opening = ui.opening(a.id))
                 }
             }
             items(finished.size, key = { "done-${finished[it].action.id}" }) { i ->
@@ -256,6 +296,8 @@ private fun LazyListScope.finished(ui: Ui, today: Today) {
                         { ui.nav.open(Route.EditAction(d.action.id)) },
                         clickLabel = if (asks) t("Cambiar lo anotado", "Change what was noted") else t("Deshacer", "Undo"),
                         beginning = note,
+                        atRight = AtRight(notedValues(d.action, d.measures) ?: placeOf(store, d.action), store.markedAt(d, day)?.let(::shortTime)).takeUnless { asks && note == null && notedValues(d.action, d.measures) == null },
+                        opening = ui.opening(d.action.id),
                     )
                 }
             }
@@ -303,11 +345,11 @@ internal const val MANY_TASKS = 40
 
 fun titleOf(action: Action, variant: String?) = if (variant == null) action.name else "${action.name} · $variant"
 
-internal fun noteOf(p: Pending, day: LocalDate, withDuration: Boolean = true): String? {
+internal fun noteOf(p: Pending, day: LocalDate, withDuration: Boolean = true, withTime: Boolean = true): String? {
     val times = p.occasion?.times ?: 1
     val steps = p.action.steps.values
     return listOfNotNull(
-        p.action.time?.let(::shortTime),
+        p.action.time?.takeIf { withTime }?.let(::shortTime),
         (p.occasion?.start ?: p.action.due)?.takeIf { p.late }?.let { since(it, day) },
         t("último día", "last day").takeIf { p.lastChance },
         t("${p.doneTimes} de $times veces", "${p.doneTimes} of $times times").takeIf { times > 1 },

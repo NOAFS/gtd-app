@@ -127,7 +127,7 @@ fun NextScreen(ui: Ui) {
             if (isOpen) items(group.actions.size, key = { "$id-${group.actions[it].id}" }) { i ->
                 val action = group.actions[i]
                 InBlock(i == 0, i == group.actions.lastIndex) {
-                    ActionRow(action.name, noteOf(ui, action, without = group.id), false, { ui.touch(action) }, { options = action })
+                    ActionRow(action.name, noteOf(ui, action, without = group.id), false, { ui.touch(action) }, { options = action }, atRight = AtRight(noteOf(ui, action, group.id, withDuration = false), action.minutes?.let(::duration)), opening = ui.opening(action.id))
                 }
             }
         }
@@ -142,7 +142,7 @@ fun NextScreen(ui: Ui) {
                 if (isOpen) items(group.actions.size, key = { "$id-${group.actions[it].id}" }) { i ->
                     val action = group.actions[i]
                     InBlock(i == 0, i == group.actions.lastIndex) {
-                        ActionRow(action.name, noteOf(ui, action, without = group.id), false, { ui.touch(action) }, { pausedOptions = action })
+                        ActionRow(action.name, noteOf(ui, action, without = group.id), false, { ui.touch(action) }, { pausedOptions = action }, atRight = AtRight(noteOf(ui, action, group.id, withDuration = false), action.minutes?.let(::duration)), opening = ui.opening(action.id))
                     }
                 }
             }
@@ -207,9 +207,9 @@ fun Ui.touch(pending: Pending) {
 fun Ui.touch(action: Action) = touch(Pending(action, null))
 
 /** What the title of its group already says, the place or tag [without], is left out. */
-private fun noteOf(ui: Ui, action: Action, without: String): String? = listOfNotNull(
+private fun noteOf(ui: Ui, action: Action, without: String, withDuration: Boolean = true): String? = listOfNotNull(
     ui.store.data.place(action.place)?.takeIf { it.id != without }?.let(::nameOfPlace),
-    action.minutes?.let(::duration),
+    action.minutes?.takeIf { withDuration }?.let(::duration),
     action.due?.let { t("antes del ", "by ") + relativeDate(it, ui.store.today) },
     action.tags.keys.filter { it != without }.mapNotNull { id -> ui.store.data.tags[id]?.let { "#${it.name}" } }.joinToString(" ").ifEmpty { null },
 ).joinToString(" · ").ifEmpty { null }

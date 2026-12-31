@@ -3,14 +3,19 @@ package gtd.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,12 +50,16 @@ internal fun DateHeader(ui: Ui) {
                 verticalArrangement = Arrangement.Center,
             ) {
                 val date = longDate(day)
-                Text(
-                    if (isToday) nameOf(Tab.TODAY) else date.replaceFirstChar { it.uppercase() },
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                if (isToday) Text(date, style = MaterialTheme.typography.bodyMedium, color = quiet)
+                // In one line if it fits.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        if (isToday) nameOf(Tab.TODAY) else date.replaceFirstChar { it.uppercase() },
+                        Modifier.alignByBaseline().semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    if (isToday && isWide) Text(date, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge, color = quiet)
+                }
+                if (isToday && !isWide) Text(date, style = MaterialTheme.typography.bodyMedium, color = quiet)
             }
             DayArrow(t("Día anterior", "Previous day"), { store.show(day.minus(1, DateTimeUnit.DAY)) }, { isDayAsked = true }) { BackIcon() }
             DayArrow(
@@ -63,8 +72,10 @@ internal fun DateHeader(ui: Ui) {
         if (isRestAsked) RestDialog(ui) { isRestAsked = false }
         store.resting?.let { now ->
             val until = now.back?.let { t(" hasta el ", " until ") + longDate(it) }.orEmpty()
+            val what = store.describe(now.choice) + until + now.reason.let { if (it.isEmpty()) "" else " · $it" }
+            if (isWide) return@let RestPill(what, { isRestAsked = true }) { store.endRest() }
             Text(
-                store.describe(now.choice) + until + now.reason.let { if (it.isEmpty()) "" else " · $it" },
+                what,
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
@@ -89,6 +100,24 @@ internal fun DateHeader(ui: Ui) {
         ui.platform.calendar?.takeIf { store.showsAppointments }?.let { AppointmentsLine(ui, it) }
         ui.platform.sync?.let { syncWarning(it.view, store.db.now()) }?.let { Warning(it) { ui.nav.open(Route.Sync) } }
         ui.platform.copies?.let { copiesWarning(it.view) }?.let { Warning(it) { ui.nav.open(Route.Copies) } }
+    }
+}
+
+/** The present rest in one line. Touching what it says changes it. */
+@Composable
+private fun RestPill(text: String, onChange: () -> Unit, onEnd: () -> Unit) = Surface(
+    Modifier.padding(horizontal = 20.dp, vertical = 4.dp), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f, fill = false).clickable(role = Role.Button, onClickLabel = t("Cambiar el descanso", "Change the rest"), onClick = onChange)
+                .heightIn(min = 40.dp).padding(start = 14.dp, end = 4.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(18.dp)) { RestIcon() }
+            Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(onEnd) { Text(t("Volver ya", "Come back now")) }
     }
 }
 

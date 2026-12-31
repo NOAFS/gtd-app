@@ -254,7 +254,7 @@ fun CalendarScreen(ui: Ui) = BoxWithConstraints(Modifier.fillMaxSize()) {
 internal fun CalendarDays(ui: Ui) {
     val shown = shownIn(ui)
     val list = rememberSaveable(shown.day, saver = LazyListState.Saver) { LazyListState() }
-    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 4.dp, bottom = 32.dp)) { days(ui, shown, ui.store.today) }
+    LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = 12.dp, bottom = 32.dp)) { days(ui, shown, ui.store.today) }
 }
 
 private fun LazyListScope.days(ui: Ui, shown: Shown, today: LocalDate) {
@@ -421,7 +421,7 @@ private fun DayHeader(date: LocalDate, today: LocalDate, onClick: () -> Unit) = 
 
 @Composable
 private fun EntryRow(entry: Entry, onClick: () -> Unit) = Row(
-    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+    Modifier.fillMaxWidth().underlined().clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(horizontal = if (isWide) 20.dp else 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Box(Modifier.width(26.dp).semantics { contentDescription = if (entry.action != null) t("Tarea", "Task") else t("Cita", "Appointment") }) { Mark(entry.action != null, 10.dp) }

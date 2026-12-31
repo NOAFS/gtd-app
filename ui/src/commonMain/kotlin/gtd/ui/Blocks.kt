@@ -50,22 +50,23 @@ private fun DrawScope.block(fill: Color, line: Color, top: Float, height: Float)
     drawRoundRect(line, Offset(half, top + half), Size(size.width - 2 * half, height - 2 * half), radius, style = Stroke(2 * half))
 }
 
-/** A column in which what follows each title is seen together, in a block of its own. */
+/** A column in which what follows each title is seen together, in a block of its own. In a wide window, only below its title. */
 @Composable
 fun Blocks(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val isFlat = isWide
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     val line = MaterialTheme.colorScheme.outlineVariant
     // Written while placing and read while drawing, which comes after.
     val blocks = remember { ArrayList<IntRange>() }
     Layout(
         content,
-        modifier.drawBehind {
+        if (isFlat) modifier else modifier.drawBehind {
             val margin = MARGIN.toPx()
             inset(margin, 0f) { for (b in blocks) block(fill, line, b.first.toFloat(), (b.last - b.first).toFloat()) }
         },
     ) { measurables, constraints ->
-        val margin = MARGIN.roundToPx()
-        val inside = INSIDE.roundToPx()
+        val margin = if (isFlat) 0 else MARGIN.roundToPx()
+        val inside = if (isFlat) 0 else INSIDE.roundToPx()
         val whole = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
         val narrow = whole.copy(maxWidth = (constraints.maxWidth - 2 * margin).coerceAtLeast(0))
         var isInside = false
@@ -108,6 +109,7 @@ val NO_TITLE_BETWEEN = 20.dp
 /** The same for one row of a long list, which only knows whether it is the first or the last of its block. */
 @Composable
 fun InBlock(isFirst: Boolean, isLast: Boolean, below: Dp = INSIDE, content: @Composable () -> Unit) {
+    if (isWide) return Box(Modifier.fillMaxWidth()) { content() }
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     val line = MaterialTheme.colorScheme.outlineVariant
     val top = if (isFirst) RADIUS else 0.dp

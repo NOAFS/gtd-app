@@ -313,7 +313,10 @@ private fun ActionsOf(ui: Ui, place: String?) {
 
     GroupHeader(t("Acciones", "Actions"), "${open.size}")
     for (action in open) {
-        ActionRow(action.name, noteInPlace(ui, action), false, { ui.touch(action) }, { ui.nav.open(Route.EditAction(action.id)) })
+        ActionRow(
+            action.name, noteInPlace(ui, action), false, { ui.touch(action) }, { ui.nav.open(Route.EditAction(action.id)) },
+            atRight = AtRight(noteInPlace(ui, action, withDuration = false), action.minutes?.let(::duration)), opening = ui.opening(action.id),
+        )
     }
     AddField(t("Añadir una acción", "Add an action")) { store.save(store.newAction(it, place)) }
     if (routines.isNotEmpty()) GroupHeader(t("Rutinas", "Routines"), "${routines.size}")
@@ -322,17 +325,17 @@ private fun ActionsOf(ui: Ui, place: String?) {
     }
     if (done.isNotEmpty()) {
         GroupHeader(t("Hechas", "Done"), "${done.size}", showDone) { showDone = !showDone }
-        if (showDone) for (action in done) ActionRow(action.name, null, true, { store.reopen(action) }, { ui.nav.open(Route.EditAction(action.id)) })
+        if (showDone) for (action in done) ActionRow(action.name, null, true, { store.reopen(action) }, { ui.nav.open(Route.EditAction(action.id)) }, opening = ui.opening(action.id))
     }
 }
 
-internal fun noteInPlace(ui: Ui, action: Action): String? {
+internal fun noteInPlace(ui: Ui, action: Action, withDuration: Boolean = true): String? {
     val status = action.statusAt(ui.store.today)
     return listOfNotNull(
         nameOf(status).takeIf { status != Status.ACTIVE },
         action.waitingFor.takeIf { status == Status.WAITING && it.isNotBlank() },
         (action.routineFor(ui.store.today) ?: action.routine.values.firstOrNull())?.let(::describe),
         action.due?.let { relativeDate(it, ui.store.today) },
-        action.minutes?.let(::duration),
+        action.minutes?.takeIf { withDuration }?.let(::duration),
     ).joinToString(" · ").ifEmpty { null }
 }

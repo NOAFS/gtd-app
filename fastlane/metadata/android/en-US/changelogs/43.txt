@@ -1,4 +1,4 @@
-• On a computer or a tablet, the menu is always in sight and what you open is seen beside the list. The calendar shows what each day has.
+• On a computer or a tablet, the menu is always in sight. Touching a task opens it beside the list; its circle marks it as done.
 • Everything can be made smaller or bigger: Settings, Look and language. On a computer, also Ctrl with +, - and 0.
 • With a mouse, the right button shows the options of a task.
 • On Linux: it fills its window with a tiling desktop, opens in half the time if you install it with instalar.sh, and uses a keyring that you add later.

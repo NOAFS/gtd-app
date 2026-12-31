@@ -4,7 +4,7 @@
 
 La misma app en una ventana. Se une a tu carpeta cifrada como un aparato más, así que necesita la [sincronización](Sincronizacion). De momento no está entre las versiones publicadas: se [construye desde el código](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md) (en inglés).
 
-Si la ventana es ancha, el menú está siempre a la izquierda y lo que abres se ve al lado de la lista, sin salir de ella. En una tableta pasa lo mismo.
+Si la ventana es ancha, el menú está siempre a la izquierda y al tocar una tarea se abre al lado de la lista, sin salir de ella. Para marcarla como hecha, toca su círculo. En una tableta pasa lo mismo.
 Con el botón derecho del ratón salen las opciones de una tarea.
 
 Tus datos se guardan cifrados en el ordenador, y puedes pedir además una [contraseña al abrir](Datos-y-copias#contraseña-o-pin-al-abrir).

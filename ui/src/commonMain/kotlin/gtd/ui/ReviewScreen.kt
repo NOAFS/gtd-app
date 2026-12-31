@@ -88,8 +88,7 @@ fun ReviewScreen(ui: Ui) {
             Outcomes(ui, wide, canAdd = false)
         }
         NewBlock()
-        // In a wide window they are at the right already.
-        if (LocalLayout.current != Layout.TWO) OptionRow(t("Estadísticas", "Statistics")) { ui.nav.open(Route.Stats) }
+        OptionRow(t("Estadísticas", "Statistics")) { ui.nav.open(Route.Stats) }
         if (store.data.settings.attributes) OptionRow(t("Atributos", "Attributes")) { ui.nav.open(Route.Attributes) }
         if (store.data.settings.coins) OptionRow(t("Recompensas", "Rewards")) { ui.nav.open(Route.Prizes) }
         val learned = store.plan(if (review.isDone) review.closingWeek else review.closingWeek.minusWeek()).learned
