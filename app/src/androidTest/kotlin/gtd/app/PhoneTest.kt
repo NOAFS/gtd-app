@@ -262,7 +262,8 @@ class PhoneTest {
             for (percent in listOf(150, 70)) {
                 compose.onNodeWithText("Look and language (Idioma)").performClick()
                 compose.onNodeWithText("$percent%").performScrollTo().performClick()
-                waitFor(20) { density() == usual * percent / 100 }
+                // The screen only goes on while the test waits for it.
+                compose.waitUntil(20_000) { density() == usual * percent / 100 }
                 compose.runOnIdle { Language.isSpanish = false }
                 // The same screen is still there.
                 compose.onNodeWithText("$percent%").assertExists()
@@ -274,7 +275,7 @@ class PhoneTest {
         } finally {
             onMain { app.zoom.choose(100) }
         }
-        waitFor(20) { density() == usual }
+        compose.waitUntil(20_000) { density() == usual }
     }
 
     @Test fun theLanguageCanBeChosen() = open().use {
