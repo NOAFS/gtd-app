@@ -9,7 +9,6 @@ import android.os.Build.VERSION_CODES.TIRAMISU
 import android.os.Bundle
 import android.util.Log
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -41,17 +40,12 @@ import gtd.ui.follow
 import gtd.ui.isDark
 import gtd.ui.t
 
-class AppActivity : ComponentActivity() {
+class AppActivity : AppScreen() {
     private val app get() = application as GtdApplication
     private val nav = Navigator()
 
     /** What another app has shared, until the data are ready to receive it. */
     private var shared by mutableStateOf<String?>(null)
-
-    override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        AppLanguage.override(base)?.let(::applyOverrideConfiguration)
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -80,6 +74,8 @@ class AppActivity : ComponentActivity() {
                 val atFirst = remember { language }
                 LaunchedEffect(language) { if (language != atFirst) recreate() }
             }
+            val zoom = app.zoom.percent
+            LaunchedEffect(zoom) { follow(zoom) }
             AppTheme(look, app.opened?.getOrNull()?.store?.accent ?: Accent.TERRACOTTA) {
                 when (val opened = app.opened) {
                     null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}

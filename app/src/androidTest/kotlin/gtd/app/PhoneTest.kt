@@ -28,6 +28,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -235,6 +236,45 @@ class PhoneTest {
         compose.onNodeWithText("Undo").performClick()
         assertEquals(listOf(null, null), places())
         compose.runOnIdle { assertTrue(store.data.areas.isEmpty()) }
+    }
+
+    @Test fun theSizeCanBeChosen() = open().use {
+        val usual = context.resources.configuration.densityDpi
+        fun density(): Int {
+            var density = 0
+            it.onActivity { activity -> density = activity.resources.configuration.densityDpi }
+            return density
+        }
+        /** That of the button of a dialog, which Android draws apart from the screen. */
+        fun dialog(): Int {
+            compose.onNodeWithText("Planning").performClick()
+            compose.onAllNodesWithText("Essential").onFirst().performScrollTo().performClick()
+            compose.waitForIdle()
+            val height = compose.onNodeWithText("OK").fetchSemanticsNode().size.height
+            compose.onNodeWithText("Cancel").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
+            return height
+        }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        val before = dialog()
+        try {
+            for (percent in listOf(150, 70)) {
+                compose.onNodeWithText("Look and language (Idioma)").performClick()
+                compose.onNodeWithText("$percent%").performScrollTo().performClick()
+                waitFor(20) { density() == usual * percent / 100 }
+                compose.runOnIdle { Language.isSpanish = false }
+                // The same screen is still there.
+                compose.onNodeWithText("$percent%").assertExists()
+                compose.onNodeWithContentDescription("Back").performClick()
+                assertEquals(before * percent / 100f, dialog().toFloat(), 4f)
+            }
+            it.recreate()
+            assertEquals(usual * 70 / 100, density())
+        } finally {
+            onMain { app.zoom.choose(100) }
+        }
+        waitFor(20) { density() == usual }
     }
 
     @Test fun theLanguageCanBeChosen() = open().use {

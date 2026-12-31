@@ -20,6 +20,7 @@ Se pone al día cinco segundos después de cada cambio. Esto viene encendido, y 
 | Ctrl+Intro | Guardar lo apuntado |
 | Ctrl+F | Buscar |
 | Ctrl+1 a Ctrl+4 | Cambiar de pestaña |
+| Ctrl+más, Ctrl+menos, Ctrl+0 | Más grande, más pequeño, tamaño normal |
 | Esc | Volver atrás |
 
 ## Tareas en Nextcloud

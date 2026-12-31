@@ -30,6 +30,7 @@ import gtd.ui.Reminders
 import gtd.ui.SyncControl
 import gtd.ui.TasksControl
 import gtd.ui.WidgetControl
+import gtd.ui.ZoomControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +44,7 @@ class AndroidPlatform(
     override val game: GameControl,
     override val reminders: Reminders,
     override val language: LanguageControl,
+    override val zoom: ZoomControl,
     override val widgets: WidgetControl,
     override val lock: AndroidLock,
 ) : Platform {

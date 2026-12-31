@@ -20,6 +20,7 @@ It is up to date five seconds after each change. These come turned on, and are t
 | Ctrl+Enter | Save what was noted |
 | Ctrl+F | Search |
 | Ctrl+1 to Ctrl+4 | Change tab |
+| Ctrl+plus, Ctrl+minus, Ctrl+0 | Bigger, smaller, usual size |
 | Esc | Go back |
 
 ## Tasks in Nextcloud

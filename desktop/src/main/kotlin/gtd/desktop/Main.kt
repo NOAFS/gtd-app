@@ -58,6 +58,9 @@ import gtd.ui.Readable
 import gtd.ui.Route
 import gtd.ui.StartLock
 import gtd.ui.Tab
+import gtd.ui.ZoomControl
+import gtd.ui.Zoomed
+import gtd.ui.step
 import gtd.ui.t
 import java.awt.Frame
 import java.awt.GraphicsEnvironment
@@ -81,6 +84,7 @@ fun main(arguments: Array<String>) {
     val turn = Turn.take(home, arguments.joinToString(" ")) ?: return
     if (System.getenv("URDIMBRE_HOME") == null) writeLogIn(home.file("log.txt"))
     val language = DesktopLanguage(home)
+    val zoom = DesktopZoom(home)
     val updates = Updates(home)
     Language.isOnComputer = true
     home.file(Turn.SHOW).delete()
@@ -186,7 +190,7 @@ fun main(arguments: Array<String>) {
             visible = !isClosing,
             title = "Urdimbre",
             icon = remember { BitmapPainter(Image.makeFromEncoded(resourceBytes("icon.png")).toComposeImageBitmap()) },
-            onKeyEvent = { shortcut(it, nav) },
+            onKeyEvent = { shortcut(it, nav, zoom) },
         ) {
             LaunchedEffect(Unit) {
                 frame = window
@@ -202,18 +206,18 @@ fun main(arguments: Array<String>) {
                     override fun windowLostFocus(e: WindowEvent?) = Unit
                 })
             }
-            AppTheme(program?.getOrNull()?.store?.look ?: Look.SYSTEM) {
+            AppTheme(program?.getOrNull()?.store?.look ?: Look.SYSTEM) { Zoomed(zoom.percent) {
                 val focus = LocalFocusManager.current
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onPreviewKeyEvent { goOn(it, focus) }) {
                     val open = program
                     val question = asks
                     val scope = rememberCoroutineScope()
-                    if (open != null) open.fold({ Ready(it, remember(it) { DesktopLock(door, it.key) { password -> renew(it, password) } }, nav, language, updates) { frame } }, { Failed(it) })
+                    if (open != null) open.fold({ Ready(it, remember(it) { DesktopLock(door, it.key) { password -> renew(it, password) } }, nav, language, zoom, updates) { frame } }, { Failed(it) })
                     else if (question != null) Readable { Door(question, door, home, { program = withContext(Dispatchers.IO) { opened(it) } }) { scope.launch { start() } } }
                     else Opening()
                     isRenewed?.takeIf { open != null }?.let { yes -> Renewed(yes) { isRenewed = null } }
                 }
-            }
+            } }
         }
     }
     turn.end()
@@ -254,11 +258,14 @@ private fun goOn(event: KeyEvent, focus: FocusManager): Boolean {
 }
 
 /** What nothing on the screen has used. */
-private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
+private fun shortcut(event: KeyEvent, nav: Navigator, zoom: ZoomControl): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     when {
         event.key == Key.Escape || event.isAltPressed && event.key == Key.DirectionLeft -> if (nav.canGoBack) nav.back() else return false
         !event.isCtrlPressed || event.isAltPressed -> return false
+        event.key == Key.Plus || event.key == Key.Equals || event.key == Key.NumPadAdd -> zoom.step(bigger = true)
+        event.key == Key.Minus || event.key == Key.NumPadSubtract -> zoom.step(bigger = false)
+        event.key == Key.Zero || event.key == Key.NumPad0 -> zoom.choose(ZoomControl.USUAL)
         event.key == Key.N -> nav.open(Route.Capture())
         event.key == Key.F -> nav.open(Route.Search)
         event.key == Key.One -> nav.open(Tab.TODAY)
@@ -271,12 +278,12 @@ private fun shortcut(event: KeyEvent, nav: Navigator): Boolean {
 }
 
 @Composable
-private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: DesktopLanguage, updates: Updates, frame: () -> Frame?) {
+private fun Ready(program: Program, lock: StartLock, nav: Navigator, language: DesktopLanguage, zoom: ZoomControl, updates: Updates, frame: () -> Frame?) {
     var address by remember { mutableStateOf<String?>(null) }
     val browser = remember { Browser { address = it } }
     val platform = remember(program) {
         val sync = ServerSync(program.sync, program.tasks, program.connection)
-        DesktopPlatform(sync, program.tasks, program.outside, NextcloudCalendar(program.calendars, browser::openUri), program.reminders, language, updates, lock, frame)
+        DesktopPlatform(sync, program.tasks, program.outside, NextcloudCalendar(program.calendars, browser::openUri), program.reminders, language, zoom, updates, lock, frame)
     }
     program.reminders.noting?.let { NotingInWidget(it) { program.reminders.noting = null } }
     LaunchedEffect(updates.isOn) {

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +21,7 @@ import gtd.ui.notingInWidget
 import kotlinx.datetime.LocalDate
 
 /** What an action asks for when it is touched in the widget, or when its reminder is touched, over what there was. Leaving it does nothing. */
-class NotingActivity : ComponentActivity() {
+class NotingActivity : AppScreen() {
     /** The action, and the day of its reminder or null if it comes from the widget. */
     private var asked by mutableStateOf<Pair<String?, LocalDate?>>(null to null)
 
@@ -30,11 +29,6 @@ class NotingActivity : ComponentActivity() {
 
     private fun read(intent: Intent) {
         asked = intent.getStringExtra(ACTION) to intent.getStringExtra(DAY)?.let(LocalDate::parse)
-    }
-
-    override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base)
-        AppLanguage.override(base)?.let(::applyOverrideConfiguration)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

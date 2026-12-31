@@ -14,6 +14,7 @@ import gtd.sync.WebDavFolder
 import gtd.ui.capture
 import gtd.ui.clarify
 import gtd.ui.inbox
+import gtd.ui.step
 import gtd.ui.Clarified
 import java.io.File
 import java.nio.file.Files
@@ -425,6 +426,22 @@ class DesktopTest {
         control.cancelConnecting()
         computer.close()
         phone.close()
+    }
+
+    @Test
+    fun `the size is kept on this computer`() {
+        val home = home("a")
+        val zoom = DesktopZoom(home)
+        assertEquals(100, zoom.percent)
+        repeat(9) { zoom.step(bigger = true) }
+        assertEquals(150, zoom.percent)
+        assertEquals(150, DesktopZoom(home).percent)
+        repeat(9) { zoom.step(bigger = false) }
+        assertEquals(70, DesktopZoom(home).percent)
+        for (wrong in listOf("", "0", "9999", "big")) {
+            home.write("zoom", wrong.encodeToByteArray())
+            assertEquals(100, DesktopZoom(home).percent, wrong)
+        }
     }
 
     @Test

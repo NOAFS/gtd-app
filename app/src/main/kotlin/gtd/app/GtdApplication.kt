@@ -67,6 +67,7 @@ class GtdApplication : Application(), SyncHost {
     var hasToldAboutRecovery = false
 
     val language = AppLanguage(this, ::updateWidget)
+    val zoom by lazy { AppZoom(this) }
 
     val lock by lazy { AndroidLock(this) }
 
@@ -140,7 +141,7 @@ class GtdApplication : Application(), SyncHost {
         )
         // An alarm is lost if the system stops the app by force.
         reminders.deliver()
-        return Opened(store, sync, tasks, days, outside, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, outside, game, reminders, language, widgets, lock), reminders, files.recoveredFrom)
+        return Opened(store, sync, tasks, days, outside, game, AndroidPlatform(this, ServerSync(this, sync, tasks, days, Connection(KeystoreSecrets(this, "connecting"))), tasks, days, outside, game, reminders, language, zoom, widgets, lock), reminders, files.recoveredFrom)
     }
 
     /** Waits for the data. Not for the main thread. */
