@@ -155,9 +155,9 @@ fun App(store: AppStore, nav: Navigator, platform: Platform = Platform.None) {
         val calendar = platform.calendar
         if (canAsk && store.offersAppointments && calendar != null) OfferAppointments(ui, calendar) else OfferReminders(ui)
     }
-    val layout = layoutNow()
-    // At the start there is nothing yet to choose from in the menu.
-    val hasPanel = layout != Layout.NARROW && !isStarting
+    // At the start there is nothing yet to choose from in the menu, nor to put beside anything.
+    val layout = if (store.hasStarted) layoutNow() else Layout.NARROW
+    val hasPanel = layout != Layout.NARROW
     CompositionLocalProvider(LocalLayout provides layout) {
         WithSideMenu(ui, hasPanel) {
             Scaffold(

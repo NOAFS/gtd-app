@@ -227,5 +227,8 @@ class WideTest : PhoneTest() {
     @Test fun atTheStartThereIsNoMenuYet() = computer {
         onNodeWithText("Ajustes").assertDoesNotExist()
         shot("wide-start")
+        runOnIdle { nav.open(Route.Capture()) }
+        waitForIdle()
+        onNodeWithText("Ajustes").assertDoesNotExist()
     }
 }
