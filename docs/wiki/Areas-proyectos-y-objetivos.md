@@ -12,8 +12,8 @@
 Un área puede tener otras dentro, y una frase que dice hacia dónde quieres que vaya. Nada te obliga a usarlo todo: una acción puede
 no tener sitio.
 
-Para ver de una vez todo lo que tienes, abre **Áreas** y elige **Ver en árbol** en su menú. Cada cosa está debajo de donde va, y un color y una
-forma dicen si es un área, un objetivo, un proyecto, una rutina o una acción. Toca un nombre para abrirlo, la flecha para plegarlo y un tipo
+Para ver de una vez todo lo que tienes, abre **Áreas** y elige **Ver en árbol** en su menú. Cada cosa está debajo de donde va, y un color y un
+dibujo dicen si es un área, un objetivo, un proyecto, una rutina o una acción. Toca un nombre para abrirlo, la flecha para plegarlo y un tipo
 de la leyenda para ocultarlo. El menú del árbol quita las líneas.
 
 Al borrar un área con algo dentro, la app te dice cuánto hay y cuáles son, y te pregunta: moverlo a otra área, dejarlo sin sitio o borrarlo

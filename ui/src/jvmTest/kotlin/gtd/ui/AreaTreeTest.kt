@@ -117,6 +117,11 @@ class AreaTreeTest : PhoneTest() {
             runOnIdle { nav.open(Route.AreaTree) }
             shot("tree-ink-low")
         }
+        phone(look = Look.DARK, size = Size(720f, 1500f)) {
+            store.changeLook(Look.DARK)
+            runOnIdle { nav.open(Route.AreaTree) }
+            shot("tree-dark-small")
+        }
         phone(size = Size(1580f, 830f), density = 1f) {
             store.changeLook(Look.LIGHT)
             runOnIdle { nav.open(Route.AreaTree) }

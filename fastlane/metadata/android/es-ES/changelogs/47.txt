@@ -1,0 +1,1 @@
+• El árbol de Áreas tiene iconos nuevos, cada uno sobre un fondo suave de su color: una carpeta para las áreas, una bandera para los objetivos, una lista para los proyectos y una flecha circular para las rutinas. Las acciones llevan solo un punto. Lo que no tiene sitio lleva una carpeta discontinua.

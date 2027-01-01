@@ -41,12 +41,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
@@ -56,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gtd.core.Area
 import gtd.core.Goal
@@ -69,14 +75,18 @@ import gtd.core.movableFrom
 import gtd.core.projectsIn
 import kotlinx.datetime.LocalDate
 
-/** What something in the tree is. Each has its colour and also its shape, for whoever does not tell the colours apart. */
-internal enum class Kind(val light: Color, val dark: Color) {
-    AREA(Color(0xFF2B6CB8), Color(0xFF8AB8F5)),
-    GOAL(Color(0xFF8048B8), Color(0xFFCBA2F2)),
-    PROJECT(Color(0xFFA86400), Color(0xFFF0B640)),
-    ROUTINE(Color(0xFF0B7F72), Color(0xFF5CCBBB)),
-    ACTION(Color(0xFFC9414F), Color(0xFFFF938A)),
+/** What something in the tree is. Each has its colour and also its [drawing], for whoever does not tell the colours apart. */
+internal enum class Kind(val light: Color, val dark: Color, val drawing: String) {
+    AREA(Color(0xFF2B6CB8), Color(0xFF8AB8F5), FOLDER),
+    GOAL(Color(0xFF8048B8), Color(0xFFCBA2F2), "M6 21V4.5h12l-3 4 3 4H6"),
+    PROJECT(Color(0xFFA86400), Color(0xFFF0B640), "M3.5 6.5 5 8l3-3M3.5 16.5 5 18l3-3M12 7h8.5M12 17h8.5"),
+    ROUTINE(Color(0xFF0B7F72), Color(0xFF5CCBBB), "M20 12a8 8 0 1 1-2.5-5.8M18 2.5v4h-4"),
+    /** Only a dot: there are many, and what matters in them is the name. */
+    ACTION(Color(0xFF85736D), Color(0xFFA08D86), ""),
 }
+
+/** On a grid of 24 by 24, as the other drawings. */
+private const val FOLDER = "M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
 
 private fun nameOf(kind: Kind) = when (kind) {
     Kind.AREA -> t("Área", "Area")
@@ -179,7 +189,7 @@ private fun foldable(one: Branch): List<String> = if (one.inside.isEmpty()) empt
 /** What each mark is. Touching one hides what is of that kind; the areas are what holds the rest. */
 @Composable
 private fun Legend(store: AppStore) = FlowRow(
-    Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     for (kind in Kind.entries) {
         if (kind == Kind.GOAL && !store.data.settings.goals) continue
@@ -187,9 +197,9 @@ private fun Legend(store: AppStore) = FlowRow(
         Row(
             Modifier.clip(RoundedCornerShape(8.dp)).then(if (kind == Kind.AREA) Modifier else Modifier.toggleable(isShown, role = Role.Checkbox) { store.toggleGroup(hidden(kind)) })
                 .heightIn(min = 44.dp).padding(horizontal = 4.dp).alpha(if (isShown) 1f else 0.5f),
-            Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+            Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
         ) {
-            Mark(store, kind, isNamed = false)
+            Mark(store, kind, 16.dp, isNamed = false)
             Text(
                 nameOf(kind), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textDecoration = if (isShown) null else TextDecoration.LineThrough,
@@ -205,12 +215,12 @@ private fun BranchRow(ui: Ui, line: TreeLine, hasLines: Boolean) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val edge = lerp(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.outline, 0.25f)
     // In a wide window there are no blocks.
-    val side = if (isWide) 20.dp else 14.dp
+    val side = if (isWide) 20.dp else 12.dp
     Row(
         Modifier.fillMaxWidth().padding(top = if (depth == 0 && isWide) 8.dp else 0.dp).then(if (!hasLines) Modifier else Modifier.drawBehind {
             val middle = size.height / 2
             val half = MARK.toPx() / 2
-            val gap = 4.dp.toPx()
+            val gap = 2.dp.toPx()
             val bend = 8.dp.toPx()
             val stroke = Stroke(1.5.dp.toPx())
             fun x(level: Int) = (side + STEP * level).toPx() + half
@@ -233,7 +243,7 @@ private fun BranchRow(ui: Ui, line: TreeLine, hasLines: Boolean) {
                 .heightIn(min = 36.dp).padding(start = side + STEP * depth, end = if (line.isFoldable) 0.dp else FOLD, top = 4.dp, bottom = 4.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            Mark(ui.store, one.kind)
+            Mark(ui.store, one.kind, MARK)
             Text(
                 one.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = if (depth == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
@@ -266,34 +276,34 @@ private fun routeOf(one: Branch) = when (one.kind) {
     Kind.ROUTINE, Kind.ACTION -> Route.EditAction(one.id)
 }
 
-/** The shape and colour of a [kind], with its name for whoever does not see it. */
+/** The drawing of a [kind] on its own colour, very soft, with its name for whoever does not see it. What has no place has a folder that is not there. */
 @Composable
-private fun Mark(store: AppStore, kind: Kind?, isNamed: Boolean = true) {
+private fun Mark(store: AppStore, kind: Kind?, size: Dp, isNamed: Boolean = true) {
+    val isInk = store.look == Look.INK
     val color = when {
-        kind == null -> MaterialTheme.colorScheme.outline
-        // Electronic ink has only the shapes.
-        store.look == Look.INK -> MaterialTheme.colorScheme.onSurface
+        // Electronic ink has only the drawings.
+        isInk -> MaterialTheme.colorScheme.onSurface
+        kind == null -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> if (store.look.isDark()) kind.dark else kind.light
     }
-    Canvas(Modifier.size(MARK).then(if (isNamed && kind != null) Modifier.semantics { contentDescription = nameOf(kind) } else Modifier)) {
-        val u = size.width / 14
-        fun shape(vararg points: Pair<Float, Float>) = drawPath(Path().apply {
-            points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * u, y * u) else lineTo(x * u, y * u) }
-            close()
-        }, color)
-        when (kind) {
-            null -> drawRoundRect(color, Offset(2 * u, 2 * u), Size(10 * u, 10 * u), CornerRadius(2 * u), Stroke(1.5f * u))
-            Kind.AREA -> drawRoundRect(color, Offset(1.5f * u, 1.5f * u), Size(11 * u, 11 * u), CornerRadius(2 * u))
-            Kind.GOAL -> shape(7f to 0.5f, 13.5f to 7f, 7f to 13.5f, 0.5f to 7f)
-            Kind.PROJECT -> shape(7f to 1f, 13.5f to 13f, 0.5f to 13f)
-            Kind.ROUTINE -> drawCircle(color, 5.5f * u)
-            Kind.ACTION -> drawRoundRect(color, Offset(0.5f * u, 4.5f * u), Size(13 * u, 5 * u), CornerRadius(2.5f * u))
+    val path = remember(kind) { PathParser().parsePathString(kind?.drawing ?: FOLDER).toPath() }
+    Canvas(Modifier.size(size).then(if (isNamed && kind != null) Modifier.semantics { contentDescription = nameOf(kind) } else Modifier)) {
+        val whole = this.size.width
+        if (kind == Kind.ACTION) return@Canvas drawCircle(color, whole * 0.1f)
+        if (!isInk) drawRoundRect(color.copy(alpha = 0.17f), cornerRadius = CornerRadius(whole / 3))
+        // Without the colour behind, the drawing can be larger.
+        val drawn = whole * if (isInk) 0.8f else 0.64f
+        translate((whole - drawn) / 2, (whole - drawn) / 2) {
+            scale(drawn / 24, Offset.Zero) {
+                val dashes = if (kind == null) PathEffect.dashPathEffect(floatArrayOf(3f, 4.4f)) else null
+                drawPath(path, color, style = Stroke(2.3f, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashes))
+            }
         }
     }
 }
 
-private val STEP = 20.dp
-private val MARK = 11.dp
+private val STEP = 25.dp
+private val MARK = 24.dp
 private val FOLD = 44.dp
 
 private const val LOOSE = "loose"
