@@ -7,7 +7,7 @@ cambiar cuando quieras. Si vienes de Todoist o ya tienes datos de Urdimbre, en e
 
 ## Cada día
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/today.png" alt="Hoy" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/hold.png" alt="Las opciones al mantener algo pulsado" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/today.png" alt="Hoy" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/hold.png" alt="Las opciones al mantener algo pulsado" width="260">
 
 **Hoy** enseña solo lo que toca, con lo esencial primero.
 
@@ -17,7 +17,7 @@ cambiar cuando quieras. Si vienes de Todoist o ya tienes datos de Urdimbre, en e
 
 ## Apunta lo que se te ocurra
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/capture.png" alt="Capturar" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/clarify.png" alt="Aclarar" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/capture.png" alt="Capturar" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/clarify.png" alt="Aclarar" width="260">
 
 Toca **+**, escribe y guarda. También puedes hacerlo desde el widget, manteniendo pulsado el icono de la app o compartiendo un
 texto desde otra app. Si ya tienes algo parecido, sale debajo.
@@ -38,6 +38,6 @@ El menú de arriba a la izquierda tiene tus **áreas**, el buscador, los descans
 verlo todo en su sitio, con proyectos y objetivos. La flecha pliega la lista, y cada área con otras dentro tiene la suya. El ojo
 deja elegir qué áreas se ven en el menú; las demás siguen en **Áreas**.
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/group.png" alt="Siguientes, agrupado por área" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/group.png" alt="Siguientes, agrupado por área" width="260">
 
 Sigue en [Acciones y rutinas](Acciones-y-rutinas).

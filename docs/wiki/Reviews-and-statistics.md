@@ -1,6 +1,6 @@
 > **English** · [Español](Revision-y-estadisticas)
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/review.png" alt="Review" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/stats.png" alt="Statistics" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/history.png" alt="History of a routine" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/review.png" alt="Review" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/stats.png" alt="Statistics" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/history.png" alt="History of a routine" width="260">
 
 ## The weekly review
 

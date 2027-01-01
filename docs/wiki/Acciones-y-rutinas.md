@@ -17,7 +17,7 @@ En su menú se puede dejar **a la espera** de alguien o para **algún día**.
 
 ## Cómo se repite
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/repeat.png" alt="Cómo se repite algo" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/spaced.png" alt="Repasos cada vez más separados" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/repeat.png" alt="Cómo se repite algo" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/spaced.png" alt="Repasos cada vez más separados" width="260">
 
 | Forma | Ejemplo |
 | --- | --- |
@@ -45,7 +45,7 @@ Si cambias cómo se repite algo, vale desde ese día. Lo anterior se queda como 
 
 ## Anotar cómo ha ido
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/measure.png" alt="Anotar la energía al completar algo" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/measure.png" alt="Anotar la energía al completar algo" width="260">
 
 En **Qué anotar al hacerla**, añade todo lo que quieras y elige cómo se anota cada cosa:
 
@@ -56,4 +56,4 @@ Al completar la acción, una ventana los pide todos. Hacen falta todos: si uno n
 opcional. Si todos tienen un valor normal, basta con un toque y no pregunta. Para anotar otro, mantén pulsada la acción y toca
 **Hecho, con otros valores**. También puedes corregirlo después tocando la acción en **Hechas**. El historial enseña el total de lo que se suma y la media de lo demás.
 
-Si usabas **Cantidad**, que iba aparte hasta la versión 0.3.24, [un programa para el ordenador](https://github.com/NOAFS/gtd-app/blob/main/docs/converter.md) la trae aquí.
+Si usabas **Cantidad**, que iba aparte hasta la versión 0.3.24, [un programa para el ordenador](https://github.com/NOAFS/urdimbre/blob/main/docs/converter.md) la trae aquí.

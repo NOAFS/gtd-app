@@ -22,7 +22,7 @@ It can be turned off in Settings, **Features**.
 
 ## Hard days and rests
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/rest.png" alt="Preparing a rest" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/rest.png" alt="Preparing a rest" width="260">
 
 Both are in **Rest**, in the menu at the top left:
 

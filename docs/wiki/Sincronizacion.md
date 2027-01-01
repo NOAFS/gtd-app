@@ -35,4 +35,4 @@ usar a la vez sin conexión: sus cambios se juntan después, sin preguntar.
 ## Cifrado poscuántico
 
 La clave de tus datos está protegida frente a los ordenadores cuánticos que pueda haber algún día. Si tu servidor puede, la conexión también, y
-puedes exigirlo. Si tu carpeta es anterior a la versión 0.3.15, cambia la contraseña de cifrado para tenerla. De qué protege y de qué no lo explica, en inglés, [el documento técnico](https://github.com/NOAFS/gtd-app/blob/main/docs/sync.md).
+puedes exigirlo. Si tu carpeta es anterior a la versión 0.3.15, cambia la contraseña de cifrado para tenerla. De qué protege y de qué no lo explica, en inglés, [el documento técnico](https://github.com/NOAFS/urdimbre/blob/main/docs/sync.md).

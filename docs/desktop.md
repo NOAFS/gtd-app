@@ -61,7 +61,7 @@ With the password being enough, `data.key` is of version 2, which the programs b
 ### Coming from a version before 0.3.22
 
 Those did not encrypt the data, and since 0.3.27 the program does not look at what they left. Open
-[0.3.26](https://github.com/NOAFS/gtd-app/releases/tag/v0.3.26) once first, which encrypts it. Without that, the
+[0.3.26](https://github.com/NOAFS/urdimbre/releases/tag/v0.3.26) once first, which encrypts it. Without that, the
 program opens empty, `data/gtd.db` stays as it was, and connecting again brings what is in the server.
 
 ### The assistant

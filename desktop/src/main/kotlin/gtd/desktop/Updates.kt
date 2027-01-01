@@ -72,8 +72,8 @@ class Updates(
     companion object {
         /** A day, in milliseconds. */
         const val EVERY = 24 * 60 * 60 * 1000L
-        private const val REPOSITORY = "https://github.com/NOAFS/gtd-app"
-        private const val RELEASES = "https://api.github.com/repos/NOAFS/gtd-app/releases?per_page=20"
+        private const val REPOSITORY = "https://github.com/NOAFS/urdimbre"
+        private const val RELEASES = "https://api.github.com/repos/NOAFS/urdimbre/releases?per_page=20"
         private const val SWITCH = "updates"
         private const val LEFT = "update-left"
         private const val OFF = "off"

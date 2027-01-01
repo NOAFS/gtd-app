@@ -17,7 +17,7 @@ In its menu it can be left **waiting** for somebody or for **someday**.
 
 ## How it repeats
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/repeat.png" alt="How something repeats" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/spaced.png" alt="Reviews further and further apart" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/repeat.png" alt="How something repeats" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/spaced.png" alt="Reviews further and further apart" width="260">
 
 | Way | Example |
 | --- | --- |
@@ -45,7 +45,7 @@ If you change how something repeats, it holds from that day. What came before st
 
 ## Noting how it went
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/measure.png" alt="Noting the energy when completing something" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/measure.png" alt="Noting the energy when completing something" width="260">
 
 In **What to note when doing it**, add as many things as you want, and choose how each one is noted:
 
@@ -56,4 +56,4 @@ When you complete the action, a window asks for all of them. All are needed: if 
 note is optional. If all of them have a usual value, one touch notes it without asking. To note another one, hold the action and touch
 **Done, with other values**. You can also correct it afterwards by touching the action in **Done**. The history shows the total of what is added up, and the average of the rest.
 
-If you used **Amount**, which was apart until version 0.3.24, [a program for the computer](https://github.com/NOAFS/gtd-app/blob/main/docs/converter.md) brings it here.
+If you used **Amount**, which was apart until version 0.3.24, [a program for the computer](https://github.com/NOAFS/urdimbre/blob/main/docs/converter.md) brings it here.

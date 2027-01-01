@@ -334,7 +334,7 @@ private fun About(ui: Ui) = Page(ui, nameOf(SettingsPart.ABOUT)) {
     Hint(t("Software libre, con licencia GPL 3.0 o posterior.", "Free software, under the GPL 3.0 or later."))
     val browser = LocalUriHandler.current
     OptionRow(t("Política de privacidad", "Privacy policy"), t("Se abre en el navegador.", "It opens in the browser.")) {
-        browser.openUri("https://github.com/NOAFS/gtd-app/blob/main/" + t("PRIVACIDAD.md", "PRIVACY.md"))
+        browser.openUri("https://github.com/NOAFS/urdimbre/blob/main/" + t("PRIVACIDAD.md", "PRIVACY.md"))
     }
     ui.platform.updates?.let { updates ->
         GroupHeader(t("Versiones nuevas", "New versions"), null)

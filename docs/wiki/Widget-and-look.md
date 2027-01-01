@@ -2,7 +2,7 @@
 
 ## The widget
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/widget.png" alt="The widget" width="420">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/widget.png" alt="The widget" width="420">
 
 Hold a free part of the home screen, choose **Widgets** and look for Urdimbre. The steps change a little with each phone.
 When you put it there, its look opens, to choose it at once.
@@ -18,7 +18,7 @@ and how much the wallpaper shows through. Each widget has its own look.
 
 ## The look of the app
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/look.png" alt="The look of the app" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/today-dark.png" alt="Dark" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/ink.png" alt="Electronic ink" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/look.png" alt="The look of the app" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/today-dark.png" alt="Dark" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/ink.png" alt="Electronic ink" width="260">
 
 In Settings, **Look and language**: light, dark, pure black for AMOLED screens, or black and white for electronic ink. Also the colour, and
 the language, English or Spanish, whatever that of the phone is. It only changes on that device.

@@ -46,7 +46,7 @@ class DesktopTest {
         assertNull(updates("0.3.10").apply { look() }.newer)
         val old = updates("0.3.9").apply { look() }
         assertEquals("0.3.10", old.untold)
-        assertEquals("https://github.com/NOAFS/gtd-app/releases/tag/v0.3.10", old.page)
+        assertEquals("https://github.com/NOAFS/urdimbre/releases/tag/v0.3.10", old.page)
         // Something strange in the answer, or no answer, does not take away what was known.
         for (strange in listOf(null, "", "{}", """[{"tag_name":3}]""")) {
             answer = strange
