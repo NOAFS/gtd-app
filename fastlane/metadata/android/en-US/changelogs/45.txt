@@ -1,0 +1,1 @@
+• The links of the app, and the notice of new versions on the computer, go to the new address of Urdimbre: github.com/NOAFS/urdimbre. On the computer, this version has to be installed by hand, because the earlier ones look for new versions at the old address.
