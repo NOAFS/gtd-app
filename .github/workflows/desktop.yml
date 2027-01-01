@@ -19,7 +19,7 @@ concurrency:
 
 env:
   # The run of Check that built the app to try it with.
-  APP_RUN: "52929511786"
+  APP_RUN: "53114275709"
 
 jobs:
   package:
@@ -77,7 +77,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           rm -rf files/*
-          gh release download v0.3.37 -p "urdimbre-0*-windows.zip" -D released
+          gh release download v0.3.41 -p "urdimbre-0*-windows.zip" -D released
           powershell -Command "Expand-Archive released/urdimbre-0*-windows.zip released"
           PYTHONIOENCODING=utf-8 python -u tools/desktop-upgrade-test.py released/Urdimbre/Urdimbre.exe program/Urdimbre/Urdimbre.exe files https://localhost:8443/ ana server-pass 2>&1 | tee upgrade.txt
       - name: A notification of Windows
