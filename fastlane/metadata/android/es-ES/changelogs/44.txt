@@ -1,0 +1,2 @@
+• Áreas tiene una vista nueva, en su menú: «Ver en árbol». Todo lo que tienes, cada cosa debajo de donde está, con un color y una forma para áreas, objetivos, proyectos, rutinas y acciones sueltas. Toca un nombre para abrirlo, el − para plegarlo y un tipo de la leyenda para ocultarlo. Las líneas se quitan en el menú del árbol.
+• En el detalle de una tarea, el círculo que la marca está ahora a la izquierda de su nombre.

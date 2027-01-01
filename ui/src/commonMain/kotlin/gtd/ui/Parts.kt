@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -235,6 +236,7 @@ fun SavedText(
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
     required: Boolean = false,
+    start: Dp = 20.dp,
 ) {
     var text by remember { mutableStateOf(saved) }
     var lastSaved by remember { mutableStateOf(saved) }
@@ -256,7 +258,7 @@ fun SavedText(
     DisposableEffect(Unit) { onDispose { saveNow() } }
     OutlinedTextField(
         text, { text = it },
-        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        modifier.fillMaxWidth().padding(start = start, end = 20.dp, top = 4.dp, bottom = 4.dp),
         label = label?.let { { Text(it) } },
         singleLine = singleLine,
         isError = required && text.isBlank(),

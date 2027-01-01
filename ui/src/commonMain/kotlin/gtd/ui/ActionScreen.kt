@@ -5,11 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,12 +77,13 @@ fun ActionScreen(ui: Ui, id: String) {
     }
 
     Page(ui, if (action.isRoutine) t("Rutina", "Routine") else t("Acción", "Action"), actions = {
-        DoneCircle(ui, action, isDone)
         MoreMenu {
             ItemsOf(ui, action, isDone) { asking = Question.WAITING }
         }
     }) {
-        SavedText(action.name, null, { change { copy(name = it.trim()) } }, required = true)
+        WithDoneCircle(ui, action, isDone) { hasCircle ->
+            SavedText(action.name, null, { change { copy(name = it.trim()) } }, Modifier.weight(1f), required = true, start = if (hasCircle) 4.dp else 20.dp)
+        }
         if (status != Status.ACTIVE) {
             Text(
                 listOf(nameOf(status), action.waitingFor.takeIf { status == Status.WAITING }.orEmpty())
@@ -147,23 +150,23 @@ fun ActionScreen(ui: Ui, id: String) {
     }
 }
 
-/** Marks the action, or takes the mark back, without leaving it. Away from the menu, not to be touched instead of it. */
+/** The [name] with a circle at its left, as in every list, that marks the action or takes the mark back without leaving it. */
 @Composable
-private fun DoneCircle(ui: Ui, action: Action, isDone: Boolean) {
+private fun WithDoneCircle(ui: Ui, action: Action, isDone: Boolean, name: @Composable RowScope.(hasCircle: Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     val store = ui.store
     val now = remember(store.data, store.shownDay) { if (action.isRoutine) store.data.agenda.today(store.shownDay) else null }
     val pending = if (now == null) Pending(action, null).takeIf { !isDone } else (now.pending + now.paused).firstOrNull { it.action.id == action.id }
     val done = now?.done?.firstOrNull { it.action.id == action.id }
     // A routine that is not for this day has nothing to mark.
-    if (pending == null && done == null && !isDone) return
-    IconButton(
+    val hasCircle = pending != null || done != null || isDone
+    if (hasCircle) IconButton(
         { if (pending != null) ui.complete(pending) else if (done != null) store.undo(done) else store.reopen(action) },
-        Modifier.semantics {
+        Modifier.padding(start = 8.dp).semantics {
             contentDescription = if (pending != null) t("Marcar como hecho", "Mark as done") else t("Deshacer", "Undo")
             toggleableState = ToggleableState(pending == null)
         },
     ) { CheckCircle(pending == null) }
-    Spacer(Modifier.width(20.dp))
+    name(hasCircle)
 }
 
 @Composable

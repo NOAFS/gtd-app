@@ -21,6 +21,8 @@ sealed interface Route {
     @Serializable data class Capture(val fromOutside: Boolean = false) : Route
     @Serializable data object Inbox : Route
     @Serializable data object Areas : Route
+    /** The same with everything that is in them, down to each action. */
+    @Serializable data object AreaTree : Route
     /** The note with this [id], or all of them one after another. */
     @Serializable data class Clarify(val id: String? = null) : Route
     @Serializable data class EditAction(val id: String) : Route
@@ -69,7 +71,7 @@ sealed interface Route {
  * What is opened from it goes to its right.
  */
 internal val Route.isList: Boolean get() = when (this) {
-    Route.Areas, is Route.ShowPlace, Route.Loose, Route.Search, Route.Settings, is Route.ComingDay -> true
+    Route.Areas, Route.AreaTree, is Route.ShowPlace, Route.Loose, Route.Search, Route.Settings, is Route.ComingDay -> true
     // A review goes through several questions, from which other things are opened.
     Route.WeeklyReview, is Route.WideReview, Route.Unmarked -> true
     else -> false

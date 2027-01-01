@@ -12,6 +12,10 @@
 An area can have others inside, and a sentence that says where you want it to go. Nothing forces you to use it all: an
 action can have no place.
 
+To see everything you have at once, open **Areas** and choose **See as a tree** in its menu. Each thing is below the one it is in, and a colour and a
+shape say whether it is an area, a goal, a project, a routine or a single action. Touch a name to open it, − to fold it, and a kind
+in the legend to hide it. The menu of the tree removes the lines.
+
 On deleting an area with something inside, the app says how much there is and what, and asks: move it to another area, leave it without a place or
 delete it too. If you delete a project with open actions, it asks whether to keep them.
 

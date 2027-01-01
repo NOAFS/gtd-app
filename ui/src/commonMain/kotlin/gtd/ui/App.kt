@@ -198,6 +198,7 @@ internal fun Content(ui: Ui, tab: Tab, route: Route?) = when (route) {
     is Route.Capture -> CaptureScreen(ui)
     Route.Inbox -> InboxScreen(ui)
     Route.Areas -> AreasScreen(ui)
+    Route.AreaTree -> AreaTreeScreen(ui)
     is Route.Clarify -> ClarifyScreen(ui, route.id)
     is Route.EditAction -> ActionScreen(ui, route.id)
     is Route.EditRoutine -> RoutineScreen(ui, route.id)

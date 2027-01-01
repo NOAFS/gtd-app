@@ -81,6 +81,7 @@ fun AreasScreen(ui: Ui) {
         TopBar(ui, areasText()) {
             SearchButton(ui)
             MoreMenu {
+                Item(t("Ver en árbol", "See as a tree")) { ui.nav.open(Route.AreaTree) }
                 Item(t("Nueva área", "New area")) { isNaming = true }
                 fun create(new: New) = if (ui.store.openAreas.isEmpty()) naming = new to null else placing = new
                 if (data.settings.goals) Item(t("Nuevo objetivo", "New goal")) { create(New.GOAL) }

@@ -86,6 +86,12 @@ open class PhoneSettings(val db: Database) {
         setLocal(OPEN_GROUPS, openGroups.joinToString(" ").ifEmpty { null })
     }
 
+    /** Of those that begin with [prefix], only [these] stay written down. */
+    fun changeGroups(prefix: String, these: Collection<String>) {
+        openGroups = openGroups.filterNot { it.startsWith(prefix) }.toSet() + these
+        setLocal(OPEN_GROUPS, openGroups.joinToString(" ").ifEmpty { null })
+    }
+
     /** How the actions of Next are put together. Each phone has its own. */
     var grouping by mutableStateOf(Grouping.entries.firstOrNull { it.name == db.local(GROUPING) } ?: Grouping.NONE)
         private set

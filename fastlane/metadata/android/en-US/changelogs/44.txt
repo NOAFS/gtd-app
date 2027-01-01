@@ -1,0 +1,2 @@
+• Areas has a new view, in its menu: “See as a tree”. Everything you have, each thing below the one it is in, with a colour and a shape for areas, goals, projects, routines and single actions. Touch a name to open it, − to fold it, and a kind in the legend to hide it. The lines can be removed in the menu of the tree.
+• In the details of a task, the circle that marks it is now at the left of its name.
