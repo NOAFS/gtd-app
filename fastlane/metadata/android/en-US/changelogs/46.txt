@@ -1,0 +1,1 @@
+• The tree of Areas has a new look: each main area in its own card, softer lines, smaller marks, an arrow to fold and the legend in one line. “Fold all” and “Unfold all” are now one button, at the right of the title.

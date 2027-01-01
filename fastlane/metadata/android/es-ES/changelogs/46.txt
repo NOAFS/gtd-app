@@ -1,0 +1,1 @@
+• El árbol de Áreas tiene un aspecto nuevo: cada área principal en su tarjeta, líneas más suaves, marcas más pequeñas, una flecha para plegar y la leyenda en una sola línea. «Plegar todo» y «Abrir todo» son ahora un solo botón, a la derecha del título.
