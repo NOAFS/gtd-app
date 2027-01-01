@@ -1,6 +1,6 @@
 > [English](Reviews-and-statistics) · **Español**
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/review.png" alt="Revisión" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/stats.png" alt="Estadísticas" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/history.png" alt="Historial de una rutina" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/review.png" alt="Revisión" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/stats.png" alt="Estadísticas" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/history.png" alt="Historial de una rutina" width="260">
 
 ## La revisión semanal
 

@@ -3,13 +3,13 @@
 <p align="center"><img src="docs/images/en/header.png" alt="Urdimbre: tasks, habits, projects and goals in one place, without rush or guilt. Three screens of the app: Areas, Today and Statistics" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/NOAFS/gtd-app/releases"><img src="https://img.shields.io/github/v/release/NOAFS/gtd-app?include_prereleases&label=version&color=B4533A" alt="Latest version"></a>
+  <a href="https://github.com/NOAFS/urdimbre/releases"><img src="https://img.shields.io/github/v/release/NOAFS/urdimbre?include_prereleases&label=version&color=B4533A" alt="Latest version"></a>
   <img src="https://img.shields.io/badge/Android-10%20or%20later-B4533A" alt="Android 10 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-B4533A" alt="Licence: GPL-3.0-or-later"></a>
   <img src="https://img.shields.io/badge/Google%20services-not%20needed-B4533A" alt="Google services: not needed">
 </p>
 
-<p align="center"><b><a href="https://github.com/NOAFS/gtd-app/releases">Download</a> · <a href="https://github.com/NOAFS/gtd-app/wiki">Guide</a> · <a href="PRIVACY.md">Privacy</a> · <a href="https://github.com/NOAFS/gtd-app/issues">Report a problem</a></b></p>
+<p align="center"><b><a href="https://github.com/NOAFS/urdimbre/releases">Download</a> · <a href="https://github.com/NOAFS/urdimbre/wiki">Guide</a> · <a href="PRIVACY.md">Privacy</a> · <a href="https://github.com/NOAFS/urdimbre/issues">Report a problem</a></b></p>
 
 Urdimbre is a personal-management app for Android, free and private, meant to last for years. It is **deep to set
 up and trivial to use**: open, touch, done.
@@ -18,7 +18,7 @@ up and trivial to use**: open, touch, done.
 
 > [!NOTE]
 > It is still being tested. It is used every day, but until the first stable version it is worth keeping
-> [a copy of your data](https://github.com/NOAFS/gtd-app/wiki/Data-and-copies).
+> [a copy of your data](https://github.com/NOAFS/urdimbre/wiki/Data-and-copies).
 
 ## What it is like
 
@@ -62,13 +62,13 @@ More in the [privacy policy](PRIVACY.md) and in [how synchronisation works](docs
 
 ## Installing it
 
-1. On a phone with Android 10 or later, open the [releases](https://github.com/NOAFS/gtd-app/releases) and download
+1. On a phone with Android 10 or later, open the [releases](https://github.com/NOAFS/urdimbre/releases) and download
    the `.apk` file of the latest one.
 2. Open it. Android will ask for permission to install apps from your browser.
 3. Choose the parts of your life you want to look after, touch **+** and write the first thing on your mind.
 
-It is not on F-Droid or Google Play yet. The [guide](https://github.com/NOAFS/gtd-app/wiki) explains the rest, and
-[how to be told of new versions](https://github.com/NOAFS/gtd-app/wiki/Installing).
+It is not on F-Droid or Google Play yet. The [guide](https://github.com/NOAFS/urdimbre/wiki) explains the rest, and
+[how to be told of new versions](https://github.com/NOAFS/urdimbre/wiki/Installing).
 
 There is also [a program for Windows and Linux](docs/desktop.md), and [an optional assistant](docs/assistant.md) with
 which an AI of your choice can suggest while you decide. For now, both are built from the code.
@@ -99,7 +99,7 @@ It is written in Kotlin Multiplatform, with Compose. With Java 21 and the Androi
 
 The code keeps the provisional name in its packages (`gtd.*`), which nobody sees in the app.
 `tools/phone-test.sh` tests the main flows on a virtual phone without Google services, and GitHub runs it on request,
-from the "Check" workflow. The [wiki](https://github.com/NOAFS/gtd-app/wiki) is written in [docs/wiki](docs/wiki).
+from the "Check" workflow. The [wiki](https://github.com/NOAFS/urdimbre/wiki) is written in [docs/wiki](docs/wiki).
 
 </details>
 

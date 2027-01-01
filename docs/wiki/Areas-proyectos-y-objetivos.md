@@ -1,6 +1,6 @@
 > [English](Areas-projects-and-goals) · **Español**
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/areas.png" alt="Áreas" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/goal.png" alt="Un objetivo" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/concrete.png" alt="Concretar un objetivo" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/areas.png" alt="Áreas" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/goal.png" alt="Un objetivo" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/concrete.png" alt="Concretar un objetivo" width="260">
 
 | Pieza | Qué es | Ejemplo |
 | --- | --- | --- |

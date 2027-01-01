@@ -2,7 +2,7 @@
 
 ## The program for Windows and Linux
 
-The same app in a window. It joins your encrypted folder as one more device, so it needs [synchronisation](Synchronisation). For now it is not among the releases: it is [built from the code](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md).
+The same app in a window. It joins your encrypted folder as one more device, so it needs [synchronisation](Synchronisation). For now it is not among the releases: it is [built from the code](https://github.com/NOAFS/urdimbre/blob/main/docs/desktop.md).
 
 Your data are kept encrypted on the computer, and you can also ask for a [password on opening](Data-and-copies#password-or-pin-on-opening).
 
@@ -23,12 +23,12 @@ It is up to date five seconds after each change. These come turned on, and are t
 
 It shows your actions in the Tasks app of Nextcloud, and in any other that uses CalDAV. If you tick one there, it is ticked in the app, and
 what you add goes to the inbox. Of each routine, its next time is shown. Everything goes, also the notes, except what you turn off: the routines,
-what you cannot do yet, the notes or the areas that you choose. [How it works](https://github.com/NOAFS/gtd-app/blob/main/docs/nextcloud-tasks.md).
+what you cannot do yet, the notes or the areas that you choose. [How it works](https://github.com/NOAFS/urdimbre/blob/main/docs/nextcloud-tasks.md).
 
 ## Record for other programs
 
 It leaves a file for each day in your server, so that a summary or a dashboard of yours can read it.
-[What is in the files](https://github.com/NOAFS/gtd-app/blob/main/docs/days.md).
+[What is in the files](https://github.com/NOAFS/urdimbre/blob/main/docs/days.md).
 
 > [!IMPORTANT]
 > Tasks in Nextcloud are **not encrypted**, because otherwise other programs could not read them. The record is encrypted with a password that is
@@ -38,13 +38,13 @@ It leaves a file for each day in your server, so that a summary or a dashboard o
 ## Connection with a game
 
 A game on the same phone can read how many things you did each day, without internet and without seeing what they were. You can also choose tags for it to read how many you did of each one. It is off, and you connect it by
-comparing a code. It is in **Settings**, **Features**. [How a game connects](https://github.com/NOAFS/gtd-app/blob/main/docs/game.md).
+comparing a code. It is in **Settings**, **Features**. [How a game connects](https://github.com/NOAFS/urdimbre/blob/main/docs/game.md).
 
 ## An assistant that suggests
 
 The app has no artificial intelligence. If you want one, `urdimbre-assistant` is a separate program for the computer: the AI that you choose can read
 what you allow and **suggest** changes. Each suggestion waits in the inbox until you accept or discard it. If it is to delete something or move it to a closed place, the app warns you and waits five seconds. What it reads leaves the encryption, so
-read first [what to know before using it](https://github.com/NOAFS/gtd-app/blob/main/docs/assistant.md).
+read first [what to know before using it](https://github.com/NOAFS/urdimbre/blob/main/docs/assistant.md).
 
 ## Links
 

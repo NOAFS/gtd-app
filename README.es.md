@@ -3,13 +3,13 @@
 <p align="center"><img src="docs/images/es/header.png" alt="Urdimbre: tareas, hábitos, proyectos y objetivos en un solo sitio, sin prisas ni culpas. Tres pantallas de la app: Áreas, Hoy y Estadísticas" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/NOAFS/gtd-app/releases"><img src="https://img.shields.io/github/v/release/NOAFS/gtd-app?include_prereleases&label=versi%C3%B3n&color=B4533A" alt="Última versión"></a>
+  <a href="https://github.com/NOAFS/urdimbre/releases"><img src="https://img.shields.io/github/v/release/NOAFS/urdimbre?include_prereleases&label=versi%C3%B3n&color=B4533A" alt="Última versión"></a>
   <img src="https://img.shields.io/badge/Android-10%20o%20posterior-B4533A" alt="Android 10 o posterior">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0--or--later-B4533A" alt="Licencia: GPL-3.0-or-later"></a>
   <img src="https://img.shields.io/badge/servicios%20de%20Google-no%20hacen%20falta-B4533A" alt="Servicios de Google: no hacen falta">
 </p>
 
-<p align="center"><b><a href="https://github.com/NOAFS/gtd-app/releases">Descargar</a> · <a href="https://github.com/NOAFS/gtd-app/wiki/Inicio">Guía</a> · <a href="PRIVACIDAD.md">Privacidad</a> · <a href="https://github.com/NOAFS/gtd-app/issues">Contar un problema</a></b></p>
+<p align="center"><b><a href="https://github.com/NOAFS/urdimbre/releases">Descargar</a> · <a href="https://github.com/NOAFS/urdimbre/wiki/Inicio">Guía</a> · <a href="PRIVACIDAD.md">Privacidad</a> · <a href="https://github.com/NOAFS/urdimbre/issues">Contar un problema</a></b></p>
 
 Urdimbre es una app de gestión personal para Android, libre y privada, pensada para acompañarte durante años. Es
 **profunda al configurar y trivial al usar**: abrir, tocar, hecho.
@@ -18,7 +18,7 @@ La *urdimbre* son los hilos fijos de un telar, sobre los que cada persona teje s
 
 > [!NOTE]
 > Todavía está en pruebas. Se usa a diario, pero hasta la primera versión estable conviene guardar
-> [una copia de tus datos](https://github.com/NOAFS/gtd-app/wiki/Datos-y-copias).
+> [una copia de tus datos](https://github.com/NOAFS/urdimbre/wiki/Datos-y-copias).
 
 ## Cómo es
 
@@ -53,8 +53,8 @@ La *urdimbre* son los hilos fijos de un telar, sobre los que cada persona teje s
 
 - Viven en tu teléfono. **No hay cuenta, ni publicidad, ni rastreo, ni servidor nuestro.**
 - Si quieres, tus aparatos se sincronizan a través de una carpeta de **tu Nextcloud o de cualquier servidor WebDAV**,
-  siempre cifrada antes de salir, con [cifrado poscuántico](https://github.com/NOAFS/gtd-app/wiki/Sincronizacion). El servidor no puede leerla.
-- Dos opciones dejan algo en tu servidor para [otros programas](https://github.com/NOAFS/gtd-app/wiki/Ordenador-y-otros-programas):
+  siempre cifrada antes de salir, con [cifrado poscuántico](https://github.com/NOAFS/urdimbre/wiki/Sincronizacion). El servidor no puede leerla.
+- Dos opciones dejan algo en tu servidor para [otros programas](https://github.com/NOAFS/urdimbre/wiki/Ordenador-y-otros-programas):
   las tareas en Nextcloud, sin cifrar, y un registro de cada día, cifrado con una contraseña propia si no dices otra cosa.
   Están apagadas hasta que las enciendas.
 - Todo se puede exportar en un archivo legible.
@@ -63,13 +63,13 @@ Más en la [política de privacidad](PRIVACIDAD.md).
 
 ## Instalarla
 
-1. En un teléfono con Android 10 o posterior, abre las [versiones publicadas](https://github.com/NOAFS/gtd-app/releases)
+1. En un teléfono con Android 10 o posterior, abre las [versiones publicadas](https://github.com/NOAFS/urdimbre/releases)
    y descarga el archivo `.apk` de la última.
 2. Ábrelo. Android te pedirá permiso para instalar apps desde el navegador.
 3. Elige las partes de tu vida que quieres cuidar, toca **+** y escribe lo primero que tengas en la cabeza.
 
-Todavía no está en F-Droid ni en Google Play. La [guía](https://github.com/NOAFS/gtd-app/wiki/Inicio) explica lo demás, y
-[cómo enterarte de las versiones nuevas](https://github.com/NOAFS/gtd-app/wiki/Instalar).
+Todavía no está en F-Droid ni en Google Play. La [guía](https://github.com/NOAFS/urdimbre/wiki/Inicio) explica lo demás, y
+[cómo enterarte de las versiones nuevas](https://github.com/NOAFS/urdimbre/wiki/Instalar).
 
 También hay [un programa para Windows y Linux](docs/desktop.md) y [un asistente opcional](docs/assistant.md) con el que
 una IA de tu elección puede proponer mientras tú decides. De momento, los dos se construyen desde el código.

@@ -61,5 +61,5 @@ Your server may keep copies of its own.
 
 ## Questions
 
-Open an issue in <https://github.com/NOAFS/gtd-app/issues>. It is public, so do not write private data there.
+Open an issue in <https://github.com/NOAFS/urdimbre/issues>. It is public, so do not write private data there.
 If this policy changes, its history can be read in the same place.

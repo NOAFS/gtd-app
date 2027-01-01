@@ -35,4 +35,4 @@ can be used without connection at once: their changes are joined afterwards, wit
 ## Post-quantum encryption
 
 The key of your data is protected against the quantum computers that may exist one day. If your server can, the connection is too, and you can
-require it. If your folder is from before version 0.3.15, change the encryption password to have it. What it protects from, and what it does not, is explained in [the technical document](https://github.com/NOAFS/gtd-app/blob/main/docs/sync.md).
+require it. If your folder is from before version 0.3.15, change the encryption password to have it. What it protects from, and what it does not, is explained in [the technical document](https://github.com/NOAFS/urdimbre/blob/main/docs/sync.md).

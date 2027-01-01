@@ -21,7 +21,7 @@ Se puede apagar en Ajustes, **Funciones**.
 
 ## Días malos y descansos
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/rest.png" alt="Preparar un descanso" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/rest.png" alt="Preparar un descanso" width="260">
 
 Los dos están en **Descansar**, en el menú de arriba a la izquierda:
 

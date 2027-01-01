@@ -1,6 +1,6 @@
 > [English](Home) · **Español**
 
-![Urdimbre](https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/header.png)
+![Urdimbre](https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/header.png)
 
 La guía de Urdimbre, una app libre y privada para tareas, hábitos, proyectos y objetivos. No hace falta leerla entera:
 con las dos primeras páginas basta para empezar.

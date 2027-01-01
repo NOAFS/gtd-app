@@ -2,7 +2,7 @@
 
 You need a phone with **Android 10 or later**. Google services are not needed.
 
-1. Open the [releases](https://github.com/NOAFS/gtd-app/releases) on the phone and download the `.apk` file of the latest one.
+1. Open the [releases](https://github.com/NOAFS/urdimbre/releases) on the phone and download the `.apk` file of the latest one.
 2. Open the file. Android asks for permission to install apps from your browser, only the first time.
 3. Open Urdimbre and go on with [First steps](First-steps).
 
@@ -12,7 +12,7 @@ It is not on F-Droid or Google Play yet.
 
 The app does not look for updates by itself. There are two ways of hearing about them:
 
-- With [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/NOAFS/gtd-app` and allow
+- With [Obtainium](https://github.com/ImranR98/Obtainium), add `https://github.com/NOAFS/urdimbre` and allow
   pre-releases, because the versions are still marked that way.
 - On GitHub, with **Watch**, **Custom**, **Releases**.
 

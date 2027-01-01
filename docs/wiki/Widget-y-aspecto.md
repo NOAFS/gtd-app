@@ -2,7 +2,7 @@
 
 ## El widget
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/widget.png" alt="El widget" width="420">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/widget.png" alt="El widget" width="420">
 
 Mantén pulsada una parte libre de la pantalla de inicio, elige **Widgets** y busca Urdimbre. Los pasos cambian un poco con cada teléfono.
 Al colocarlo se abre su aspecto, para elegirlo en el momento.
@@ -18,7 +18,7 @@ y cuánto se ve el fondo de pantalla. Cada widget tiene su propio aspecto.
 
 ## El aspecto de la app
 
-<img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/look.png" alt="El aspecto de la app" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/today-dark.png" alt="Oscuro" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/es/ink.png" alt="Tinta electrónica" width="260">
+<img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/look.png" alt="El aspecto de la app" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/today-dark.png" alt="Oscuro" width="260"> <img src="https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/es/ink.png" alt="Tinta electrónica" width="260">
 
 En Ajustes, **Aspecto e idioma**: claro, oscuro, negro puro para pantallas AMOLED, o blanco y negro para tinta electrónica. También el
 color, y el idioma, español o inglés, sea cual sea el del teléfono. Solo cambia en ese aparato.

@@ -1,6 +1,6 @@
 > **English** · [Español](Inicio)
 
-![Urdimbre](https://raw.githubusercontent.com/NOAFS/gtd-app/main/docs/images/en/header.png)
+![Urdimbre](https://raw.githubusercontent.com/NOAFS/urdimbre/main/docs/images/en/header.png)
 
 The guide to Urdimbre, a free and private app for tasks, habits, projects and goals. You do not need to read it all:
 the first two pages are enough to begin.

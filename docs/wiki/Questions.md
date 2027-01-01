@@ -5,7 +5,7 @@
 **Do I need Nextcloud?** No. Only to synchronise several devices, and any other WebDAV server also works.
 
 **Is there a version for iPhone, or for the browser?** No. For the computer there is [a program](Computer-and-other-programs), and
-[why it is not a web page](https://github.com/NOAFS/gtd-app/blob/main/docs/desktop.md#why-not-a-web-page) is explained apart.
+[why it is not a web page](https://github.com/NOAFS/urdimbre/blob/main/docs/desktop.md#why-not-a-web-page) is explained apart.
 
 **Can I share a list with somebody?** Not yet.
 
@@ -26,4 +26,4 @@ finds it and says how it is.
 **I have forgotten the password or the PIN with which I open the app.** See [Password or PIN on opening](Data-and-copies#password-or-pin-on-opening).
 
 **The app closed by itself.** Settings, **About**, **Unexpected closings** keeps the reason. It is not sent to anybody: you decide whether to
-[tell us](https://github.com/NOAFS/gtd-app/issues). Issues are public, so do not write anything private.
+[tell us](https://github.com/NOAFS/urdimbre/issues). Issues are public, so do not write anything private.

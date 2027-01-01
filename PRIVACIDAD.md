@@ -62,5 +62,5 @@ Tu servidor puede guardar copias propias.
 
 ## Preguntas
 
-Abre una incidencia en <https://github.com/NOAFS/gtd-app/issues>. Es pública, así que no escribas ahí datos privados.
+Abre una incidencia en <https://github.com/NOAFS/urdimbre/issues>. Es pública, así que no escribas ahí datos privados.
 Si esta política cambia, su historial se puede leer en el mismo sitio.
