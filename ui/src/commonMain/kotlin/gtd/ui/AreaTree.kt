@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -61,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gtd.core.Area
 import gtd.core.Goal
@@ -75,14 +75,14 @@ import gtd.core.movableFrom
 import gtd.core.projectsIn
 import kotlinx.datetime.LocalDate
 
-/** What something in the tree is. Each has its colour and also its [drawing], for whoever does not tell the colours apart. */
-internal enum class Kind(val light: Color, val dark: Color, val drawing: String) {
-    AREA(Color(0xFF2B6CB8), Color(0xFF8AB8F5), FOLDER),
-    GOAL(Color(0xFF8048B8), Color(0xFFCBA2F2), "M6 21V4.5h12l-3 4 3 4H6"),
-    PROJECT(Color(0xFFA86400), Color(0xFFF0B640), "M3.5 6.5 5 8l3-3M3.5 16.5 5 18l3-3M12 7h8.5M12 17h8.5"),
-    ROUTINE(Color(0xFF0B7F72), Color(0xFF5CCBBB), "M20 12a8 8 0 1 1-2.5-5.8M18 2.5v4h-4"),
+/** What something in the tree is. Each has its [drawing], for whoever does not tell the colours apart. */
+internal enum class Kind(val drawing: String) {
+    AREA(FOLDER),
+    GOAL("M6 21V4.5h12l-3 4 3 4H6"),
+    PROJECT("M3.5 6.5 5 8l3-3M3.5 16.5 5 18l3-3M12 7h8.5M12 17h8.5"),
+    ROUTINE("M20 12a8 8 0 1 1-2.5-5.8M18 2.5v4h-4"),
     /** Only a dot: there are many, and what matters in them is the name. */
-    ACTION(Color(0xFF85736D), Color(0xFFA08D86), ""),
+    ACTION(""),
 }
 
 /** On a grid of 24 by 24, as the other drawings. */
@@ -199,12 +199,26 @@ private fun Legend(store: AppStore) = FlowRow(
                 .heightIn(min = 44.dp).padding(horizontal = 4.dp).alpha(if (isShown) 1f else 0.5f),
             Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
         ) {
-            Mark(store, kind, 16.dp, isNamed = false)
-            Text(
-                nameOf(kind), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textDecoration = if (isShown) null else TextDecoration.LineThrough,
-            )
+            MarkAndName(store, kind, isShown)
         }
+    }
+}
+
+@Composable
+private fun MarkAndName(store: AppStore, kind: Kind, isShown: Boolean = true) {
+    Mark(store, kind, isSmall = true, isNamed = false)
+    Text(
+        nameOf(kind), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textDecoration = if (isShown) null else TextDecoration.LineThrough,
+    )
+}
+
+/** How the tree looks with each style, to choose one without leaving the settings. */
+@Composable
+internal fun TreeStyleChoice(store: AppStore) {
+    Choices(TreeStyle.entries.map { it to nameOf(it) }, { it == store.treeStyle }, store::changeTreeStyle)
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp), Arrangement.spacedBy(8.dp)) {
+        for (kind in Kind.entries) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { MarkAndName(store, kind) }
     }
 }
 
@@ -243,7 +257,7 @@ private fun BranchRow(ui: Ui, line: TreeLine, hasLines: Boolean) {
                 .heightIn(min = 36.dp).padding(start = side + STEP * depth, end = if (line.isFoldable) 0.dp else FOLD, top = 4.dp, bottom = 4.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
         ) {
-            Mark(ui.store, one.kind, MARK)
+            Mark(ui.store, one.kind)
             Text(
                 one.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = if (depth == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
@@ -276,27 +290,31 @@ private fun routeOf(one: Branch) = when (one.kind) {
     Kind.ROUTINE, Kind.ACTION -> Route.EditAction(one.id)
 }
 
-/** The drawing of a [kind] on its own colour, very soft, with its name for whoever does not see it. What has no place has a folder that is not there. */
+/** What tells a [kind] from the others, with its name for whoever does not see it. What has no place has a folder, or a bar, that is not there. */
 @Composable
-private fun Mark(store: AppStore, kind: Kind?, size: Dp, isNamed: Boolean = true) {
+internal fun Mark(store: AppStore, kind: Kind?, isSmall: Boolean = false, isNamed: Boolean = true) {
+    val named = if (isNamed && kind != null) Modifier.semantics { contentDescription = nameOf(kind) } else Modifier
+    // Electronic ink has only the drawings.
     val isInk = store.look == Look.INK
-    val color = when {
-        // Electronic ink has only the drawings.
-        isInk -> MaterialTheme.colorScheme.onSurface
-        kind == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> if (store.look.isDark()) kind.dark else kind.light
+    val style = if (isInk) null else store.treeStyle
+    val tint = tintOf(style, kind, store.look.isDark(), store.accent)
+    if (style == TreeStyle.BAR) return Canvas(named.size(if (isSmall) 4.dp else 5.dp, if (isSmall) 14.dp else 24.dp)) {
+        val line = 1.dp.toPx()
+        if (kind != null) drawRoundRect(tint.front, cornerRadius = CornerRadius(size.width / 2))
+        else drawRoundRect(tint.front, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(size.width / 2), Stroke(line))
     }
+    val front = if (isInk) MaterialTheme.colorScheme.onSurface else tint.front
     val path = remember(kind) { PathParser().parsePathString(kind?.drawing ?: FOLDER).toPath() }
-    Canvas(Modifier.size(size).then(if (isNamed && kind != null) Modifier.semantics { contentDescription = nameOf(kind) } else Modifier)) {
-        val whole = this.size.width
-        if (kind == Kind.ACTION) return@Canvas drawCircle(color, whole * 0.1f)
-        if (!isInk) drawRoundRect(color.copy(alpha = 0.17f), cornerRadius = CornerRadius(whole / 3))
+    Canvas(named.size(if (isSmall) 16.dp else MARK)) {
+        val whole = size.width
+        if (kind == Kind.ACTION) return@Canvas drawCircle(front, whole * 0.1f)
+        if (!isInk) drawRoundRect(tint.back, cornerRadius = CornerRadius(whole / 3))
         // Without the colour behind, the drawing can be larger.
         val drawn = whole * if (isInk) 0.8f else 0.64f
         translate((whole - drawn) / 2, (whole - drawn) / 2) {
             scale(drawn / 24, Offset.Zero) {
                 val dashes = if (kind == null) PathEffect.dashPathEffect(floatArrayOf(3f, 4.4f)) else null
-                drawPath(path, color, style = Stroke(2.3f, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashes))
+                drawPath(path, front, style = Stroke(2.3f, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dashes))
             }
         }
     }

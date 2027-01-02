@@ -157,6 +157,8 @@ private fun LookSettings(ui: Ui) {
         else {
             GroupHeader(t("Color de la app", "Colour of the app"), null)
             AccentChoice(store)
+            GroupHeader(t("Áreas en árbol", "Areas as a tree"), null)
+            TreeStyleChoice(store)
         }
 
         ui.platform.zoom?.let { zoom ->

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import gtd.core.Action
 import gtd.core.Area
@@ -128,6 +129,28 @@ class AreaTreeTest : PhoneTest() {
             waitForIdle()
             runOnIdle { nav.list.open(Route.EditAction("Medidas")) }
             shot("tree-wide")
+        }
+    }
+
+    @Test fun theStyleOfTheTreeIsChosenInSettings() {
+        everything()
+        for (dark in listOf(false, true)) phone(dark = dark) {
+            store.changeLook(if (dark) Look.DARK else Look.LIGHT)
+            for ((style, name) in listOf(TreeStyle.ONE to "Un solo color", TreeStyle.STRENGTH to "De más a menos fuerza", TreeStyle.BAR to "Barra a la izquierda", TreeStyle.EARTH to "Tonos tierra")) {
+                runOnIdle { nav.open(Route.SettingsOf(SettingsPart.LOOK)) }
+                onNodeWithText(name).performScrollTo()
+                touch(name)
+                if (style == TreeStyle.EARTH && !dark) shot("tree-style-settings")
+                runOnIdle { assertEquals(style, store.treeStyle) }
+                runOnIdle { nav.open(Route.AreaTree) }
+                shot("tree-style-$style${if (dark) "-dark" else ""}")
+            }
+        }
+        phone {
+            store.changeLook(Look.LIGHT)
+            store.changeAccent(Accent.BLUE)
+            runOnIdle { nav.open(Route.AreaTree) }
+            shot("tree-style-blue")
         }
     }
 

@@ -282,7 +282,16 @@ open class PhoneSettings(val db: Database) {
         share { copy(accent = "$new") }
     }
 
+    var treeStyle by mutableStateOf(TreeStyle.entries.firstOrNull { it.name == db.local(TREE_STYLE) } ?: TreeStyle.EARTH)
+        private set
+
+    fun changeTreeStyle(new: TreeStyle) {
+        setLocal(TREE_STYLE, new.name)
+        treeStyle = new
+    }
+
     private companion object {
+        const val TREE_STYLE = "treeStyle"
         const val MAX_DRAFT = 100_000
         const val LOOK = "look"
         const val ACCENT = "accent"

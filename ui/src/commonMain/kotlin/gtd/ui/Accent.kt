@@ -78,6 +78,21 @@ internal fun Color.turnedTo(accent: Accent): Color {
     return Color.hsl(hue, saturation, (from + to) / 2, alpha)
 }
 
+/** As [turnedTo], but as far from [accent] as this colour is from terracotta, so that several that go together still do. */
+internal fun Color.besideOf(accent: Accent): Color {
+    val high = max(red, max(green, blue))
+    val range = high - min(red, min(green, blue))
+    if (accent.hue == null || accent == Accent.TERRACOTTA || range == 0f) return turnedTo(accent)
+    val own = 60 * when (high) {
+        red -> (green - blue) / range
+        green -> (blue - red) / range + 2
+        else -> (red - green) / range + 4
+    }
+    val hue = (own.roundToInt() - Accent.TERRACOTTA.hue!! + accent.hue).mod(360)
+    // Only terracotta itself is left as it is written.
+    return turnedTo(Accent(hue))
+}
+
 internal fun ColorScheme.turnedTo(accent: Accent): ColorScheme {
     if (accent == Accent.TERRACOTTA) return this
     fun Color.turned() = turnedTo(accent)

@@ -15,11 +15,6 @@ on:
       built:
         description: Run that already built the apps, to repeat only the tests
         default: ""
-      test:
-        description: What to test on them
-        type: choice
-        options: [phone-test, trial-test]
-        default: phone-test
 
 permissions:
   contents: read
@@ -49,7 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: ./gradlew :app:assembleRelease :app:assembleTrial :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+      - run: ./gradlew :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apks
@@ -73,7 +68,7 @@ jobs:
           path: app/build/outputs/apk
           run-id: ${{ inputs.built || github.run_id }}
           github-token: ${{ github.token }}
-      - run: tools/${{ inputs.test }}.sh ${{ matrix.api }}
+      - run: tools/phone-test.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -14,7 +14,8 @@ no tener sitio.
 
 Para ver de una vez todo lo que tienes, abre **Áreas** y elige **Ver en árbol** en su menú. Cada cosa está debajo de donde va, y un color y un
 dibujo dicen si es un área, un objetivo, un proyecto, una rutina o una acción. Toca un nombre para abrirlo, la flecha para plegarlo y un tipo
-de la leyenda para ocultarlo. El menú del árbol quita las líneas.
+de la leyenda para ocultarlo. El menú del árbol quita las líneas. En Ajustes, **Aspecto e idioma**, se elige si cada
+cosa se distingue por un dibujo, y con qué colores, o por una barra.
 
 Al borrar un área con algo dentro, la app te dice cuánto hay y cuáles son, y te pregunta: moverlo a otra área, dejarlo sin sitio o borrarlo
 también. Si borras un proyecto con acciones abiertas, pregunta si las conservas.
